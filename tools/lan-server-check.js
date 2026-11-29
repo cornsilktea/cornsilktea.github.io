@@ -1,0 +1,198 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { PeerConnection, cleanup } = require("node-datachannel");
+
+class MockFirebase {
+  constructor() {
+    this.tree = {};
+    this.watchers = [];
+    this.server = http.createServer((request, response) => this.handle(request, response));
+  }
+
+  listen() {
+    return new Promise((resolve) => this.server.listen(0, "127.0.0.1", () => resolve(this.server.address().port)));
+  }
+
+  get(parts) {
+    return parts.reduce((node, key) => (node && node[key] !== undefined ? node[key] : null), this.tree);
+  }
+
+  set(parts, value) {
+    let node = this.tree;
+    parts.slice(0, -1).forEach((key) => (node = node[key] = node[key] || {}));
+    const last = parts[parts.length - 1];
+    if (value === null) delete node[last];
+    else node[last] = value;
+    this.watchers.forEach((watcher) => watcher.write("event: put\ndata: {}\n\n"));
+  }
+
+  handle(request, response) {
+    const parts = new URL(request.url, "http://x").pathname.replace(/\.json$/, "").split("/").filter(Boolean);
+    if (request.headers.accept === "text/event-stream") {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.write("event: put\ndata: {}\n\n");
+      this.watchers.push(response);
+      return;
+    }
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      if (request.method === "PUT") this.set(parts, JSON.parse(body));
+      if (request.method === "DELETE") this.set(parts, null);
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(request.method === "GET" ? this.get(parts) : JSON.parse(body || "null")));
+    });
+  }
+}
+
+class FakeTablet {
+  constructor() {
+    this.connection = new PeerConnection("tablet", { iceServers: [] });
+    this.samples = [];
+    this.loadReceived = 0;
+    this.goReceived = 0;
+  }
+
+  async connect(exchange) {
+    const offer = await new Promise((resolve) => {
+      this.connection.onGatheringStateChange((state) => state === "complete" && resolve(this.connection.localDescription().sdp));
+      this.channel = this.connection.createDataChannel("lan");
+    });
+    const opened = new Promise((resolve, reject) => {
+      this.channel.onOpen(resolve);
+      setTimeout(() => reject(new Error("open timeout")), 10000);
+    });
+    this.channel.onMessage((data) => {
+      const message = JSON.parse(String(data));
+      if (message.t === "q") this.samples.push(Date.now() - message.at);
+      if (message.t === "l") this.loadReceived++;
+      if (message.t === "go") this.goReceived++;
+    });
+    this.connection.setRemoteDescription(await exchange(offer), "answer");
+    await opened;
+  }
+
+  send(message) {
+    this.channel.sendMessage(JSON.stringify(message));
+  }
+}
+
+class LanServerCheck {
+  constructor() {
+    this.failures = 0;
+    this.port = 18787;
+    this.results = fs.mkdtempSync(path.join(os.tmpdir(), "lan-check-"));
+    this.base = "http://localhost:" + this.port;
+  }
+
+  expect(name, condition, detail = "") {
+    if (!condition) this.failures++;
+    console.log((condition ? "통과 " : "실패 ") + name + (detail ? " — " + detail : ""));
+  }
+
+  async post(route, body, origin = this.base) {
+    const response = await fetch(this.base + route, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify(body) });
+    return { status: response.status, body: await response.json() };
+  }
+
+  async state() {
+    return (await fetch(this.base + "/api/state")).json();
+  }
+
+  pause(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async run() {
+    const mock = new MockFirebase();
+    const mockPort = await mock.listen();
+    const server = spawn("node", [path.join(__dirname, "lan-server", "dist", "main.js")], {
+      env: { ...process.env, LAN_PORT: String(this.port), LAN_UDP_PORT: "18788", LAN_NO_OPEN: "1", LAN_RESULTS: this.results, LAN_DB_URL: "http://127.0.0.1:" + mockPort },
+      stdio: "inherit"
+    });
+    try {
+      await this.pause(1500);
+      await this.checkGuards();
+      await this.checkFirebaseSignal(mock);
+      await this.checkLoad();
+      await this.checkStop(mock);
+    } finally {
+      server.kill();
+      cleanup();
+      mock.server.closeAllConnections();
+      mock.server.close();
+      fs.rmSync(this.results, { recursive: true, force: true });
+    }
+    console.log(this.failures ? "실패 " + this.failures + "건" : "모두 통과");
+    process.exit(this.failures ? 1 : 0);
+  }
+
+  async checkGuards() {
+    const foreign = await this.post("/api/start", { klass: "1-1", token: "t" }, "https://example.com");
+    this.expect("다른 사이트의 요청 거부", foreign.status === 403);
+    const lan = Object.values(os.networkInterfaces()).flat().find((item) => item.family === "IPv4" && !item.internal);
+    if (lan) {
+      const remote = await fetch("http://" + lan.address + ":" + this.port + "/api/state");
+      this.expect("교사 기능은 노트북 자신만", remote.status === 403, String(remote.status));
+      const page = await fetch("http://" + lan.address + ":" + this.port + "/tools/lan-check.html");
+      this.expect("확인 페이지는 망 안에서 열림", page.status === 200, lan.address);
+    }
+    const secret = await fetch(this.base + "/package.json");
+    this.expect("목록에 없는 파일은 주지 않음", secret.status === 404);
+  }
+
+  async checkFirebaseSignal(mock) {
+    const started = await this.post("/api/start", { klass: "1-1", token: "t" });
+    this.expect("교실 확인 켜기", started.status === 200 && started.body.klass === "1-1");
+    this.expect("서버 알림 기록", !!mock.get(["lan", "1-1", "server"]));
+    const tablet = new FakeTablet();
+    await tablet.connect(async (offer) => {
+      mock.set(["lan", "1-1", "signal", "uid1"], { id: "a1", offer });
+      for (let i = 0; i < 50; i++) {
+        await this.pause(100);
+        const answer = mock.get(["lan", "1-1", "signal", "uid1", "answer"]);
+        if (answer) return answer.sdp;
+      }
+      throw new Error("no answer");
+    });
+    tablet.send({ t: "p", at: Date.now() });
+    await this.pause(300);
+    this.expect("Firebase 신호 교환으로 연결·핑", tablet.samples.length === 1, tablet.samples[0] + "ms");
+    mock.set(["lan", "1-1", "report", "uid1"], { ok: true, name: "=시험", klass: "1-1", mode: "pages", avg: 9, p95: 12, max: 20, sent: 80, lost: 0 });
+    await this.pause(500);
+    const state = await this.state();
+    this.expect("결과 모으기", state.summary.ok === 1 && state.rows[0].avg === 9);
+    const csv = fs.readFileSync(state.file, "utf8");
+    this.expect("CSV 저장·수식 막기", csv.includes("\"'=시험\""));
+  }
+
+  async checkLoad() {
+    const tablets = Array.from({ length: 30 }, () => new FakeTablet());
+    await Promise.all(tablets.map((tablet, index) => tablet.connect(async (offer) => (await this.post("/api/direct/offer", { id: "t" + String(index).padStart(6, "0"), sdp: offer })).body.sdp)));
+    const go = await this.post("/api/go", {});
+    this.expect("30대 동시 연결 + 동시 측정 신호", go.body.started === 31, "연결 " + go.body.started + "대");
+    for (let step = 0; step < 40; step++) {
+      tablets.forEach((tablet) => {
+        tablet.send({ t: "p", at: Date.now() });
+        tablet.send({ t: "l", pad: "x".repeat(140) });
+      });
+      await this.pause(143);
+    }
+    await this.pause(500);
+    const samples = tablets.flatMap((tablet) => tablet.samples).sort((a, b) => a - b);
+    this.expect("부하 중 핑 유실 없음", samples.length === 1200, samples.length + "/1200, 중간 " + samples[600] + "ms, 최대 " + samples[samples.length - 1] + "ms");
+    const received = tablets.map((tablet) => tablet.loadReceived);
+    this.expect("같은 묶음(6명)에게만 중계", Math.max(...received) === 200 && received.every((count) => count % 40 === 0), received.join(","));
+  }
+
+  async checkStop(mock) {
+    await this.post("/api/stop", {});
+    this.expect("끄면 Firebase 자료 지움", mock.get(["lan", "1-1"]) === null);
+    this.expect("끄면 연결 모두 닫음", (await this.state()).connected === 0);
+  }
+}
+
+new LanServerCheck().run();

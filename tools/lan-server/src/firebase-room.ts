@@ -1,0 +1,146 @@
+import { LanPeerHub } from "./peer-hub";
+import { LanResultBook } from "./result-book";
+
+interface LanOfferSlot {
+  id?: string;
+  offer?: string;
+  answer?: unknown;
+}
+
+interface LanNodeSnapshot {
+  signal?: Record<string, LanOfferSlot>;
+  report?: Record<string, unknown>;
+}
+
+export class LanFirebaseRoom {
+  private static readonly NOTICE_MS = 20000;
+  private static readonly RECONNECT_MS = 2000;
+
+  private klass = "";
+  private token = "";
+  private abort: AbortController | null = null;
+  private notice: NodeJS.Timeout | null = null;
+  private readonly answered = new Set<string>();
+  private reading = false;
+  private again = false;
+  error = "";
+
+  constructor(
+    private readonly dbUrl: string,
+    private readonly hub: LanPeerHub,
+    private readonly book: LanResultBook,
+    private readonly addresses: () => string[],
+    private readonly port: number
+  ) {}
+
+  activeClass(): string {
+    return this.klass;
+  }
+
+  async start(klass: string, token: string): Promise<void> {
+    await this.stop();
+    this.klass = klass;
+    this.token = token;
+    this.error = "";
+    this.answered.clear();
+    try {
+      await this.request("DELETE", "");
+      await this.publishNotice();
+    } catch (error) {
+      this.klass = "";
+      throw error;
+    }
+    this.notice = setInterval(() => void this.publishNotice().catch((error) => this.remember(error)), LanFirebaseRoom.NOTICE_MS);
+    this.abort = new AbortController();
+    void this.watch(this.abort.signal);
+  }
+
+  refreshToken(token: string): void {
+    this.token = token;
+  }
+
+  async stop(): Promise<void> {
+    if (!this.klass) return;
+    if (this.notice) clearInterval(this.notice);
+    this.notice = null;
+    this.abort?.abort();
+    this.abort = null;
+    await this.request("DELETE", "").catch((error) => this.remember(error));
+    this.klass = "";
+  }
+
+  private async publishNotice(): Promise<void> {
+    await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.addresses(), port: this.port });
+    this.error = "";
+  }
+
+  private async watch(signal: AbortSignal): Promise<void> {
+    while (!signal.aborted) {
+      try {
+        const response = await fetch(this.url(""), { headers: { Accept: "text/event-stream" }, signal });
+        if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
+        const decoder = new TextDecoder();
+        let buffered = "";
+        for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+          buffered += decoder.decode(chunk, { stream: true });
+          const events = buffered.split("\n\n");
+          buffered = events.pop() || "";
+          if (events.some((event) => /^event: ?auth_revoked/m.test(event))) break;
+          if (events.some((event) => /^event: ?(put|patch)/m.test(event))) void this.read();
+        }
+      } catch (error) {
+        if (!signal.aborted) this.remember(error);
+      }
+      if (!signal.aborted) await new Promise((resolve) => setTimeout(resolve, LanFirebaseRoom.RECONNECT_MS));
+    }
+  }
+
+  private async read(): Promise<void> {
+    if (this.reading) {
+      this.again = true;
+      return;
+    }
+    this.reading = true;
+    try {
+      do {
+        this.again = false;
+        const snapshot = (await this.request("GET", "")) as LanNodeSnapshot | null;
+        Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report));
+        Object.entries(snapshot?.signal || {}).forEach(([uid, slot]) => void this.answer(uid, slot));
+      } while (this.again);
+    } catch (error) {
+      this.remember(error);
+    }
+    this.reading = false;
+  }
+
+  private async answer(uid: string, slot: LanOfferSlot): Promise<void> {
+    if (!slot || !slot.id || !slot.offer || slot.answer || this.answered.has(slot.id)) return;
+    this.answered.add(slot.id);
+    try {
+      const sdp = await this.hub.accept(uid, slot.offer);
+      await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
+    } catch (error) {
+      this.remember(error);
+    }
+  }
+
+  private url(path: string): string {
+    const tail = path ? "/" + path : "";
+    return this.dbUrl + "/lan/" + this.klass + tail + ".json?auth=" + encodeURIComponent(this.token);
+  }
+
+  private async request(method: string, path: string, body?: unknown): Promise<unknown> {
+    const response = await fetch(this.url(path), { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("데이터베이스 권한 거부 — 규칙 게시와 교사 계정 로그인을 확인하세요.");
+    }
+    if (!response.ok) throw new Error("Firebase HTTP " + response.status);
+    return response.json();
+  }
+
+  private remember(error: unknown): void {
+    this.error = error instanceof Error ? error.message : String(error);
+    console.log("[firebase] " + this.error);
+  }
+}

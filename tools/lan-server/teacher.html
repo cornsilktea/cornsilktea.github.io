@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교실 확인 — 교사 화면</title>
+<link rel="stylesheet" href="/common/theme.css">
+<style>
+  body { margin: 0; padding: 20px; background: #F4F6F1; color: #1B2B20; font-family: var(--sg-font, "Nanum Gothic", "Malgun Gothic", sans-serif); }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 10px; }
+  button, select { font: inherit; height: 38px; border-radius: 4px; border: 1px solid #24402F; padding: 0 14px; }
+  button { background: #24402F; color: #fff; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: 0.4; }
+  #ltError { color: #B33951; font-weight: 700; min-height: 20px; }
+  #ltShare { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  #ltShare[hidden] { display: none; }
+  #ltLink { word-break: break-all; font-size: 18px; font-weight: 700; }
+  #ltSummary { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+  th, td { border: 1px solid #C9D2C3; padding: 5px 6px; text-align: left; }
+  tr.fail td { background: #FBE9E4; }
+  .muted { color: #5B6B5E; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>교실 확인 — 교사 화면</h1>
+<div class="row">
+  <button id="ltLogin" type="button" disabled>교사 계정 로그인</button>
+  <span id="ltUser" class="muted">로그인 준비 중</span>
+  <select id="ltClass" aria-label="반"></select>
+  <button id="ltStart" type="button" disabled>교실 확인 켜기</button>
+  <button id="ltStop" type="button" disabled>끄기</button>
+  <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
+</div>
+<div id="ltError"></div>
+<div id="ltNetwork" class="muted"></div>
+<div id="ltShare" hidden>
+  <canvas id="ltQr"></canvas>
+  <div>
+    <div class="muted">태블릿에서 열 주소</div>
+    <div id="ltLink"></div>
+  </div>
+</div>
+<div id="ltSummary"></div>
+<table>
+  <thead><tr><th>시각</th><th>이름</th><th>방식</th><th>평균</th><th>95%</th><th>최대</th><th>유실</th><th>Firebase</th><th>연결</th><th>실패 원인 / 후보</th></tr></thead>
+  <tbody id="ltRows"></tbody>
+</table>
+<p id="ltVisitors" class="muted"></p>
+<p id="ltFile" class="muted"></p>
+<script charset="utf-8" src="/common/firebase-config.js"></script>
+<script charset="utf-8" src="/common/account-login.js"></script>
+<script charset="utf-8" src="/common/qrcode.js"></script>
+<script charset="utf-8" src="/common/lan-teacher.js"></script>
+</body>
+</html>

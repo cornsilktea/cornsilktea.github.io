@@ -1,0 +1,46 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const config_1 = require("./config");
+const desktop_1 = require("./desktop");
+const firebase_room_1 = require("./firebase-room");
+const http_server_1 = require("./http-server");
+const network_info_1 = require("./network-info");
+const peer_hub_1 = require("./peer-hub");
+const result_book_1 = require("./result-book");
+class LanServerApp {
+    config = new config_1.LanConfig();
+    network = new network_info_1.LanNetworkInfo();
+    desktop = desktop_1.LanDesktop.current();
+    hub = new peer_hub_1.LanPeerHub(this.config.udpPort);
+    book = new result_book_1.LanResultBook(this.config.resultDirectory);
+    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, () => this.network.addresses().map((item) => item.address), this.config.httpPort);
+    http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room });
+    stopping = false;
+    async start() {
+        await this.http.listen();
+        const url = "http://localhost:" + this.config.httpPort + "/";
+        console.log("교실 확인 도구가 켜졌습니다: " + url);
+        console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + item.name + ")").join(", ") || "와이파이에 연결해 주세요"));
+        console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
+        if (this.desktop.keepAwake())
+            console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
+        if (this.config.openBrowser)
+            this.desktop.openUrl(url);
+        ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"].forEach((signal) => process.on(signal, () => void this.stop()));
+    }
+    async stop() {
+        if (this.stopping)
+            return;
+        this.stopping = true;
+        console.log("끄는 중…");
+        await this.room.stop();
+        this.hub.closeAll();
+        this.http.close();
+        this.desktop.release();
+        process.exit(0);
+    }
+}
+new LanServerApp().start().catch((error) => {
+    console.log(error.code === "EADDRINUSE" ? "이미 켜져 있습니다(포트 사용 중). 먼저 켠 창을 닫아 주세요." : String(error.message || error));
+    process.exit(1);
+});

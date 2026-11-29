@@ -1,0 +1,131 @@
+"use strict";
+class LanTeacherPage {
+    constructor() {
+        this.auth = new AccountAuthClient();
+        this.user = null;
+        this.state = null;
+        this.shownLink = "";
+        this.login = this.element("ltLogin");
+        this.userText = this.element("ltUser");
+        this.klass = this.element("ltClass");
+        this.startButton = this.element("ltStart");
+        this.stopButton = this.element("ltStop");
+        this.goButton = this.element("ltGo");
+        this.error = this.element("ltError");
+    }
+    start() {
+        [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
+        this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
+        this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token() })));
+        this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
+        this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", {})));
+        void this.attempt(async () => {
+            await this.auth.prepare();
+            this.auth.watch((user) => this.onUser(user));
+            this.login.disabled = false;
+        });
+        setInterval(() => void this.refresh(), LanTeacherPage.REFRESH_MS);
+        setInterval(() => {
+            if (this.user && this.state && this.state.klass)
+                void this.attempt(async () => this.command("/api/token", { token: await this.token() }));
+        }, LanTeacherPage.TOKEN_MS);
+    }
+    onUser(user) {
+        const teacher = !!user && AccountPolicy.ADMIN_UIDS.indexOf(user.uid) >= 0;
+        this.user = teacher ? user : null;
+        this.userText.textContent = !user ? "로그인하지 않음" : teacher ? (user.email || "") + " 로그인됨" : "교사 계정이 아닙니다. 다시 로그인해 주세요.";
+        this.paintButtons();
+    }
+    token() {
+        if (!this.user)
+            return Promise.reject(new Error("교사 계정으로 로그인해 주세요."));
+        return this.user.getIdToken();
+    }
+    async attempt(action) {
+        this.error.textContent = "";
+        try {
+            await action();
+        }
+        catch (error) {
+            this.error.textContent = error instanceof Error ? error.message : String(error);
+        }
+    }
+    async command(path, body) {
+        const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (!response.ok)
+            throw new Error((await response.json()).error);
+        await this.refresh();
+    }
+    async refresh() {
+        try {
+            this.state = (await (await fetch("/api/state")).json());
+        }
+        catch (error) {
+            this.error.textContent = "노트북 서버가 꺼졌습니다. npm run lan 을 다시 실행하세요.";
+            return;
+        }
+        this.paint(this.state);
+    }
+    paintButtons() {
+        const running = !!this.state && !!this.state.klass;
+        this.startButton.disabled = !this.user || running;
+        this.klass.disabled = running;
+        this.stopButton.disabled = !running;
+        this.goButton.disabled = !running;
+    }
+    paint(state) {
+        this.paintButtons();
+        if (state.error)
+            this.error.textContent = state.error;
+        this.element("ltNetwork").textContent =
+            "노트북 주소: " + (state.addresses.map((item) => item.address + " (" + item.name + ")").join(", ") || "와이파이 연결 없음") +
+                " · TCP " + state.port + " · UDP " + state.udpPort + " · 지금 연결 " + state.connected + "대";
+        this.paintShare(state.klass);
+        const summary = state.summary;
+        this.element("ltSummary").textContent = summary.total
+            ? "측정 " + summary.total + "대 · 성공 " + summary.ok + " · 실패 " + summary.failed + " · 평균 " + summary.avg + "ms · 95%(가장 나쁜 기기) " + summary.p95 + "ms · 최대 " + summary.max + "ms"
+            : "";
+        this.paintRows(state.rows);
+        this.element("ltVisitors").textContent = state.visitors.length
+            ? "노트북 페이지를 직접 연 기기: " + state.visitors.map((item) => item.address + (item.sameSubnet ? " (같은 망)" : " (다른 망)") + " " + item.time).join(", ")
+            : "";
+        this.element("ltFile").textContent = state.file ? "결과 파일: " + state.file : "";
+    }
+    paintShare(klass) {
+        this.element("ltShare").hidden = !klass;
+        const link = klass ? LanTeacherPage.CHECK_URL + klass : "";
+        if (!link || link === this.shownLink)
+            return;
+        this.shownLink = link;
+        this.element("ltLink").textContent = link;
+        const qr = window.QR;
+        qr.draw(this.element("ltQr"), link, { size: 240, margin: 4 });
+    }
+    paintRows(rows) {
+        const body = this.element("ltRows");
+        body.textContent = "";
+        rows.forEach((row) => {
+            const line = document.createElement("tr");
+            if (!row.ok)
+                line.className = "fail";
+            const ms = (value) => (value ? value + "ms" : "-");
+            const note = row.ok ? String(row.local) : String(row.cause) + (row.local ? " / " + row.local : "");
+            [row.time, row.name, row.mode === "direct" ? "직접" : "Pages", ms(row.avg), ms(row.p95), ms(row.max), row.ok ? row.lost + "/" + row.sent : "-", ms(row.firebaseMs), ms(row.connectMs), note].forEach((value) => {
+                const cell = document.createElement("td");
+                cell.textContent = String(value);
+                line.appendChild(cell);
+            });
+            body.appendChild(line);
+        });
+    }
+    element(id) {
+        const found = document.getElementById(id);
+        if (!found)
+            throw new Error(id);
+        return found;
+    }
+}
+LanTeacherPage.CHECK_URL = "https://cornsilktea.github.io/tools/lan-check.html?c=";
+LanTeacherPage.REFRESH_MS = 1000;
+LanTeacherPage.TOKEN_MS = 300000;
+new LanTeacherPage().start();

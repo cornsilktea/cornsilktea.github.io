@@ -1,5 +1,6 @@
 .claude/
 sim-reports/
 node_modules/
+lan-results/
 Claude outputs/
 .DS_Store
