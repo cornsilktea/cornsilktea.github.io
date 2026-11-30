@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const vm = require("node:vm");
 const { spawn } = require("node:child_process");
 const { PeerConnection, cleanup } = require("node-datachannel");
 
@@ -67,12 +68,22 @@ class FakeTablet {
     });
     this.channel.onMessage((data) => {
       const message = JSON.parse(String(data));
+      if (message.t === "db" && this.database) this.database.receive(message);
       if (message.t === "q") this.samples.push(Date.now() - message.at);
       if (message.t === "l") this.loadReceived++;
       if (message.t === "go") this.goReceived++;
     });
     this.connection.setRemoteDescription(await exchange(offer), "answer");
     await opened;
+  }
+
+  openDatabase() {
+    const source = ["lan-tree.js", "lan-database.js"].map((file) => fs.readFileSync(path.join(__dirname, "..", "common", file), "utf8")).join("\n");
+    const context = vm.createContext({ setTimeout, setInterval, clearInterval });
+    const types = vm.runInContext(source + "\n;({ LanDatabase })", context);
+    this.database = new types.LanDatabase();
+    this.database.attach({ send: (message) => this.send(message) });
+    return this.database;
   }
 
   send(message) {
@@ -161,6 +172,21 @@ class LanServerCheck {
     tablet.send({ t: "p", at: Date.now() });
     await this.pause(300);
     this.expect("Firebase 신호 교환으로 연결·핑", tablet.samples.length === 1, tablet.samples[0] + "ms");
+    const database = tablet.openDatabase();
+    const big = "x".repeat(30000);
+    await database.ref("teambattle/rooms/12345").set({ status: "lobby", note: big, at: { ".sv": "timestamp" } });
+    const note = (await database.ref("teambattle/rooms/12345/note").once("value")).val();
+    this.expect("실제 WebRTC 로 방 자료 쓰고 읽기(30KB)", note === big);
+    const stranger = new FakeTablet();
+    await stranger.connect(async (offer) => (await this.post("/api/direct/offer", { id: "stranger", sdp: offer })).body.sdp);
+    let answered = false;
+    stranger.openDatabase().ref("teambattle/rooms/12345/status").once("value").then(() => (answered = true));
+    await this.pause(500);
+    this.expect("직접 확인 연결은 자료를 못 읽음", !answered);
+    database.detach();
+    stranger.database.detach();
+    stranger.connection.close();
+    await this.pause(1000);
     mock.set(["lan", "1-1", "report", "uid1"], { ok: true, name: "=시험", klass: "1-1", mode: "pages", avg: 9, p95: 12, max: 20, sent: 80, lost: 0 });
     await this.pause(500);
     const state = await this.state();

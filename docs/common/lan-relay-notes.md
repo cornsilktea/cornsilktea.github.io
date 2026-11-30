@@ -1,6 +1,60 @@
 # 교실 중계 서버 노트
 
-제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **0단계(교실 확인 도구)** 까지 만들었다(2026-11-30). 게임은 아직 하나도 연결하지 않았다.
+제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **1단계(어댑터와 서버)** 까지 만들었다(2026-11-30). 게임은 아직 하나도 연결하지 않았다. 30대 동시 실측은 아직이다.
+
+## 1단계 — 어댑터와 서버
+
+### 게임이 쓰는 데이터베이스 기능(30번 · match-kit · room-drop-recovery 조사, 2026-11-30)
+| 기능 | 쓰는 곳 | 흉내 |
+| --- | --- | --- |
+| `ref`·`child` | 전부 | 됨 |
+| `set`·`update`·`remove` | 방·선수·핑·상태, match-kit `ref("/").update` | 됨(update 는 Firebase 처럼 한 번에) |
+| `push(값)` | `shots`·`meleeHits`·`effects`·`kills`·`hits/<id>` | 됨(Firebase 방식 키, 돌려준 값의 `key`·`then`) |
+| `once("value")` | 방 입장·재접속·대기실 | 됨 |
+| `on`·`off` (`value`·`child_added`·`child_changed`·`child_removed`) | 방 구독, 대기열 | 됨 |
+| `transaction` | 방 만들기·밴픽·자리 바꾸기·대기열·대기실 | 됨(비교 후 교체, 100번까지 다시) |
+| `onDisconnect().remove()`·`cancel()` | 선수·핑·대기열 | 됨. `onDisconnect().set` 은 안 써서 없음 |
+| `.info/connected`·`.info/serverTimeOffset` | 재접속, 게임 시계 | 됨 |
+| `snapshot.key`·`val()`·`exists()` | 전부 | 됨. `forEach`·`child`·정렬/제한 질의는 안 써서 없음 |
+| `{".sv": "timestamp"}` | `PerfRecordSender`(Firebase 로 감) | 흉내에도 됨 |
+
+### db 객체를 거치지 않는 REST 요청(3단계에서 처리)
+| 곳 | 내용 | 할 일 |
+| --- | --- | --- |
+| `RoomSession.roomCodes` | `teambattle/rooms.json?shallow=true` | `LanDatabase.childKeys(경로)` 로 |
+| `MatchPause.writeRoom` | 방에 퍼즈 `PATCH`(교사 토큰) | 어댑터 `update` 로. **교사만 되게 하는 검사를 노트북에도 둘지 2단계에서 정한다**(지금 흉내 서버는 값 검사를 하지 않음) |
+| `PerfRecordSender.send` | `perfDiag` 저장 | Firebase 그대로 |
+| `patch-notes.js` | `portal/patchNotes` 읽기 | Firebase 그대로 |
+| 계정 통계(`account-match-kit`) | `users`·`classStats` | Firebase 그대로 |
+
+### 경로 나누기
+`new LanSplitDatabase(firebase.database(), lanDatabase, ["teambattle/rooms", "teambattle/parties", "matchQueue/teambattle"])` — 목록은 **게임이 넘긴다**.
+목록 아래 경로와 `.info/*` 는 노트북, 나머지는 Firebase 객체를 그대로 돌려준다. 상위 경로(`/`·`teambattle`)는 `update` 만 되고 나눠 보낸다(통째 읽기·쓰기는 오류).
+
+### 구조
+| 파일 | 역할 |
+| --- | --- |
+| `ts/common/lan-tree.ts` | `LanPath`·`LanTree`(JSON 트리, 빈 값 정리, 배열 변환, 키 순서). **노트북 서버도 컴파일된 이 파일을 읽어 쓴다** |
+| `ts/common/lan-database.ts` | `LanDatabase`(`firebase.database()` 모양)·`LanRef`·`LanEventHub`·`LanSplitDatabase`. 지시문의 "lan-link 에 둔다"와 달리 책임이 달라 파일을 나눴다 |
+| `tools/lan-server/src/data-relay.ts` | `LanDataRelay`·`LanRelaySession`(트리·구독·onDisconnect·transaction) |
+| `shared-tree.ts`·`clock.ts` | 공용 트리 불러오기, Firebase 서버 시각 보정(서버 알림을 쓸 때 돌아온 `.sv` 시각으로 20초마다) |
+
+- 쓴 기기는 응답 전에 자기 변경을 본다: 서버가 확정한 트리 위에 아직 확인 안 된 쓰기를 얹어 보여 주고, 서버 확인(ack) 순서대로 확정한다. 동시 쓰기에도 모든 기기가 서버와 같아진다.
+- 연결 방법: `database.attach({send})`, 받은 `t:"db"` 메시지는 `database.receive`, 끊기면 `database.detach()`. `LanPeer` 를 그대로 꽂는다. 끊긴 동안의 쓰기는 다시 붙으면 보낸다.
+- 서버는 자료를 쓰던 연결이 20초 조용하면 끊는다(클라이언트는 5초마다 시각을 물어 살아 있음을 알림).
+- 자료는 Firebase 신호 교환으로 붙은 연결만 쓸 수 있다(직접 확인 연결은 불가). `교실 확인 끄기`·서버 종료 때 비운다.
+
+### 실제 Firebase 와 다른 점
+- `transaction` 은 확정 전에 미리 보여 주지 않는다(Firebase 는 임시 값으로 이벤트를 먼저 낸다). 왕복 1~2번 뒤에 이벤트가 난다.
+- 다시 연결할 때 응답을 못 받은 `transaction` 은 다시 계산하므로, 아주 드물게 두 번 반영될 수 있다.
+- 규칙(`데이터베이스규칙.json`)의 값 검사를 하지 않는다.
+
+### 검사
+```powershell
+node tools/lan-db-check.js
+```
+가짜 Firebase(`tools/fbmock.js`)와 같은 시나리오의 이벤트를 비교하고, 동시 쓰기·transaction·끊김·시각·경로 나누기를 본다. 가짜 Firebase 는 새 자식에도 `child_changed` 를 부르고 키를 정렬하지 않아, 그 두 가지는 실제 Firebase 동작을 기준으로 판정한다.
+**실제 Firebase 와 나란히 비교한 것은 아니다.** 3단계에서 30번을 붙여 확인한다.
 
 ## 0단계 — 교실 확인 도구
 

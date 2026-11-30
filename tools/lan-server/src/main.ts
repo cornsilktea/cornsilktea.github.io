@@ -1,10 +1,13 @@
+import { LanClock } from "./clock";
 import { LanConfig } from "./config";
+import { LanDataRelay } from "./data-relay";
 import { LanDesktop } from "./desktop";
 import { LanFirebaseRoom } from "./firebase-room";
 import { LanHttpServer } from "./http-server";
 import { LanNetworkInfo } from "./network-info";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
+import { LanSharedTree } from "./shared-tree";
 
 class LanServerApp {
   private static readonly NAME_REFRESH_MS = 15000;
@@ -12,16 +15,19 @@ class LanServerApp {
   private readonly config = new LanConfig();
   private readonly desktop = LanDesktop.current();
   private readonly network = new LanNetworkInfo(() => this.desktop.networkNames());
-  private readonly hub = new LanPeerHub(this.config.udpPort);
+  private readonly clock = new LanClock();
+  private readonly relay = new LanDataRelay(new LanSharedTree(this.config.root), this.clock);
+  private readonly hub = new LanPeerHub(this.config.udpPort, this.relay);
   private readonly book = new LanResultBook(this.config.resultDirectory);
   private readonly room = new LanFirebaseRoom(
     this.config.dbUrl,
     this.hub,
     this.book,
     this.network,
-    this.config.httpPort
+    this.config.httpPort,
+    this.clock
   );
-  private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room });
+  private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay });
   private stopping = false;
 
   async start(): Promise<void> {
@@ -43,6 +49,7 @@ class LanServerApp {
     console.log("끄는 중…");
     await this.room.stop();
     this.hub.closeAll();
+    this.relay.reset();
     this.http.close();
     this.desktop.release();
     process.exit(0);

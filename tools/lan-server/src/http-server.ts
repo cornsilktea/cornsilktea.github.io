@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { LanConfig } from "./config";
+import { LanDataRelay } from "./data-relay";
 import { LanFirebaseRoom } from "./firebase-room";
 import { LanNetworkInfo } from "./network-info";
 import { LanObserver } from "./observer";
@@ -14,6 +15,7 @@ export interface LanServices {
   hub: LanPeerHub;
   book: LanResultBook;
   room: LanFirebaseRoom;
+  relay: LanDataRelay;
 }
 
 class LanHttpError extends Error {
@@ -103,7 +105,7 @@ export class LanHttpServer {
   private async direct(request: IncomingMessage, path: string, body: Record<string, unknown>): Promise<object> {
     const key = "direct-" + this.clientAddress(request);
     if (path === "/api/direct/offer") {
-      const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp));
+      const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp), false);
       return { id: body.id, sdp };
     }
     if (path === "/api/direct/report") {
@@ -127,6 +129,7 @@ export class LanHttpServer {
     } else if (path === "/api/stop") {
       await room.stop();
       this.services.hub.closeAll();
+      this.services.relay.reset();
     } else if (path === "/api/go") {
       const loadMs = Number(body.loadMs);
       if (!(loadMs >= 20 && loadMs <= 1000)) throw new LanHttpError(400, "전송 간격이 잘못됐습니다.");

@@ -8,6 +8,7 @@ class LanFirebaseRoom {
     book;
     network;
     port;
+    clock;
     static NOTICE_MS = 20000;
     static RECONNECT_MS = 2000;
     klass = "";
@@ -18,12 +19,13 @@ class LanFirebaseRoom {
     reading = false;
     again = false;
     error = "";
-    constructor(dbUrl, hub, book, network, port) {
+    constructor(dbUrl, hub, book, network, port, clock) {
         this.dbUrl = dbUrl;
         this.hub = hub;
         this.book = book;
         this.network = network;
         this.port = port;
+        this.clock = clock;
     }
     activeClass() {
         return this.klass;
@@ -61,7 +63,9 @@ class LanFirebaseRoom {
         this.klass = "";
     }
     async publishNotice() {
-        await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port });
+        const sentAt = Date.now();
+        const saved = (await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port }));
+        this.clock.align(Number(saved?.at) || 0, sentAt, Date.now());
         this.error = "";
     }
     async watch(signal) {
@@ -114,7 +118,7 @@ class LanFirebaseRoom {
             return;
         this.answered.add(slot.id);
         try {
-            const sdp = await this.hub.accept(uid, slot.offer);
+            const sdp = await this.hub.accept(uid, slot.offer, true);
             await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
         }
         catch (error) {

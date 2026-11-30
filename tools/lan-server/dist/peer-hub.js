@@ -8,6 +8,9 @@ class LanClientPeer {
     connection;
     name = "";
     group = -1;
+    data = null;
+    lastHeard = Date.now();
+    mayUseData = false;
     onOpen = () => undefined;
     onMessage = () => undefined;
     onClose = () => undefined;
@@ -53,6 +56,8 @@ class LanClientPeer {
     }
     close() {
         this.onClose = () => undefined;
+        this.data?.close();
+        this.data = null;
         if (this.channel)
             this.channel.close();
         this.connection.close();
@@ -60,20 +65,30 @@ class LanClientPeer {
 }
 class LanPeerHub {
     udpPort;
+    relay;
     static GROUP_SIZE = 6;
     static MAX_PEERS = 90;
-    static MAX_MESSAGE = 2000;
+    static MAX_PROBE_MESSAGE = 2000;
+    static MAX_DATA_MESSAGE = 200000;
+    static SILENCE_MS = 20000;
+    static SWEEP_MS = 2000;
     peers = new Map();
-    constructor(udpPort) {
+    constructor(udpPort, relay) {
         this.udpPort = udpPort;
+        this.relay = relay;
+        setInterval(() => this.dropSilent(), LanPeerHub.SWEEP_MS).unref();
     }
-    async accept(key, offer) {
+    async accept(key, offer, withData) {
         this.drop(key);
         if (this.peers.size >= LanPeerHub.MAX_PEERS)
             throw new Error("too many peers");
         const peer = new LanClientPeer(key, this.udpPort);
         this.peers.set(key, peer);
-        peer.onOpen = () => (peer.group = this.freeGroup());
+        peer.onOpen = () => {
+            peer.group = this.freeGroup();
+            peer.lastHeard = Date.now();
+            peer.mayUseData = withData;
+        };
         peer.onMessage = (text) => this.handle(peer, text);
         peer.onClose = () => this.drop(key);
         try {
@@ -99,8 +114,9 @@ class LanPeerHub {
         Array.from(this.peers.keys()).forEach((key) => this.drop(key));
     }
     handle(peer, text) {
-        if (text.length > LanPeerHub.MAX_MESSAGE)
+        if (text.length > LanPeerHub.MAX_DATA_MESSAGE)
             return;
+        peer.lastHeard = Date.now();
         let message;
         try {
             message = JSON.parse(text);
@@ -108,12 +124,27 @@ class LanPeerHub {
         catch {
             return;
         }
+        if (message.t === "db") {
+            if (peer.mayUseData && !peer.data)
+                peer.data = this.relay.join((reply) => peer.send(JSON.stringify(reply)));
+            peer.data?.receive(message);
+            return;
+        }
+        if (text.length > LanPeerHub.MAX_PROBE_MESSAGE)
+            return;
         if (message.t === "p")
             peer.send(JSON.stringify({ t: "q", at: message.at }));
         else if (message.t === "l")
             this.openPeers().filter((other) => other !== peer && other.group === peer.group).forEach((other) => other.send(text));
         else if (message.t === "hi")
             peer.name = String(message.name).slice(0, 40);
+    }
+    dropSilent() {
+        const limit = Date.now() - LanPeerHub.SILENCE_MS;
+        this.peers.forEach((peer, key) => {
+            if (peer.data && peer.lastHeard < limit)
+                this.drop(key);
+        });
     }
     freeGroup() {
         const sizes = new Map();

@@ -1,21 +1,26 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+const clock_1 = require("./clock");
 const config_1 = require("./config");
+const data_relay_1 = require("./data-relay");
 const desktop_1 = require("./desktop");
 const firebase_room_1 = require("./firebase-room");
 const http_server_1 = require("./http-server");
 const network_info_1 = require("./network-info");
 const peer_hub_1 = require("./peer-hub");
 const result_book_1 = require("./result-book");
+const shared_tree_1 = require("./shared-tree");
 class LanServerApp {
     static NAME_REFRESH_MS = 15000;
     config = new config_1.LanConfig();
     desktop = desktop_1.LanDesktop.current();
     network = new network_info_1.LanNetworkInfo(() => this.desktop.networkNames());
-    hub = new peer_hub_1.LanPeerHub(this.config.udpPort);
+    clock = new clock_1.LanClock();
+    relay = new data_relay_1.LanDataRelay(new shared_tree_1.LanSharedTree(this.config.root), this.clock);
+    hub = new peer_hub_1.LanPeerHub(this.config.udpPort, this.relay);
     book = new result_book_1.LanResultBook(this.config.resultDirectory);
-    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort);
-    http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room });
+    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort, this.clock);
+    http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay });
     stopping = false;
     async start() {
         await this.http.listen();
@@ -38,6 +43,7 @@ class LanServerApp {
         console.log("끄는 중…");
         await this.room.stop();
         this.hub.closeAll();
+        this.relay.reset();
         this.http.close();
         this.desktop.release();
         process.exit(0);

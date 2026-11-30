@@ -1,3 +1,4 @@
+import { LanClock } from "./clock";
 import { LanNetworkInfo } from "./network-info";
 import { LanObserver } from "./observer";
 import { LanPeerHub } from "./peer-hub";
@@ -32,7 +33,8 @@ export class LanFirebaseRoom {
     private readonly hub: LanPeerHub,
     private readonly book: LanResultBook,
     private readonly network: LanNetworkInfo,
-    private readonly port: number
+    private readonly port: number,
+    private readonly clock: LanClock
   ) {}
 
   activeClass(): string {
@@ -72,7 +74,9 @@ export class LanFirebaseRoom {
   }
 
   private async publishNotice(): Promise<void> {
-    await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port });
+    const sentAt = Date.now();
+    const saved = (await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port })) as { at?: unknown } | null;
+    this.clock.align(Number(saved?.at) || 0, sentAt, Date.now());
     this.error = "";
   }
 
@@ -120,7 +124,7 @@ export class LanFirebaseRoom {
     if (!slot || !slot.id || !slot.offer || slot.answer || this.answered.has(slot.id)) return;
     this.answered.add(slot.id);
     try {
-      const sdp = await this.hub.accept(uid, slot.offer);
+      const sdp = await this.hub.accept(uid, slot.offer, true);
       await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
     } catch (error) {
       this.remember(error);
