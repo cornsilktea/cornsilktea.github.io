@@ -74,8 +74,10 @@ class LanFirebaseRoom {
         while (!signal.aborted) {
             try {
                 const response = await fetch(this.url(""), { headers: { Accept: "text/event-stream" }, signal });
-                if (!response.ok || !response.body)
-                    throw new Error("연결 신청을 읽지 못함(HTTP " + response.status + ")");
+                if (!response.ok || !response.body) {
+                    const reason = (await response.text().catch(() => "")).slice(0, 120);
+                    throw new Error("연결 신청 실시간 읽기 실패(HTTP " + response.status + " " + reason + ") · 2초마다 직접 읽는 중");
+                }
                 this.error = "";
                 void this.read();
                 const decoder = new TextDecoder();
@@ -91,8 +93,10 @@ class LanFirebaseRoom {
                 }
             }
             catch (error) {
-                if (!signal.aborted)
+                if (!signal.aborted) {
                     this.remember(error);
+                    void this.read();
+                }
             }
             if (!signal.aborted)
                 await new Promise((resolve) => setTimeout(resolve, LanFirebaseRoom.RECONNECT_MS));

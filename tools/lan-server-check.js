@@ -47,6 +47,11 @@ class MockFirebase {
     }
     const parts = new URL(request.url, "http://x").pathname.replace(/\.json$/, "").split("/").filter(Boolean);
     if (request.headers.accept === "text/event-stream") {
+      if (this.refuseStream) {
+        response.writeHead(401);
+        response.end('{"error":"Permission denied"}');
+        return;
+      }
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.write("event: put\ndata: {}\n\n");
       this.watchers.push(response);
@@ -153,6 +158,7 @@ class LanServerCheck {
       await this.checkFirebaseSignal(mock);
       await this.checkLoad();
       await this.checkStop(mock);
+      await this.checkRefusedStream(mock);
     } finally {
       server.kill();
       cleanup();
@@ -246,6 +252,24 @@ class LanServerCheck {
     this.expect("부하 중 핑 유실 없음", samples.length === 1200, samples.length + "/1200, 중간 " + samples[600] + "ms, 최대 " + samples[samples.length - 1] + "ms");
     const received = tablets.map((tablet) => tablet.loadReceived);
     this.expect("같은 묶음(6명)에게만 중계", Math.max(...received) === 200 && received.every((count) => count % 40 === 0), received.join(","));
+  }
+
+  async checkRefusedStream(mock) {
+    mock.refuseStream = true;
+    await this.post("/api/start", { klass: "1-1", token: "t" });
+    const tablet = new FakeTablet();
+    await tablet.connect(async (offer) => {
+      mock.set(["lan", "1-1", "signal", "uid9", "d9"], { id: "z9", offer });
+      for (let i = 0; i < 80; i++) {
+        await this.pause(100);
+        const answer = mock.get(["lan", "1-1", "signal", "uid9", "d9", "answer"]);
+        if (answer) return answer.sdp;
+      }
+      throw new Error("no answer");
+    });
+    const state = await this.state();
+    this.expect("실시간 읽기가 401 이어도 직접 읽어 연결", state.connected === 1 && state.error.includes("401"), state.error);
+    await this.post("/api/stop", {});
   }
 
   async checkStop(mock) {
