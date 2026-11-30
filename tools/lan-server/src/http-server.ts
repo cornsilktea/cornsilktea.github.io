@@ -128,7 +128,9 @@ export class LanHttpServer {
       await room.stop();
       this.services.hub.closeAll();
     } else if (path === "/api/go") {
-      return { started: this.services.hub.startMeasuring() };
+      const loadMs = Number(body.loadMs);
+      if (!(loadMs >= 20 && loadMs <= 1000)) throw new LanHttpError(400, "전송 간격이 잘못됐습니다.");
+      return { started: this.services.hub.startMeasuring(loadMs) };
     } else {
       throw new LanHttpError(404, "not found");
     }
@@ -145,6 +147,7 @@ export class LanHttpServer {
       udpPort: this.services.config.udpPort,
       visitors: Array.from(this.visitors.values()),
       summary: this.services.book.summary(),
+      byLoad: this.services.book.byLoad(),
       rows: this.services.book.latest(),
       file: this.services.book.filePath()
     };

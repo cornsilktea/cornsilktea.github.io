@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 type LanCell = string | number | boolean;
 export type LanRow = Record<string, LanCell>;
+type LanSummary = { total: number; ok: number; failed: number; avg: number; p95: number; max: number };
 
 export class LanResultBook {
   private static readonly COLUMNS: Array<[string, string, "text" | "number" | "flag"]> = [
@@ -12,6 +13,7 @@ export class LanResultBook {
     ["ip", "기기IP", "text"],
     ["band", "대역", "text"],
     ["wifi", "노트북와이파이", "text"],
+    ["loadMs", "부하간격ms", "number"],
     ["ok", "성공", "flag"],
     ["avg", "평균ms", "number"],
     ["p95", "95%ms", "number"],
@@ -68,8 +70,23 @@ export class LanResultBook {
     return Array.from(byKey.values());
   }
 
-  summary(): { total: number; ok: number; failed: number; avg: number; p95: number; max: number } {
-    const rows = this.latest();
+  byLoad(): Array<{ loadMs: number } & LanSummary> {
+    const groups = new Map<number, Map<LanCell, LanRow>>();
+    this.rows.filter((row) => Number(row.loadMs) > 0).forEach((row) => {
+      const loadMs = Number(row.loadMs);
+      const group = groups.get(loadMs) || new Map<LanCell, LanRow>();
+      groups.set(loadMs, group.set(row.key, row));
+    });
+    return Array.from(groups.entries())
+      .sort(([a], [b]) => b - a)
+      .map(([loadMs, group]) => ({ loadMs, ...this.summarize(Array.from(group.values())) }));
+  }
+
+  summary(): LanSummary {
+    return this.summarize(this.latest());
+  }
+
+  private summarize(rows: LanRow[]): LanSummary {
     const good = rows.filter((row) => row.ok);
     const largest = (field: string) => good.reduce((most, row) => Math.max(most, Number(row[field])), 0);
     const avg = good.length ? Math.round(good.reduce((sum, row) => sum + Number(row.avg), 0) / good.length) : 0;
@@ -85,7 +102,7 @@ export class LanResultBook {
     const header = ["시각", ...LanResultBook.COLUMNS.map(([, label]) => label)];
     const lines = this.rows.map((row) => [row.time, ...LanResultBook.COLUMNS.map(([field]) => row[field])].map(LanResultBook.escape).join(","));
     writeFileSync(join(this.directory, this.fileBase + ".csv"), "﻿" + [header.join(","), ...lines].join("\r\n"), "utf8");
-    writeFileSync(join(this.directory, this.fileBase + ".json"), JSON.stringify({ summary: this.summary(), rows: this.rows }, null, 2), "utf8");
+    writeFileSync(join(this.directory, this.fileBase + ".json"), JSON.stringify({ summary: this.summary(), byLoad: this.byLoad(), rows: this.rows }, null, 2), "utf8");
   }
 
   private static escape(value: LanCell): string {

@@ -88,9 +88,9 @@ export class LanPeerHub {
     return this.openPeers().length;
   }
 
-  startMeasuring(): number {
+  startMeasuring(loadMs: number): number {
     const open = this.openPeers();
-    open.forEach((peer) => peer.send(JSON.stringify({ t: "go" })));
+    open.forEach((peer) => peer.send(JSON.stringify({ t: "go", loadMs })));
     return open.length;
   }
 

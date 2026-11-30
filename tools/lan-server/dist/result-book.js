@@ -12,6 +12,7 @@ class LanResultBook {
         ["ip", "기기IP", "text"],
         ["band", "대역", "text"],
         ["wifi", "노트북와이파이", "text"],
+        ["loadMs", "부하간격ms", "number"],
         ["ok", "성공", "flag"],
         ["avg", "평균ms", "number"],
         ["p95", "95%ms", "number"],
@@ -70,8 +71,21 @@ class LanResultBook {
         this.rows.forEach((row) => byKey.set(row.key, row));
         return Array.from(byKey.values());
     }
+    byLoad() {
+        const groups = new Map();
+        this.rows.filter((row) => Number(row.loadMs) > 0).forEach((row) => {
+            const loadMs = Number(row.loadMs);
+            const group = groups.get(loadMs) || new Map();
+            groups.set(loadMs, group.set(row.key, row));
+        });
+        return Array.from(groups.entries())
+            .sort(([a], [b]) => b - a)
+            .map(([loadMs, group]) => ({ loadMs, ...this.summarize(Array.from(group.values())) }));
+    }
     summary() {
-        const rows = this.latest();
+        return this.summarize(this.latest());
+    }
+    summarize(rows) {
         const good = rows.filter((row) => row.ok);
         const largest = (field) => good.reduce((most, row) => Math.max(most, Number(row[field])), 0);
         const avg = good.length ? Math.round(good.reduce((sum, row) => sum + Number(row.avg), 0) / good.length) : 0;
@@ -85,7 +99,7 @@ class LanResultBook {
         const header = ["시각", ...LanResultBook.COLUMNS.map(([, label]) => label)];
         const lines = this.rows.map((row) => [row.time, ...LanResultBook.COLUMNS.map(([field]) => row[field])].map(LanResultBook.escape).join(","));
         (0, node_fs_1.writeFileSync)((0, node_path_1.join)(this.directory, this.fileBase + ".csv"), "﻿" + [header.join(","), ...lines].join("\r\n"), "utf8");
-        (0, node_fs_1.writeFileSync)((0, node_path_1.join)(this.directory, this.fileBase + ".json"), JSON.stringify({ summary: this.summary(), rows: this.rows }, null, 2), "utf8");
+        (0, node_fs_1.writeFileSync)((0, node_path_1.join)(this.directory, this.fileBase + ".json"), JSON.stringify({ summary: this.summary(), byLoad: this.byLoad(), rows: this.rows }, null, 2), "utf8");
     }
     static escape(value) {
         const text = String(value);

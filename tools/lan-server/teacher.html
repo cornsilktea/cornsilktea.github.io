@@ -20,6 +20,7 @@
   table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
   th, td { border: 1px solid #C9D2C3; padding: 3px 5px; text-align: left; white-space: nowrap; width: 1%; }
   th:last-child, td:last-child { width: auto; white-space: normal; word-break: break-all; }
+  #ltCompare { white-space: pre-line; font-size: 14px; margin: 0 0 8px; }
   tr.fail td { background: #FBE9E4; }
   .muted { color: #5B6B5E; font-size: 13px; }
 </style>
@@ -32,6 +33,7 @@
   <select id="ltClass" aria-label="반"></select>
   <button id="ltStart" type="button" disabled>교실 확인 켜기</button>
   <button id="ltStop" type="button" disabled>끄기</button>
+  <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (지금)</option><option value="100">100ms</option><option value="66">66ms</option><option value="50">50ms</option><option value="33">33ms</option></select></label>
   <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
 </div>
 <div id="ltError"></div>
@@ -44,8 +46,9 @@
   </div>
 </div>
 <div id="ltSummary"></div>
+<div id="ltCompare"></div>
 <table>
-  <thead><tr><th>시각</th><th>이름</th><th>방식</th><th>기기 IP (노트북 대비)</th><th>평균</th><th>95%</th><th>최대</th><th>유실</th><th>Firebase</th><th>연결</th><th>실패 원인 / 후보</th></tr></thead>
+  <thead><tr><th>시각</th><th>이름</th><th>방식</th><th>기기 IP (노트북 대비)</th><th>부하</th><th>평균</th><th>95%</th><th>최대</th><th>유실</th><th>Firebase</th><th>연결</th><th>실패 원인 / 후보</th></tr></thead>
   <tbody id="ltRows"></tbody>
 </table>
 <p id="ltVisitors" class="muted"></p>

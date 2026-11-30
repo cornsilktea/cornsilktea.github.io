@@ -173,14 +173,14 @@ class LanServerCheck {
   async checkLoad() {
     const tablets = Array.from({ length: 30 }, () => new FakeTablet());
     await Promise.all(tablets.map((tablet, index) => tablet.connect(async (offer) => (await this.post("/api/direct/offer", { id: "t" + String(index).padStart(6, "0"), sdp: offer })).body.sdp)));
-    const go = await this.post("/api/go", {});
+    const go = await this.post("/api/go", { loadMs: 33 });
     this.expect("30대 동시 연결 + 동시 측정 신호", go.body.started === 31, "연결 " + go.body.started + "대");
     for (let step = 0; step < 40; step++) {
       tablets.forEach((tablet) => {
         tablet.send({ t: "p", at: Date.now() });
         tablet.send({ t: "l", pad: "x".repeat(140) });
       });
-      await this.pause(143);
+      await this.pause(33);
     }
     await this.pause(500);
     const samples = tablets.flatMap((tablet) => tablet.samples).sort((a, b) => a - b);

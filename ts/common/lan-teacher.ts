@@ -7,6 +7,7 @@ interface LanTeacherState {
   udpPort: number;
   visitors: Array<{ address: string; sameSubnet: boolean; time: string }>;
   summary: { total: number; ok: number; failed: number; avg: number; p95: number; max: number };
+  byLoad: Array<{ loadMs: number; total: number; ok: number; failed: number; avg: number; p95: number; max: number }>;
   rows: Array<Record<string, string | number | boolean>>;
   file: string;
 }
@@ -28,13 +29,14 @@ class LanTeacherPage {
   private readonly stopButton = this.element<HTMLButtonElement>("ltStop");
   private readonly goButton = this.element<HTMLButtonElement>("ltGo");
   private readonly error = this.element("ltError");
+  private readonly load = this.element<HTMLSelectElement>("ltLoad");
 
   start(): void {
     [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
     this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
     this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token() })));
     this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
-    this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", {})));
+    this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", { loadMs: Number(this.load.value) })));
     void this.attempt(async () => {
       await this.auth.prepare();
       this.auth.watch((user) => this.onUser(user));
@@ -102,6 +104,9 @@ class LanTeacherPage {
     this.element("ltSummary").textContent = summary.total
       ? "측정 " + summary.total + "대 · 성공 " + summary.ok + " · 실패 " + summary.failed + " · 평균 " + summary.avg + "ms · 95%(가장 나쁜 기기) " + summary.p95 + "ms · 최대 " + summary.max + "ms"
       : "";
+    this.element("ltCompare").textContent = state.byLoad
+      .map((item) => "전송 " + item.loadMs + "ms → " + item.total + "대(실패 " + item.failed + ") 평균 " + item.avg + " · 95% " + item.p95 + " · 최대 " + item.max + "ms")
+      .join("\n");
     this.paintRows(state.rows);
     this.element("ltVisitors").textContent = state.visitors.length
       ? "노트북 페이지를 직접 연 기기: " + state.visitors.map((item) => item.address + (item.sameSubnet ? " (같은 망)" : " (다른 망)") + " " + item.time).join(", ")
@@ -127,7 +132,7 @@ class LanTeacherPage {
       if (!row.ok) line.className = "fail";
       const ms = (value: unknown) => (value ? value + "ms" : "-");
       const note = row.ok ? String(row.local) : String(row.cause) + (row.local ? " / " + row.local : "");
-      [row.time, row.name, row.mode === "direct" ? "직접" : "Pages", row.ip ? row.ip + (row.band ? " (" + row.band + ")" : "") : "-", ms(row.avg), ms(row.p95), ms(row.max), row.ok ? row.lost + "/" + row.sent : "-", ms(row.firebaseMs), ms(row.connectMs), note].forEach((value) => {
+      [row.time, row.name, row.mode === "direct" ? "직접" : "Pages", row.ip ? row.ip + (row.band ? " (" + row.band + ")" : "") : "-", row.loadMs ? row.loadMs + "ms" : "-", ms(row.avg), ms(row.p95), ms(row.max), row.ok ? row.lost + "/" + row.sent : "-", ms(row.firebaseMs), ms(row.connectMs), note].forEach((value) => {
         const cell = document.createElement("td");
         cell.textContent = String(value);
         line.appendChild(cell);

@@ -19,8 +19,9 @@ class LanPingStats {
     }
 }
 class LanPingRun {
-    constructor(peer) {
+    constructor(peer, loadMs) {
         this.peer = peer;
+        this.loadMs = loadMs;
         this.samples = [];
         this.sent = 0;
     }
@@ -38,7 +39,7 @@ class LanPingRun {
                 const last = this.samples.length ? Math.round(this.samples[this.samples.length - 1]) : 0;
                 onProgress(left, last);
             }, LanPingRun.PING_MS);
-            const load = setInterval(() => this.peer.send({ t: "l", pad: LanPingRun.LOAD_TEXT }), LanPingRun.LOAD_MS);
+            const load = setInterval(() => this.peer.send({ t: "l", pad: LanPingRun.LOAD_TEXT }), this.loadMs);
             setTimeout(() => {
                 clearInterval(ping);
                 clearInterval(load);
@@ -49,7 +50,7 @@ class LanPingRun {
 }
 LanPingRun.SECONDS = 20;
 LanPingRun.PING_MS = 250;
-LanPingRun.LOAD_MS = 143;
+LanPingRun.DEFAULT_LOAD_MS = 143;
 LanPingRun.LATE_WAIT_MS = 1500;
 LanPingRun.LOAD_TEXT = "x".repeat(140);
 class LanWakeLock {
@@ -146,6 +147,7 @@ class LanCheckPage {
         this.signal = null;
         this.run = null;
         this.connectMs = 0;
+        this.loadMs = LanPingRun.DEFAULT_LOAD_MS;
         this.busy = false;
     }
     start() {
@@ -178,6 +180,9 @@ class LanCheckPage {
     }
     receive(message) {
         if (message.t === "go") {
+            const wanted = Number(message.loadMs);
+            if (wanted >= 20 && wanted <= 1000)
+                this.loadMs = wanted;
             void this.measure(false);
             return;
         }
@@ -198,8 +203,9 @@ class LanCheckPage {
                 await this.connect(signal);
             report.connectMs = this.connectMs;
             this.peer.send({ t: "hi", name: report.name });
-            this.run = new LanPingRun(this.peer);
-            const result = await this.run.run((left, last) => this.view.status("측정 중 " + left + "초", last ? last + "ms" : "--", "화면을 끄지 말고 기다려 주세요."));
+            report.loadMs = this.loadMs;
+            this.run = new LanPingRun(this.peer, report.loadMs);
+            const result = await this.run.run((left, last) => this.view.status("측정 중 " + left + "초 (전송 " + report.loadMs + "ms)", last ? last + "ms" : "--", "화면을 끄지 말고 기다려 주세요."));
             report.ok = result.sent > result.lost;
             report.sent = result.sent;
             report.lost = result.lost;
@@ -244,6 +250,7 @@ class LanCheckPage {
             this.view.status("실패", "✕", report.cause);
         this.view.rows([
             ["평균 / 95% / 최대", report.ok ? report.avg + " / " + report.p95 + " / " + report.max + " ms" : "-"],
+            ["부하 전송 간격", report.loadMs + " ms"],
             ["유실", report.ok ? report.lost + " / " + report.sent : "-"],
             ["지금 방식(Firebase) 왕복", report.firebaseMs ? report.firebaseMs + " ms" : "-"],
             ["연결에 걸린 시간", report.connectMs ? report.connectMs + " ms" : "-"],
@@ -283,6 +290,7 @@ class LanCheckPage {
             max: 0,
             connectMs: 0,
             firebaseMs: 0,
+            loadMs: this.loadMs,
             local: "",
             remote: "",
             permission: await LanPermissionProbe.describe(),
