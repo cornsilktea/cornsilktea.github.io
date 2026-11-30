@@ -46,7 +46,7 @@ class LanOverlay {
 
 class LanClassroom {
   private static instance: LanClassroom | null = null;
-  private static readonly CLASS_PATTERN = /[?&]c=([1-3]-[1-5])(?:&|$)/;
+  private static readonly CLASS_PATTERN = /[?&]c=([1-3]-[1-5]|contest)(?:&|$)/;
   private static readonly NOTICE_FRESH_MS = 150000;
   private static readonly RETRY_MS = 1500;
   private static readonly GIVE_UP_MS = 15000;

@@ -13,9 +13,9 @@
   button { background: #24402F; color: #fff; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: 0.4; }
   #ltError { color: #B33951; font-weight: 700; min-height: 20px; }
-  #ltShare { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  #ltShare[hidden] { display: none; }
-  #ltLink { word-break: break-all; font-size: 18px; font-weight: 700; }
+  #ltShare, #ltCheckShare { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  #ltShare[hidden], #ltCheckShare[hidden] { display: none; }
+  #ltLink, #ltCheckLink { word-break: break-all; font-size: 18px; font-weight: 700; }
   #ltSummary { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
   table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
   th, td { border: 1px solid #C9D2C3; padding: 3px 5px; text-align: left; white-space: nowrap; width: 1%; }
@@ -36,7 +36,7 @@
 <div class="row">
   <button id="ltLogin" type="button" disabled>교사 계정 로그인</button>
   <span id="ltUser" class="muted">로그인 준비 중</span>
-  <select id="ltClass" aria-label="반"></select>
+  <select id="ltClass" aria-label="반 또는 대회서버"></select>
   <button id="ltStart" type="button" disabled>교실 서버 켜기</button>
   <button id="ltStop" type="button" disabled>끄기</button>
 </div>
@@ -45,7 +45,7 @@
 <div id="ltShare" hidden>
   <canvas id="ltQr"></canvas>
   <div>
-    <div class="muted">태블릿에서 열 주소(반 목록)</div>
+    <div class="muted" id="ltShareLabel">태블릿에서 열 주소(반 목록)</div>
     <div id="ltLink"></div>
   </div>
 </div>
@@ -56,9 +56,16 @@
 </table>
 <details>
 <summary>교실 확인 (핑·부하 측정)</summary>
-<p id="ltCheckLink" class="muted"></p>
+<p id="ltCheckHint" class="muted">교실 서버를 켜면 확인 페이지 QR 이 나옵니다.</p>
+<div id="ltCheckShare" hidden>
+  <canvas id="ltCheckQr"></canvas>
+  <div>
+    <div class="muted">태블릿에서 열 주소(핑·부하 확인 페이지)</div>
+    <div id="ltCheckLink"></div>
+  </div>
+</div>
 <div class="row">
-  <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (지금)</option><option value="100">100ms</option><option value="66">66ms</option><option value="50">50ms</option><option value="33">33ms</option></select></label>
+  <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (평소 경기)</option><option value="100">100ms</option><option value="66" selected>66ms (교실 서버 경기)</option><option value="50">50ms</option><option value="33">33ms</option></select></label>
   <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
 </div>
 <div id="ltSummary"></div>

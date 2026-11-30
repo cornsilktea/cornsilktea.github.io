@@ -113,7 +113,7 @@ class LanHttpServer {
         const token = String(body.token || "");
         if (path === "/api/start") {
             const klass = String(body.klass);
-            if (!/^[1-3]-[1-5]$/.test(klass) || !token)
+            if (!/^(?:[1-3]-[1-5]|contest)$/.test(klass) || !token)
                 throw new LanHttpError(400, "반과 로그인이 필요합니다.");
             this.services.book.begin(klass);
             this.services.roster.clear();

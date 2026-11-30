@@ -159,6 +159,7 @@ class LanServerCheck {
       await this.checkLoad();
       await this.checkStop(mock);
       await this.checkRefusedStream(mock);
+      await this.checkContest(mock);
     } finally {
       server.kill();
       cleanup();
@@ -270,6 +271,14 @@ class LanServerCheck {
     const state = await this.state();
     this.expect("실시간 읽기가 401 이어도 직접 읽어 연결", state.connected === 1 && state.error.includes("401"), state.error);
     await this.post("/api/stop", {});
+  }
+
+  async checkContest(mock) {
+    mock.refuseStream = false;
+    const started = await this.post("/api/start", { klass: "contest", token: "t" });
+    this.expect("대회서버로 켜기", started.status === 200 && started.body.klass === "contest" && !!mock.get(["portal", "classes", "contest", "_lan"]), JSON.stringify(started.body.error));
+    await this.post("/api/stop", {});
+    this.expect("대회서버 끄면 알림 삭제", !mock.get(["portal", "classes", "contest", "_lan"]));
   }
 
   async checkStop(mock) {

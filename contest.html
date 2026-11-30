@@ -212,6 +212,12 @@
 <script charset="utf-8" src="common/account-login.js" data-account-chip="always"></script>
 <script charset="utf-8" src="common/data.js"></script>
 <script charset="utf-8" src="common/qrcode.js"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=4"></script>
+<script charset="utf-8" src="common/lan-database.js?v=4"></script>
+<script charset="utf-8" src="common/lan-link.js?v=4"></script>
+<script charset="utf-8" src="common/lan-session.js?v=4"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=4"></script>
+<script>LanClassroom.shared().open(null, { routes: null, place: "목록" }, function () {});</script>
 <script>
 /* 밝기 전환 버튼: index.html 과 같은 동작(localStorage 'portal_theme') */
 (function () {
@@ -330,13 +336,25 @@
     });
   }
 
+  /* 교실 서버 알림(_lan)은 반 값과 같은 요청에 실려 온다. 대회서버 화면은 로그인해야 연결할 수 있어서,
+     서버가 켜졌을 때만 ?c=contest 주소로 옮긴다(평소에는 지금처럼 로그인 없이 보인다). */
+  function announceLan(values) {
+    var lan = (values && values._lan) || null;
+    window.PORTAL_LAN = lan;
+    document.dispatchEvent(new CustomEvent("portal-lan"));
+    if (lan && lan.at && Date.now() - lan.at < 150000 && !/[?&]c=contest(?:&|$)/.test(location.search)) {
+      location.replace("contest.html?c=contest");
+    }
+    return values;
+  }
+
   function load() {
     if (!cfg.isReady()) {
       setNotice("설정이 아직 끝나지 않았어요. common/firebase-config.js 를 먼저 채워 주세요.");
       render();
       return;
     }
-    Promise.all([readJson("games"), readJson("classes/" + klass.id)])
+    Promise.all([readJson("games"), readJson("classes/" + klass.id).then(announceLan)])
       .then(function (res) {
         var opens = res[1] || {};
         setNotice("");

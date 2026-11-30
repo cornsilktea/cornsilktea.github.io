@@ -48,6 +48,8 @@ class LanTeacherPage {
   private static readonly SITE = "https://cornsilktea.github.io/";
   private static readonly CHECK_PATH = "tools/lan-check.html?c=";
   private static readonly LIST_PATH = "index.html?c=";
+  private static readonly CONTEST = "contest";
+  private static readonly CONTEST_PATH = "contest.html?c=";
   private static readonly REFRESH_MS = 1000;
   private static readonly TOKEN_MS = 240000;
   private static readonly TOKEN_RETRY_MS = 10000;
@@ -56,6 +58,7 @@ class LanTeacherPage {
   private user: AuthUserSnapshot | null = null;
   private state: LanTeacherState | null = null;
   private shownLink = "";
+  private shownCheckLink = "";
   private tokenSentAt = 0;
 
   private readonly login = this.element<HTMLButtonElement>("ltLogin");
@@ -70,6 +73,7 @@ class LanTeacherPage {
 
   start(): void {
     [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
+    this.klass.add(new Option("대회서버", LanTeacherPage.CONTEST));
     this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
     this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token() })));
     this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
@@ -138,6 +142,7 @@ class LanTeacherPage {
 
   private paint(state: LanTeacherState): void {
     this.paintButtons();
+    if (state.klass) this.klass.value = state.klass;
     if (state.error) this.error.textContent = state.error;
     this.element("ltNetwork").textContent =
       (state.addresses.map((item) => "노트북 와이파이: " + (item.wifi || "이름 확인 못함") + " · 주소 " + item.address + " (" + item.name + ")").join(" / ") || "와이파이 연결 없음") +
@@ -160,13 +165,21 @@ class LanTeacherPage {
 
   private paintShare(klass: string): void {
     this.element("ltShare").hidden = !klass;
-    const link = klass ? LanTeacherPage.SITE + LanTeacherPage.LIST_PATH + klass : "";
-    this.element("ltCheckLink").textContent = klass ? "확인 페이지: " + LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass : "";
-    if (!link || link === this.shownLink) return;
-    this.shownLink = link;
-    this.element("ltLink").textContent = link;
+    this.element("ltCheckShare").hidden = !klass;
+    this.element("ltCheckHint").hidden = !!klass;
+    if (!klass) return;
+    const listPath = klass === LanTeacherPage.CONTEST ? LanTeacherPage.CONTEST_PATH : LanTeacherPage.LIST_PATH;
+    this.element("ltShareLabel").textContent = klass === LanTeacherPage.CONTEST ? "태블릿에서 열 주소(대회서버)" : "태블릿에서 열 주소(반 목록)";
+    this.shownLink = this.paintQr("ltQr", "ltLink", LanTeacherPage.SITE + listPath + klass, this.shownLink);
+    this.shownCheckLink = this.paintQr("ltCheckQr", "ltCheckLink", LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass, this.shownCheckLink);
+  }
+
+  private paintQr(canvasId: string, textId: string, link: string, shown: string): string {
+    if (link === shown) return shown;
+    this.element(textId).textContent = link;
     const qr = (window as unknown as { QR: { draw(canvas: HTMLElement, text: string, options: { size: number; margin: number }): void } }).QR;
-    qr.draw(this.element("ltQr"), link, { size: 200, margin: 4 });
+    qr.draw(this.element(canvasId), link, { size: 200, margin: 4 });
+    return link;
   }
 
   private paintRows(rows: LanTeacherState["rows"]): void {

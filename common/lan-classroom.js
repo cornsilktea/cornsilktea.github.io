@@ -241,7 +241,7 @@ class LanClassroom {
     }
 }
 LanClassroom.instance = null;
-LanClassroom.CLASS_PATTERN = /[?&]c=([1-3]-[1-5])(?:&|$)/;
+LanClassroom.CLASS_PATTERN = /[?&]c=([1-3]-[1-5]|contest)(?:&|$)/;
 LanClassroom.NOTICE_FRESH_MS = 150000;
 LanClassroom.RETRY_MS = 1500;
 LanClassroom.GIVE_UP_MS = 15000;

@@ -198,7 +198,7 @@ class LanCheckPage {
       void this.measure(true);
       return;
     }
-    if (!/^[1-3]-[1-5]$/.test(this.klass)) {
+    if (!/^(?:[1-3]-[1-5]|contest)$/.test(this.klass)) {
       this.view.status("주소를 확인해 주세요", "--", "교사 화면의 QR 로 들어와야 합니다(?c=반).");
       this.view.busy(true);
       return;

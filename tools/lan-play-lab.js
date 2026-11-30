@@ -9,6 +9,7 @@ class LanPlayLab {
   static ROOT = path.join(__dirname, "..");
   static SITE_PORT = 8790;
   static SERVER_PORT = 8787;
+  static KLASS = process.argv[2] || "1-1";
   static TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 
   constructor() {
@@ -43,9 +44,10 @@ class LanPlayLab {
     const stub = `<script>
 window.PORTAL_CONFIG={DB_URL:"${this.base}/db",API_KEY:"x",AUTH_DOMAIN:"x",isReady:()=>true,dbPath:(p)=>"${this.base}/db/portal/"+p+".json"};
 (()=>{const u=new URLSearchParams(location.search).get("u")||"1";
-window.PORTAL_CLASS={id:"1-1",grade:1,cls:1,label:"1학년 1반"};
+const k="${LanPlayLab.KLASS}";
+window.PORTAL_CLASS={id:k,grade:k==="contest"?0:+k[0],cls:k==="contest"?0:+k[2],label:k,contest:k==="contest"};
 window.PORTAL_USER={uid:"uid"+u,email:"u@dongma.sen.ms.kr",name:"1010"+u+" 시험",nick:"시험"+u,getToken:()=>fetch("${this.base}/token/uid"+u).then(r=>r.text())};
-const poll=()=>fetch("${this.base}/db/portal/classes/1-1/_lan.json").then(r=>r.json()).then(v=>{window.PORTAL_LAN=v;document.dispatchEvent(new CustomEvent("portal-lan"))});
+const poll=()=>fetch("${this.base}/db/portal/classes/${LanPlayLab.KLASS}/_lan.json").then(r=>r.json()).then(v=>{window.PORTAL_LAN=v;document.dispatchEvent(new CustomEvent("portal-lan"))});
 addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
 </script>
 <script charset="utf-8" src="common/personal-records.js"></script>`;
@@ -110,8 +112,8 @@ addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
     process.on("exit", () => server.kill());
     await new Promise((resolve) => setTimeout(resolve, 2500));
     const local = "http://localhost:" + LanPlayLab.SERVER_PORT;
-    const started = await fetch(local + "/api/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: local }, body: JSON.stringify({ klass: "1-1", token: "teacher" }) });
-    console.log("교실 서버 켜기 " + started.status + " · " + this.base + "/30.team-battle-arena.html?c=1-1&u=1");
+    const started = await fetch(local + "/api/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: local }, body: JSON.stringify({ klass: LanPlayLab.KLASS, token: "teacher" }) });
+    console.log("교실 서버 켜기 " + started.status + " · " + this.base + "/30.team-battle-arena.html?c=" + LanPlayLab.KLASS + "&u=1");
   }
 }
 

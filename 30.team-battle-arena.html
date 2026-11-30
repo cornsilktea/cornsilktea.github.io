@@ -317,11 +317,11 @@
   </div>
 </div>
 
-<script charset="utf-8" src="common/lan-tree.js?v=3"></script>
-<script charset="utf-8" src="common/lan-database.js?v=3"></script>
-<script charset="utf-8" src="common/lan-link.js?v=3"></script>
-<script charset="utf-8" src="common/lan-session.js?v=3"></script>
-<script charset="utf-8" src="common/lan-classroom.js?v=3"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=4"></script>
+<script charset="utf-8" src="common/lan-database.js?v=4"></script>
+<script charset="utf-8" src="common/lan-link.js?v=4"></script>
+<script charset="utf-8" src="common/lan-session.js?v=4"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=4"></script>
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
@@ -2424,9 +2424,17 @@ SinglePassMaterials.enable(THREE);
     }
   }
 
+  class NetPace {
+    static FIREBASE = new NetPace(143, 180);
+    static CLASSROOM = new NetPace(66, 100);
+    constructor(sendMs, delayMs) { this.sendMs = sendMs; this.delayMs = delayMs; }
+    static current() { return LanClassroom.shared().usingClassroom() ? NetPace.CLASSROOM : NetPace.FIREBASE; }
+    minGapMs() { return this.sendMs * 0.6; }
+    maxLeadMs() { return this.delayMs / 2; }
+  }
+
   class NetState {
     constructor(services) { this.services = services; }
-    static NET_MS = 143;
     static STATE_TIMES = ["diedAt", "atkAt", "ultUntil", "buffUntil", "stealthUntil", "regenUntil", "skillUntil", "protectUntil", "slowUntil", "stunUntil", "summonAt", "revealUntil", "frostStackAt", "leapAt", "stabAt", "burnUntil", "poisonUntil"];
     static STATE_TIMES_AT = 12;
     static STATE_EXTRA_AT = NetState.STATE_TIMES_AT + NetState.STATE_TIMES.length;
@@ -2486,7 +2494,7 @@ SinglePassMaterials.enable(THREE);
     }
     netWrite(force) { var services = this.services;
       var t = Date.now();
-      if (!force && !services.match.game.forceNet && t - services.match.game.lastNet < NetState.NET_MS) return;
+      if (!force && !services.match.game.forceNet && t - services.match.game.lastNet < NetPace.current().sendMs) return;
       services.match.game.lastNet = t; services.match.game.forceNet = false;
       if (!services.match.game.sent) services.match.game.sent = {};
       var u = {};
@@ -15115,23 +15123,23 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class RemoteDelay {
-    static MIN_MS = 180;
     static MAX_MS = 320;
     static MARGIN_MS = 40;
     static KEEP = 24;
     static MIN_SAMPLES = 6;
     static RISE_PER_MS = 0.1;
     static FALL_PER_MS = 0.03;
-    constructor() { this.gaps = []; this.lastArrival = 0; this.current = RemoteDelay.MIN_MS; this.sampledAt = 0; }
+    constructor() { this.gaps = []; this.lastArrival = 0; this.current = NetPace.current().delayMs; this.sampledAt = 0; }
     note(arrived, wasMoving) {
       if (this.lastArrival && wasMoving) { this.gaps.push(arrived - this.lastArrival); if (this.gaps.length > RemoteDelay.KEEP) this.gaps.shift(); }
       this.lastArrival = arrived;
     }
     target() {
-      if (this.gaps.length < RemoteDelay.MIN_SAMPLES) return RemoteDelay.MIN_MS;
+      var min = NetPace.current().delayMs;
+      if (this.gaps.length < RemoteDelay.MIN_SAMPLES) return min;
       var sorted = this.gaps.slice().sort(function (a, b) { return a - b; });
       var p90 = sorted[Math.floor((sorted.length - 1) * 0.9)];
-      return Math.max(RemoteDelay.MIN_MS, Math.min(RemoteDelay.MAX_MS, p90 + RemoteDelay.MARGIN_MS));
+      return Math.max(min, Math.min(RemoteDelay.MAX_MS, p90 + RemoteDelay.MARGIN_MS));
     }
     at(now) {
       var dt = this.sampledAt ? Math.min(100, Math.max(0, now - this.sampledAt)) : 0, target = this.target();
@@ -15142,14 +15150,12 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class RemoteMotion {
-    static DELAY_MS = 180;
     static JUMP = 250;
-    static MIN_GAP_MS = NetState.NET_MS * 0.6;
-    static MAX_LEAD_MS = RemoteMotion.DELAY_MS / 2;
     constructor() { this.buffers = {}; }
     spreadTime(last, arrived) {
       if (!last) return arrived;
-      return Math.max(arrived, Math.min(last.at + RemoteMotion.MIN_GAP_MS, arrived + RemoteMotion.MAX_LEAD_MS));
+      var pace = NetPace.current();
+      return Math.max(arrived, Math.min(last.at + pace.minGapMs(), arrived + pace.maxLeadMs()));
     }
     push(key, value, arrived) {
       if (typeof value !== "string") return;
@@ -15743,7 +15749,7 @@ SinglePassMaterials.enable(THREE);
       pickTeam: services.roster.pickTeam.bind(services.roster), pickChar: services.roster.pickChar.bind(services.roster), setMode: services.roster.setMode.bind(services.roster), setMapChoice: services.roster.setMapChoice.bind(services.roster), addAi: services.roster.addAi.bind(services.roster), removeAi: services.roster.removeAi.bind(services.roster), mapChoices: services.lobby.mapChoices.bind(services.lobby), resolveArena: services.arenaMap.resolveArena.bind(services.arenaMap), modeName: services.lobby.modeName.bind(services.lobby),
       renderLobby: services.lobby.renderLobby.bind(services.lobby), flashHint: services.lobby.flashHint.bind(services.lobby), clearHint: function () { services.lobby.hintUntil = 0; services.lobby.hintText = ""; }, practiceMode: services.session.practiceMode.bind(services.session), TEAM_MAX: MatchRules.TEAM_MAX, SPEC_MAX: MatchRules.SPEC_MAX, FALLBACK_CHAR: services.charTypes.fallbackId, MODES: GameModes.LIST,
       tileX: services.arenaMap.tileX.bind(services.arenaMap), tileY: services.arenaMap.tileY.bind(services.arenaMap), fullMap: services.arenaMap.fullMap.bind(services.arenaMap), mapRows: function () { return services.arenaMap.rows; }, bushIds: function () { return services.arenaMap.bushId; }, bridges: function () { return services.arenaMap.bridges; }, MW: ArenaSize.MW, MH: ArenaSize.MH, TILE: ArenaSize.TILE, SPAWN_X: ArenaMap.SPAWN_X,
-      packState: services.netstate.packState.bind(services.netstate), stateOf: services.netstate.stateOf.bind(services.netstate), packMinions: services.netstate.packMinions.bind(services.netstate), unpackMinions: services.netstate.unpackMinions.bind(services.netstate), relTime: services.netstate.relTime.bind(services.netstate), absTime: services.netstate.absTime.bind(services.netstate), angDeg: services.netstate.angDeg.bind(services.netstate), netWrite: services.netstate.netWrite.bind(services.netstate), NET_MS: NetState.NET_MS, STATE_TIMES: NetState.STATE_TIMES,
+      packState: services.netstate.packState.bind(services.netstate), stateOf: services.netstate.stateOf.bind(services.netstate), packMinions: services.netstate.packMinions.bind(services.netstate), unpackMinions: services.netstate.unpackMinions.bind(services.netstate), relTime: services.netstate.relTime.bind(services.netstate), absTime: services.netstate.absTime.bind(services.netstate), angDeg: services.netstate.angDeg.bind(services.netstate), netWrite: services.netstate.netWrite.bind(services.netstate), NET_MS: NetPace.FIREBASE.sendMs, STATE_TIMES: NetState.STATE_TIMES,
       teamTotals: services.flow.teamTotals.bind(services.flow), teamAllQuit: services.flow.teamAllQuit.bind(services.flow), hostJudge: services.flow.hostJudge.bind(services.flow), hostCleanup: services.flow.hostCleanup.bind(services.flow), onEnded: services.flow.onEnded.bind(services.flow), restart: services.flow.restart.bind(services.flow), holdSpecResult: services.flow.holdSpecResult.bind(services.flow), releaseSpecResult: services.flow.releaseSpecResult.bind(services.flow),
       againOrBackToLobby: services.flow.againOrBackToLobby.bind(services.flow), initGame: services.flow.initGame.bind(services.flow), isSpec: services.flow.isSpec.bind(services.flow), syncRemote: services.flow.syncRemote.bind(services.flow), specResultHeld: function () { return services.flow.specHeld; }, matchMs: function () { return services.timescale.matchMs; },
       startGame: services.launcher.startGame.bind(services.launcher), launchMatch: services.launcher.launchMatch.bind(services.launcher), practiceSpots: services.launcher.practiceSpots.bind(services.launcher), PRACTICE_BOTS: PracticeMode.BOTS, leavePractice: services.practice.leavePractice.bind(services.practice), fillPracticeGauge: services.practice.fillPracticeGauge.bind(services.practice),

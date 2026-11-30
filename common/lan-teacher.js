@@ -33,6 +33,7 @@ class LanTeacherPage {
         this.user = null;
         this.state = null;
         this.shownLink = "";
+        this.shownCheckLink = "";
         this.tokenSentAt = 0;
         this.login = this.element("ltLogin");
         this.userText = this.element("ltUser");
@@ -46,6 +47,7 @@ class LanTeacherPage {
     }
     start() {
         [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
+        this.klass.add(new Option("대회서버", LanTeacherPage.CONTEST));
         this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
         this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token() })));
         this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
@@ -112,6 +114,8 @@ class LanTeacherPage {
     }
     paint(state) {
         this.paintButtons();
+        if (state.klass)
+            this.klass.value = state.klass;
         if (state.error)
             this.error.textContent = state.error;
         this.element("ltNetwork").textContent =
@@ -134,14 +138,22 @@ class LanTeacherPage {
     }
     paintShare(klass) {
         this.element("ltShare").hidden = !klass;
-        const link = klass ? LanTeacherPage.SITE + LanTeacherPage.LIST_PATH + klass : "";
-        this.element("ltCheckLink").textContent = klass ? "확인 페이지: " + LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass : "";
-        if (!link || link === this.shownLink)
+        this.element("ltCheckShare").hidden = !klass;
+        this.element("ltCheckHint").hidden = !!klass;
+        if (!klass)
             return;
-        this.shownLink = link;
-        this.element("ltLink").textContent = link;
+        const listPath = klass === LanTeacherPage.CONTEST ? LanTeacherPage.CONTEST_PATH : LanTeacherPage.LIST_PATH;
+        this.element("ltShareLabel").textContent = klass === LanTeacherPage.CONTEST ? "태블릿에서 열 주소(대회서버)" : "태블릿에서 열 주소(반 목록)";
+        this.shownLink = this.paintQr("ltQr", "ltLink", LanTeacherPage.SITE + listPath + klass, this.shownLink);
+        this.shownCheckLink = this.paintQr("ltCheckQr", "ltCheckLink", LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass, this.shownCheckLink);
+    }
+    paintQr(canvasId, textId, link, shown) {
+        if (link === shown)
+            return shown;
+        this.element(textId).textContent = link;
         const qr = window.QR;
-        qr.draw(this.element("ltQr"), link, { size: 200, margin: 4 });
+        qr.draw(this.element(canvasId), link, { size: 200, margin: 4 });
+        return link;
     }
     paintRows(rows) {
         const body = this.element("ltRows");
@@ -170,6 +182,8 @@ class LanTeacherPage {
 LanTeacherPage.SITE = "https://cornsilktea.github.io/";
 LanTeacherPage.CHECK_PATH = "tools/lan-check.html?c=";
 LanTeacherPage.LIST_PATH = "index.html?c=";
+LanTeacherPage.CONTEST = "contest";
+LanTeacherPage.CONTEST_PATH = "contest.html?c=";
 LanTeacherPage.REFRESH_MS = 1000;
 LanTeacherPage.TOKEN_MS = 240000;
 LanTeacherPage.TOKEN_RETRY_MS = 10000;
