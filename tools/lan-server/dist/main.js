@@ -10,6 +10,7 @@ const http_server_1 = require("./http-server");
 const id_token_1 = require("./id-token");
 const network_info_1 = require("./network-info");
 const peer_hub_1 = require("./peer-hub");
+const ping_log_1 = require("./ping-log");
 const result_book_1 = require("./result-book");
 const roster_1 = require("./roster");
 const shared_tree_1 = require("./shared-tree");
@@ -37,6 +38,8 @@ class LanServerApp {
         await this.http.listen();
         await this.network.refreshNames();
         setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
+        const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster);
+        setInterval(() => pingLog.write(this.room.activeClass()), ping_log_1.LanPingLog.EVERY_MS);
         const url = "http://localhost:" + this.config.httpPort + "/";
         console.log("교실 서버 화면이 열렸습니다: " + url);
         console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));

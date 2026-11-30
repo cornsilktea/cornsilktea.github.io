@@ -19,6 +19,7 @@ class LanFirebaseSignal extends LanSignal {
         this.dbUrl = dbUrl;
         this.klass = klass;
         this.user = user;
+        this.device = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
     async exchange(offer) {
         const notice = (await this.request("GET", "server"));
@@ -52,7 +53,7 @@ class LanFirebaseSignal extends LanSignal {
         return Math.round(samples[Math.floor(samples.length / 2)]);
     }
     signalPath() {
-        return "signal/" + this.user.uid;
+        return "signal/" + this.user.uid + "/" + this.device;
     }
     async request(method, path, body) {
         const token = await this.user.getToken();

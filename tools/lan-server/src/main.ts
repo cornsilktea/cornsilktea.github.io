@@ -8,6 +8,7 @@ import { LanHttpServer } from "./http-server";
 import { LanSchoolPolicy, LanTokenVerifier } from "./id-token";
 import { LanNetworkInfo } from "./network-info";
 import { LanPeerHub } from "./peer-hub";
+import { LanPingLog } from "./ping-log";
 import { LanResultBook } from "./result-book";
 import { LanRoster } from "./roster";
 import { LanSharedTree } from "./shared-tree";
@@ -45,6 +46,8 @@ class LanServerApp {
     await this.http.listen();
     await this.network.refreshNames();
     setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
+    const pingLog = new LanPingLog(this.config.resultDirectory, this.roster);
+    setInterval(() => pingLog.write(this.room.activeClass()), LanPingLog.EVERY_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";
     console.log("교실 서버 화면이 열렸습니다: " + url);
     console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));

@@ -1,6 +1,7 @@
 export type LanLevel = "green" | "orange" | "red" | "gray" | "gone";
 
 interface LanStudent {
+  uid: string;
   name: string;
   connectedAt: number;
   samples: number[];
@@ -30,9 +31,9 @@ export class LanSignalLevel {
 export class LanRoster {
   private readonly students = new Map<string, LanStudent>();
 
-  join(uid: string, name: string): void {
+  join(connection: string, uid: string, name: string): void {
     const now = Date.now();
-    this.students.set(uid, { name, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
+    this.students.set(connection, { uid, name, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
   }
 
   pong(uid: string, ms: number): void {
@@ -70,13 +71,22 @@ export class LanRoster {
     this.students.forEach((student, uid) => {
       if (student.goneAt && now - student.goneAt > LanSignalLevel.KEEP_GONE_MS) this.students.delete(uid);
     });
-    return Array.from(this.students.entries())
-      .map(([uid, student]) => {
-        const level = this.level(uid, student, now);
-        const ping = level === "gone" ? null : this.ping(uid);
-        return { uid, name: student.name, level, ping, place: student.place, connectedAt: student.connectedAt };
+    const chosen = new Map<string, [string, LanStudent]>();
+    this.students.forEach((student, connection) => {
+      const current = chosen.get(student.uid);
+      if (!current || this.rank(student) > this.rank(current[1])) chosen.set(student.uid, [connection, student]);
+    });
+    return Array.from(chosen.values())
+      .map(([connection, student]) => {
+        const level = this.level(connection, student, now);
+        const ping = level === "gone" ? null : this.ping(connection);
+        return { uid: student.uid, name: student.name, level, ping, place: student.place, connectedAt: student.connectedAt };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  }
+
+  private rank(student: LanStudent): number {
+    return (student.goneAt ? 0 : 4e15) + (student.hidden ? 0 : 2e15) + student.connectedAt;
   }
 
   private level(uid: string, student: LanStudent, now: number): LanLevel {

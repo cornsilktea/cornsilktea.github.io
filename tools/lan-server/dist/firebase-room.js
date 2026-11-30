@@ -59,6 +59,7 @@ class LanFirebaseRoom {
         this.notice = null;
         this.abort?.abort();
         this.abort = null;
+        await this.announce("DELETE").catch((error) => this.remember(error));
         await this.request("DELETE", "").catch((error) => this.remember(error));
         this.klass = "";
     }
@@ -66,6 +67,7 @@ class LanFirebaseRoom {
         const sentAt = Date.now();
         const saved = (await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port }));
         this.clock.align(Number(saved?.at) || 0, sentAt, Date.now());
+        await this.announce("PUT", { at: { ".sv": "timestamp" } });
         this.error = "";
     }
     async watch(signal) {
@@ -105,7 +107,9 @@ class LanFirebaseRoom {
                 this.again = false;
                 const snapshot = (await this.request("GET", ""));
                 Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report, new observer_1.LanObserver(this.network).describe(this.hub.addressOf(uid))));
-                Object.entries(snapshot?.signal || {}).forEach(([uid, slot]) => void this.answer(uid, slot));
+                Object.entries(snapshot?.signal || {}).forEach(([uid, devices]) => {
+                    Object.entries(devices || {}).forEach(([device, slot]) => void this.answer(uid, device, slot));
+                });
             } while (this.again);
         }
         catch (error) {
@@ -113,17 +117,23 @@ class LanFirebaseRoom {
         }
         this.reading = false;
     }
-    async answer(uid, slot) {
+    async answer(uid, device, slot) {
         if (!slot || !slot.id || !slot.offer || slot.answer || this.answered.has(slot.id))
             return;
         this.answered.add(slot.id);
         try {
-            const sdp = await this.hub.accept(uid, slot.offer, uid);
-            await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
+            const sdp = await this.hub.accept(uid + ":" + device, slot.offer, uid);
+            await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/" + encodeURIComponent(device) + "/answer", { id: slot.id, sdp });
         }
         catch (error) {
             this.remember(error);
         }
+    }
+    async announce(method, body) {
+        const url = this.dbUrl + "/portal/classes/" + this.klass + "/_lan.json?auth=" + encodeURIComponent(this.token);
+        const response = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+        if (!response.ok)
+            throw new Error("교실 서버 알림을 쓰지 못함(HTTP " + response.status + ")");
     }
     url(path) {
         const tail = path ? "/" + path : "";

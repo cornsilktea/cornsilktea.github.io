@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="teambattle"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="teambattle" data-lan></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261116a"></script>
@@ -317,6 +317,11 @@
   </div>
 </div>
 
+<script charset="utf-8" src="common/lan-tree.js?v=3"></script>
+<script charset="utf-8" src="common/lan-database.js?v=3"></script>
+<script charset="utf-8" src="common/lan-link.js?v=3"></script>
+<script charset="utf-8" src="common/lan-session.js?v=3"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=3"></script>
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
@@ -1034,6 +1039,7 @@ SinglePassMaterials.enable(THREE);
     }
     roomCodes() { var services = this.services;
       var base = String(services.backend.conf.DB_URL || "").replace(/\/+$/, "");
+      if (services.backend.db && services.backend.db.local) return services.backend.db.local.childKeys(RoomSession.ROOT);
       if (!base || !window.fetch) return Promise.resolve([]);
       return fetch(base + "/" + RoomSession.ROOT + ".json?shallow=true").then(function (r) { return r.ok ? r.json() : null; })
         .then(function (codes) { return Object.keys(codes || {}); });
@@ -1121,6 +1127,7 @@ SinglePassMaterials.enable(THREE);
     }
     enterRoom(code) { var services = this.services;
       Dom.setText(Dom.$("hudRoomCode"), "방 코드 " + code);
+      LanClassroom.shared().setPlace("방 " + code);
       Dom.setText(Dom.$("dfRoomCode"), "방 코드 " + code);
       services.session.leaving = false;
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
@@ -1232,12 +1239,14 @@ SinglePassMaterials.enable(THREE);
         });
       }).catch(function () {});
       services.resume.clearResume(); services.seats.forget();
+      LanClassroom.shared().setPlace(ClassroomRoute.PLACE);
       services.session.room = null; services.session.resetLocal(); services.randomMatch.roomClosed("");
     }
     exitToStart(msg) { var services = this.services;
       services.resume.clearResume();
       if (services.session.room) services.lobby.keepJoinCode(services.session.room.code);
       if (services.session.room) { services.session.leaving = true; services.session.unsubAll(); try { services.session.room.ref.child("players/" + services.session.myId).onDisconnect().cancel(); } catch (e) {} }
+      LanClassroom.shared().setPlace(ClassroomRoute.PLACE);
       services.session.room = null; services.session.resetLocal(); services.randomMatch.roomClosed(msg || "");
     }
     resetLocal() { var services = this.services; services.fxView.clear3d(); services.session.players = {}; services.match.leave(); services.input.reset(); services.flow.specHeld = false; Dom.setText(Dom.$("btnAgain"), "다시하기"); }
@@ -5713,6 +5722,7 @@ SinglePassMaterials.enable(THREE);
       return names;
     }
     writeRoom(fields) { var room = this.services.session.room, user = window.PORTAL_USER, config = window.PORTAL_CONFIG;
+      if (LanClassroom.shared().usingClassroom()) return room.ref.update(fields);
       if (!user || !user.getToken || !config || !config.isReady || !config.isReady()) return Promise.reject(new Error("login"));
       return user.getToken().then(function (token) {
         return fetch(config.DB_URL.replace(/\/+$/, "") + "/" + RoomSession.ROOT + "/" + room.code + ".json?auth=" + encodeURIComponent(token),
@@ -15054,7 +15064,7 @@ SinglePassMaterials.enable(THREE);
     record() { var services = this.services, room = services.session.room, host = services.session.isHost(), probe = this;
       var humans = services.targets.participants().filter(function (id) { return !services.session.players[id].isAI; }).length;
       return Object.assign({
-        v: PerfProbe.BUILD, at: { ".sv": "timestamp" },
+        v: PerfProbe.BUILD + (LanClassroom.shared().usingClassroom() ? "-lan" : ""), at: { ".sv": "timestamp" },
         mode: String(room.mode || "").slice(0, 12), map: String(room.arena || room.map || "").slice(0, 20),
         cls: window.PORTAL_CLASS && window.PORTAL_CLASS.id ? String(window.PORTAL_CLASS.id).slice(0, 12) : "",
         host: host ? 1 : 0, sp: services.flow.isSpec() ? 1 : 0, ai: host ? Object.keys(services.match.bots || {}).length : 0, hu: humans,
@@ -16171,7 +16181,6 @@ SinglePassMaterials.enable(THREE);
     services.arenaMap.load("snow");
     services.nick.bindProfileEvents();
     services.backend.connect();
-    if (services.backend.db) services.backend.db.ref(".info/serverTimeOffset").on("value", function (s) { services.clock.serverOffset = s.val() || 0; });
     services.session.bindLifecycle();
     services.cards.bindResize();
     if (Environment.LITE_MOTION) document.documentElement.classList.add("liteMotion");
@@ -16302,6 +16311,22 @@ SinglePassMaterials.enable(THREE);
     if (services.cameraRig.renderer) services.models.loadKit();
     }
   }
+  class ClassroomRoute {
+    static ROUTES = "games/30.team-battle/lan-routes.json";
+    static PLACE = "게임";
+    constructor(services) { this.services = services; }
+    open() { var services = this.services, route = this;
+      LanClassroom.shared().open(services.backend.db, { routes: ClassroomRoute.ROUTES, place: ClassroomRoute.PLACE,
+        busy: function () { return !!services.session.room || services.randomMatch.inParty(); },
+        lost: function () { if (services.session.room) services.session.exitToStart("연결이 끊겼어요"); }
+      }, function (db) { route.use(db); });
+    }
+    use(db) { var services = this.services;
+      services.backend.db = db;
+      if (db) db.ref(".info/serverTimeOffset").on("value", function (s) { services.clock.serverOffset = s.val() || 0; });
+      if (!/[?&](test|sim)(&|$)/.test(location.search)) services.resume.tryResume();
+    }
+  }
   class AppLauncher {
     constructor(services) { this.services = services; }
     launch() { var services = this.services;
@@ -16310,7 +16335,7 @@ SinglePassMaterials.enable(THREE);
     services.screens.showScreen("start");
     if (!services.backend.db) services.lobby.startMsg("온라인 연결을 준비하지 못했어요. 인터넷 연결을 확인해 주세요.");
     if (!services.nick.name) services.nick.openNick();
-    if (!/[?&](test|sim)(&|$)/.test(location.search)) services.resume.tryResume();
+    new ClassroomRoute(services).open();
     if (!Environment.SILENT_RUN) new FullscreenKeeper(document).watch();
     services.loop.start();
     services.testBridge.markReady();

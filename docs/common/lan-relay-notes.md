@@ -1,6 +1,51 @@
 # 교실 중계 서버 노트
 
-제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **2단계(교사 화면과 로그인 확인)** 까지 만들었다(2026-11-30). 게임은 아직 하나도 연결하지 않았다. 30대 동시 실측은 아직이다.
+제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **3단계(30번 연결)** 까지 만들었다(2026-11-30). 30번과 반 목록 화면이 교실 서버에 연결된다. 30대 동시 실측과 실제 태블릿 경기는 아직이다.
+
+## 3단계 — 30번 연결
+
+### 수업 때 순서
+1. 노트북을 반 와이파이에 연결 → 저장소 폴더에서 `npm.cmd run lan` → 교사 로그인 → 반 → `교실 서버 켜기`.
+2. 학생은 평소처럼 반 링크(QR)로 들어온다. 이미 열어 둔 화면은 10초 안에 저절로 새로 열린다(방 안에 있으면 나온 뒤).
+3. 학생 화면 위에 `FPS nn, PING nn` 이 보이면 연결된 것. 교사 화면 목록에 이름·핑·있는 곳이 나온다.
+4. 끝나면 `교실 서버 끄기` → 모두 Firebase 방식으로 돌아간다 → PowerShell `Ctrl+C`.
+
+### 언제 교실 서버를 쓰나
+- 반 링크(`?c=1-1` …)이고 `portal/classes/<반>/_lan = {at}` 이 150초 안에 갱신됐을 때만. 대회서버·배포용·집은 그대로.
+- 30번은 `access-guard.js` 의 `data-lan` 표시로 **잠금 확인 요청 하나에서** 알림까지 읽는다(요청 수 같음, 응답은 반 전체 값이라 조금 크다). 목록 화면은 원래 반 값을 통째로 읽던 요청에서 꺼낸다.
+- 알림은 있는데 연결 실패: "교실 서버에 연결 못함 · 다시 시도"(Firebase 로 넘기지 않음).
+- 교사가 끄면: 방 안이면 "연결이 끊겼어요" 뒤 시작 화면, 그 뒤 새로 열려 Firebase.
+- 연결만 끊기면(화면 꺼짐 등) 보이는 동안 15초까지 다시 붙는다. 붙으면 게임의 기존 재접속 처리가 이어진다.
+- **노트북 서버가 경기 중 꺼졌다 다시 켜져도 방은 복구하지 않는다**(메모리만). 복구가 필요하면 서버가 방 자료를 파일에 저장하는 방법이 있는데, 선생님 결정이 필요하다.
+
+### 코드
+| 파일 | 역할 |
+| --- | --- |
+| `ts/common/lan-classroom.ts` | `LanClassroom`(알림 판단·연결·재연결·`LanOverlay` 안내·경로 나누기 데이터베이스 만들기). 게임은 `open(remote, {routes, place, busy, lost}, ready)` 하나만 부른다 |
+| `ts/common/fps-meter.ts` | `PortalFpsMeter`. 예전 `access-guard.js` 안의 FPS 표시를 옮김. `&fps`·`?c=test` 모습은 그대로, 교실 서버 연결 때만 "FPS, PING" |
+| 30번 | `ClassroomRoute`(연결 시작), 방 목록 `childKeys`, 퍼즈는 `room.ref.update`, 렉 진단 `v` 에 `-lan` |
+
+- 대기 중 와이파이 절전 대책: 연결된 태블릿이 보이는 동안 150ms 마다 작은 신호를 주고받는다.
+- 한 학생이 목록·게임 탭을 함께 열 수 있어 연결 신청 칸은 `signal/<uid>/<기기 연결>` 이고, 교사 목록은 보이는 연결 하나로 합친다.
+- 전송 간격·보간 지연은 그대로다(4단계).
+
+### 통신 기록이 남는 곳
+| 기록 | 위치 |
+| --- | --- |
+| 방·경기 자료 | 노트북 메모리뿐. 서버를 끄면 사라짐 |
+| 접속 학생 핑 | 노트북 `lan-results/<날짜>_<반>_ping.csv`, 5초마다(시각·이름·핑·신호·있는 곳) |
+| 경기별 렉 진단 | 지금처럼 Firebase `perfDiag/teambattle/<날짜>`, 제어판 렉 진단. 교실 서버 판은 `v` 가 `lag26-lan` (핑 `rtt50`, 위치 도착 간격 `st50`·`st95`) |
+| 확인 페이지 측정 | 노트북 `lan-results/<시각>_<반>.csv` |
+| 통계·최근 매치·순위 | 지금처럼 Firebase |
+
+### 여러 창 검사
+```powershell
+node tools/lan-play-lab.js
+```
+가짜 Firebase 와 노트북 서버를 띄운다. `http://localhost:8790/30.team-battle-arena.html?c=1-1&u=1` 과 `&u=2` 를 두 창에 연다(`localStorage` 의 `portal_profile_v1` 에 닉네임 필요). 실제 Firebase 에는 아무것도 보내지 않는다.
+
+### 다른 게임에 붙일 때
+`games/<게임>/lan-routes.json`(노트북 경로·교사 전용) → 게임 HTML 에 lan 스크립트 다섯 개와 `data-lan` → db 를 만든 곳에서 `LanClassroom.shared().open(...)`. 그 게임의 REST 요청 중 방 자료를 읽고 쓰는 것은 어댑터로 바꾼다. `snapshot`·`ref` 에서 흉내에 없는 멤버를 쓰는지 먼저 확인한다(30번의 `snapshot.ref.parent` 를 1단계 조사에서 놓쳤었다).
 
 ## 2단계 — 교사 화면과 로그인 확인
 
@@ -28,7 +73,7 @@ node tools/lan-auth-check.js
 | `transaction` | 방 만들기·밴픽·자리 바꾸기·대기열·대기실 | 됨(비교 후 교체, 100번까지 다시) |
 | `onDisconnect().remove()`·`cancel()` | 선수·핑·대기열 | 됨. `onDisconnect().set` 은 안 써서 없음 |
 | `.info/connected`·`.info/serverTimeOffset` | 재접속, 게임 시계 | 됨 |
-| `snapshot.key`·`val()`·`exists()` | 전부 | 됨. `forEach`·`child`·정렬/제한 질의는 안 써서 없음 |
+| `snapshot.key`·`val()`·`exists()`·`ref`(`parent`·`remove`) | 전부, `ref` 는 30번 `DamageResolver` | 됨(`ref` 는 3단계에서 추가). `forEach`·`child`·정렬/제한 질의는 안 써서 없음 |
 | `{".sv": "timestamp"}` | `PerfRecordSender`(Firebase 로 감) | 흉내에도 됨 |
 
 ### db 객체를 거치지 않는 REST 요청(3단계에서 처리)

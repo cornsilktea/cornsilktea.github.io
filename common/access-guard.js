@@ -289,71 +289,13 @@
      1초 평균과 그 1초 동안 가장 느렸던 순간을 함께 보여 줍니다.
      30 아래로 자주 떨어지면 그 기기에서는 버벅인다고 느낍니다. */
   /* 일반배포용 주소(?c=test)는 &fps 를 붙이지 않아도 항상 보여 줍니다(2026-11-07 선생님 요청). 다른 반 주소는 &fps 가 있어야 합니다. */
-  if (/[?&]fps(?:[=&]|$)/.test(location.search) || /^\?c=test(?:&|$)/.test(location.search)) {
-    var addFpsMeter = function () {
-      var meter = document.createElement("div");
-      meter.setAttribute("data-fps-meter", "");
-      meter.style.cssText = [
-        "position:fixed",
-        "top:8px",
-        "right:calc(50% + 109px)",
-        "z-index:2147483000",
-        "height:18px",
-        "padding:0 8px",
-        "background:rgba(0,0,0,0.72)",
-        "color:#fff",
-        "border-radius:4px 4px 0 0",
-        "font:600 11px/18px 'Nanum Gothic','NanumGothic','나눔고딕','Malgun Gothic','맑은 고딕',sans-serif",
-        "font-variant-numeric:tabular-nums",
-        "pointer-events:none"
-      ].join(";");
-      document.body.appendChild(meter);
-      /* 자리는 화면이 바뀌어도 움직이지 않게 한 번만 정합니다.
-         data-fps-beside 가 문서에 있는 자료(30번)는 위쪽 가운데 점수판(너비 260px 고정) 오른쪽, 곧 레드 점수와 방 나가기 버튼 사이에
-         로비·대기실·경기 내내 같은 자리에 둡니다(그 칸이 숨겨져 있어도 자리는 같습니다). 그런 칸이 없는 자료는 위쪽 가운데의 왼쪽입니다. */
-      var fixedBesideScoreboard = !!document.querySelector("[data-fps-beside]");
-      meter.style.top = fixedBesideScoreboard ? "2px" : "8px";
-      meter.style.left = fixedBesideScoreboard ? "calc(50% + 138px)" : "auto";
-      meter.style.right = fixedBesideScoreboard ? "auto" : "calc(50% + 109px)";
-      /* 주소에 반 표시(?c=…)와 &fps 말고 다른 것이 붙어 있으면(&ov=1 같은 실험 값) 프레임 칸 왼쪽에 "&반&fps&ov=1" 꼴로 보여 줍니다. */
-      var testedTail = (function () {
-        var m = /^\?c=([^&]*)(.*)$/.exec(location.search), rest = m ? m[2] : location.search.replace(/^\?/, "&");
-        var extra = rest.split("&").filter(function (part) { return part && !/^fps(=|$)/.test(part); });
-        return extra.length ? (m ? "&" + m[1] : "") + rest : "";
-      })();
-      var tailLabel = null;
-      var placeTail = function () {
-        if (!testedTail) return;
-        if (!tailLabel) { tailLabel = document.createElement("div"); tailLabel.setAttribute("data-fps-tail", ""); document.body.appendChild(tailLabel); }
-        tailLabel.style.cssText = meter.style.cssText;
-        tailLabel.textContent = testedTail;
-        var rect = meter.getBoundingClientRect();
-        tailLabel.style.top = (rect.bottom + 2) + "px";
-        tailLabel.style.right = "auto";
-        tailLabel.style.left = rect.left + "px";
-      };
-      var frames = 0, worst = 0, last = performance.now(), windowStart = last;
-      var tick = function (now) {
-        var gap = now - last;
-        last = now;
-        frames++;
-        if (gap > worst) worst = gap;
-        if (now - windowStart >= 1000) {
-          var fps = Math.round(frames * 1000 / (now - windowStart));
-          meter.textContent = "FPS " + fps + " · 최저 " + Math.round(1000 / worst);   /* · 최저 */
-          meter.style.color = fps >= 50 ? "#7CFC9A" : fps >= 30 ? "#FFE27A" : "#FF7A7A";
-          placeTail();
-          frames = 0; worst = 0; windowStart = now;
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    };
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", addFpsMeter);
-    } else {
-      addFpsMeter();
-    }
+  /* 표시 코드는 common/fps-meter.js 의 PortalFpsMeter 에 있습니다(교실 서버 화면의 "FPS, PING" 과 함께 씁니다, 2026-11-30). */
+  if ((/[?&]fps(?:[=&]|$)/.test(location.search) || /^\?c=test(?:&|$)/.test(location.search)) && script && script.src) {
+    var fpsScript = document.createElement("script");
+    fpsScript.charset = "utf-8";
+    fpsScript.src = script.src.replace("common/access-guard.js", "common/fps-meter.js");
+    fpsScript.setAttribute("data-fps-meter-script", "");
+    (document.head || document.documentElement).appendChild(fpsScript);
   }
 
   /* data-game 이 없으면 잠금 확인은 하지 않고 버튼만 붙입니다. */
@@ -365,6 +307,17 @@
 
   var cfg = window.PORTAL_CONFIG || {};
   var POLL = (cfg.POLL_SECONDS || 10) * 1000;
+
+  /* data-lan 이 붙은 자료(30번)는 반 값을 통째로 읽어, 같은 요청으로 교실 서버 알림(_lan)까지 받습니다(요청 수는 같음, 2026-11-30). */
+  var wantsLanNotice = !!script && script.hasAttribute("data-lan");
+  function readOpen(read, id) {
+    if (!wantsLanNotice) return read("classes/" + klass.id + "/" + id);
+    return read("classes/" + klass.id).then(function (values) {
+      window.PORTAL_LAN = (values && values._lan) || null;
+      document.dispatchEvent(new CustomEvent("portal-lan"));
+      return !!values && values[id] === true;
+    });
+  }
 
   var locked = true;          /* 판정 전에는 무조건 잠금 */
   var played = false;         /* 한 번이라도 자료가 열렸는지 */
@@ -502,7 +455,7 @@
                "선생님 화면에서 이 자료를 등록하면 열립니다.");
           return null;
         }
-        return read("classes/" + klass.id + "/" + id).then(function (open) {
+        return readOpen(read, id).then(function (open) {
           if (open === true) {
             unlock();
           } else if (played) {

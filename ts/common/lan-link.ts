@@ -34,6 +34,8 @@ class LanFirebaseSignal extends LanSignal {
   private static readonly ANSWER_POLL_MS = 700;
   private static readonly NOTICE_STALE_MS = 150000;
 
+  private readonly device = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
   constructor(private readonly dbUrl: string, private readonly klass: string, private readonly user: PortalUser) {
     super();
   }
@@ -71,7 +73,7 @@ class LanFirebaseSignal extends LanSignal {
   }
 
   private signalPath(): string {
-    return "signal/" + this.user.uid;
+    return "signal/" + this.user.uid + "/" + this.device;
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {

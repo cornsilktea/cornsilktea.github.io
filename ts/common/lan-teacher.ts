@@ -45,7 +45,9 @@ class LanStudentTable {
 }
 
 class LanTeacherPage {
-  private static readonly CHECK_URL = "https://cornsilktea.github.io/tools/lan-check.html?c=";
+  private static readonly SITE = "https://cornsilktea.github.io/";
+  private static readonly CHECK_PATH = "tools/lan-check.html?c=";
+  private static readonly LIST_PATH = "index.html?c=";
   private static readonly REFRESH_MS = 1000;
   private static readonly TOKEN_MS = 300000;
 
@@ -150,7 +152,8 @@ class LanTeacherPage {
 
   private paintShare(klass: string): void {
     this.element("ltShare").hidden = !klass;
-    const link = klass ? LanTeacherPage.CHECK_URL + klass : "";
+    const link = klass ? LanTeacherPage.SITE + LanTeacherPage.LIST_PATH + klass : "";
+    this.element("ltCheckLink").textContent = klass ? "확인 페이지: " + LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass : "";
     if (!link || link === this.shownLink) return;
     this.shownLink = link;
     this.element("ltLink").textContent = link;

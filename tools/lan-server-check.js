@@ -181,13 +181,13 @@ class LanServerCheck {
   async checkFirebaseSignal(mock) {
     const started = await this.post("/api/start", { klass: "1-1", token: "t" });
     this.expect("교실 확인 켜기", started.status === 200 && started.body.klass === "1-1");
-    this.expect("서버 알림 기록", !!mock.get(["lan", "1-1", "server"]));
+    this.expect("서버 알림 기록", !!mock.get(["lan", "1-1", "server"]) && !!mock.get(["portal", "classes", "1-1", "_lan"]));
     const tablet = new FakeTablet();
     await tablet.connect(async (offer) => {
-      mock.set(["lan", "1-1", "signal", "uid1"], { id: "a1", offer });
+      mock.set(["lan", "1-1", "signal", "uid1", "d1"], { id: "a1", offer });
       for (let i = 0; i < 50; i++) {
         await this.pause(100);
-        const answer = mock.get(["lan", "1-1", "signal", "uid1", "answer"]);
+        const answer = mock.get(["lan", "1-1", "signal", "uid1", "d1", "answer"]);
         if (answer) return answer.sdp;
       }
       throw new Error("no answer");
@@ -250,7 +250,7 @@ class LanServerCheck {
 
   async checkStop(mock) {
     await this.post("/api/stop", {});
-    this.expect("끄면 Firebase 자료 지움", mock.get(["lan", "1-1"]) === null);
+    this.expect("끄면 Firebase 자료 지움", mock.get(["lan", "1-1"]) === null && mock.get(["portal", "classes", "1-1", "_lan"]) === null);
     this.expect("끄면 연결 모두 닫음", (await this.state()).connected === 0);
   }
 }

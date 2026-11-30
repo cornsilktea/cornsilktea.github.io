@@ -6,6 +6,7 @@ interface LanLoginResult {
 class LanClassroomLink {
   private static readonly LOGIN_WAIT_MS = 8000;
   private static readonly SILENT_MS = 5000;
+  private static readonly KEEP_AWAKE_MS = 150;
 
   private readonly peer = new LanPeer();
   private database: LanDatabase | null = null;
@@ -25,6 +26,9 @@ class LanClassroomLink {
       this.onClose();
     };
     document.addEventListener("visibilitychange", () => this.sendPlace());
+    setInterval(() => {
+      if (this.signedIn && !document.hidden) this.peer.send({ t: "k" });
+    }, LanClassroomLink.KEEP_AWAKE_MS);
   }
 
   async connect(signal: LanSignal): Promise<void> {
@@ -85,6 +89,8 @@ class LanClassroomLink {
       this.peer.send({ t: "pong", at: message.at });
     } else if (message.t === "auth") {
       if (this.loginReply) this.loginReply({ ok: message.ok === true, reason: String(message.reason || "") });
+    } else if (message.t === "k") {
+      return;
     } else if (message.t === "db") {
       this.database?.receive(message as unknown as LanDbMessage);
     } else {

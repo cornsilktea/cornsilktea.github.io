@@ -11,9 +11,9 @@ class LanSignalLevel {
 exports.LanSignalLevel = LanSignalLevel;
 class LanRoster {
     students = new Map();
-    join(uid, name) {
+    join(connection, uid, name) {
         const now = Date.now();
-        this.students.set(uid, { name, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
+        this.students.set(connection, { uid, name, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
     }
     pong(uid, ms) {
         const student = this.students.get(uid);
@@ -50,13 +50,22 @@ class LanRoster {
             if (student.goneAt && now - student.goneAt > LanSignalLevel.KEEP_GONE_MS)
                 this.students.delete(uid);
         });
-        return Array.from(this.students.entries())
-            .map(([uid, student]) => {
-            const level = this.level(uid, student, now);
-            const ping = level === "gone" ? null : this.ping(uid);
-            return { uid, name: student.name, level, ping, place: student.place, connectedAt: student.connectedAt };
+        const chosen = new Map();
+        this.students.forEach((student, connection) => {
+            const current = chosen.get(student.uid);
+            if (!current || this.rank(student) > this.rank(current[1]))
+                chosen.set(student.uid, [connection, student]);
+        });
+        return Array.from(chosen.values())
+            .map(([connection, student]) => {
+            const level = this.level(connection, student, now);
+            const ping = level === "gone" ? null : this.ping(connection);
+            return { uid: student.uid, name: student.name, level, ping, place: student.place, connectedAt: student.connectedAt };
         })
             .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    }
+    rank(student) {
+        return (student.goneAt ? 0 : 4e15) + (student.hidden ? 0 : 2e15) + student.connectedAt;
     }
     level(uid, student, now) {
         if (student.goneAt)

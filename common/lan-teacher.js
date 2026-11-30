@@ -127,7 +127,8 @@ class LanTeacherPage {
     }
     paintShare(klass) {
         this.element("ltShare").hidden = !klass;
-        const link = klass ? LanTeacherPage.CHECK_URL + klass : "";
+        const link = klass ? LanTeacherPage.SITE + LanTeacherPage.LIST_PATH + klass : "";
+        this.element("ltCheckLink").textContent = klass ? "확인 페이지: " + LanTeacherPage.SITE + LanTeacherPage.CHECK_PATH + klass : "";
         if (!link || link === this.shownLink)
             return;
         this.shownLink = link;
@@ -159,7 +160,9 @@ class LanTeacherPage {
         return found;
     }
 }
-LanTeacherPage.CHECK_URL = "https://cornsilktea.github.io/tools/lan-check.html?c=";
+LanTeacherPage.SITE = "https://cornsilktea.github.io/";
+LanTeacherPage.CHECK_PATH = "tools/lan-check.html?c=";
+LanTeacherPage.LIST_PATH = "index.html?c=";
 LanTeacherPage.REFRESH_MS = 1000;
 LanTeacherPage.TOKEN_MS = 300000;
 new LanTeacherPage().start();

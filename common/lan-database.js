@@ -1,8 +1,9 @@
 "use strict";
 class LanSnapshot {
-    constructor(key, node) {
-        this.key = key;
+    constructor(ref, node) {
+        this.ref = ref;
         this.node = node;
+        this.key = ref.key;
     }
     val() {
         return LanTree.plain(this.node);
@@ -12,8 +13,9 @@ class LanSnapshot {
     }
 }
 class LanListenerGroup {
-    constructor(path) {
+    constructor(path, refOf) {
         this.path = path;
+        this.refOf = refOf;
         this.entries = [];
         this.last = undefined;
     }
@@ -40,7 +42,7 @@ class LanListenerGroup {
     initial(now, entries, queue) {
         entries.forEach((entry) => {
             if (entry.event === "value")
-                this.push(queue, entry, LanPath.key(this.path), now);
+                this.push(queue, entry, "", now);
             if (entry.event === "child_added")
                 LanTree.keys(now).forEach((key) => this.push(queue, entry, key, LanTree.child(now, key)));
         });
@@ -58,18 +60,19 @@ class LanListenerGroup {
         LanListenerGroup.CHILD_EVENTS.forEach((event) => {
             picked[event].forEach(([key, value]) => entries.filter((entry) => entry.event === event).forEach((entry) => this.push(queue, entry, key, value)));
         });
-        entries.filter((entry) => entry.event === "value").forEach((entry) => this.push(queue, entry, LanPath.key(this.path), now));
+        entries.filter((entry) => entry.event === "value").forEach((entry) => this.push(queue, entry, "", now));
     }
     push(queue, entry, key, value) {
         queue.push(() => {
             if (this.entries.indexOf(entry) >= 0)
-                entry.listener(new LanSnapshot(key, value));
+                entry.listener(new LanSnapshot(this.refOf(key ? LanPath.join(this.path, key) : this.path), value));
         });
     }
 }
 LanListenerGroup.CHILD_EVENTS = ["child_removed", "child_added", "child_changed"];
 class LanEventHub {
-    constructor() {
+    constructor(refOf) {
+        this.refOf = refOf;
         this.groups = new Map();
         this.queue = [];
         this.draining = false;
@@ -77,7 +80,7 @@ class LanEventHub {
     group(path) {
         let found = this.groups.get(path);
         if (!found)
-            this.groups.set(path, (found = new LanListenerGroup(path)));
+            this.groups.set(path, (found = new LanListenerGroup(path, this.refOf)));
         return found;
     }
     has(path) {
@@ -162,6 +165,9 @@ class LanRef {
     child(path) {
         return new LanRef(this.database, LanPath.join(this.path, path));
     }
+    get parent() {
+        return this.path ? new LanRef(this.database, LanPath.split(this.path).slice(0, -1).join("/")) : null;
+    }
     set(value) {
         return this.database.write([[this.path, value]]);
     }
@@ -184,7 +190,7 @@ class LanRef {
         });
     }
     once(_event) {
-        return this.database.read(this.path).then((value) => new LanSnapshot(this.key, value));
+        return this.database.read(this.path).then((value) => new LanSnapshot(this, value));
     }
     on(event, listener) {
         this.database.listen(this.path, event, listener);
@@ -194,7 +200,7 @@ class LanRef {
         this.database.unlisten(this.path, event, listener);
     }
     transaction(update) {
-        return this.database.transact(this.path, update).then(({ committed, value }) => ({ committed, snapshot: new LanSnapshot(this.key, value) }));
+        return this.database.transact(this.path, update).then(({ committed, value }) => ({ committed, snapshot: new LanSnapshot(this, value) }));
     }
     onDisconnect() {
         return {
@@ -211,7 +217,7 @@ class LanDatabase {
         this.pending = [];
         this.requests = new Map();
         this.loaded = new Set();
-        this.events = new LanEventHub();
+        this.events = new LanEventHub((path) => new LanRef(this, path));
         this.pushIds = new LanPushId();
         this.turns = new Map();
         this.transport = null;

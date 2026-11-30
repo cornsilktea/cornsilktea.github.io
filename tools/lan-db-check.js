@@ -295,6 +295,22 @@ class LanDbCheck {
     world.close();
   }
 
+  async snapshotRefs() {
+    const world = new LanWorld();
+    const database = world.client().database;
+    const seen = [];
+    database.ref("teambattle/rooms/1/hits/me").on("child_added", (snapshot) => {
+      seen.push([snapshot.ref.parent.key, snapshot.ref.key === snapshot.key]);
+      snapshot.ref.remove();
+    });
+    database.ref("teambattle/rooms/1/status").on("value", (snapshot) => seen.push([snapshot.ref.key, snapshot.ref.parent.key]));
+    await settle();
+    database.ref("teambattle/rooms/1/hits/me").push({ d: 3 });
+    await settle();
+    this.expect("snapshot.ref·parent·remove", [seen, world.relay.tree.get("teambattle/rooms/1/hits")], [[["status", "1"], ["me", true]], null]);
+    world.close();
+  }
+
   async split() {
     const world = new LanWorld();
     const { database, types } = world.client();
@@ -311,7 +327,7 @@ class LanDbCheck {
   }
 
   async run() {
-    for (const part of ["compareWithMock", "ownWrites", "atomicUpdate", "races", "disconnects", "misc", "split"]) await this[part]();
+    for (const part of ["compareWithMock", "ownWrites", "atomicUpdate", "races", "disconnects", "misc", "snapshotRefs", "split"]) await this[part]();
     console.log(this.failures ? "실패 " + this.failures + "건" : "모두 통과");
     process.exit(this.failures ? 1 : 0);
   }

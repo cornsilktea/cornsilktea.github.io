@@ -922,6 +922,8 @@ async function load() {
     if (!rc.ok) throw new Error(rc.status);
     const data = await r.json();
     classes = (await rc.json()) || {};
+    /* 교실 서버 알림(_lan)은 20초마다 바뀌는 값이라 반별 잠금 비교에서 뺀다 */
+    Object.values(classes).forEach((values) => { if (values) delete values._lan; });
     dbKeys = Object.keys(data || {});
     /* removed 표시는 "제어판에서 지운 자료"라는 뜻이라 목록에 넣지 않습니다.
        (이 표시가 있어야 저장소 시드에서 다시 살아나지 않습니다) */

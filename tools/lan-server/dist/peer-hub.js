@@ -102,8 +102,9 @@ class LanPeerHub {
             throw error;
         }
     }
-    addressOf(key) {
-        return this.peers.get(key)?.remoteAddress() || "";
+    addressOf(uid) {
+        const found = Array.from(this.peers.values()).find((peer) => peer.signedUid === uid && peer.isOpen());
+        return found?.remoteAddress() || "";
     }
     openCount() {
         return this.openPeers().length;
@@ -133,7 +134,9 @@ class LanPeerHub {
         }
         if (text.length > LanPeerHub.MAX_PROBE_MESSAGE)
             return;
-        if (message.t === "p")
+        if (message.t === "k")
+            peer.sendMessage({ t: "k" });
+        else if (message.t === "p")
             peer.sendMessage({ t: "q", at: message.at });
         else if (message.t === "l")
             this.openPeers().filter((other) => other !== peer && other.group === peer.group).forEach((other) => other.send(text));
@@ -142,9 +145,9 @@ class LanPeerHub {
         else if (message.t === "auth")
             void this.authenticate(peer, String(message.token));
         else if (message.t === "pong" && peer.identity)
-            this.services.roster.pong(peer.identity.uid, Date.now() - Number(message.at));
+            this.services.roster.pong(peer.key, Date.now() - Number(message.at));
         else if (message.t === "where" && peer.identity)
-            this.services.roster.where(peer.identity.uid, String(message.place || ""), message.hidden === true);
+            this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true);
     }
     async authenticate(peer, token) {
         try {
@@ -156,7 +159,7 @@ class LanPeerHub {
             if (this.peers.get(peer.key) !== peer)
                 return;
             if (!peer.identity)
-                this.services.roster.join(identity.uid, identity.name);
+                this.services.roster.join(peer.key, identity.uid, identity.name);
             peer.identity = identity;
             peer.sendMessage({ t: "auth", ok: true, name: identity.name });
             this.ping(peer);
@@ -176,7 +179,7 @@ class LanPeerHub {
     }
     ping(peer) {
         if (peer.identity)
-            peer.sendMessage({ t: "ping", at: Date.now(), ms: this.services.roster.ping(peer.identity.uid) });
+            peer.sendMessage({ t: "ping", at: Date.now(), ms: this.services.roster.ping(peer.key) });
     }
     beat() {
         const limit = Date.now() - LanPeerHub.SILENCE_MS;
@@ -206,7 +209,7 @@ class LanPeerHub {
             return;
         this.peers.delete(key);
         if (peer.identity)
-            this.services.roster.leave(peer.identity.uid);
+            this.services.roster.leave(key);
         peer.close();
     }
 }

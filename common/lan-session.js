@@ -17,6 +17,10 @@ class LanClassroomLink {
             this.onClose();
         };
         document.addEventListener("visibilitychange", () => this.sendPlace());
+        setInterval(() => {
+            if (this.signedIn && !document.hidden)
+                this.peer.send({ t: "k" });
+        }, LanClassroomLink.KEEP_AWAKE_MS);
     }
     async connect(signal) {
         this.signedIn = false;
@@ -72,6 +76,9 @@ class LanClassroomLink {
             if (this.loginReply)
                 this.loginReply({ ok: message.ok === true, reason: String(message.reason || "") });
         }
+        else if (message.t === "k") {
+            return;
+        }
         else if (message.t === "db") {
             this.database?.receive(message);
         }
@@ -86,3 +93,4 @@ class LanClassroomLink {
 }
 LanClassroomLink.LOGIN_WAIT_MS = 8000;
 LanClassroomLink.SILENT_MS = 5000;
+LanClassroomLink.KEEP_AWAKE_MS = 150;

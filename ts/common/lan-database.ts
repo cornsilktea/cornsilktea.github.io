@@ -20,7 +20,11 @@ interface LanDbTransport {
 }
 
 class LanSnapshot implements FirebaseSnapshot {
-  constructor(readonly key: string, private readonly node: LanJson) {}
+  readonly key: string;
+
+  constructor(readonly ref: LanRef, private readonly node: LanJson) {
+    this.key = ref.key;
+  }
 
   val<T = unknown>(): T | null {
     return LanTree.plain(this.node) as T | null;
@@ -37,7 +41,7 @@ class LanListenerGroup {
   private entries: Array<{ event: string; listener: LanListener; fresh: boolean }> = [];
   private last: LanJson | undefined = undefined;
 
-  constructor(readonly path: string) {}
+  constructor(readonly path: string, private readonly refOf: (path: string) => LanRef) {}
 
   add(event: string, listener: LanListener): void {
     this.entries.push({ event, listener, fresh: true });
@@ -64,7 +68,7 @@ class LanListenerGroup {
 
   private initial(now: LanJson, entries: LanListenerGroup["entries"], queue: Array<() => void>): void {
     entries.forEach((entry) => {
-      if (entry.event === "value") this.push(queue, entry, LanPath.key(this.path), now);
+      if (entry.event === "value") this.push(queue, entry, "", now);
       if (entry.event === "child_added") LanTree.keys(now).forEach((key) => this.push(queue, entry, key, LanTree.child(now, key)));
     });
   }
@@ -82,12 +86,12 @@ class LanListenerGroup {
     LanListenerGroup.CHILD_EVENTS.forEach((event) => {
       picked[event].forEach(([key, value]) => entries.filter((entry) => entry.event === event).forEach((entry) => this.push(queue, entry, key, value)));
     });
-    entries.filter((entry) => entry.event === "value").forEach((entry) => this.push(queue, entry, LanPath.key(this.path), now));
+    entries.filter((entry) => entry.event === "value").forEach((entry) => this.push(queue, entry, "", now));
   }
 
   private push(queue: Array<() => void>, entry: LanListenerGroup["entries"][number], key: string, value: LanJson): void {
     queue.push(() => {
-      if (this.entries.indexOf(entry) >= 0) entry.listener(new LanSnapshot(key, value));
+      if (this.entries.indexOf(entry) >= 0) entry.listener(new LanSnapshot(this.refOf(key ? LanPath.join(this.path, key) : this.path), value));
     });
   }
 }
@@ -97,9 +101,11 @@ class LanEventHub {
   private readonly queue: Array<() => void> = [];
   private draining = false;
 
+  constructor(private readonly refOf: (path: string) => LanRef) {}
+
   group(path: string): LanListenerGroup {
     let found = this.groups.get(path);
-    if (!found) this.groups.set(path, (found = new LanListenerGroup(path)));
+    if (!found) this.groups.set(path, (found = new LanListenerGroup(path, this.refOf)));
     return found;
   }
 
@@ -184,6 +190,10 @@ class LanRef implements FirebaseRef {
     return new LanRef(this.database, LanPath.join(this.path, path));
   }
 
+  get parent(): LanRef | null {
+    return this.path ? new LanRef(this.database, LanPath.split(this.path).slice(0, -1).join("/")) : null;
+  }
+
   set(value: unknown): Promise<void> {
     return this.database.write([[this.path, value]]);
   }
@@ -210,7 +220,7 @@ class LanRef implements FirebaseRef {
   }
 
   once(_event: "value"): Promise<FirebaseSnapshot> {
-    return this.database.read(this.path).then((value) => new LanSnapshot(this.key, value));
+    return this.database.read(this.path).then((value) => new LanSnapshot(this, value));
   }
 
   on(event: FirebaseEvent, listener: LanListener): LanListener {
@@ -223,7 +233,7 @@ class LanRef implements FirebaseRef {
   }
 
   transaction(update: (current: unknown) => unknown): Promise<FirebaseTransactionResult> {
-    return this.database.transact(this.path, update).then(({ committed, value }) => ({ committed, snapshot: new LanSnapshot(this.key, value) }));
+    return this.database.transact(this.path, update).then(({ committed, value }) => ({ committed, snapshot: new LanSnapshot(this, value) }));
   }
 
   onDisconnect(): FirebaseDisconnectHandle {
@@ -244,7 +254,7 @@ class LanDatabase implements FirebaseDatabase {
   private pending: Array<{ id: number; writes: LanWrite[]; raw: Array<[string, unknown]> }> = [];
   private readonly requests = new Map<number, { message: LanDbMessage; resolve: (reply: LanDbMessage) => void }>();
   private readonly loaded = new Set<string>();
-  private readonly events = new LanEventHub();
+  private readonly events = new LanEventHub((path) => new LanRef(this, path));
   private readonly pushIds = new LanPushId();
   private readonly turns = new Map<string, Promise<unknown>>();
   private transport: LanDbTransport | null = null;

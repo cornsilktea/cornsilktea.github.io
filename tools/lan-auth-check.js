@@ -95,14 +95,18 @@ class LanAuthCheck {
 
   async roster() {
     const roster = new LanRoster();
-    roster.join("a", "10101 가");
-    roster.join("b", "10102 나");
+    roster.join("a", "a", "10101 가");
+    roster.join("b", "b", "10102 나");
     [30, 35, 500, 32, 31].forEach((ms) => roster.pong("a", ms));
     [60, 70, 65].forEach((ms) => roster.pong("b", ms));
     this.expect("핑은 최근 5개의 중간값, 색", roster.rows().map((row) => [row.ping, row.level]), [[32, "green"], [65, "orange"]]);
     roster.where("a", "방 12345", true);
     roster.leave("b");
     this.expect("화면 꺼짐은 회색, 나가면 끊김으로 남김", roster.rows().map((row) => [row.level, row.place]), [["gray", "방 12345"], ["gone", ""]]);
+    roster.join("a:tab2", "a", "10101 가");
+    roster.where("a:tab2", "게임", false);
+    this.expect("한 학생의 연결이 여럿이면 보이는 쪽 한 줄", roster.rows().map((row) => [row.uid, row.place]), [["a", "게임"], ["b", ""]]);
+    roster.leave("a:tab2");
     const realNow = Date.now;
     Date.now = () => realNow() + 61000;
     this.expect("끊김은 1분 뒤 사라짐", roster.rows().map((row) => row.uid), ["a"]);
