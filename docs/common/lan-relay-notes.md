@@ -15,7 +15,7 @@ New-NetFirewallRule -DisplayName "교실서버" -Direction Inbound -Program (Get
 ```
 
 ### 교실에서
-1. 노트북을 그 반 와이파이에 연결하고 `npm run lan` → 브라우저에 교사 화면(`http://localhost:8787/`)이 열린다.
+1. 노트북을 그 반 와이파이에 연결하고 `npm run lan` → 크롬에 교사 화면(`http://localhost:8787/`)이 열린다(크롬이 없으면 기본 브라우저).
 2. `교사 계정 로그인` → 반 선택 → `교실 확인 켜기` → QR 과 주소(`https://cornsilktea.github.io/tools/lan-check.html?c=<반>`)가 나온다.
 3. **태블릿 1대 먼저**: QR 로 열고 학교 계정 로그인 → 저절로 20초 측정 → 교사 화면에 한 줄이 생긴다.
 4. **30대**: 모두 연 뒤 `모두 동시에 다시 재기`. 이 값이 판단 기준이다(처음 자동 측정은 서로 시점이 달라 부하가 덜하다).

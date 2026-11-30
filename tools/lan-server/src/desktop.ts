@@ -1,4 +1,6 @@
 import { ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 export abstract class LanDesktop {
   private awake: ChildProcess | null = null;
@@ -33,7 +35,15 @@ export abstract class LanDesktop {
 
 class LanWindowsDesktop extends LanDesktop {
   protected openCommand(url: string): [string, string[]] {
-    return ["cmd", ["/c", "start", "", url]];
+    const chrome = this.chromePath();
+    return chrome ? [chrome, [url]] : ["cmd", ["/c", "start", "", url]];
+  }
+
+  private chromePath(): string | undefined {
+    return [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]
+      .filter((folder): folder is string => !!folder)
+      .map((folder) => join(folder, "Google", "Chrome", "Application", "chrome.exe"))
+      .find((path) => existsSync(path));
   }
 
   protected awakeCommand(): [string, string[]] {
@@ -47,7 +57,8 @@ class LanWindowsDesktop extends LanDesktop {
 
 class LanMacDesktop extends LanDesktop {
   protected openCommand(url: string): [string, string[]] {
-    return ["open", [url]];
+    const installed = existsSync("/Applications/Google Chrome.app");
+    return ["open", installed ? ["-a", "Google Chrome", url] : [url]];
   }
 
   protected awakeCommand(): [string, string[]] {

@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LanDesktop = void 0;
 const node_child_process_1 = require("node:child_process");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
 class LanDesktop {
     awake = null;
     static current() {
@@ -31,7 +33,14 @@ class LanDesktop {
 exports.LanDesktop = LanDesktop;
 class LanWindowsDesktop extends LanDesktop {
     openCommand(url) {
-        return ["cmd", ["/c", "start", "", url]];
+        const chrome = this.chromePath();
+        return chrome ? [chrome, [url]] : ["cmd", ["/c", "start", "", url]];
+    }
+    chromePath() {
+        return [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]
+            .filter((folder) => !!folder)
+            .map((folder) => (0, node_path_1.join)(folder, "Google", "Chrome", "Application", "chrome.exe"))
+            .find((path) => (0, node_fs_1.existsSync)(path));
     }
     awakeCommand() {
         const script = [
@@ -43,7 +52,8 @@ class LanWindowsDesktop extends LanDesktop {
 }
 class LanMacDesktop extends LanDesktop {
     openCommand(url) {
-        return ["open", [url]];
+        const installed = (0, node_fs_1.existsSync)("/Applications/Google Chrome.app");
+        return ["open", installed ? ["-a", "Google Chrome", url] : [url]];
     }
     awakeCommand() {
         return ["caffeinate", ["-dims", "-w", String(process.pid)]];
