@@ -317,6 +317,7 @@
   </div>
 </div>
 
+<script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -1035,7 +1036,7 @@ SinglePassMaterials.enable(THREE);
     teamIds(team) { var services = this.services; return Object.keys(services.session.players || {}).filter(function (id) { return services.session.players[id] && services.session.players[id].team === team; }).sort(services.session.byJoin(services.session.players)); }
     isHost() { var services = this.services; return !!services.session.room && services.session.room.host === services.session.myId; }
     newPlayer(team, joinedAt, ps) { var services = this.services;
-      return Object.assign({ nickname: services.nick.name, isAI: false, team: team, characterType: services.roster.freeCharOn(ps, team, services.session.myId), joinedAt: joinedAt }, services.versus.seatExtra());
+      return Object.assign({ nickname: services.nick.name, isAI: false, ver: ArenaBuild.NUMBER, team: team, characterType: services.roster.freeCharOn(ps, team, services.session.myId), joinedAt: joinedAt }, services.versus.seatExtra());
     }
     roomCodes() { var services = this.services;
       var base = String(services.backend.conf.DB_URL || "").replace(/\/+$/, "");
@@ -1142,8 +1143,8 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(ref.child("pong/" + services.session.myId), "value", function (x) { services.clock.onPong(x); });
 
       var pref = ref.child("players");
-      services.session.sub(pref, "child_added", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) services.resume.saveResume(); services.lobby.playersChanged(); });
-      services.session.sub(pref, "child_changed", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) services.resume.saveResume(); if (!services.match.game || services.session.room.status === "lobby") services.lobby.playersChanged(); });
+      services.session.sub(pref, "child_added", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); } services.lobby.playersChanged(); });
+      services.session.sub(pref, "child_changed", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); } if (!services.match.game || services.session.room.status === "lobby") services.lobby.playersChanged(); });
       services.session.sub(pref, "child_removed", function (s) {
         if (s.key === services.session.myId && !services.session.leaving) { services.session.rejoinAfterDrop(s.val() || services.session.players[services.session.myId]); return; }
         delete services.session.players[s.key]; delete services.match.remotes[s.key]; delete services.match.bots[s.key];
@@ -1501,6 +1502,9 @@ SinglePassMaterials.enable(THREE);
       });
       if (!host) hint = (ok ? "방장이 시작하기를 기다리는 중… " : "") + hint;
       if (Date.now() < services.lobby.hintUntil) hint = services.lobby.hintText;
+      var oldBuild = services.builds.blockText();
+      if (oldBuild) { ok = false; hint = oldBuild; }
+      services.builds.catchUp();
       Dom.show(Dom.$("btnStart"), host);
       Dom.$("btnStart").disabled = !ok;
       Dom.setText(Dom.$("startHint"), hint);
@@ -1797,6 +1801,42 @@ SinglePassMaterials.enable(THREE);
       });
     }
   }
+  class ArenaBuild {
+    static NUMBER = 2026113001;
+    static FILE = "games/30.team-battle/build.json";
+    static MEMO_KEY = "tba_build_v1";
+  }
+  class RoomBuilds {
+    constructor(services) { var self = this; this.services = services; this.enforce = !Environment.SILENT_RUN;
+      this.gate = new BuildGate({ url: ArenaBuild.FILE, build: ArenaBuild.NUMBER, storageKey: ArenaBuild.MEMO_KEY, notify: function (text) { self.notify(text); } });
+    }
+    notify(text) { this.services.lobby.startMsg(text); Dom.setText(Dom.$("startHint"), text); }
+    press(action, keep) { if (this.enforce) this.gate.run(action, keep); else action(); }
+    humans() { var services = this.services; return services.session.room ? services.session.humans(services.session.players) : []; }
+    buildOf(id) { return Number(this.services.session.players[id].ver) || 0; }
+    newest() { var self = this; return this.humans().reduce(function (high, id) { return Math.max(high, self.buildOf(id)); }, ArenaBuild.NUMBER); }
+    blockText() { var services = this.services, room = services.session.room, self = this;
+      if (!this.enforce || !room || room.mode === "practice") return "";
+      var holders = this.humans().filter(function (id) { return id === room.host || services.roster.isPlayingTeam(services.session.players[id].team); })
+        .map(function (id) { return { name: services.session.players[id].nickname || "학생", build: self.buildOf(id) }; });
+      var names = BuildGate.behind(holders, this.newest());
+      if (!names.length) return "";
+      return (names.length <= 2 ? names.join(", ") : names[0] + " 외 " + (names.length - 1) + "명") + " 학생의 버전이 낮아요. 그 기기를 새로고침해 주세요.";
+    }
+    sync() { var services = this.services, room = services.session.room, me = room && services.session.players[services.session.myId];
+      if (!this.enforce || !me || services.session.leaving || me.ver === ArenaBuild.NUMBER) return;
+      room.ref.child("players/" + services.session.myId + "/ver").set(ArenaBuild.NUMBER).catch(function () { return undefined; });
+    }
+    catchUp(seen) { var room = this.services.session.room;
+      if (!this.enforce || (room && room.status !== "lobby")) return;
+      this.gate.catchUp(seen === undefined ? this.newest() : seen, function () { return room ? room.code : Dom.$("partyCode").textContent; });
+    }
+    restore() { var code = this.gate.restored();
+      if (code === null) return;
+      this.services.lobby.keepJoinCode(/^[0-9]{5}$/.test(code) ? code : "");
+      this.services.lobby.startMsg("새 버전으로 바꿨어요. 하려던 버튼을 다시 눌러 주세요.");
+    }
+  }
   class StatsPatches {
     static MODE = "cup";
     static LIST = [
@@ -1923,7 +1963,7 @@ SinglePassMaterials.enable(THREE);
       });
     }
     startGame() { var services = this.services;
-      if (!services.session.isHost() || services.session.room.status !== "lobby") return;
+      if (!services.session.isHost() || services.session.room.status !== "lobby" || services.builds.blockText()) return;
       services.sound.audio();
       if (services.session.room.mode === "cup") { services.draft.startDraft(); return; }
       services.launcher.launchMatch(function (id) { return services.session.players[id].characterType; }, MatchRules.COUNT_MS, services.arenaMap.resolveArena(services.session.room.map));
@@ -15737,7 +15777,7 @@ SinglePassMaterials.enable(THREE);
       KEY_ON: services.input.keys, joy: services.input.joy, aim: services.input.aim, keyName: services.input.keyName.bind(services.input), joyBase: services.input.joyBase.bind(services.input), joyRadius: function () { return services.input.joyR; }, DRAG_MIN: services.input.dragMin, canAct: services.input.canAct.bind(services.input), flip: services.input.flip.bind(services.input),
       localTargets: services.targets.localTargets.bind(services.targets), hear: services.targets.hear.bind(services.targets), pruneLocal: services.world.pruneLocal.bind(services.world), revealedTo: services.vision.revealedTo.bind(services.vision), inBush: services.vision.inBush.bind(services.vision), STEALTH_REVEAL_DIST: VisionRules.STEALTH_REVEAL_DIST,
       rayRect: services.physics.rayRect.bind(services.physics), rayObst: services.physics.rayObst.bind(services.physics), rayCast: services.physics.rayCast.bind(services.physics), losClear: services.physics.losClear.bind(services.physics), segHit: services.projectiles.segHit.bind(services.projectiles),
-      createRoom: services.session.createRoom.bind(services.session), joinRoom: services.session.joinRoom.bind(services.session), enterRoom: services.session.enterRoom.bind(services.session), leaveRoom: services.session.leaveRoom.bind(services.session), exitToStart: services.session.exitToStart.bind(services.session), nextHost: services.session.nextHost.bind(services.session), checkHost: services.session.checkHost.bind(services.session),
+      builds: services.builds, buildNumber: ArenaBuild.NUMBER, createRoom: services.session.createRoom.bind(services.session), joinRoom: services.session.joinRoom.bind(services.session), enterRoom: services.session.enterRoom.bind(services.session), leaveRoom: services.session.leaveRoom.bind(services.session), exitToStart: services.session.exitToStart.bind(services.session), nextHost: services.session.nextHost.bind(services.session), checkHost: services.session.checkHost.bind(services.session),
       tryResume: services.resume.tryResume.bind(services.resume), saveResume: services.resume.saveResume.bind(services.resume), readResume: services.resume.readResume.bind(services.resume), clearResume: services.resume.clearResume.bind(services.resume), resumeTeam: services.resume.resumeTeam.bind(services.resume), RESUME_KEY: RoomResume.RESUME_KEY, RESUME_MS: RoomResume.RESUME_MS, SEATS: services.seats, SEAT_KEY: SeatReclaim.SEAT_KEY, GPU_GUARD: services.gpuGuard,
       room: function () { return services.session.room; }, players: function () { return services.session.players; }, screen: function () { return services.screens.now; },
       setConf: function (conf) { var before = services.backend.conf; services.backend.conf = conf; return before; }, setNick: function (n) { return services.nick.replaceStored(n); },
@@ -15793,6 +15833,8 @@ SinglePassMaterials.enable(THREE);
       this.code.textContent = party.code;
       this.seats.innerHTML = "<h3>우리 팀</h3>" + this.slotRows(party, party.record ? party.record.leaderId : "", leader && !searching);
       var outdated = searching ? "" : this.outdatedMessage(party);
+      var newest = party.members().reduce(function (high, entry) { return Math.max(high, Number(entry[1].ver) || 0); }, 0);
+      if (!searching) this.options.newerBuild(newest);
       this.matchButton.textContent = searching ? "매칭 취소" : outdated || "매칭 시작";
       this.matchButton.classList.toggle("primary", !searching);
       this.matchButton.classList.toggle("cancel", searching);
@@ -15822,10 +15864,12 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; this.flow = null; this.quiet = false; this.startGuard = 0; this.matchedAt = 0; }
     ready() { var services = this.services;
       if (this.flow || !services.backend.db) return this.flow;
-      var options = { gameRoot: "teambattle", queue: "teambattle", clientVersion: StatsPatches.number, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
+      var options = { gameRoot: "teambattle", queue: "teambattle", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
         intro: "팀을 짜고(빈 자리는 🤖 AI 추가) 매칭 시작을 누르면 아무 팀과 3대3 대회모드로 만나요. 맵은 무작위예요." };
       var panel = new ArenaPartyPanel(Dom.$("scrParty"), Dom.$("partyMount"), options);
       this.flow = new MkRandomFlow(services.backend.db, { now: function () { return services.clock.now(); } }, services.session.myId, options, this, panel);
+      var search = panel.onMatch;
+      panel.onMatch = function () { services.builds.press(search, function () { return Dom.$("partyCode").textContent; }); };
       return this.flow;
     }
     ticket() { return this.flow ? this.flow.ticket() : null; }
@@ -16015,6 +16059,8 @@ SinglePassMaterials.enable(THREE);
     refresh() { var services = this.services, room = services.session.room;
       if (this.root.hidden || !room) return;
       this.view.render(this.mapName(room), this.seatsOf("blue"), this.seatsOf("red"));
+      var oldBuild = services.builds.blockText();
+      if (oldBuild) Dom.setText(this.root.querySelector(".tbv-head"), oldBuild); else this.writeHead();
     }
     mapName(room) { var ticket = this.services.randomMatch.ticket(), map = MapCatalog.of(room.map);
       return (ticket && ticket.map) || (map ? map.name : ArenaVersusCurtain.UNDECIDED_MAP);
@@ -16180,6 +16226,7 @@ SinglePassMaterials.enable(THREE);
       services.testBridge = new TestBridge(services);
       services.randomMatch = new ArenaRandomMatch(services);
       services.versus = new ArenaVersusCurtain(services);
+      services.builds = new RoomBuilds(services);
       services.accountReport = new AccountReportBuilder(services);
       services.accountRecorder = new AccountMatchRecorder(services);
       services.myStats = new MyStatsWindow(services);
@@ -16240,11 +16287,12 @@ SinglePassMaterials.enable(THREE);
     Dom.$("btnLeaveLobby").onclick = services.session.leaveRoom.bind(services.session);
     Dom.$("btnLeaveGame").onclick = function () { if (confirm(services.randomMatch.forfeitApplies() || services.accountRecorder.forfeitApplies() ? MkForfeit.QUESTION : "방을 나갈까요?")) { services.randomMatch.forfeitIfLate(); services.accountRecorder.leavingNow(); services.session.leaveRoom(); } };
     Dom.$("btnLeaveEnd").onclick = function () { Dom.setText(Dom.$("btnLeaveEnd"), "방 나가기"); services.session.leaveRoom(); };
-    Dom.$("btnCreate").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) services.session.createRoom(); };
-    Dom.$("btnJoin").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) services.randomMatch.joinByCode(); };
-    Dom.$("joinCode").onkeydown = function (e) { if (e.key === "Enter" && services.nick.askFirst()) services.randomMatch.joinByCode(); };
-    Dom.$("btnRandom").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) services.randomMatch.open(); };
-    Dom.$("btnStart").onclick = function () { services.versus.hostStart(function () { services.launcher.startGame(); }); };
+    var join = function () { services.builds.press(function () { services.randomMatch.joinByCode(); }, function () { return Dom.$("joinCode").value; }); };
+    Dom.$("btnCreate").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) services.builds.press(function () { services.session.createRoom(); }); };
+    Dom.$("btnJoin").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) join(); };
+    Dom.$("joinCode").onkeydown = function (e) { if (e.key === "Enter" && services.nick.askFirst()) join(); };
+    Dom.$("btnRandom").onclick = function () { services.sound.audio(); if (services.nick.askFirst()) services.builds.press(function () { services.randomMatch.open(); }); };
+    Dom.$("btnStart").onclick = function () { services.sound.audio(); services.builds.press(function () { services.versus.hostStart(function () { services.launcher.startGame(); }); }, function () { return services.session.room ? services.session.room.code : ""; }); };
     }
   }
   class DraftEvents {
@@ -16352,7 +16400,7 @@ SinglePassMaterials.enable(THREE);
       services.backend.db = db;
       if (LanClassroom.shared().usingClassroom()) setInterval(function () { route.followPlace(); }, ClassroomRoute.PLACE_MS);
       if (db) db.ref(".info/serverTimeOffset").on("value", function (s) { services.clock.serverOffset = s.val() || 0; });
-      if (!/[?&](test|sim)(&|$)/.test(location.search)) services.resume.tryResume();
+      if (!/[?&](test|sim)(&|$)/.test(location.search)) { services.builds.restore(); services.resume.tryResume(); }
     }
   }
   class AppLauncher {

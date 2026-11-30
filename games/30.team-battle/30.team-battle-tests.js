@@ -4217,6 +4217,29 @@ class ResultCollector {
     });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "시작 조건·인원 안내·AI 버튼·이동 버튼·모드 버튼");
   });
+  runAsync(LOBBYG, "버전 검사: 옛 빌드인 선수가 있으면 시작을 막고 이름을 알리며, 모두 같으면 풀리는가", async function (done) {
+    var bad = [], code = "61616", build = api.buildNumber;
+    await withNet({}, async function (fake) {
+      var base = await lobbyOf(fake, code, { r1: person("레드", "red", 2, 1) }, person("나", "blue", 3, 0));
+      api.builds.enforce = true;
+      api.builds.gate.caughtUp = Infinity;
+      try {
+        api.builds.sync(); await sleep(10); api.renderLobby();
+        if (playersIn(fake, code)[me()].ver !== build) bad.push("내 빌드 번호를 적지 않음");
+        if (!el("btnStart").disabled || el("startHint").textContent.indexOf("레드 학생의 버전이 낮아요") !== 0) bad.push("옛 선수인데 안내 '" + el("startHint").textContent + "'");
+        api.startGame(); await sleep(10);
+        if (fake.get(base + "status") !== "lobby") bad.push("막혀야 하는데 시작됨");
+        fake.put(base + "players/r1/ver", build); await sleep(10); api.renderLobby();
+        if (el("btnStart").disabled || el("startHint").textContent !== "") bad.push("같은 빌드인데 안내 '" + el("startHint").textContent + "'");
+        fake.put(base + "players/r1/ver", build + 1); await sleep(10); api.renderLobby();
+        if (el("startHint").textContent.indexOf("나 학생의 버전이 낮아요") !== 0) bad.push("내가 옛 빌드인데 안내 '" + el("startHint").textContent + "'");
+      } finally {
+        api.builds.enforce = false;
+        api.builds.gate.caughtUp = 0;
+      }
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "옛 선수·옛 방장 모두 막고, 같으면 시작 가능");
+  });
   runAsync(LOBBYG, "로비 화면(방장이 아닐 때): 시작 버튼 숨김, 모드·AI 버튼 잠김, 시작을 기다린다는 안내가 붙는가", async function (done) {
     var bad = [], code = "70707";
     await withNet({}, async function (fake) {
