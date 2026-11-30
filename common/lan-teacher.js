@@ -1,4 +1,32 @@
 "use strict";
+class LanStudentTable {
+    constructor(summary, body) {
+        this.summary = summary;
+        this.body = body;
+    }
+    paint(students) {
+        const count = (level) => students.filter((student) => student.level === level).length;
+        this.summary.textContent = "접속 " + (students.length - count("gone")) + "명 · " +
+            Object.keys(LanStudentTable.LABELS).map((level) => LanStudentTable.LABELS[level] + " " + count(level)).join(" · ");
+        this.body.textContent = "";
+        students.forEach((student) => this.body.appendChild(this.row(student)));
+    }
+    row(student) {
+        const line = document.createElement("tr");
+        const light = document.createElement("td");
+        const dot = document.createElement("span");
+        dot.className = "dot " + student.level;
+        light.append(dot, LanStudentTable.LABELS[student.level]);
+        line.appendChild(light);
+        [student.name, student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            line.appendChild(cell);
+        });
+        return line;
+    }
+}
+LanStudentTable.LABELS = { green: "좋음", orange: "느림", red: "나쁨", gray: "화면 꺼짐·다른 앱", gone: "끊김" };
 class LanTeacherPage {
     constructor() {
         this.auth = new AccountAuthClient();
@@ -13,6 +41,7 @@ class LanTeacherPage {
         this.goButton = this.element("ltGo");
         this.error = this.element("ltError");
         this.load = this.element("ltLoad");
+        this.students = new LanStudentTable(this.element("ltStudentSummary"), this.element("ltStudents"));
     }
     start() {
         [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
@@ -82,6 +111,7 @@ class LanTeacherPage {
             (state.addresses.map((item) => "노트북 와이파이: " + (item.wifi || "이름 확인 못함") + " · 주소 " + item.address + " (" + item.name + ")").join(" / ") || "와이파이 연결 없음") +
                 " · TCP " + state.port + " · UDP " + state.udpPort + " · 지금 연결 " + state.connected + "대";
         this.paintShare(state.klass);
+        this.students.paint(state.students);
         const summary = state.summary;
         this.element("ltSummary").textContent = summary.total
             ? "측정 " + summary.total + "대 · 성공 " + summary.ok + " · 실패 " + summary.failed + " · 평균 " + summary.avg + "ms · 95%(가장 나쁜 기기) " + summary.p95 + "ms · 최대 " + summary.max + "ms"

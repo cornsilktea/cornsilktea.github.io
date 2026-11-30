@@ -20,7 +20,10 @@ class LanHttpServer {
         "/common/firebase-config.js": "common/firebase-config.js",
         "/common/account-login.js": "common/account-login.js",
         "/common/lan-link.js": "common/lan-link.js",
-        "/common/lan-check.js": "common/lan-check.js"
+        "/common/lan-check.js": "common/lan-check.js",
+        "/common/lan-tree.js": "common/lan-tree.js",
+        "/common/lan-database.js": "common/lan-database.js",
+        "/common/lan-session.js": "common/lan-session.js"
     };
     static TEACHER_FILES = {
         "/": "tools/lan-server/teacher.html",
@@ -96,7 +99,7 @@ class LanHttpServer {
     async direct(request, path, body) {
         const key = "direct-" + this.clientAddress(request);
         if (path === "/api/direct/offer") {
-            const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp), false);
+            const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp), "");
             return { id: body.id, sdp };
         }
         if (path === "/api/direct/report") {
@@ -113,6 +116,7 @@ class LanHttpServer {
             if (!/^[1-3]-[1-5]$/.test(klass) || !token)
                 throw new LanHttpError(400, "반과 로그인이 필요합니다.");
             this.services.book.begin(klass);
+            this.services.roster.clear();
             this.visitors.clear();
             await room.start(klass, token);
         }
@@ -123,6 +127,7 @@ class LanHttpServer {
             await room.stop();
             this.services.hub.closeAll();
             this.services.relay.reset();
+            this.services.roster.clear();
         }
         else if (path === "/api/go") {
             const loadMs = Number(body.loadMs);
@@ -140,6 +145,7 @@ class LanHttpServer {
             klass: this.services.room.activeClass(),
             error: this.services.room.error,
             connected: this.services.hub.openCount(),
+            students: this.services.roster.rows(),
             addresses: this.services.network.addresses(),
             port: this.services.config.httpPort,
             udpPort: this.services.config.udpPort,

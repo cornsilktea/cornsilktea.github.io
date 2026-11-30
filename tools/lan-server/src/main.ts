@@ -1,12 +1,15 @@
+import { LanRoutes } from "./access";
 import { LanClock } from "./clock";
 import { LanConfig } from "./config";
 import { LanDataRelay } from "./data-relay";
 import { LanDesktop } from "./desktop";
 import { LanFirebaseRoom } from "./firebase-room";
 import { LanHttpServer } from "./http-server";
+import { LanSchoolPolicy, LanTokenVerifier } from "./id-token";
 import { LanNetworkInfo } from "./network-info";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
+import { LanRoster } from "./roster";
 import { LanSharedTree } from "./shared-tree";
 
 class LanServerApp {
@@ -16,8 +19,16 @@ class LanServerApp {
   private readonly desktop = LanDesktop.current();
   private readonly network = new LanNetworkInfo(() => this.desktop.networkNames());
   private readonly clock = new LanClock();
-  private readonly relay = new LanDataRelay(new LanSharedTree(this.config.root), this.clock);
-  private readonly hub = new LanPeerHub(this.config.udpPort, this.relay);
+  private readonly shared = new LanSharedTree(this.config.root);
+  private readonly relay = new LanDataRelay(this.shared, this.clock);
+  private readonly roster = new LanRoster();
+  private readonly hub = new LanPeerHub({
+    udpPort: this.config.udpPort,
+    relay: this.relay,
+    roster: this.roster,
+    verifier: new LanTokenVerifier(new LanSchoolPolicy(this.config.root), this.clock),
+    routes: new LanRoutes(this.config.root, this.shared)
+  });
   private readonly book = new LanResultBook(this.config.resultDirectory);
   private readonly room = new LanFirebaseRoom(
     this.config.dbUrl,
@@ -27,7 +38,7 @@ class LanServerApp {
     this.config.httpPort,
     this.clock
   );
-  private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay });
+  private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay, roster: this.roster });
   private stopping = false;
 
   async start(): Promise<void> {
@@ -35,7 +46,7 @@ class LanServerApp {
     await this.network.refreshNames();
     setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";
-    console.log("교실 확인 도구가 켜졌습니다: " + url);
+    console.log("교실 서버 화면이 열렸습니다: " + url);
     console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
     console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
     if (this.desktop.keepAwake()) console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
@@ -50,6 +61,7 @@ class LanServerApp {
     await this.room.stop();
     this.hub.closeAll();
     this.relay.reset();
+    this.roster.clear();
     this.http.close();
     this.desktop.release();
     process.exit(0);

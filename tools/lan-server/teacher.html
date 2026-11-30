@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>교실 확인 — 교사 화면</title>
+<title>교실 서버 — 교사 화면</title>
 <link rel="stylesheet" href="/common/theme.css">
 <style>
   body { margin: 0; padding: 20px; background: #F4F6F1; color: #1B2B20; font-family: var(--sg-font, "Nanum Gothic", "Malgun Gothic", sans-serif); }
@@ -21,20 +21,24 @@
   th, td { border: 1px solid #C9D2C3; padding: 3px 5px; text-align: left; white-space: nowrap; width: 1%; }
   th:last-child, td:last-child { width: auto; white-space: normal; word-break: break-all; }
   #ltCompare { white-space: pre-line; font-size: 14px; margin: 0 0 8px; }
+  .big { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
+  details { margin: 18px 0 0; }
+  summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; }
+  .dot.green { background: #2E9E4F; } .dot.orange { background: #E08A1E; } .dot.red { background: #D3302F; }
+  .dot.gray { background: #9AA39C; } .dot.gone { background: transparent; border: 2px solid #9AA39C; box-sizing: border-box; }
   tr.fail td { background: #FBE9E4; }
   .muted { color: #5B6B5E; font-size: 13px; }
 </style>
 </head>
 <body>
-<h1>교실 확인 — 교사 화면</h1>
+<h1>교실 서버 — 교사 화면</h1>
 <div class="row">
   <button id="ltLogin" type="button" disabled>교사 계정 로그인</button>
   <span id="ltUser" class="muted">로그인 준비 중</span>
   <select id="ltClass" aria-label="반"></select>
-  <button id="ltStart" type="button" disabled>교실 확인 켜기</button>
+  <button id="ltStart" type="button" disabled>교실 서버 켜기</button>
   <button id="ltStop" type="button" disabled>끄기</button>
-  <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (지금)</option><option value="100">100ms</option><option value="66">66ms</option><option value="50">50ms</option><option value="33">33ms</option></select></label>
-  <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
 </div>
 <div id="ltError"></div>
 <div id="ltNetwork" class="muted"></div>
@@ -45,6 +49,17 @@
     <div id="ltLink"></div>
   </div>
 </div>
+<div id="ltStudentSummary" class="big"></div>
+<table>
+  <thead><tr><th>신호</th><th>이름</th><th>핑</th><th>지금 있는 곳</th><th>접속 시각</th></tr></thead>
+  <tbody id="ltStudents"></tbody>
+</table>
+<details>
+<summary>교실 확인 (핑·부하 측정)</summary>
+<div class="row">
+  <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (지금)</option><option value="100">100ms</option><option value="66">66ms</option><option value="50">50ms</option><option value="33">33ms</option></select></label>
+  <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
+</div>
 <div id="ltSummary"></div>
 <div id="ltCompare"></div>
 <table>
@@ -53,6 +68,7 @@
 </table>
 <p id="ltVisitors" class="muted"></p>
 <p id="ltFile" class="muted"></p>
+</details>
 <script charset="utf-8" src="/common/firebase-config.js"></script>
 <script charset="utf-8" src="/common/account-login.js"></script>
 <script charset="utf-8" src="/common/qrcode.js"></script>

@@ -49,7 +49,7 @@ class LanPingRun {
   private readonly samples: number[] = [];
   private sent = 0;
 
-  constructor(private readonly peer: LanPeer, private readonly loadMs: number) {}
+  constructor(private readonly peer: { send(message: object): void }, private readonly loadMs: number) {}
 
   receive(message: Record<string, unknown>): void {
     if (message.t === "q") this.samples.push(performance.now() - Number(message.at));
@@ -176,7 +176,8 @@ class LanCheckPage {
   };
 
   private readonly view = new LanCheckView();
-  private readonly peer = new LanPeer();
+  private readonly peer = new LanClassroomLink();
+  private login = "-";
   private readonly params = new URLSearchParams(location.search);
   private readonly direct = this.params.has("direct");
   private readonly klass = (this.direct ? this.params.get("klass") : this.params.get("c")) || "";
@@ -266,7 +267,11 @@ class LanCheckPage {
     const started = performance.now();
     await this.peer.connect(signal);
     this.connectMs = Math.round(performance.now() - started);
-    signal.clear().catch(() => undefined);
+    const user = window.PORTAL_USER;
+    if (this.direct || !user) return;
+    this.peer.setPlace("확인 페이지");
+    const result = await this.peer.login(await user.getToken());
+    this.login = result.ok ? "통과" : "실패: " + result.reason;
   }
 
   private async finish(signal: LanSignal, report: LanCheckReport): Promise<void> {
@@ -280,6 +285,7 @@ class LanCheckPage {
     if (report.ok) this.view.status("측정 끝", report.avg + "ms", saved);
     else this.view.status("실패", "✕", report.cause);
     this.view.rows([
+      ["로그인 확인", this.login],
       ["평균 / 95% / 최대", report.ok ? report.avg + " / " + report.p95 + " / " + report.max + " ms" : "-"],
       ["부하 전송 간격", report.loadMs + " ms"],
       ["유실", report.ok ? report.lost + " / " + report.sent : "-"],

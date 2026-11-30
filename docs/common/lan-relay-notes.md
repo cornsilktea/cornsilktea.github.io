@@ -1,6 +1,19 @@
 # 교실 중계 서버 노트
 
-제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **1단계(어댑터와 서버)** 까지 만들었다(2026-11-30). 게임은 아직 하나도 연결하지 않았다. 30대 동시 실측은 아직이다.
+제작 지시: [lan-relay-prompt.md](lan-relay-prompt.md). 지금은 **2단계(교사 화면과 로그인 확인)** 까지 만들었다(2026-11-30). 게임은 아직 하나도 연결하지 않았다. 30대 동시 실측은 아직이다.
+
+## 2단계 — 교사 화면과 로그인 확인
+
+- 교사 화면(`npm run lan`) 첫 화면은 접속 학생 목록(신호·이름·핑·지금 있는 곳·접속 시각)과 색별 인원. 예전 핑·부하 측정은 아래 `교실 확인` 접기 안.
+- 핑: 2초마다 노트북↔태블릿, 최근 5개 중간값. 초록 40 이하·주황 41~100·빨강 100 초과 또는 3초 무응답·회색 화면 꺼짐/다른 앱·끊김은 1분 남김. 기준은 `roster.ts` 의 `LanSignalLevel`.
+- 로그인: 연결 뒤 태블릿이 ID 토큰을 보내고 `LanTokenVerifier` 가 서명·만료·프로젝트·도메인·email_verified·신호 교환 계정과 같은지를 확인한다(교사 uid 는 도메인 예외). 통과해야 목록에 오르고 자료를 쓸 수 있다.
+- 경로 제한: `games/<게임>/lan-routes.json` 의 `localRoots` 아래만 읽고 쓴다(서버는 켤 때 모두 읽음). `teacherOnly` 자리는 학생이 값을 넣거나 바꿀 수 없다(지우기는 됨). 30번 퍼즈 3칸이 여기 있다.
+- 클라이언트는 `ts/common/lan-session.ts` 의 `LanClassroomLink`(연결·로그인·핑 응답·위치 알림, `use(database)`). 끊긴 뒤 자동 재연결은 3단계에서 넣는다.
+- 확인 도구 태블릿 화면에 `로그인 확인` 줄이 생겼고, 교사 목록에 "확인 페이지"로 나온다. **실제 학교 계정 확인은 이 화면으로 노트북에서 본다.**
+
+```powershell
+node tools/lan-auth-check.js
+```
 
 ## 1단계 — 어댑터와 서버
 
@@ -22,7 +35,7 @@
 | 곳 | 내용 | 할 일 |
 | --- | --- | --- |
 | `RoomSession.roomCodes` | `teambattle/rooms.json?shallow=true` | `LanDatabase.childKeys(경로)` 로 |
-| `MatchPause.writeRoom` | 방에 퍼즈 `PATCH`(교사 토큰) | 어댑터 `update` 로. **교사만 되게 하는 검사를 노트북에도 둘지 2단계에서 정한다**(지금 흉내 서버는 값 검사를 하지 않음) |
+| `MatchPause.writeRoom` | 방에 퍼즈 `PATCH`(교사 토큰) | 어댑터 `update` 로. 교사만 되는 검사는 노트북에 넣었다(2단계 `teacherOnly`) |
 | `PerfRecordSender.send` | `perfDiag` 저장 | Firebase 그대로 |
 | `patch-notes.js` | `portal/patchNotes` 읽기 | Firebase 그대로 |
 | 계정 통계(`account-match-kit`) | `users`·`classStats` | Firebase 그대로 |

@@ -124,7 +124,7 @@ export class LanFirebaseRoom {
     if (!slot || !slot.id || !slot.offer || slot.answer || this.answered.has(slot.id)) return;
     this.answered.add(slot.id);
     try {
-      const sdp = await this.hub.accept(uid, slot.offer, true);
+      const sdp = await this.hub.accept(uid, slot.offer, uid);
       await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
     } catch (error) {
       this.remember(error);

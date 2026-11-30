@@ -6,6 +6,7 @@ export type LanJsonValue = null | boolean | number | string | { [key: string]: L
 export interface LanTreeStore {
   get(path: string): LanJsonValue;
   apply(writes: Array<[string, LanJsonValue]>): void;
+  copy(): LanTreeStore;
 }
 
 interface LanTreeRules {

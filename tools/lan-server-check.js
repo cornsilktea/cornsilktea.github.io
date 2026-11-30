@@ -3,11 +3,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
+const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { PeerConnection, cleanup } = require("node-datachannel");
 
 class MockFirebase {
   constructor() {
+    this.pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
     this.tree = {};
     this.watchers = [];
     this.server = http.createServer((request, response) => this.handle(request, response));
@@ -30,7 +32,19 @@ class MockFirebase {
     this.watchers.forEach((watcher) => watcher.write("event: put\ndata: {}\n\n"));
   }
 
+  token(uid) {
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { aud: "cornsilktea", iss: "https://securetoken.google.com/cornsilktea", sub: uid, iat: now, exp: now + 600, email: "a@dongma.sen.ms.kr", email_verified: true, name: "10101 가나다" };
+    const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const body = part({ alg: "RS256", kid: "k1" }) + "." + part(claims);
+    return body + "." + crypto.sign("RSA-SHA256", Buffer.from(body), this.pair.privateKey).toString("base64url");
+  }
+
   handle(request, response) {
+    if (request.url === "/certs") {
+      response.end(JSON.stringify({ k1: this.pair.publicKey.export({ type: "spki", format: "pem" }) }));
+      return;
+    }
     const parts = new URL(request.url, "http://x").pathname.replace(/\.json$/, "").split("/").filter(Boolean);
     if (request.headers.accept === "text/event-stream") {
       response.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -69,6 +83,8 @@ class FakeTablet {
     this.channel.onMessage((data) => {
       const message = JSON.parse(String(data));
       if (message.t === "db" && this.database) this.database.receive(message);
+      if (message.t === "auth" && this.onAuth) this.onAuth(message);
+      if (message.t === "ping") this.send({ t: "pong", at: message.at });
       if (message.t === "q") this.samples.push(Date.now() - message.at);
       if (message.t === "l") this.loadReceived++;
       if (message.t === "go") this.goReceived++;
@@ -84,6 +100,13 @@ class FakeTablet {
     this.database = new types.LanDatabase();
     this.database.attach({ send: (message) => this.send(message) });
     return this.database;
+  }
+
+  login(token) {
+    return new Promise((resolve) => {
+      this.onAuth = resolve;
+      this.send({ t: "auth", token });
+    });
   }
 
   send(message) {
@@ -121,7 +144,7 @@ class LanServerCheck {
     const mock = new MockFirebase();
     const mockPort = await mock.listen();
     const server = spawn("node", [path.join(__dirname, "lan-server", "dist", "main.js")], {
-      env: { ...process.env, LAN_PORT: String(this.port), LAN_UDP_PORT: "18788", LAN_NO_OPEN: "1", LAN_RESULTS: this.results, LAN_DB_URL: "http://127.0.0.1:" + mockPort },
+      env: { ...process.env, LAN_PORT: String(this.port), LAN_UDP_PORT: "18788", LAN_NO_OPEN: "1", LAN_RESULTS: this.results, LAN_DB_URL: "http://127.0.0.1:" + mockPort, LAN_CERT_URL: "http://127.0.0.1:" + mockPort + "/certs" },
       stdio: "inherit"
     });
     try {
@@ -172,6 +195,14 @@ class LanServerCheck {
     tablet.send({ t: "p", at: Date.now() });
     await this.pause(300);
     this.expect("Firebase 신호 교환으로 연결·핑", tablet.samples.length === 1, tablet.samples[0] + "ms");
+    const wrong = await tablet.login(mock.token("someone-else"));
+    this.expect("남의 로그인 정보 거부", wrong.ok === false, wrong.reason);
+    const right = await tablet.login(mock.token("uid1"));
+    this.expect("학교 계정 로그인 확인", right.ok === true, right.name);
+    tablet.send({ t: "where", place: "방 12345", hidden: false });
+    await this.pause(4500);
+    const student = (await this.state()).students[0];
+    this.expect("접속 목록: 이름·핑·위치·색", !!student && student.name === "10101 가나다" && student.ping !== null && student.place === "방 12345" && student.level === "green", JSON.stringify(student));
     const database = tablet.openDatabase();
     const big = "x".repeat(30000);
     await database.ref("teambattle/rooms/12345").set({ status: "lobby", note: big, at: { ".sv": "timestamp" } });
@@ -183,6 +214,8 @@ class LanServerCheck {
     stranger.openDatabase().ref("teambattle/rooms/12345/status").once("value").then(() => (answered = true));
     await this.pause(500);
     this.expect("직접 확인 연결은 자료를 못 읽음", !answered);
+    const denied = await database.ref("users/uid1/x").set(1).then(() => "허용", () => "거부");
+    this.expect("목록 밖 경로 쓰기 거부(WebRTC)", denied === "거부");
     database.detach();
     stranger.database.detach();
     stranger.connection.close();

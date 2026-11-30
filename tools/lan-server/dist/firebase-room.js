@@ -118,7 +118,7 @@ class LanFirebaseRoom {
             return;
         this.answered.add(slot.id);
         try {
-            const sdp = await this.hub.accept(uid, slot.offer, true);
+            const sdp = await this.hub.accept(uid, slot.offer, uid);
             await this.request("PUT", "signal/" + encodeURIComponent(uid) + "/answer", { id: slot.id, sdp });
         }
         catch (error) {

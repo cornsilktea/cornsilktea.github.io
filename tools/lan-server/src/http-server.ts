@@ -8,6 +8,7 @@ import { LanNetworkInfo } from "./network-info";
 import { LanObserver } from "./observer";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
+import { LanRoster } from "./roster";
 
 export interface LanServices {
   config: LanConfig;
@@ -16,6 +17,7 @@ export interface LanServices {
   book: LanResultBook;
   room: LanFirebaseRoom;
   relay: LanDataRelay;
+  roster: LanRoster;
 }
 
 class LanHttpError extends Error {
@@ -31,7 +33,10 @@ export class LanHttpServer {
     "/common/firebase-config.js": "common/firebase-config.js",
     "/common/account-login.js": "common/account-login.js",
     "/common/lan-link.js": "common/lan-link.js",
-    "/common/lan-check.js": "common/lan-check.js"
+    "/common/lan-check.js": "common/lan-check.js",
+    "/common/lan-tree.js": "common/lan-tree.js",
+    "/common/lan-database.js": "common/lan-database.js",
+    "/common/lan-session.js": "common/lan-session.js"
   };
   private static readonly TEACHER_FILES: Record<string, string> = {
     "/": "tools/lan-server/teacher.html",
@@ -105,7 +110,7 @@ export class LanHttpServer {
   private async direct(request: IncomingMessage, path: string, body: Record<string, unknown>): Promise<object> {
     const key = "direct-" + this.clientAddress(request);
     if (path === "/api/direct/offer") {
-      const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp), false);
+      const sdp = await this.services.hub.accept(key + "-" + String(body.id).slice(0, 8), String(body.sdp), "");
       return { id: body.id, sdp };
     }
     if (path === "/api/direct/report") {
@@ -122,6 +127,7 @@ export class LanHttpServer {
       const klass = String(body.klass);
       if (!/^[1-3]-[1-5]$/.test(klass) || !token) throw new LanHttpError(400, "반과 로그인이 필요합니다.");
       this.services.book.begin(klass);
+      this.services.roster.clear();
       this.visitors.clear();
       await room.start(klass, token);
     } else if (path === "/api/token") {
@@ -130,6 +136,7 @@ export class LanHttpServer {
       await room.stop();
       this.services.hub.closeAll();
       this.services.relay.reset();
+      this.services.roster.clear();
     } else if (path === "/api/go") {
       const loadMs = Number(body.loadMs);
       if (!(loadMs >= 20 && loadMs <= 1000)) throw new LanHttpError(400, "전송 간격이 잘못됐습니다.");
@@ -145,6 +152,7 @@ export class LanHttpServer {
       klass: this.services.room.activeClass(),
       error: this.services.room.error,
       connected: this.services.hub.openCount(),
+      students: this.services.roster.rows(),
       addresses: this.services.network.addresses(),
       port: this.services.config.httpPort,
       udpPort: this.services.config.udpPort,

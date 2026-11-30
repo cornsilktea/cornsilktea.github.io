@@ -1,0 +1,4 @@
+{
+  "localRoots": ["teambattle/rooms", "teambattle/parties", "matchQueue/teambattle"],
+  "teacherOnly": ["teambattle/rooms/*/pauseAt", "teambattle/rooms/*/resumeAt", "teambattle/rooms/*/pausedMs"]
+}

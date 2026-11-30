@@ -1,5 +1,25 @@
 import { DataChannel, PeerConnection } from "node-datachannel";
+import { LanRoutes, LanStudentGuard } from "./access";
 import { LanDataRelay, LanRelayMessage, LanRelaySession } from "./data-relay";
+import { LanIdentity, LanTokenVerifier } from "./id-token";
+import { LanRoster } from "./roster";
+
+export interface LanHubServices {
+  udpPort: number;
+  relay: LanDataRelay;
+  roster: LanRoster;
+  verifier: LanTokenVerifier;
+  routes: LanRoutes;
+}
+
+interface LanPeerMessage {
+  t?: string;
+  at?: number;
+  name?: unknown;
+  token?: unknown;
+  place?: unknown;
+  hidden?: unknown;
+}
 
 class LanClientPeer {
   private channel: DataChannel | null = null;
@@ -7,8 +27,9 @@ class LanClientPeer {
   name = "";
   group = -1;
   data: LanRelaySession | null = null;
+  identity: LanIdentity | null = null;
+  signedUid = "";
   lastHeard = Date.now();
-  mayUseData = false;
   onOpen: () => void = () => undefined;
   onMessage: (text: string) => void = () => undefined;
   onClose: () => void = () => undefined;
@@ -52,6 +73,10 @@ class LanClientPeer {
     if (this.channel && this.channel.isOpen()) this.channel.sendMessage(text);
   }
 
+  sendMessage(message: object): void {
+    this.send(JSON.stringify(message));
+  }
+
   close(): void {
     this.onClose = () => undefined;
     this.data?.close();
@@ -64,26 +89,26 @@ class LanClientPeer {
 export class LanPeerHub {
   private static readonly GROUP_SIZE = 6;
   private static readonly MAX_PEERS = 90;
-  private static readonly MAX_PROBE_MESSAGE = 2000;
+  private static readonly MAX_PROBE_MESSAGE = 5000;
   private static readonly MAX_DATA_MESSAGE = 200000;
   private static readonly SILENCE_MS = 20000;
-  private static readonly SWEEP_MS = 2000;
+  private static readonly PING_MS = 2000;
 
   private readonly peers = new Map<string, LanClientPeer>();
 
-  constructor(private readonly udpPort: number, private readonly relay: LanDataRelay) {
-    setInterval(() => this.dropSilent(), LanPeerHub.SWEEP_MS).unref();
+  constructor(private readonly services: LanHubServices) {
+    setInterval(() => this.beat(), LanPeerHub.PING_MS).unref();
   }
 
-  async accept(key: string, offer: string, withData: boolean): Promise<string> {
+  async accept(key: string, offer: string, signedUid: string): Promise<string> {
     this.drop(key);
     if (this.peers.size >= LanPeerHub.MAX_PEERS) throw new Error("too many peers");
-    const peer = new LanClientPeer(key, this.udpPort);
+    const peer = new LanClientPeer(key, this.services.udpPort);
     this.peers.set(key, peer);
+    peer.signedUid = signedUid;
     peer.onOpen = () => {
       peer.group = this.freeGroup();
       peer.lastHeard = Date.now();
-      peer.mayUseData = withData;
     };
     peer.onMessage = (text) => this.handle(peer, text);
     peer.onClose = () => this.drop(key);
@@ -105,7 +130,7 @@ export class LanPeerHub {
 
   startMeasuring(loadMs: number): number {
     const open = this.openPeers();
-    open.forEach((peer) => peer.send(JSON.stringify({ t: "go", loadMs })));
+    open.forEach((peer) => peer.sendMessage({ t: "go", loadMs }));
     return open.length;
   }
 
@@ -116,27 +141,59 @@ export class LanPeerHub {
   private handle(peer: LanClientPeer, text: string): void {
     if (text.length > LanPeerHub.MAX_DATA_MESSAGE) return;
     peer.lastHeard = Date.now();
-    let message: { t?: string; at?: number; name?: unknown };
+    let message: LanPeerMessage;
     try {
       message = JSON.parse(text);
     } catch {
       return;
     }
     if (message.t === "db") {
-      if (peer.mayUseData && !peer.data) peer.data = this.relay.join((reply) => peer.send(JSON.stringify(reply)));
-      peer.data?.receive(message as LanRelayMessage);
+      this.data(peer, message as LanRelayMessage);
       return;
     }
     if (text.length > LanPeerHub.MAX_PROBE_MESSAGE) return;
-    if (message.t === "p") peer.send(JSON.stringify({ t: "q", at: message.at }));
+    if (message.t === "p") peer.sendMessage({ t: "q", at: message.at });
     else if (message.t === "l") this.openPeers().filter((other) => other !== peer && other.group === peer.group).forEach((other) => other.send(text));
     else if (message.t === "hi") peer.name = String(message.name).slice(0, 40);
+    else if (message.t === "auth") void this.authenticate(peer, String(message.token));
+    else if (message.t === "pong" && peer.identity) this.services.roster.pong(peer.identity.uid, Date.now() - Number(message.at));
+    else if (message.t === "where" && peer.identity) this.services.roster.where(peer.identity.uid, String(message.place || ""), message.hidden === true);
   }
 
-  private dropSilent(): void {
+  private async authenticate(peer: LanClientPeer, token: string): Promise<void> {
+    try {
+      if (!peer.signedUid) throw new Error("직접 확인 연결은 로그인할 수 없음");
+      const identity = await this.services.verifier.verify(token);
+      if (identity.uid !== peer.signedUid) throw new Error("접속 신청과 다른 계정");
+      if (this.peers.get(peer.key) !== peer) return;
+      if (!peer.identity) this.services.roster.join(identity.uid, identity.name);
+      peer.identity = identity;
+      peer.sendMessage({ t: "auth", ok: true, name: identity.name });
+      this.ping(peer);
+    } catch (error) {
+      peer.sendMessage({ t: "auth", ok: false, reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  private data(peer: LanClientPeer, message: LanRelayMessage): void {
+    if (!peer.identity) return;
+    if (!peer.data) {
+      const guard = new LanStudentGuard(this.services.routes, peer.identity.teacher);
+      peer.data = this.services.relay.join((reply) => peer.sendMessage(reply), guard);
+    }
+    peer.data.receive(message);
+  }
+
+  private ping(peer: LanClientPeer): void {
+    if (peer.identity) peer.sendMessage({ t: "ping", at: Date.now(), ms: this.services.roster.ping(peer.identity.uid) });
+  }
+
+  private beat(): void {
     const limit = Date.now() - LanPeerHub.SILENCE_MS;
     this.peers.forEach((peer, key) => {
-      if (peer.data && peer.lastHeard < limit) this.drop(key);
+      if (!peer.identity) return;
+      if (peer.lastHeard < limit) this.drop(key);
+      else this.ping(peer);
     });
   }
 
@@ -156,6 +213,7 @@ export class LanPeerHub {
     const peer = this.peers.get(key);
     if (!peer) return;
     this.peers.delete(key);
+    if (peer.identity) this.services.roster.leave(peer.identity.uid);
     peer.close();
   }
 }

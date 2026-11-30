@@ -1,3 +1,4 @@
+import { LanGuard, LanOpenGuard } from "./access";
 import { LanClock } from "./clock";
 import { LanJsonValue, LanSharedTree, LanTreeStore } from "./shared-tree";
 
@@ -19,13 +20,16 @@ export class LanRelaySession {
   private disconnects = new Set<string>();
   private open = true;
 
-  constructor(private readonly relay: LanDataRelay, private readonly deliver: (message: object) => void) {}
+  constructor(private readonly relay: LanDataRelay, private readonly deliver: (message: object) => void, readonly guard: LanGuard) {}
 
   receive(message: LanRelayMessage): void {
     if (!this.open || message.t !== "db") return;
     const path = this.relay.shared.path.clean(String(message.path || ""));
     if (message.op === "write") this.relay.write(this, Number(message.id), message.writes || []);
-    else if (message.op === "sub") this.subscribe(path);
+    else if (message.op !== "time" && message.op !== "unsub" && !this.guard.allows(path)) {
+      if (message.op === "sub") this.send({ t: "db", op: "denied", path });
+      else this.reply(message.id, { error: "허용되지 않은 경로: " + path });
+    } else if (message.op === "sub") this.subscribe(path);
     else if (message.op === "unsub") this.subscriptions.delete(path);
     else if (message.op === "get") this.reply(message.id, { value: this.relay.tree.get(path) });
     else if (message.op === "keys") this.reply(message.id, { keys: this.relay.shared.tree.keys(this.relay.tree.get(path)) });
@@ -78,8 +82,8 @@ export class LanDataRelay {
     this.tree = shared.create();
   }
 
-  join(deliver: (message: object) => void): LanRelaySession {
-    const session = new LanRelaySession(this, deliver);
+  join(deliver: (message: object) => void, guard: LanGuard = new LanOpenGuard()): LanRelaySession {
+    const session = new LanRelaySession(this, deliver, guard);
     this.sessions.add(session);
     return session;
   }
@@ -91,6 +95,10 @@ export class LanDataRelay {
   write(origin: LanRelaySession, id: number, raw: Array<[string, unknown]>): void {
     const stamped = raw.some(([, value]) => this.shared.tree.hasServerValue(value));
     const writes = this.resolve(raw);
+    if (!origin.guard.mayWrite(writes, this.tree)) {
+      origin.send({ t: "db", op: "ack", id, error: "권한이 없는 쓰기" });
+      return;
+    }
     this.commit(writes, origin);
     origin.send({ t: "db", op: "ack", id, ...(stamped ? { writes } : {}) });
   }
@@ -101,7 +109,12 @@ export class LanDataRelay {
       origin.reply(id, { ok: false, value: current });
       return;
     }
-    this.commit(this.resolve([[path, value ?? null]]), null);
+    const writes = this.resolve([[path, value ?? null]]);
+    if (!origin.guard.mayWrite(writes, this.tree)) {
+      origin.reply(id, { error: "권한이 없는 쓰기" });
+      return;
+    }
+    this.commit(writes, null);
     origin.reply(id, { ok: true, value: this.tree.get(path) });
   }
 

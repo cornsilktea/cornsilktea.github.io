@@ -12,6 +12,7 @@ interface LanDbMessage {
   keys?: string[];
   sent?: number;
   now?: number;
+  error?: string;
 }
 
 interface LanDbTransport {
@@ -280,6 +281,7 @@ class LanDatabase implements FirebaseDatabase {
     if (message.op === "data") this.confirmed.apply(message.writes || []);
     else if (message.op === "snapshot") this.takeSnapshot(message.path || "", message.value as LanJson);
     else if (message.op === "ack") this.acknowledge(message);
+    else if (message.op === "denied") console.warn("교실 서버에서 읽을 수 없는 경로: " + message.path);
     else if (message.op === "result") {
       this.settle(message);
       return;
@@ -305,7 +307,10 @@ class LanDatabase implements FirebaseDatabase {
     const sent = raw.map(([path, value], index) => [path, LanTree.hasServerValue(value) ? value : writes[index][1]] as [string, unknown]);
     const id = ++this.sequence;
     this.pending.push({ id, writes, raw: sent });
-    const done = new Promise<void>((resolve) => this.requests.set(id, { message: { t: "db", op: "noop" }, resolve: () => resolve() }));
+    const done = new Promise<void>((resolve, reject) =>
+      this.requests.set(id, { message: { t: "db", op: "noop" }, resolve: (reply) => (reply.error ? reject(new Error(reply.error)) : resolve()) })
+    );
+    done.catch(() => undefined);
     this.send({ t: "db", op: "write", id, writes: sent as LanWrite[] });
     this.refresh();
     return done;
@@ -365,8 +370,8 @@ class LanDatabase implements FirebaseDatabase {
   private request(message: LanDbMessage): Promise<LanDbMessage> {
     const id = ++this.sequence;
     const full: LanDbMessage = { ...message, id };
-    return new Promise((resolve) => {
-      this.requests.set(id, { message: full, resolve });
+    return new Promise((resolve, reject) => {
+      this.requests.set(id, { message: full, resolve: (reply) => (reply.error ? reject(new Error(reply.error)) : resolve(reply)) });
       this.send(full);
     });
   }
@@ -382,7 +387,7 @@ class LanDatabase implements FirebaseDatabase {
     const entry = this.pending.find((item) => item.id === message.id);
     if (!entry) return;
     this.pending = this.pending.filter((item) => item !== entry);
-    this.confirmed.apply(message.writes || entry.writes);
+    if (!message.error) this.confirmed.apply(message.writes || entry.writes);
     this.refresh();
     this.settle(message);
   }

@@ -1,15 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LanDataRelay = exports.LanRelaySession = void 0;
+const access_1 = require("./access");
 class LanRelaySession {
     relay;
     deliver;
+    guard;
     subscriptions = new Set();
     disconnects = new Set();
     open = true;
-    constructor(relay, deliver) {
+    constructor(relay, deliver, guard) {
         this.relay = relay;
         this.deliver = deliver;
+        this.guard = guard;
     }
     receive(message) {
         if (!this.open || message.t !== "db")
@@ -17,6 +20,12 @@ class LanRelaySession {
         const path = this.relay.shared.path.clean(String(message.path || ""));
         if (message.op === "write")
             this.relay.write(this, Number(message.id), message.writes || []);
+        else if (message.op !== "time" && message.op !== "unsub" && !this.guard.allows(path)) {
+            if (message.op === "sub")
+                this.send({ t: "db", op: "denied", path });
+            else
+                this.reply(message.id, { error: "허용되지 않은 경로: " + path });
+        }
         else if (message.op === "sub")
             this.subscribe(path);
         else if (message.op === "unsub")
@@ -80,8 +89,8 @@ class LanDataRelay {
         this.clock = clock;
         this.tree = shared.create();
     }
-    join(deliver) {
-        const session = new LanRelaySession(this, deliver);
+    join(deliver, guard = new access_1.LanOpenGuard()) {
+        const session = new LanRelaySession(this, deliver, guard);
         this.sessions.add(session);
         return session;
     }
@@ -91,6 +100,10 @@ class LanDataRelay {
     write(origin, id, raw) {
         const stamped = raw.some(([, value]) => this.shared.tree.hasServerValue(value));
         const writes = this.resolve(raw);
+        if (!origin.guard.mayWrite(writes, this.tree)) {
+            origin.send({ t: "db", op: "ack", id, error: "권한이 없는 쓰기" });
+            return;
+        }
         this.commit(writes, origin);
         origin.send({ t: "db", op: "ack", id, ...(stamped ? { writes } : {}) });
     }
@@ -100,7 +113,12 @@ class LanDataRelay {
             origin.reply(id, { ok: false, value: current });
             return;
         }
-        this.commit(this.resolve([[path, value ?? null]]), null);
+        const writes = this.resolve([[path, value ?? null]]);
+        if (!origin.guard.mayWrite(writes, this.tree)) {
+            origin.reply(id, { error: "권한이 없는 쓰기" });
+            return;
+        }
+        this.commit(writes, null);
         origin.reply(id, { ok: true, value: this.tree.get(path) });
     }
     leave(session, removals) {
