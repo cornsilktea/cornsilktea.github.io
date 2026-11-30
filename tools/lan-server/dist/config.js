@@ -10,6 +10,14 @@ class LanConfig {
     openBrowser = !process.env.LAN_NO_OPEN;
     resultDirectory = process.env.LAN_RESULTS || (0, node_path_1.join)(this.root, "lan-results");
     dbUrl = (process.env.LAN_DB_URL || this.readDbUrl()).replace(/\/+$/, "");
+    renewUrl = process.env.LAN_TOKEN_URL || "https://securetoken.googleapis.com/v1/token?key=" + this.readApiKey();
+    readApiKey() {
+        const source = (0, node_fs_1.readFileSync)((0, node_path_1.join)(this.root, "common", "firebase-config.js"), "utf8");
+        const found = /API_KEY:\s*"([^"]+)"/.exec(source);
+        if (!found)
+            throw new Error("common/firebase-config.js 에서 API_KEY 를 찾지 못했습니다.");
+        return found[1];
+    }
     readDbUrl() {
         const source = (0, node_fs_1.readFileSync)((0, node_path_1.join)(this.root, "common", "firebase-config.js"), "utf8");
         const found = /DB_URL:\s*"([^"]+)"/.exec(source);

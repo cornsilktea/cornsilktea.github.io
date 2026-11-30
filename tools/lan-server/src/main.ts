@@ -12,6 +12,7 @@ import { LanPingLog } from "./ping-log";
 import { LanResultBook } from "./result-book";
 import { LanRoster } from "./roster";
 import { LanSharedTree } from "./shared-tree";
+import { LanTeacherCredential } from "./teacher-credential";
 
 class LanServerApp {
   private static readonly NAME_REFRESH_MS = 15000;
@@ -37,7 +38,8 @@ class LanServerApp {
     this.book,
     this.network,
     this.config.httpPort,
-    this.clock
+    this.clock,
+    new LanTeacherCredential(this.config.renewUrl, this.clock)
   );
   private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay, roster: this.roster });
   private stopping = false;

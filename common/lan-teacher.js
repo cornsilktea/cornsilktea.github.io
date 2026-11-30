@@ -49,7 +49,7 @@ class LanTeacherPage {
         [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
         this.klass.add(new Option("대회서버", LanTeacherPage.CONTEST));
         this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
-        this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token() })));
+        this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token(), refresh: this.refreshKey() })));
         this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
         this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", { loadMs: Number(this.load.value) })));
         void this.attempt(async () => {
@@ -65,7 +65,7 @@ class LanTeacherPage {
         if (!user || !this.state || !this.state.klass)
             return;
         this.tokenSentAt = Date.now();
-        await this.attempt(async () => this.command("/api/token", { token: await user.getIdToken(true) }));
+        await this.attempt(async () => this.command("/api/token", { token: await user.getIdToken(true), refresh: this.refreshKey() }));
     }
     onUser(user) {
         const teacher = !!user && AccountPolicy.ADMIN_UIDS.indexOf(user.uid) >= 0;
@@ -77,6 +77,9 @@ class LanTeacherPage {
         if (!this.user)
             return Promise.reject(new Error("교사 계정으로 로그인해 주세요."));
         return this.user.getIdToken();
+    }
+    refreshKey() {
+        return this.user?.refreshToken || "";
     }
     async attempt(action) {
         this.error.textContent = "";

@@ -3,6 +3,7 @@ import { LanNetworkInfo } from "./network-info";
 import { LanObserver } from "./observer";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
+import { LanTeacherCredential } from "./teacher-credential";
 
 interface LanOfferSlot {
   id?: string;
@@ -20,7 +21,6 @@ export class LanFirebaseRoom {
   private static readonly RECONNECT_MS = 2000;
 
   private klass = "";
-  private token = "";
   private abort: AbortController | null = null;
   private notice: NodeJS.Timeout | null = null;
   private readonly answered = new Set<string>();
@@ -34,17 +34,22 @@ export class LanFirebaseRoom {
     private readonly book: LanResultBook,
     private readonly network: LanNetworkInfo,
     private readonly port: number,
-    private readonly clock: LanClock
+    private readonly clock: LanClock,
+    private readonly credential: LanTeacherCredential
   ) {}
 
   activeClass(): string {
     return this.klass;
   }
 
-  async start(klass: string, token: string): Promise<void> {
+  problem(): string {
+    return this.error || this.credential.problem;
+  }
+
+  async start(klass: string, token: string, refresh: string): Promise<void> {
     await this.stop();
     this.klass = klass;
-    this.token = token;
+    this.credential.accept(token, refresh);
     this.error = "";
     this.answered.clear();
     try {
@@ -52,6 +57,7 @@ export class LanFirebaseRoom {
       await this.publishNotice();
     } catch (error) {
       this.klass = "";
+      this.credential.forget();
       throw error;
     }
     this.notice = setInterval(() => void this.publishNotice().catch((error) => this.remember(error)), LanFirebaseRoom.NOTICE_MS);
@@ -59,8 +65,8 @@ export class LanFirebaseRoom {
     void this.watch(this.abort.signal);
   }
 
-  refreshToken(token: string): void {
-    this.token = token;
+  refreshToken(token: string, refresh: string): void {
+    if (this.klass) this.credential.accept(token, refresh);
   }
 
   async stop(): Promise<void> {
@@ -72,6 +78,7 @@ export class LanFirebaseRoom {
     await this.announce("DELETE").catch((error) => this.remember(error));
     await this.request("DELETE", "").catch((error) => this.remember(error));
     this.klass = "";
+    this.credential.forget();
   }
 
   private async publishNotice(): Promise<void> {
@@ -85,7 +92,7 @@ export class LanFirebaseRoom {
   private async watch(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       try {
-        const response = await fetch(this.url(""), { headers: { Accept: "text/event-stream" }, signal });
+        const response = await this.authorized(() => this.url(""), { headers: { Accept: "text/event-stream" }, signal });
         if (!response.ok || !response.body) {
           const reason = (await response.text().catch(() => "")).slice(0, 120);
           throw new Error("연결 신청 실시간 읽기 실패(HTTP " + response.status + " " + reason + ") · 2초마다 직접 읽는 중");
@@ -144,23 +151,30 @@ export class LanFirebaseRoom {
   }
 
   private async announce(method: string, body?: object): Promise<void> {
-    const url = this.dbUrl + "/portal/classes/" + this.klass + "/_lan.json?auth=" + encodeURIComponent(this.token);
-    const response = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    const url = () => this.dbUrl + "/portal/classes/" + this.klass + "/_lan.json?auth=" + encodeURIComponent(this.credential.value());
+    const response = await this.authorized(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!response.ok) throw new Error("교실 서버 알림을 쓰지 못함(HTTP " + response.status + ")");
   }
 
   private url(path: string): string {
     const tail = path ? "/" + path : "";
-    return this.dbUrl + "/lan/" + this.klass + tail + ".json?auth=" + encodeURIComponent(this.token);
+    return this.dbUrl + "/lan/" + this.klass + tail + ".json?auth=" + encodeURIComponent(this.credential.value());
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {
-    const response = await fetch(this.url(path), { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await this.authorized(() => this.url(path), { method, body: body === undefined ? undefined : JSON.stringify(body) });
     if (response.status === 401 || response.status === 403) {
       throw new Error("데이터베이스 권한 거부 — 규칙 게시와 교사 계정 로그인을 확인하세요.");
     }
     if (!response.ok) throw new Error("Firebase HTTP " + response.status);
     return response.json();
+  }
+
+  private async authorized(url: () => string, init: RequestInit): Promise<Response> {
+    await this.credential.keepFresh();
+    const response = await fetch(url(), init);
+    if (response.status !== 401 || !(await this.credential.renew())) return response;
+    return fetch(url(), init);
   }
 
   private remember(error: unknown): void {

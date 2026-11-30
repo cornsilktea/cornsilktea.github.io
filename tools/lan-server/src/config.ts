@@ -9,6 +9,15 @@ export class LanConfig {
   readonly resultDirectory = process.env.LAN_RESULTS || join(this.root, "lan-results");
   readonly dbUrl = (process.env.LAN_DB_URL || this.readDbUrl()).replace(/\/+$/, "");
 
+  readonly renewUrl = process.env.LAN_TOKEN_URL || "https://securetoken.googleapis.com/v1/token?key=" + this.readApiKey();
+
+  private readApiKey(): string {
+    const source = readFileSync(join(this.root, "common", "firebase-config.js"), "utf8");
+    const found = /API_KEY:\s*"([^"]+)"/.exec(source);
+    if (!found) throw new Error("common/firebase-config.js 에서 API_KEY 를 찾지 못했습니다.");
+    return found[1];
+  }
+
   private readDbUrl(): string {
     const source = readFileSync(join(this.root, "common", "firebase-config.js"), "utf8");
     const found = /DB_URL:\s*"([^"]+)"/.exec(source);

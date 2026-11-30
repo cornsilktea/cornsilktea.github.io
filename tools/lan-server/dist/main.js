@@ -14,6 +14,7 @@ const ping_log_1 = require("./ping-log");
 const result_book_1 = require("./result-book");
 const roster_1 = require("./roster");
 const shared_tree_1 = require("./shared-tree");
+const teacher_credential_1 = require("./teacher-credential");
 class LanServerApp {
     static NAME_REFRESH_MS = 15000;
     config = new config_1.LanConfig();
@@ -31,7 +32,7 @@ class LanServerApp {
         routes: new access_1.LanRoutes(this.config.root, this.shared)
     });
     book = new result_book_1.LanResultBook(this.config.resultDirectory);
-    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort, this.clock);
+    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort, this.clock, new teacher_credential_1.LanTeacherCredential(this.config.renewUrl, this.clock));
     http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay, roster: this.roster });
     stopping = false;
     async start() {

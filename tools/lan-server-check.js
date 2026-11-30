@@ -12,6 +12,8 @@ class MockFirebase {
     this.pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
     this.tree = {};
     this.watchers = [];
+    this.validAuth = "";
+    this.renewals = [];
     this.server = http.createServer((request, response) => this.handle(request, response));
   }
 
@@ -40,9 +42,31 @@ class MockFirebase {
     return body + "." + crypto.sign("RSA-SHA256", Buffer.from(body), this.pair.privateKey).toString("base64url");
   }
 
+  renew(request, response) {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const used = new URLSearchParams(body).get("refresh_token");
+      this.renewals.push(used);
+      const good = used.startsWith("good");
+      response.writeHead(good ? 200 : 400, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(good ? { id_token: this.renewed, refresh_token: used + "+", expires_in: "3600" } : { error: { message: "INVALID_REFRESH_TOKEN" } }));
+    });
+  }
+
   handle(request, response) {
     if (request.url === "/certs") {
       response.end(JSON.stringify({ k1: this.pair.publicKey.export({ type: "spki", format: "pem" }) }));
+      return;
+    }
+    if (request.url === "/renew") {
+      this.renew(request, response);
+      return;
+    }
+    const auth = new URL(request.url, "http://x").searchParams.get("auth");
+    if (this.validAuth && auth !== this.validAuth) {
+      response.writeHead(401);
+      response.end('{"error":"Auth token is expired"}');
       return;
     }
     const parts = new URL(request.url, "http://x").pathname.replace(/\.json$/, "").split("/").filter(Boolean);
@@ -149,7 +173,7 @@ class LanServerCheck {
     const mock = new MockFirebase();
     const mockPort = await mock.listen();
     const server = spawn("node", [path.join(__dirname, "lan-server", "dist", "main.js")], {
-      env: { ...process.env, LAN_PORT: String(this.port), LAN_UDP_PORT: "18788", LAN_NO_OPEN: "1", LAN_RESULTS: this.results, LAN_DB_URL: "http://127.0.0.1:" + mockPort, LAN_CERT_URL: "http://127.0.0.1:" + mockPort + "/certs" },
+      env: { ...process.env, LAN_PORT: String(this.port), LAN_UDP_PORT: "18788", LAN_NO_OPEN: "1", LAN_RESULTS: this.results, LAN_DB_URL: "http://127.0.0.1:" + mockPort, LAN_CERT_URL: "http://127.0.0.1:" + mockPort + "/certs", LAN_TOKEN_URL: "http://127.0.0.1:" + mockPort + "/renew" },
       stdio: "inherit"
     });
     try {
@@ -160,6 +184,7 @@ class LanServerCheck {
       await this.checkStop(mock);
       await this.checkRefusedStream(mock);
       await this.checkContest(mock);
+      await this.checkRenewal(mock);
     } finally {
       server.kill();
       cleanup();
@@ -279,6 +304,28 @@ class LanServerCheck {
     this.expect("대회서버로 켜기", started.status === 200 && started.body.klass === "contest" && !!mock.get(["portal", "classes", "contest", "_lan"]), JSON.stringify(started.body.error));
     await this.post("/api/stop", {});
     this.expect("대회서버 끄면 알림 삭제", !mock.get(["portal", "classes", "contest", "_lan"]));
+  }
+
+  async checkRenewal(mock) {
+    mock.renewed = mock.token("teacher");
+    mock.validAuth = mock.renewed;
+    const expired = await this.post("/api/start", { klass: "1-1", token: "old", refresh: "good1" });
+    this.expect("401 이면 서버가 직접 갱신해 다시 보냄", expired.status === 200 && !expired.body.error && mock.renewals.join() === "good1", JSON.stringify([expired.body.error, mock.renewals]));
+    this.expect("상태에 갱신 정보를 내보내지 않음", !JSON.stringify(await this.state()).includes("good1"));
+    await this.post("/api/stop", {});
+    mock.validAuth = "";
+    mock.renewals = [];
+    const soon = "x." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 })).toString("base64url") + ".x";
+    await this.post("/api/start", { klass: "1-1", token: soon, refresh: "good2" });
+    this.expect("만료 5분 전이면 미리 갱신", mock.renewals.join() === "good2", mock.renewals.join());
+    await this.post("/api/stop", {});
+    mock.renewals = [];
+    mock.validAuth = "nobody";
+    const refused = await this.post("/api/start", { klass: "1-1", token: "old", refresh: "bad" });
+    this.expect("갱신도 거절되면 켜지 않고 알림", refused.status === 500 && mock.renewals.join() === "bad", JSON.stringify(refused.body));
+    const without = await this.post("/api/start", { klass: "1-1", token: "old" });
+    this.expect("끈 뒤에는 갱신 정보를 버림", without.status === 500 && mock.renewals.length === 1, mock.renewals.join());
+    mock.validAuth = "";
   }
 
   async checkStop(mock) {

@@ -123,15 +123,16 @@ export class LanHttpServer {
   private async command(path: string, body: Record<string, unknown>): Promise<object> {
     const room = this.services.room;
     const token = String(body.token || "");
+    const refresh = String(body.refresh || "");
     if (path === "/api/start") {
       const klass = String(body.klass);
       if (!/^(?:[1-3]-[1-5]|contest)$/.test(klass) || !token) throw new LanHttpError(400, "반과 로그인이 필요합니다.");
       this.services.book.begin(klass);
       this.services.roster.clear();
       this.visitors.clear();
-      await room.start(klass, token);
+      await room.start(klass, token, refresh);
     } else if (path === "/api/token") {
-      room.refreshToken(token);
+      room.refreshToken(token, refresh);
     } else if (path === "/api/stop") {
       await room.stop();
       this.services.hub.closeAll();
@@ -150,7 +151,7 @@ export class LanHttpServer {
   private state(): object {
     return {
       klass: this.services.room.activeClass(),
-      error: this.services.room.error,
+      error: this.services.room.problem(),
       connected: this.services.hub.openCount(),
       students: this.services.roster.rows(),
       addresses: this.services.network.addresses(),

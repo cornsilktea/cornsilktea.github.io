@@ -111,6 +111,7 @@ class LanHttpServer {
     async command(path, body) {
         const room = this.services.room;
         const token = String(body.token || "");
+        const refresh = String(body.refresh || "");
         if (path === "/api/start") {
             const klass = String(body.klass);
             if (!/^(?:[1-3]-[1-5]|contest)$/.test(klass) || !token)
@@ -118,10 +119,10 @@ class LanHttpServer {
             this.services.book.begin(klass);
             this.services.roster.clear();
             this.visitors.clear();
-            await room.start(klass, token);
+            await room.start(klass, token, refresh);
         }
         else if (path === "/api/token") {
-            room.refreshToken(token);
+            room.refreshToken(token, refresh);
         }
         else if (path === "/api/stop") {
             await room.stop();
@@ -143,7 +144,7 @@ class LanHttpServer {
     state() {
         return {
             klass: this.services.room.activeClass(),
-            error: this.services.room.error,
+            error: this.services.room.problem(),
             connected: this.services.hub.openCount(),
             students: this.services.roster.rows(),
             addresses: this.services.network.addresses(),
