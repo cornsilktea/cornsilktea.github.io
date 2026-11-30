@@ -49,12 +49,14 @@ class LanTeacherPage {
   private static readonly CHECK_PATH = "tools/lan-check.html?c=";
   private static readonly LIST_PATH = "index.html?c=";
   private static readonly REFRESH_MS = 1000;
-  private static readonly TOKEN_MS = 300000;
+  private static readonly TOKEN_MS = 240000;
+  private static readonly TOKEN_RETRY_MS = 10000;
 
   private readonly auth = new AccountAuthClient();
   private user: AuthUserSnapshot | null = null;
   private state: LanTeacherState | null = null;
   private shownLink = "";
+  private tokenSentAt = 0;
 
   private readonly login = this.element<HTMLButtonElement>("ltLogin");
   private readonly userText = this.element("ltUser");
@@ -78,9 +80,14 @@ class LanTeacherPage {
       this.login.disabled = false;
     });
     setInterval(() => void this.refresh(), LanTeacherPage.REFRESH_MS);
-    setInterval(() => {
-      if (this.user && this.state && this.state.klass) void this.attempt(async () => this.command("/api/token", { token: await this.token() }));
-    }, LanTeacherPage.TOKEN_MS);
+    setInterval(() => void this.renewToken(), LanTeacherPage.TOKEN_MS);
+  }
+
+  private async renewToken(): Promise<void> {
+    const user = this.user as (AuthUserSnapshot & { getIdToken(force: boolean): Promise<string> }) | null;
+    if (!user || !this.state || !this.state.klass) return;
+    this.tokenSentAt = Date.now();
+    await this.attempt(async () => this.command("/api/token", { token: await user.getIdToken(true) }));
   }
 
   private onUser(user: AuthUserSnapshot | null): void {
@@ -118,6 +125,7 @@ class LanTeacherPage {
       return;
     }
     this.paint(this.state);
+    if (/401|403|권한/.test(this.state.error) && Date.now() - this.tokenSentAt > LanTeacherPage.TOKEN_RETRY_MS) void this.renewToken();
   }
 
   private paintButtons(): void {

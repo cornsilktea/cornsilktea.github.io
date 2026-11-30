@@ -86,7 +86,9 @@ export class LanFirebaseRoom {
     while (!signal.aborted) {
       try {
         const response = await fetch(this.url(""), { headers: { Accept: "text/event-stream" }, signal });
-        if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
+        if (!response.ok || !response.body) throw new Error("연결 신청을 읽지 못함(HTTP " + response.status + ")");
+        this.error = "";
+        void this.read();
         const decoder = new TextDecoder();
         let buffered = "";
         for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {

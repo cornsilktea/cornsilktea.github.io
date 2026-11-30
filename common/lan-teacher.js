@@ -33,6 +33,7 @@ class LanTeacherPage {
         this.user = null;
         this.state = null;
         this.shownLink = "";
+        this.tokenSentAt = 0;
         this.login = this.element("ltLogin");
         this.userText = this.element("ltUser");
         this.klass = this.element("ltClass");
@@ -55,10 +56,14 @@ class LanTeacherPage {
             this.login.disabled = false;
         });
         setInterval(() => void this.refresh(), LanTeacherPage.REFRESH_MS);
-        setInterval(() => {
-            if (this.user && this.state && this.state.klass)
-                void this.attempt(async () => this.command("/api/token", { token: await this.token() }));
-        }, LanTeacherPage.TOKEN_MS);
+        setInterval(() => void this.renewToken(), LanTeacherPage.TOKEN_MS);
+    }
+    async renewToken() {
+        const user = this.user;
+        if (!user || !this.state || !this.state.klass)
+            return;
+        this.tokenSentAt = Date.now();
+        await this.attempt(async () => this.command("/api/token", { token: await user.getIdToken(true) }));
     }
     onUser(user) {
         const teacher = !!user && AccountPolicy.ADMIN_UIDS.indexOf(user.uid) >= 0;
@@ -95,6 +100,8 @@ class LanTeacherPage {
             return;
         }
         this.paint(this.state);
+        if (/401|403|권한/.test(this.state.error) && Date.now() - this.tokenSentAt > LanTeacherPage.TOKEN_RETRY_MS)
+            void this.renewToken();
     }
     paintButtons() {
         const running = !!this.state && !!this.state.klass;
@@ -164,5 +171,6 @@ LanTeacherPage.SITE = "https://cornsilktea.github.io/";
 LanTeacherPage.CHECK_PATH = "tools/lan-check.html?c=";
 LanTeacherPage.LIST_PATH = "index.html?c=";
 LanTeacherPage.REFRESH_MS = 1000;
-LanTeacherPage.TOKEN_MS = 300000;
+LanTeacherPage.TOKEN_MS = 240000;
+LanTeacherPage.TOKEN_RETRY_MS = 10000;
 new LanTeacherPage().start();
