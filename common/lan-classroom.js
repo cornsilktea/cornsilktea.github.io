@@ -68,7 +68,7 @@ class LanClassroom {
         setInterval(() => this.decide(), LanClassroom.WATCH_MS);
         document.addEventListener("visibilitychange", () => {
             if (!document.hidden)
-                this.shownAt = Date.now();
+                this.shownAt = this.downSince = Date.now();
         });
         this.decide();
     }

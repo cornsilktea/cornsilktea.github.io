@@ -1,7 +1,45 @@
 "use strict";
+/* 화면이 꺼진 사이 노트북이 연결을 정리해도 태블릿은 한참 모를 수 있어, 응답이 없으면 스스로 끊김으로 본다 */
+class LanLinkWatch {
+    constructor(active, probe, lost) {
+        this.active = active;
+        this.probe = probe;
+        this.lost = lost;
+        this.deadline = 0;
+        this.tickedAt = Date.now();
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden)
+                this.wake();
+        });
+        setInterval(() => this.tick(), LanLinkWatch.TICK_MS);
+    }
+    heard() {
+        this.deadline = Date.now() + LanLinkWatch.SILENCE_MS;
+    }
+    wake() {
+        this.deadline = Date.now() + LanLinkWatch.WAKE_REPLY_MS;
+        this.probe();
+    }
+    tick() {
+        const now = Date.now();
+        const paused = now - this.tickedAt > LanLinkWatch.PAUSED_MS;
+        this.tickedAt = now;
+        if (document.hidden || !this.active())
+            return;
+        if (paused)
+            this.wake();
+        else if (now > this.deadline)
+            this.lost();
+    }
+}
+LanLinkWatch.TICK_MS = 1000;
+LanLinkWatch.SILENCE_MS = 6000;
+LanLinkWatch.WAKE_REPLY_MS = 2500;
+LanLinkWatch.PAUSED_MS = 3000;
 class LanClassroomLink {
     constructor() {
         this.peer = new LanPeer();
+        this.watch = new LanLinkWatch(() => this.signedIn, () => this.peer.send({ t: "k" }), () => this.drop());
         this.database = null;
         this.loginReply = null;
         this.place = "";
@@ -12,11 +50,7 @@ class LanClassroomLink {
         this.onClose = () => undefined;
         this.keepAwake = () => false;
         this.peer.onMessage = (message) => this.receive(message);
-        this.peer.onClose = () => {
-            this.signedIn = false;
-            this.database?.detach();
-            this.onClose();
-        };
+        this.peer.onClose = () => this.closed();
         document.addEventListener("visibilitychange", () => this.sendPlace());
         setInterval(() => {
             /* 절전 방지 신호는 방 안에서 보낼 자료가 없을 때만. 대기 중인 기기는 와이파이를 거의 쓰지 않는다 */
@@ -42,6 +76,7 @@ class LanClassroomLink {
         this.loginReply = null;
         this.signedIn = result.ok;
         if (result.ok) {
+            this.watch.heard();
             this.sendPlace();
             this.database?.attach(this.peer);
         }
@@ -68,7 +103,17 @@ class LanClassroomLink {
     candidates() {
         return this.peer.candidates();
     }
+    drop() {
+        this.peer.close();
+        this.closed();
+    }
+    closed() {
+        this.signedIn = false;
+        this.database?.detach();
+        this.onClose();
+    }
     receive(message) {
+        this.watch.heard();
         if (message.t === "ping") {
             this.heardAt = Date.now();
             this.pingMs = typeof message.ms === "number" ? message.ms : null;

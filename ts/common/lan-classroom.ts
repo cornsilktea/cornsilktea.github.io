@@ -95,7 +95,7 @@ class LanClassroom {
     document.addEventListener("portal-user-changed", () => this.decide());
     setInterval(() => this.decide(), LanClassroom.WATCH_MS);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) this.shownAt = Date.now();
+      if (!document.hidden) this.shownAt = this.downSince = Date.now();
     });
     this.decide();
   }
