@@ -121,6 +121,7 @@ class LanPeer {
   private channel: RTCDataChannel | null = null;
   private offerSdp = "";
   private answerSdp = "";
+  private sentAt = 0;
   onMessage: (message: Record<string, unknown>) => void = () => undefined;
   onClose: () => void = () => undefined;
 
@@ -146,7 +147,13 @@ class LanPeer {
   }
 
   send(message: object): void {
-    if (this.channel && this.channel.readyState === "open") this.channel.send(JSON.stringify(message));
+    if (!this.channel || this.channel.readyState !== "open") return;
+    this.channel.send(JSON.stringify(message));
+    this.sentAt = Date.now();
+  }
+
+  quietFor(): number {
+    return Date.now() - this.sentAt;
   }
 
   close(): void {

@@ -7,6 +7,7 @@ class LanClassroomLink {
   private static readonly LOGIN_WAIT_MS = 8000;
   private static readonly SILENT_MS = 5000;
   private static readonly KEEP_AWAKE_MS = 150;
+  private static readonly QUIET_MS = 120;
 
   private readonly peer = new LanPeer();
   private database: LanDatabase | null = null;
@@ -17,6 +18,7 @@ class LanClassroomLink {
   private heardAt = 0;
   onMessage: (message: Record<string, unknown>) => void = () => undefined;
   onClose: () => void = () => undefined;
+  keepAwake: () => boolean = () => false;
 
   constructor() {
     this.peer.onMessage = (message) => this.receive(message);
@@ -27,7 +29,8 @@ class LanClassroomLink {
     };
     document.addEventListener("visibilitychange", () => this.sendPlace());
     setInterval(() => {
-      if (this.signedIn && !document.hidden) this.peer.send({ t: "k" });
+      /* 절전 방지 신호는 방 안에서 보낼 자료가 없을 때만. 대기 중인 기기는 와이파이를 거의 쓰지 않는다 */
+      if (this.signedIn && !document.hidden && this.keepAwake() && this.peer.quietFor() >= LanClassroomLink.QUIET_MS) this.peer.send({ t: "k" });
     }, LanClassroomLink.KEEP_AWAKE_MS);
   }
 

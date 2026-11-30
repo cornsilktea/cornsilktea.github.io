@@ -52,6 +52,7 @@ class LanClassroom {
   private static readonly GIVE_UP_MS = 15000;
   private static readonly WATCH_MS = 1000;
   private static readonly NOTICE_MS = 2500;
+  private static readonly WAKE_GRACE_MS = 12000;
   private static readonly FAILED = "교실 서버에 연결 못함";
 
   private readonly overlay = new LanOverlay(() => void this.retry());
@@ -66,6 +67,7 @@ class LanClassroom {
   private connecting = false;
   private gaveUp = false;
   private downSince = 0;
+  private shownAt = 0;
   private place = "";
   private klass = "";
   private leaving = false;
@@ -92,6 +94,9 @@ class LanClassroom {
     document.addEventListener("portal-lan", () => this.decide());
     document.addEventListener("portal-user-changed", () => this.decide());
     setInterval(() => this.decide(), LanClassroom.WATCH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) this.shownAt = Date.now();
+    });
     this.decide();
   }
 
@@ -123,7 +128,9 @@ class LanClassroom {
       if (announced && !busy) location.reload();
       return;
     }
-    if (!window.PORTAL_LAN || (!announced && !this.connected)) {
+    /* 화면을 껐다 켠 직후에는 알림 시각이 낡아 보이므로, 새로 읽을 시간을 준 뒤에 판단한다 */
+    const woke = !document.hidden && Date.now() - this.shownAt > LanClassroom.WAKE_GRACE_MS;
+    if (!window.PORTAL_LAN || (!announced && !this.connected && woke)) {
       if (!busy) location.reload();
       else if (!this.connected) this.backToStart();
       return;
@@ -213,6 +220,7 @@ class LanClassroom {
     const link = new LanClassroomLink();
     this.database = new LanDatabase();
     link.use(this.database);
+    link.keepAwake = () => !!this.options.busy && this.options.busy();
     link.onClose = () => {
       this.connected = false;
       this.downSince = Date.now();

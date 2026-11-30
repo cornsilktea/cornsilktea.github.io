@@ -10,6 +10,7 @@ class LanClassroomLink {
         this.heardAt = 0;
         this.onMessage = () => undefined;
         this.onClose = () => undefined;
+        this.keepAwake = () => false;
         this.peer.onMessage = (message) => this.receive(message);
         this.peer.onClose = () => {
             this.signedIn = false;
@@ -18,7 +19,8 @@ class LanClassroomLink {
         };
         document.addEventListener("visibilitychange", () => this.sendPlace());
         setInterval(() => {
-            if (this.signedIn && !document.hidden)
+            /* 절전 방지 신호는 방 안에서 보낼 자료가 없을 때만. 대기 중인 기기는 와이파이를 거의 쓰지 않는다 */
+            if (this.signedIn && !document.hidden && this.keepAwake() && this.peer.quietFor() >= LanClassroomLink.QUIET_MS)
                 this.peer.send({ t: "k" });
         }, LanClassroomLink.KEEP_AWAKE_MS);
     }
@@ -94,3 +96,4 @@ class LanClassroomLink {
 LanClassroomLink.LOGIN_WAIT_MS = 8000;
 LanClassroomLink.SILENT_MS = 5000;
 LanClassroomLink.KEEP_AWAKE_MS = 150;
+LanClassroomLink.QUIET_MS = 120;

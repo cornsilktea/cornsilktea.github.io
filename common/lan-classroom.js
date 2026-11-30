@@ -41,6 +41,7 @@ class LanClassroom {
         this.connecting = false;
         this.gaveUp = false;
         this.downSince = 0;
+        this.shownAt = 0;
         this.place = "";
         this.klass = "";
         this.leaving = false;
@@ -65,6 +66,10 @@ class LanClassroom {
         document.addEventListener("portal-lan", () => this.decide());
         document.addEventListener("portal-user-changed", () => this.decide());
         setInterval(() => this.decide(), LanClassroom.WATCH_MS);
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden)
+                this.shownAt = Date.now();
+        });
         this.decide();
     }
     setPlace(place) {
@@ -97,7 +102,9 @@ class LanClassroom {
                 location.reload();
             return;
         }
-        if (!window.PORTAL_LAN || (!announced && !this.connected)) {
+        /* 화면을 껐다 켠 직후에는 알림 시각이 낡아 보이므로, 새로 읽을 시간을 준 뒤에 판단한다 */
+        const woke = !document.hidden && Date.now() - this.shownAt > LanClassroom.WAKE_GRACE_MS;
+        if (!window.PORTAL_LAN || (!announced && !this.connected && woke)) {
             if (!busy)
                 location.reload();
             else if (!this.connected)
@@ -196,6 +203,7 @@ class LanClassroom {
         const link = new LanClassroomLink();
         this.database = new LanDatabase();
         link.use(this.database);
+        link.keepAwake = () => !!this.options.busy && this.options.busy();
         link.onClose = () => {
             this.connected = false;
             this.downSince = Date.now();
@@ -247,4 +255,5 @@ LanClassroom.RETRY_MS = 1500;
 LanClassroom.GIVE_UP_MS = 15000;
 LanClassroom.WATCH_MS = 1000;
 LanClassroom.NOTICE_MS = 2500;
+LanClassroom.WAKE_GRACE_MS = 12000;
 LanClassroom.FAILED = "교실 서버에 연결 못함";

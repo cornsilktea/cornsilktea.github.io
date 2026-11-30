@@ -102,6 +102,7 @@ class LanPeer {
         this.channel = null;
         this.offerSdp = "";
         this.answerSdp = "";
+        this.sentAt = 0;
         this.onMessage = () => undefined;
         this.onClose = () => undefined;
     }
@@ -126,8 +127,13 @@ class LanPeer {
         return !!this.channel && this.channel.readyState === "open";
     }
     send(message) {
-        if (this.channel && this.channel.readyState === "open")
-            this.channel.send(JSON.stringify(message));
+        if (!this.channel || this.channel.readyState !== "open")
+            return;
+        this.channel.send(JSON.stringify(message));
+        this.sentAt = Date.now();
+    }
+    quietFor() {
+        return Date.now() - this.sentAt;
     }
     close() {
         if (this.channel)
