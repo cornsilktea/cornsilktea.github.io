@@ -46,8 +46,8 @@ class LanTeacherPage {
         this.students = new LanStudentTable(this.element("ltStudentSummary"), this.element("ltStudents"));
     }
     start() {
-        [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
         this.klass.add(new Option("대회서버", LanTeacherPage.CONTEST));
+        [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
         this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
         this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token(), refresh: this.refreshKey() })));
         this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));

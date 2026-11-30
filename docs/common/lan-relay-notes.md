@@ -12,7 +12,7 @@
 | 원격 보간 지연(최소) | 180ms(최대 320) | 100ms(최대 320, 신호가 늦으면 저절로 늘어남) |
 
 - 두 값은 30번의 `NetPace`(`FIREBASE`·`CLASSROOM`) 한 곳에 있고 `LanClassroom.shared().usingClassroom()` 으로 고른다.
-- 대회서버: 교사 화면 반 목록 맨 아래 `대회서버` → QR 은 `contest.html?c=contest`, 알림은 `portal/classes/contest/_lan`. `?c=` 없이 연 대회서버 화면은 알림이 살아 있으면 `?c=contest` 로 옮겨 간다(로그인해야 연결되므로).
+- 대회서버: 교사 화면 반 목록 맨 위 `대회서버`(켜자마자 선택돼 있고, `교실 서버 켜기`를 눌러야 켜진다) → QR 은 `contest.html?c=contest`, 알림은 `portal/classes/contest/_lan`. `?c=` 없이 연 대회서버 화면은 알림이 살아 있으면 `?c=contest` 로 옮겨 간다(로그인해야 연결되므로).
 - 교사 화면 `교실 확인` 을 펼치면 확인 페이지 QR 이 나온다. 부하 간격 기본값은 66ms(교실 서버 경기와 같음).
 
 ### 태블릿 6대 확인 순서
