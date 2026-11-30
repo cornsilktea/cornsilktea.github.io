@@ -46,7 +46,9 @@ window.PORTAL_CONFIG={DB_URL:"${this.base}/db",API_KEY:"x",AUTH_DOMAIN:"x",isRea
 (()=>{const u=new URLSearchParams(location.search).get("u")||"1";
 const k="${LanPlayLab.KLASS}";
 window.PORTAL_CLASS={id:k,grade:k==="contest"?0:+k[0],cls:k==="contest"?0:+k[2],label:k,contest:k==="contest"};
-window.PORTAL_USER={uid:"uid"+u,email:"u@dongma.sen.ms.kr",name:"1010"+u+" 시험",nick:"시험"+u,getToken:()=>fetch("${this.base}/token/uid"+u).then(r=>r.text())};
+const me={uid:"uid"+u,email:"u@dongma.sen.ms.kr",name:"1010"+u+" 시험",nick:"시험"+u,getToken:()=>fetch("${this.base}/token/uid"+u).then(r=>r.text())};
+const late=+new URLSearchParams(location.search).get("late")||0;
+if(late)setTimeout(()=>{window.PORTAL_USER=me;document.dispatchEvent(new CustomEvent("portal-user-changed"))},late);else window.PORTAL_USER=me;
 const poll=()=>fetch("${this.base}/db/portal/classes/${LanPlayLab.KLASS}/_lan.json").then(r=>r.json()).then(v=>{window.PORTAL_LAN=v;document.dispatchEvent(new CustomEvent("portal-lan"))});
 addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
 </script>

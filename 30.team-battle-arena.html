@@ -15947,17 +15947,26 @@ SinglePassMaterials.enable(THREE);
     static MIN_MS = 2000;
     static FADE_MS = 350;
     static RELOAD_MS = 6000;
+    static STORE_WAIT_MS = 1000;
     static UNDECIDED_MAP = "랜덤 맵";
     constructor(services) {
-      this.services = services; this.root = Dom.$("versusCurtain"); this.card = null; this.stale = true; this.loading = false; this.shownAt = 0; this.timer = 0; this.startTimer = 0; this.roomTimer = 0; this.hostTimer = 0; this.assign = null;
+      this.services = services; this.root = Dom.$("versusCurtain"); this.card = null; this.stale = true; this.loading = false; this.shownAt = 0; this.timer = 0; this.startTimer = 0; this.roomTimer = 0; this.hostTimer = 0; this.storeTimer = 0; this.assign = null;
       this.view = new TeamBattleVersusView(Dom.$("tbvBody"), { faceOf: function (c) { return services.catalog.faceImgSrc(c); }, nameOf: function (c) { return services.charTypes.statsOf(c).name; } });
     }
     known(c) { return !!this.services.charTypes.statsOf(c); }
     loadMine() { var self = this, store = AccountStatsStore.open();
-      if (!this.stale || this.loading || !store) return;
+      if (!store) { this.waitForAccount(); return; }
+      if (!this.stale || this.loading) return;
       this.loading = true;
-      store.loadStats().then(function (node) { self.card = TeamBattleVersusCards.fromStats(node, function (c) { return self.known(c); }); self.stale = false; })
+      store.loadStats().then(function (node) { self.card = TeamBattleVersusCards.fromStats(node, function (c) { return self.known(c); }); self.stale = false; self.shareMine(); })
         .catch(function () { return undefined; }).then(function () { self.loading = false; });
+    }
+    waitForAccount() { var self = this, klass = window.PORTAL_CLASS;
+      if (this.storeTimer || Environment.SILENT_RUN || !klass || klass.test) return;
+      this.storeTimer = setTimeout(function () { self.storeTimer = 0; self.loadMine(); }, ArenaVersusCurtain.STORE_WAIT_MS);
+    }
+    shareMine() { var services = this.services, room = services.session.room, me = room && services.session.players[services.session.myId];
+      if (me && !me.isAI && this.card) room.ref.child("players/" + services.session.myId + "/vs").set(TeamBattleVersusCards.toRoom(this.card)).catch(function () { return undefined; });
     }
     matchEnded() { var self = this; this.stale = true; setTimeout(function () { self.loadMine(); }, ArenaVersusCurtain.RELOAD_MS); }
     seatExtra() { return this.card ? { vs: TeamBattleVersusCards.toRoom(this.card) } : {}; }
