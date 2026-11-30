@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LanFirebaseRoom = void 0;
+const observer_1 = require("./observer");
 class LanFirebaseRoom {
     dbUrl;
     hub;
     book;
-    addresses;
+    network;
     port;
     static NOTICE_MS = 20000;
     static RECONNECT_MS = 2000;
@@ -17,11 +18,11 @@ class LanFirebaseRoom {
     reading = false;
     again = false;
     error = "";
-    constructor(dbUrl, hub, book, addresses, port) {
+    constructor(dbUrl, hub, book, network, port) {
         this.dbUrl = dbUrl;
         this.hub = hub;
         this.book = book;
-        this.addresses = addresses;
+        this.network = network;
         this.port = port;
     }
     activeClass() {
@@ -60,7 +61,7 @@ class LanFirebaseRoom {
         this.klass = "";
     }
     async publishNotice() {
-        await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.addresses(), port: this.port });
+        await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port });
         this.error = "";
     }
     async watch(signal) {
@@ -99,7 +100,7 @@ class LanFirebaseRoom {
             do {
                 this.again = false;
                 const snapshot = (await this.request("GET", ""));
-                Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report));
+                Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report, new observer_1.LanObserver(this.network).describe(this.hub.addressOf(uid))));
                 Object.entries(snapshot?.signal || {}).forEach(([uid, slot]) => void this.answer(uid, slot));
             } while (this.again);
         }

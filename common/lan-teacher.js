@@ -78,7 +78,7 @@ class LanTeacherPage {
         if (state.error)
             this.error.textContent = state.error;
         this.element("ltNetwork").textContent =
-            "노트북 주소: " + (state.addresses.map((item) => item.address + " (" + item.name + ")").join(", ") || "와이파이 연결 없음") +
+            (state.addresses.map((item) => "노트북 와이파이: " + (item.wifi || "이름 확인 못함") + " · 주소 " + item.address + " (" + item.name + ")").join(" / ") || "와이파이 연결 없음") +
                 " · TCP " + state.port + " · UDP " + state.udpPort + " · 지금 연결 " + state.connected + "대";
         this.paintShare(state.klass);
         const summary = state.summary;
@@ -99,7 +99,7 @@ class LanTeacherPage {
         this.shownLink = link;
         this.element("ltLink").textContent = link;
         const qr = window.QR;
-        qr.draw(this.element("ltQr"), link, { size: 240, margin: 4 });
+        qr.draw(this.element("ltQr"), link, { size: 200, margin: 4 });
     }
     paintRows(rows) {
         const body = this.element("ltRows");
@@ -110,7 +110,7 @@ class LanTeacherPage {
                 line.className = "fail";
             const ms = (value) => (value ? value + "ms" : "-");
             const note = row.ok ? String(row.local) : String(row.cause) + (row.local ? " / " + row.local : "");
-            [row.time, row.name, row.mode === "direct" ? "직접" : "Pages", ms(row.avg), ms(row.p95), ms(row.max), row.ok ? row.lost + "/" + row.sent : "-", ms(row.firebaseMs), ms(row.connectMs), note].forEach((value) => {
+            [row.time, row.name, row.mode === "direct" ? "직접" : "Pages", row.ip ? row.ip + (row.band ? " (" + row.band + ")" : "") : "-", ms(row.avg), ms(row.p95), ms(row.max), row.ok ? row.lost + "/" + row.sent : "-", ms(row.firebaseMs), ms(row.connectMs), note].forEach((value) => {
                 const cell = document.createElement("td");
                 cell.textContent = String(value);
                 line.appendChild(cell);

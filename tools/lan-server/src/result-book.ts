@@ -9,6 +9,9 @@ export class LanResultBook {
     ["name", "이름", "text"],
     ["klass", "반", "text"],
     ["mode", "방식", "text"],
+    ["ip", "기기IP", "text"],
+    ["band", "대역", "text"],
+    ["wifi", "노트북와이파이", "text"],
     ["ok", "성공", "flag"],
     ["avg", "평균ms", "number"],
     ["p95", "95%ms", "number"],
@@ -40,13 +43,14 @@ export class LanResultBook {
     this.fileBase = stamp + "_" + klass;
   }
 
-  add(key: string, raw: unknown): void {
+  add(key: string, raw: unknown, observed: Record<string, string>): void {
     if (!raw || typeof raw !== "object" || !("ok" in raw)) return;
     if (!this.fileBase) this.begin("direct");
-    const source = raw as Record<string, unknown>;
-    const fingerprint = JSON.stringify(LanResultBook.COLUMNS.map(([field]) => source[field]));
+    const reported = raw as Record<string, unknown>;
+    const fingerprint = JSON.stringify(LanResultBook.COLUMNS.map(([field]) => reported[field]));
     if (this.seen.get(key) === fingerprint) return;
     this.seen.set(key, fingerprint);
+    const source: Record<string, unknown> = { ...reported, ...observed };
     const row: LanRow = { key, time: new Date().toLocaleTimeString("ko-KR", { hour12: false }) };
     LanResultBook.COLUMNS.forEach(([field, , kind]) => {
       const value = source[field];

@@ -7,16 +7,18 @@ import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
 
 class LanServerApp {
+  private static readonly NAME_REFRESH_MS = 15000;
+
   private readonly config = new LanConfig();
-  private readonly network = new LanNetworkInfo();
   private readonly desktop = LanDesktop.current();
+  private readonly network = new LanNetworkInfo(() => this.desktop.networkNames());
   private readonly hub = new LanPeerHub(this.config.udpPort);
   private readonly book = new LanResultBook(this.config.resultDirectory);
   private readonly room = new LanFirebaseRoom(
     this.config.dbUrl,
     this.hub,
     this.book,
-    () => this.network.addresses().map((item) => item.address),
+    this.network,
     this.config.httpPort
   );
   private readonly http = new LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room });
@@ -24,9 +26,11 @@ class LanServerApp {
 
   async start(): Promise<void> {
     await this.http.listen();
+    await this.network.refreshNames();
+    setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";
     console.log("교실 확인 도구가 켜졌습니다: " + url);
-    console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + item.name + ")").join(", ") || "와이파이에 연결해 주세요"));
+    console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
     console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
     if (this.desktop.keepAwake()) console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
     if (this.config.openBrowser) this.desktop.openUrl(url);

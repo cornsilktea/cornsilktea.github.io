@@ -41,6 +41,9 @@ class LanClientPeer {
             this.connection.setRemoteDescription(offer, "offer");
         });
     }
+    remoteAddress() {
+        return this.connection.getSelectedCandidatePair()?.remote.address || "";
+    }
     isOpen() {
         return !!this.channel && this.channel.isOpen();
     }
@@ -80,6 +83,9 @@ class LanPeerHub {
             this.drop(key);
             throw error;
         }
+    }
+    addressOf(key) {
+        return this.peers.get(key)?.remoteAddress() || "";
     }
     openCount() {
         return this.openPeers().length;

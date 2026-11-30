@@ -9,6 +9,9 @@ class LanResultBook {
         ["name", "이름", "text"],
         ["klass", "반", "text"],
         ["mode", "방식", "text"],
+        ["ip", "기기IP", "text"],
+        ["band", "대역", "text"],
+        ["wifi", "노트북와이파이", "text"],
         ["ok", "성공", "flag"],
         ["avg", "평균ms", "number"],
         ["p95", "95%ms", "number"],
@@ -38,16 +41,17 @@ class LanResultBook {
         const stamp = now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + "-" + two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds());
         this.fileBase = stamp + "_" + klass;
     }
-    add(key, raw) {
+    add(key, raw, observed) {
         if (!raw || typeof raw !== "object" || !("ok" in raw))
             return;
         if (!this.fileBase)
             this.begin("direct");
-        const source = raw;
-        const fingerprint = JSON.stringify(LanResultBook.COLUMNS.map(([field]) => source[field]));
+        const reported = raw;
+        const fingerprint = JSON.stringify(LanResultBook.COLUMNS.map(([field]) => reported[field]));
         if (this.seen.get(key) === fingerprint)
             return;
         this.seen.set(key, fingerprint);
+        const source = { ...reported, ...observed };
         const row = { key, time: new Date().toLocaleTimeString("ko-KR", { hour12: false }) };
         LanResultBook.COLUMNS.forEach(([field, , kind]) => {
             const value = source[field];

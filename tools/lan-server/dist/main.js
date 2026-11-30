@@ -8,19 +8,22 @@ const network_info_1 = require("./network-info");
 const peer_hub_1 = require("./peer-hub");
 const result_book_1 = require("./result-book");
 class LanServerApp {
+    static NAME_REFRESH_MS = 15000;
     config = new config_1.LanConfig();
-    network = new network_info_1.LanNetworkInfo();
     desktop = desktop_1.LanDesktop.current();
+    network = new network_info_1.LanNetworkInfo(() => this.desktop.networkNames());
     hub = new peer_hub_1.LanPeerHub(this.config.udpPort);
     book = new result_book_1.LanResultBook(this.config.resultDirectory);
-    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, () => this.network.addresses().map((item) => item.address), this.config.httpPort);
+    room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort);
     http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room });
     stopping = false;
     async start() {
         await this.http.listen();
+        await this.network.refreshNames();
+        setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
         const url = "http://localhost:" + this.config.httpPort + "/";
         console.log("교실 확인 도구가 켜졌습니다: " + url);
-        console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + item.name + ")").join(", ") || "와이파이에 연결해 주세요"));
+        console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
         console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
         if (this.desktop.keepAwake())
             console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");

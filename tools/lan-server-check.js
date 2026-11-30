@@ -165,6 +165,7 @@ class LanServerCheck {
     await this.pause(500);
     const state = await this.state();
     this.expect("결과 모으기", state.summary.ok === 1 && state.rows[0].avg === 9);
+    this.expect("기기 IP·대역 기록", !!state.rows[0].ip && !!state.rows[0].band, state.rows[0].ip + " " + state.rows[0].band);
     const csv = fs.readFileSync(state.file, "utf8");
     this.expect("CSV 저장·수식 막기", csv.includes("\"'=시험\""));
   }

@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { LanConfig } from "./config";
 import { LanFirebaseRoom } from "./firebase-room";
 import { LanNetworkInfo } from "./network-info";
+import { LanObserver } from "./observer";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
 
@@ -106,7 +107,7 @@ export class LanHttpServer {
       return { id: body.id, sdp };
     }
     if (path === "/api/direct/report") {
-      this.services.book.add(key, body);
+      this.services.book.add(key, body, new LanObserver(this.services.network).describe(this.clientAddress(request)));
       return {};
     }
     throw new LanHttpError(404, "not found");

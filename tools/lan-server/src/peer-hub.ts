@@ -36,6 +36,10 @@ class LanClientPeer {
     });
   }
 
+  remoteAddress(): string {
+    return this.connection.getSelectedCandidatePair()?.remote.address || "";
+  }
+
   isOpen(): boolean {
     return !!this.channel && this.channel.isOpen();
   }
@@ -74,6 +78,10 @@ export class LanPeerHub {
       this.drop(key);
       throw error;
     }
+  }
+
+  addressOf(key: string): string {
+    return this.peers.get(key)?.remoteAddress() || "";
   }
 
   openCount(): number {

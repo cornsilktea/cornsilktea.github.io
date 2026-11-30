@@ -1,3 +1,5 @@
+import { LanNetworkInfo } from "./network-info";
+import { LanObserver } from "./observer";
 import { LanPeerHub } from "./peer-hub";
 import { LanResultBook } from "./result-book";
 
@@ -29,7 +31,7 @@ export class LanFirebaseRoom {
     private readonly dbUrl: string,
     private readonly hub: LanPeerHub,
     private readonly book: LanResultBook,
-    private readonly addresses: () => string[],
+    private readonly network: LanNetworkInfo,
     private readonly port: number
   ) {}
 
@@ -70,7 +72,7 @@ export class LanFirebaseRoom {
   }
 
   private async publishNotice(): Promise<void> {
-    await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.addresses(), port: this.port });
+    await this.request("PUT", "server", { at: { ".sv": "timestamp" }, ips: this.network.addresses().map((item) => item.address), port: this.port });
     this.error = "";
   }
 
@@ -105,7 +107,7 @@ export class LanFirebaseRoom {
       do {
         this.again = false;
         const snapshot = (await this.request("GET", "")) as LanNodeSnapshot | null;
-        Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report));
+        Object.entries(snapshot?.report || {}).forEach(([uid, report]) => this.book.add(uid, report, new LanObserver(this.network).describe(this.hub.addressOf(uid))));
         Object.entries(snapshot?.signal || {}).forEach(([uid, slot]) => void this.answer(uid, slot));
       } while (this.again);
     } catch (error) {

@@ -29,9 +29,30 @@ class LanDesktop {
         this.awake?.kill();
         this.awake = null;
     }
+    networkNames() {
+        const found = this.networkCommand();
+        if (!found)
+            return Promise.resolve({});
+        return new Promise((resolve) => {
+            (0, node_child_process_1.execFile)(found[0], found[1], { encoding: "utf8", timeout: 8000 }, (error, output) => resolve(error ? {} : this.parseNetworks(output)));
+        });
+    }
 }
 exports.LanDesktop = LanDesktop;
 class LanWindowsDesktop extends LanDesktop {
+    networkCommand() {
+        const script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-NetConnectionProfile | ForEach-Object { $_.InterfaceAlias + [char]9 + $_.Name }";
+        return ["powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]];
+    }
+    parseNetworks(output) {
+        const names = {};
+        output.split(/\r?\n/).forEach((line) => {
+            const [adapter, name] = line.split("\t");
+            if (adapter && name)
+                names[adapter] = name.trim();
+        });
+        return names;
+    }
     openCommand(url) {
         const chrome = this.chromePath();
         return chrome ? [chrome, [url]] : ["cmd", ["/c", "start", "", url]];
@@ -51,6 +72,13 @@ class LanWindowsDesktop extends LanDesktop {
     }
 }
 class LanMacDesktop extends LanDesktop {
+    networkCommand() {
+        return ["networksetup", ["-getairportnetwork", "en0"]];
+    }
+    parseNetworks(output) {
+        const found = /Network: (.+)/.exec(output);
+        return found ? { en0: found[1].trim() } : {};
+    }
     openCommand(url) {
         const installed = (0, node_fs_1.existsSync)("/Applications/Google Chrome.app");
         return ["open", installed ? ["-a", "Google Chrome", url] : [url]];
@@ -60,6 +88,12 @@ class LanMacDesktop extends LanDesktop {
     }
 }
 class LanOtherDesktop extends LanDesktop {
+    networkCommand() {
+        return null;
+    }
+    parseNetworks() {
+        return {};
+    }
     openCommand(url) {
         return ["xdg-open", [url]];
     }

@@ -4,6 +4,7 @@ exports.LanHttpServer = void 0;
 const promises_1 = require("node:fs/promises");
 const node_http_1 = require("node:http");
 const node_path_1 = require("node:path");
+const observer_1 = require("./observer");
 class LanHttpError extends Error {
     status;
     constructor(status, message) {
@@ -99,7 +100,7 @@ class LanHttpServer {
             return { id: body.id, sdp };
         }
         if (path === "/api/direct/report") {
-            this.services.book.add(key, body);
+            this.services.book.add(key, body, new observer_1.LanObserver(this.services.network).describe(this.clientAddress(request)));
             return {};
         }
         throw new LanHttpError(404, "not found");
