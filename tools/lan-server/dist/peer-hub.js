@@ -159,7 +159,7 @@ class LanPeerHub {
             if (this.peers.get(peer.key) !== peer)
                 return;
             if (!peer.identity)
-                this.services.roster.join(peer.key, identity.uid, identity.name);
+                this.services.roster.join(peer.key, identity.uid, identity.name, peer.remoteAddress());
             peer.identity = identity;
             peer.sendMessage({ t: "auth", ok: true, name: identity.name });
             this.ping(peer);

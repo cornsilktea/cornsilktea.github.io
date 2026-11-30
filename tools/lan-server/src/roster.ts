@@ -3,6 +3,7 @@ export type LanLevel = "green" | "orange" | "red" | "gray" | "gone";
 interface LanStudent {
   uid: string;
   name: string;
+  address: string;
   connectedAt: number;
   samples: number[];
   heardAt: number;
@@ -14,6 +15,7 @@ interface LanStudent {
 export interface LanStudentRow {
   uid: string;
   name: string;
+  address: string;
   level: LanLevel;
   ping: number | null;
   place: string;
@@ -31,9 +33,9 @@ export class LanSignalLevel {
 export class LanRoster {
   private readonly students = new Map<string, LanStudent>();
 
-  join(connection: string, uid: string, name: string): void {
+  join(connection: string, uid: string, name: string, address: string): void {
     const now = Date.now();
-    this.students.set(connection, { uid, name, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
+    this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
   }
 
   pong(uid: string, ms: number): void {
@@ -80,7 +82,7 @@ export class LanRoster {
       .map(([connection, student]) => {
         const level = this.level(connection, student, now);
         const ping = level === "gone" ? null : this.ping(connection);
-        return { uid: student.uid, name: student.name, level, ping, place: student.place, connectedAt: student.connectedAt };
+        return { uid: student.uid, name: student.name, address: student.address, level, ping, place: student.place, connectedAt: student.connectedAt };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
   }

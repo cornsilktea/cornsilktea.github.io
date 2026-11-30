@@ -4,7 +4,7 @@ interface LanTeacherState {
   klass: string;
   error: string;
   connected: number;
-  students: Array<{ uid: string; name: string; level: LanStudentLevel; ping: number | null; place: string; connectedAt: number }>;
+  students: Array<{ uid: string; name: string; address: string; level: LanStudentLevel; ping: number | null; place: string; connectedAt: number }>;
   addresses: Array<{ name: string; address: string; wifi: string }>;
   port: number;
   udpPort: number;
@@ -35,7 +35,7 @@ class LanStudentTable {
     dot.className = "dot " + student.level;
     light.append(dot, LanStudentTable.LABELS[student.level]);
     line.appendChild(light);
-    [student.name, student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
+    [student.name, student.address || "-", student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
       const cell = document.createElement("td");
       cell.textContent = value;
       line.appendChild(cell);

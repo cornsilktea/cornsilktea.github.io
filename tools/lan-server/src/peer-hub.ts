@@ -168,7 +168,7 @@ export class LanPeerHub {
       const identity = await this.services.verifier.verify(token);
       if (identity.uid !== peer.signedUid) throw new Error("접속 신청과 다른 계정");
       if (this.peers.get(peer.key) !== peer) return;
-      if (!peer.identity) this.services.roster.join(peer.key, identity.uid, identity.name);
+      if (!peer.identity) this.services.roster.join(peer.key, identity.uid, identity.name, peer.remoteAddress());
       peer.identity = identity;
       peer.sendMessage({ t: "auth", ok: true, name: identity.name });
       this.ping(peer);

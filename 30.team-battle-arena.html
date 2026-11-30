@@ -1127,7 +1127,6 @@ SinglePassMaterials.enable(THREE);
     }
     enterRoom(code) { var services = this.services;
       Dom.setText(Dom.$("hudRoomCode"), "방 코드 " + code);
-      LanClassroom.shared().setPlace("방 " + code);
       Dom.setText(Dom.$("dfRoomCode"), "방 코드 " + code);
       services.session.leaving = false;
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
@@ -1239,14 +1238,12 @@ SinglePassMaterials.enable(THREE);
         });
       }).catch(function () {});
       services.resume.clearResume(); services.seats.forget();
-      LanClassroom.shared().setPlace(ClassroomRoute.PLACE);
       services.session.room = null; services.session.resetLocal(); services.randomMatch.roomClosed("");
     }
     exitToStart(msg) { var services = this.services;
       services.resume.clearResume();
       if (services.session.room) services.lobby.keepJoinCode(services.session.room.code);
       if (services.session.room) { services.session.leaving = true; services.session.unsubAll(); try { services.session.room.ref.child("players/" + services.session.myId).onDisconnect().cancel(); } catch (e) {} }
-      LanClassroom.shared().setPlace(ClassroomRoute.PLACE);
       services.session.room = null; services.session.resetLocal(); services.randomMatch.roomClosed(msg || "");
     }
     resetLocal() { var services = this.services; services.fxView.clear3d(); services.session.players = {}; services.match.leave(); services.input.reset(); services.flow.specHeld = false; Dom.setText(Dom.$("btnAgain"), "다시하기"); }
@@ -16319,16 +16316,33 @@ SinglePassMaterials.enable(THREE);
   }
   class ClassroomRoute {
     static ROUTES = "games/30.team-battle/lan-routes.json";
-    static PLACE = "게임";
-    constructor(services) { this.services = services; }
+    static LOBBY = "로비";
+    static WAITING = "대기방";
+    static PLAYING = "게임중";
+    static PLAYING_STATUSES = ["countdown", "playing", "ended"];
+    static PLACE_MS = 1000;
+    constructor(services) { this.services = services; this.place = ClassroomRoute.LOBBY; }
+    static coded(label, code) { return label + "(코드 " + code + ")"; }
+    currentPlace() { var services = this.services, room = services.session.room;
+      if (room) return ClassroomRoute.coded(ClassroomRoute.PLAYING_STATUSES.indexOf(room.status) >= 0 ? ClassroomRoute.PLAYING : ClassroomRoute.WAITING, room.code);
+      if (services.randomMatch.inParty()) return ClassroomRoute.coded(ClassroomRoute.WAITING, Dom.$("partyCode").textContent);
+      return ClassroomRoute.LOBBY;
+    }
+    followPlace() {
+      var place = this.currentPlace();
+      if (place === this.place) return;
+      this.place = place;
+      LanClassroom.shared().setPlace(place);
+    }
     open() { var services = this.services, route = this;
-      LanClassroom.shared().open(services.backend.db, { routes: ClassroomRoute.ROUTES, place: ClassroomRoute.PLACE,
+      LanClassroom.shared().open(services.backend.db, { routes: ClassroomRoute.ROUTES, place: ClassroomRoute.LOBBY,
         busy: function () { return !!services.session.room || services.randomMatch.inParty(); },
         lost: function () { if (services.session.room) services.session.exitToStart("연결이 끊겼어요"); }
       }, function (db) { route.use(db); });
     }
-    use(db) { var services = this.services;
+    use(db) { var services = this.services, route = this;
       services.backend.db = db;
+      if (LanClassroom.shared().usingClassroom()) setInterval(function () { route.followPlace(); }, ClassroomRoute.PLACE_MS);
       if (db) db.ref(".info/serverTimeOffset").on("value", function (s) { services.clock.serverOffset = s.val() || 0; });
       if (!/[?&](test|sim)(&|$)/.test(location.search)) services.resume.tryResume();
     }

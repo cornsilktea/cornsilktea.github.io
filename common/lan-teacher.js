@@ -18,7 +18,7 @@ class LanStudentTable {
         dot.className = "dot " + student.level;
         light.append(dot, LanStudentTable.LABELS[student.level]);
         line.appendChild(light);
-        [student.name, student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
+        [student.name, student.address || "-", student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
             const cell = document.createElement("td");
             cell.textContent = value;
             line.appendChild(cell);
