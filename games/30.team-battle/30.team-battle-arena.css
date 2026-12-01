@@ -173,7 +173,14 @@
   #charCardBox.zoomed .roleRow { padding-bottom: 6px; border-bottom: 1px solid var(--sg-line); }
   #charCardBox.zoomed .charCard { transition: none; }
   .liteMotion #charCardBox.zoomed { animation-name: charZoomFade; }
-  .liteMotion #charCardBox.zoomed .cardIn { transition-duration: .22s; }
+  .liteMotion .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .liteMotion .charCard, .liteMotion .cardIn { transition: none; }
+  .liteMotion .cardIn { transform-style: flat; }
+  .liteMotion .charCard.flip .cardIn, .liteMotion .face.back { transform: none; }
+  .liteMotion .face.back, .liteMotion .charCard.flip .face.front { visibility: hidden; }
+  .liteMotion .charCard.flip .face.back { visibility: inherit; animation: cardSwap .18s ease-out; }
+  .liteMotion .cardMeasure .face.back { visibility: hidden; animation: none; }
+  @keyframes cardSwap { from { opacity: 0; } to { opacity: 1; } }
   @keyframes charZoomIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
   @keyframes charZoomFade { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { #charCardBox.zoomed { animation: none; } #charCardBox.zoomed .cardIn { transition: none; } }

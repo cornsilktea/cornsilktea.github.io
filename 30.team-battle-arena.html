@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120108">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120109">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1395,6 +1395,7 @@ SinglePassMaterials.enable(THREE);
       this.lostAt = 0; clearTimeout(this.timer); this.timer = 0;
       Dom.show(Dom.$("glLostNote"), false);
       services.cameraRig.resize();
+      services.tourView.redraw();
     }
     waitForRestore() { var guard = this;
       clearTimeout(guard.timer);
@@ -1802,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120108;
+    static NUMBER = 2026120109;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -9724,7 +9725,7 @@ SinglePassMaterials.enable(THREE);
       for (var r = 0; r < services.arenaMap.rowCount; r++) for (var c = 0; c < services.arenaMap.cols; c++) {
         var x = ArenaSize.MAP_X0 + c * ArenaSize.TILE, y = ArenaSize.MAP_Y0 + r * ArenaSize.TILE, ch = services.arenaMap.rows[r].charAt(c), odd = (r + c) % 2, zone = services.arenaView.zoneOfRow(r);
         if (ch === "o") continue;
-        g2.fillStyle = TileKinds.ROCK_TILES.indexOf(ch) >= 0 ? (th.rockShade || th.openRockFloor ? th.floor[odd] : th.wallFloor) : ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
+        g2.fillStyle = ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
                        zone ? (th.zoneFloor || ArenaBuilder.ZONE_FLOOR)[zone][odd] : th.floor[odd];
         g2.fillRect(x, y, ArenaSize.TILE, ArenaSize.TILE);
         if (ch === "~") {
@@ -9892,8 +9893,10 @@ SinglePassMaterials.enable(THREE);
     static PROP_FILES = { bushBig: "props/Bush_1_D_Color1.gltf",
       blockA: "props/Rock_2_C_Color1.gltf", blockB: "props/Rock_2_D_Color1.gltf",
       tuft: "props/Grass_1_B_Color1.gltf", vineBlade: "props/Grass_2_A_Color1.gltf",
-      dgBlock: "dungeon/floor_foundation_allsides.gltf", dgFloor: "dungeon/floor_tile_small.gltf", dgFloorWeeds: "dungeon/floor_tile_small_weeds_A.gltf",
-      dgBox: "dungeon/box_large.gltf", dgBarrel: "dungeon/barrel_large.gltf",
+      dgBlock: "dungeon/floor_foundation_allsides.gltf", dgFloor: "dungeon/floor_tile_small.gltf",
+      dgFloorBrokenA: "dungeon/floor_tile_small_broken_A.gltf", dgFloorBrokenB: "dungeon/floor_tile_small_broken_B.gltf",
+      dgWall: "dungeon/wall.gltf", dgTorch: "dungeon/torch_mounted.gltf", dgRubble: "dungeon/rubble_half.gltf",
+      dgBannerBlue: "dungeon/banner_shield_blue.gltf", dgBannerRed: "dungeon/banner_shield_red.gltf",
       turret: "props/turret_base.gltf", shellBomb: "props/smokebomb.gltf",
       snowman: "snow/snowman_A.gltf",
       snowRockA: "snow/Rock_1_E_Color1.gltf", snowRockB: "snow/Rock_1_G_Color1.gltf",
@@ -10011,7 +10014,7 @@ SinglePassMaterials.enable(THREE);
         });
         services.charTypes.list.forEach(function (c) { var spec = services.charTypes.modelOf(c); if (spec.muzzle && !spec.launchPose) services.models.kit.muzzle[c] = services.models.aimedMuzzle(c); else if (spec.launchPose) services.models.kit.muzzle[c] = services.models.posedPoint(c, spec.launchPose.clip, spec.launchPose.sec, spec.launchPose.node); });
         services.models.kit.ready = true; services.models.kit.failed = false;
-        services.models.makePortraits();
+        services.portraits.start();
         services.shaderWarmup.warmEffects();
         services.kitNote.render();
       }).catch(function () { services.models.kit.failed = true; services.kitNote.render(); });
@@ -10066,46 +10069,74 @@ SinglePassMaterials.enable(THREE);
       held.getWorldPosition(foot); foot.y -= lowest; foot.add(outward); held.parent.worldToLocal(foot); held.position.copy(foot);
       m.updateMatrixWorld(true);
     }
-    makePortraits() { var services = this.services;
-      if (!services.cameraRig.renderer) return;
-      var bodyShot = new PortraitShot(services, 200, 220), faceShot = new PortraitShot(services, 128, 128);
-      var ps = new THREE.Scene();
-      ps.add(new THREE.AmbientLight(0xffffff, 1.6));
-      var dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(1.5, 3, 4); ps.add(dl);
-      var pc = bodyShot.camera;
-      var oldClear = services.cameraRig.renderer.getClearColor(new THREE.Color()), oldAlpha = services.cameraRig.renderer.getClearAlpha();
-      services.cameraRig.renderer.setClearColor(0x000000, 0);
-      var posed = services.charTypes.list.map(function (c) {
-        var m = SkeletonUtils.clone(services.models.kit.chars[c]);
-        m.rotation.y = -0.45;
-        var mix = new THREE.AnimationMixer(m); mix.clipAction(services.charTypes.of(c).clips.Idle_A).play(); mix.update(0.3);
-        m.updateMatrixWorld(true);
-        if (services.charTypes.modelOf(c).portraitPlant) { if (services.charTypes.modelOf(c).plantShrink) m.getObjectByName("mainhand").scale.multiplyScalar(services.charTypes.modelOf(c).plantShrink); services.models.plantHeldUpright(m, services.charTypes.modelOf(c)); services.models.shrinkTallHeld(m, services.charTypes.modelOf(c)); }
-        if (services.charTypes.modelOf(c).portraitGripShift) m.getObjectByName("mainhand").position.fromArray(services.charTypes.modelOf(c).portraitGripShift);
-        services.charTypes.of(c).dressPortrait(m);
-        return { c: c, m: m, box: new THREE.Box3().setFromObject(m) };
+  }
+  class PortraitStudio {
+    static BODY = { w: 200, h: 220 };
+    static FACE = { w: 128, h: 128 };
+    constructor(services) { this.services = services; this.steps = []; this.running = false; }
+    start() { var services = this.services;
+      if (this.running || !services.cameraRig.renderer) return;
+      this.running = true;
+      this.bodyShot = new PortraitShot(services, PortraitStudio.BODY.w, PortraitStudio.BODY.h);
+      this.faceShot = new PortraitShot(services, PortraitStudio.FACE.w, PortraitStudio.FACE.h);
+      this.scene = new THREE.Scene();
+      this.scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+      var light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.set(1.5, 3, 4); this.scene.add(light);
+      var posed = [];
+      this.steps = services.charTypes.list.map((c) => () => { posed.push(this.pose(c)); });
+      this.steps.push(() => {
+        var framing = this.frame(posed);
+        posed.forEach((p) => { this.steps.push(() => { this.shoot(p, framing); }); });
+        this.steps.push(() => { this.finish(); });
       });
+      this.next();
+    }
+    next() {
+      requestAnimationFrame(() => {
+        var step = this.steps.shift();
+        if (!step) return;
+        step();
+        this.next();
+      });
+    }
+    pose(c) { var services = this.services, spec = services.charTypes.modelOf(c);
+      var m = SkeletonUtils.clone(services.models.kit.chars[c]);
+      m.rotation.y = -0.45;
+      var mix = new THREE.AnimationMixer(m); mix.clipAction(services.charTypes.of(c).clips.Idle_A).play(); mix.update(0.3);
+      m.updateMatrixWorld(true);
+      if (spec.portraitPlant) { if (spec.plantShrink) m.getObjectByName("mainhand").scale.multiplyScalar(spec.plantShrink); services.models.plantHeldUpright(m, spec); services.models.shrinkTallHeld(m, spec); }
+      if (spec.portraitGripShift) m.getObjectByName("mainhand").position.fromArray(spec.portraitGripShift);
+      services.charTypes.of(c).dressPortrait(m);
+      return { c: c, m: m, box: new THREE.Box3().setFromObject(m) };
+    }
+    frame(posed) { var services = this.services, camera = this.bodyShot.camera;
       var tallest = posed.reduce(function (h, p) { return services.charTypes.modelOf(p.c).portraitFit ? h : Math.max(h, p.box.max.y); }, 0);
       posed.forEach(function (p) {
-        if (!services.charTypes.modelOf(p.c).portraitFit) return;
-        p.m.scale.multiplyScalar(tallest * services.charTypes.modelOf(p.c).portraitFit / p.box.max.y);
-        p.m.position.x += tallest * (services.charTypes.modelOf(p.c).portraitShiftX || 0);
+        var spec = services.charTypes.modelOf(p.c);
+        if (!spec.portraitFit) return;
+        p.m.scale.multiplyScalar(tallest * spec.portraitFit / p.box.max.y);
+        p.m.position.x += tallest * (spec.portraitShiftX || 0);
         p.m.updateMatrixWorld(true);
       });
       var frameH = tallest * 1.12, dist = frameH / 2 / Math.tan(15 * Math.PI / 180);
-      pc.position.set(0, frameH * 0.46, dist); pc.lookAt(0, frameH * 0.46, 0);
-      var framing = new PortraitFraming(pc);
-      posed.forEach(function (p) {
-        ps.add(p.m);
-        framing.keepInside(p.m, services.charTypes.modelOf(p.c));
-        services.catalog.iconSrc[p.c] = bodyShot.take(ps);
-        services.models.aimFaceCamera(faceShot.camera, p.m);
-        services.catalog.faceSrc[p.c] = faceShot.take(ps);
-        ps.remove(p.m);
-      });
-      services.cameraRig.renderer.setRenderTarget(null);
-      services.cameraRig.renderer.setClearColor(oldClear, oldAlpha);
-      bodyShot.dispose(); faceShot.dispose();
+      camera.position.set(0, frameH * 0.46, dist); camera.lookAt(0, frameH * 0.46, 0);
+      return new PortraitFraming(camera);
+    }
+    shoot(p, framing) { var services = this.services, renderer = services.cameraRig.renderer;
+      var oldClear = renderer.getClearColor(new THREE.Color()), oldAlpha = renderer.getClearAlpha();
+      renderer.setClearColor(0x000000, 0);
+      this.scene.add(p.m);
+      framing.keepInside(p.m, services.charTypes.modelOf(p.c));
+      services.catalog.iconSrc[p.c] = this.bodyShot.take(this.scene);
+      services.models.aimFaceCamera(this.faceShot.camera, p.m);
+      services.catalog.faceSrc[p.c] = this.faceShot.take(this.scene);
+      this.scene.remove(p.m);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(oldClear, oldAlpha);
+    }
+    finish() { var services = this.services;
+      this.bodyShot.dispose(); this.faceShot.dispose();
+      this.running = false;
       services.lobby.playersChanged();
       if (services.screens.now === "start") { Dom.$("chars")._h = null; services.lobby.renderStartChars(); }
     }
@@ -10180,8 +10211,6 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class PropBuilder {
-    static DUNGEON_TILE_H = 3;
-    static DUNGEON_WALL_H = 46;
     constructor(services) { this.services = services; this.box = new Map(); this.seed = 20260926; }
     seeded() { var services = this.services; services.props.seed = (services.props.seed * 1664525 + 1013904223) % 4294967296; return services.props.seed / 4294967296; }
     propSize(tpl) { var services = this.services;
@@ -10217,7 +10246,7 @@ SinglePassMaterials.enable(THREE);
     }
     quarterTurn() { var services = this.services; return Math.floor(services.props.seeded() * 4) * Math.PI / 2; }
     buildArenaProps(th) { var services = this.services;
-      if (th.dungeon) services.propThemes.buildDungeonProps(); else services.props.buildOutdoorProps(th);
+      if (th.dungeon) services.dungeonCorridor.build(); else services.props.buildOutdoorProps(th);
     }
     buildOutdoorProps(th) { var services = this.services;
       if (th.windy) { services.propThemes.buildWindhillProps(th); return; }
@@ -10281,24 +10310,184 @@ SinglePassMaterials.enable(THREE);
       // TODO: 들꽃 에셋이 생기면 교체 — 지금은 풀 덤불(tuft)을 더 촘촘히 뿌리고 바닥에 꽃 색 점을 찍어 대신함
       services.props.tuftProps(0.6);
     }
-    buildDungeonProps() { var services = this.services;
-      var P3 = services.models.kit.props, g = services.stage.arenaGroup, floors = [[], []], blocks = [], boxes = [], barrels = [];
-      services.arenaMap.rows.forEach(function (row, r) {
-        for (var c = 0; c < services.arenaMap.cols; c++) {
-          var ch = row.charAt(c), zone = services.arenaView.zoneOfRow(r);
-          if (ch === "#") { blocks.push({ w: ArenaSize.TILE * 1.02, h: PropBuilder.DUNGEON_WALL_H, d: ArenaSize.TILE * 1.02, x: services.arenaMap.tileX(c), z: services.arenaMap.tileY(r), yaw: services.props.quarterTurn() }); continue; }
-          var shade = ch === '"' ? 0x6A6272 : zone === "blue" ? 0xB4CCFF : zone === "red" ? 0xFFBDB2 : 0xF2F0EC - Math.floor(services.props.seeded() * 3) * 0x0A0A0A;
-          floors[!zone && ch === "." && services.props.seeded() < 0.12 ? 1 : 0].push({ w: ArenaSize.TILE, h: PropBuilder.DUNGEON_TILE_H, d: ArenaSize.TILE, y: 0.2 - PropBuilder.DUNGEON_TILE_H, x: services.arenaMap.tileX(c), z: services.arenaMap.tileY(r), yaw: services.props.quarterTurn(), color: shade });
-          if (ch === "x") (services.props.seeded() < 0.5 ? boxes : barrels).push({ x: services.arenaMap.tileX(c), z: services.arenaMap.tileY(r), yaw: services.props.seeded() * 6.28 });
+  }
+  class DungeonTorches {
+    static PER_WALL = [0.08, 0.5, 0.92];
+    static PER_SIDE = [0.2, 0.5, 0.8];
+    static MOUNT_Y = 32;
+    static SIZE = { w: 20, h: 38, d: 22 };
+    static FLAME_Y = 75;
+    static FLAME_OUT = 15;
+    static GLOW_OUT = 42;
+    static GLOW_SIZE = 170;
+    static OUTER = { w: 12, h: 20, color: 0xFF8A2A };
+    static INNER = { w: 6, h: 11, color: 0xFFE58A };
+    static spots() {
+      var left = ArenaSize.MAP_X0, right = ArenaSize.BOUND.r, top = ArenaSize.MAP_Y0, bottom = ArenaSize.BOUND.b, list = [];
+      DungeonTorches.PER_WALL.forEach(function (k) {
+        var x = left + (right - left) * k;
+        list.push({ x: x, z: top, nx: 0, nz: 1 }, { x: x, z: bottom, nx: 0, nz: -1 });
+      });
+      DungeonTorches.PER_SIDE.forEach(function (k) {
+        var z = top + (bottom - top) * k;
+        list.push({ x: left, z: z, nx: 1, nz: 0 }, { x: right, z: z, nx: -1, nz: 0 });
+      });
+      return list;
+    }
+    static warmthAt(spots, x, z) {
+      var best = 0;
+      spots.forEach(function (t) {
+        var d = MathKit.hyp(x - (t.x + t.nx * DungeonTorches.GLOW_OUT), z - (t.z + t.nz * DungeonTorches.GLOW_OUT));
+        best = Math.max(best, 1 - d / DungeonTorches.GLOW_SIZE);
+      });
+      return best;
+    }
+    constructor() { this.shapes = null; }
+    templates() {
+      if (!this.shapes) {
+        var glowCanvas = document.createElement("canvas"); glowCanvas.width = glowCanvas.height = 64;
+        var pen = glowCanvas.getContext("2d"), fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+        fade.addColorStop(0, "rgba(255,170,80,.44)"); fade.addColorStop(0.5, "rgba(255,130,50,.17)"); fade.addColorStop(1, "rgba(255,110,40,0)");
+        pen.fillStyle = fade; pen.fillRect(0, 0, 64, 64);
+        var glowMap = new THREE.CanvasTexture(glowCanvas); glowMap.colorSpace = THREE.SRGBColorSpace;
+        this.shapes = {
+          flame: new THREE.OctahedronGeometry(0.5, 1),
+          outer: new THREE.MeshBasicMaterial({ color: DungeonTorches.OUTER.color, transparent: true, opacity: 0.85, depthWrite: false }),
+          inner: new THREE.MeshBasicMaterial({ color: DungeonTorches.INNER.color }),
+          floor: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+          glow: new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+        };
+      }
+      return this.shapes;
+    }
+    flames(spots) {
+      var shapes = this.templates(), outer = new THREE.InstancedMesh(shapes.flame, shapes.outer, spots.length), inner = new THREE.InstancedMesh(shapes.flame, shapes.inner, spots.length);
+      var matrix = new THREE.Matrix4(), still = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3();
+      function place(mesh, shape, i, flicker, lift) {
+        var t = spots[i];
+        at.set(t.x + t.nx * DungeonTorches.FLAME_OUT, DungeonTorches.FLAME_Y + lift + shape.h * (flicker - 1) / 2, t.z + t.nz * DungeonTorches.FLAME_OUT);
+        size.set(shape.w * (2 - flicker), shape.h * flicker, shape.w * (2 - flicker));
+        mesh.setMatrixAt(i, matrix.compose(at, still, size));
+      }
+      function burn(now) {
+        for (var i = 0; i < spots.length; i++) {
+          var flicker = 1 + 0.14 * Math.sin(now / 90 + i * 2.3) + 0.08 * Math.sin(now / 37 + i * 5.1);
+          place(outer, DungeonTorches.OUTER, i, flicker, 0);
+          place(inner, DungeonTorches.INNER, i, flicker, -3);
+        }
+        outer.instanceMatrix.needsUpdate = true; inner.instanceMatrix.needsUpdate = true;
+      }
+      burn(0);
+      inner.onBeforeRender = function () { burn(performance.now()); };
+      inner.computeBoundingSphere(); outer.computeBoundingSphere();
+      inner.frustumCulled = false;
+      return [inner, outer];
+    }
+    floorGlow(spots) {
+      var shapes = this.templates(), mesh = new THREE.InstancedMesh(shapes.floor, shapes.glow, spots.length), matrix = new THREE.Matrix4();
+      spots.forEach(function (t, i) {
+        mesh.setMatrixAt(i, matrix.makeScale(DungeonTorches.GLOW_SIZE, 1, DungeonTorches.GLOW_SIZE).setPosition(t.x + t.nx * DungeonTorches.GLOW_OUT, 0.7, t.z + t.nz * DungeonTorches.GLOW_OUT));
+      });
+      mesh.computeBoundingSphere();
+      return mesh;
+    }
+  }
+  class DungeonCorridorProps {
+    static TILE_H = 3;
+    static WALL_H = 46;
+    static BORDER_H = 78;
+    static CORNER_H = 96;
+    static SEGMENT_TILES = 2;
+    static BROKEN_CHANCE = 0.1;
+    static STONE = [0xD9D8E2, 0xCFCED9, 0xC6C4D0];
+    static WARM_STONE = 0xFFE2BC;
+    static BUSH_SHADE = 0x6A6272;
+    static ZONE_SHADE = { blue: 0xB4CCFF, red: 0xFFBDB2 };
+    static WALL_SHADES = [0xFFFFFF, 0xE9E7F0, 0xDCDAE6];
+    static BANNER = { w: 40, h: 57, d: 7, y: 16, at: [0.3, 0.7] };
+    static RUBBLE = { w: 34, h: 15, d: 28, inset: 14 };
+    constructor(services) { this.services = services; this.torches = new DungeonTorches(); }
+    prop(name) { return this.services.models.kit.props[name]; }
+    stone() { return this.prop("dgWall").getObjectByProperty("isMesh", true).material; }
+    add(name, list) {
+      if (list.length) this.services.stage.arenaGroup.add(this.services.props.instancedProp(this.prop(name), list, this.stone()));
+    }
+    build() {
+      var services = this.services, spots = DungeonTorches.spots(), group = services.stage.arenaGroup;
+      this.addFloor(spots);
+      this.addInnerWalls();
+      this.addBorderWalls();
+      this.addCorners();
+      this.addBanners();
+      this.addTorches(spots);
+      group.add(this.torches.floorGlow(spots));
+      this.torches.flames(spots).forEach(function (mesh) { group.add(mesh); });
+      services.arenaPaint.hideVolumes(MapThemes.THEMES.dungeon, services.arenaPaint.shadowVolume.bind(services.arenaView));
+    }
+    floorShade(ch, zone, x, z, spots) {
+      if (ch === '"') return DungeonCorridorProps.BUSH_SHADE;
+      if (zone) return DungeonCorridorProps.ZONE_SHADE[zone];
+      var stone = DungeonCorridorProps.STONE[Math.floor(this.services.props.seeded() * DungeonCorridorProps.STONE.length)];
+      return new THREE.Color(stone).lerp(new THREE.Color(DungeonCorridorProps.WARM_STONE), DungeonTorches.warmthAt(spots, x, z)).getHex();
+    }
+    addFloor(spots) {
+      var services = this.services, map = services.arenaMap, floors = { dgFloor: [], dgFloorBrokenA: [], dgFloorBrokenB: [] };
+      map.rows.forEach((row, r) => {
+        var zone = services.arenaView.zoneOfRow(r);
+        for (var c = 0; c < map.cols; c++) {
+          var ch = row.charAt(c), x = map.tileX(c), z = map.tileY(r);
+          var broken = !zone && ch === "." && services.props.seeded() < DungeonCorridorProps.BROKEN_CHANCE;
+          var kind = !broken ? "dgFloor" : services.props.seeded() < 0.5 ? "dgFloorBrokenA" : "dgFloorBrokenB";
+          floors[kind].push({ w: ArenaSize.TILE, h: DungeonCorridorProps.TILE_H, d: ArenaSize.TILE, y: 0.2 - DungeonCorridorProps.TILE_H, x: x, z: z,
+            yaw: services.props.quarterTurn(), color: this.floorShade(ch, zone, x, z, spots) });
         }
       });
-      services.arenaView.borderTiles().forEach(function (tl) { blocks.push({ w: ArenaSize.TILE * 1.02, h: 78, d: ArenaSize.TILE * 1.02, x: services.arenaMap.tileX(tl[0]), z: services.arenaMap.tileY(tl[1]), yaw: services.props.quarterTurn() }); });
-      g.add(services.props.instancedProp(P3.dgFloor, floors[0]));
-      if (floors[1].length) g.add(services.props.instancedProp(P3.dgFloorWeeds, floors[1]));
-      g.add(services.props.instancedProp(P3.dgBlock, blocks));
-      if (boxes.length) g.add(services.props.instancedProp(P3.dgBox, boxes.map(function (o) { return { w: 46, h: 46, d: 46, x: o.x, z: o.z, yaw: o.yaw }; })));
-      if (barrels.length) g.add(services.props.instancedProp(P3.dgBarrel, barrels.map(function (o) { return { w: 44, h: 50, d: 44, x: o.x, z: o.z, yaw: o.yaw }; })));
-      services.arenaPaint.hideVolumes(MapThemes.THEMES.dungeon, services.arenaPaint.shadowVolume.bind(services.arenaView));
+      Object.keys(floors).forEach((kind) => { this.add(kind, floors[kind]); });
+    }
+    wallShade() { return DungeonCorridorProps.WALL_SHADES[Math.floor(this.services.props.seeded() * DungeonCorridorProps.WALL_SHADES.length)]; }
+    addInnerWalls() {
+      this.add("dgWall", this.services.arenaMap.tileRects("#").map((rect) => {
+        var upright = rect.h > rect.w;
+        return { w: Math.max(rect.w, rect.h), h: DungeonCorridorProps.WALL_H, d: Math.min(rect.w, rect.h), x: rect.x, z: rect.y, yaw: upright ? Math.PI / 2 : 0, color: this.wallShade() };
+      }));
+    }
+    addBorderWalls() {
+      var tile = ArenaSize.TILE, half = tile / 2, walls = [];
+      var run = (from, to, place) => {
+        var count = Math.max(1, Math.round((to - from) / (tile * DungeonCorridorProps.SEGMENT_TILES))), length = (to - from) / count;
+        for (var i = 0; i < count; i++) walls.push(Object.assign({ w: length, h: DungeonCorridorProps.BORDER_H, d: tile, color: this.wallShade() }, place(from + length * (i + 0.5))));
+      };
+      var left = ArenaSize.MAP_X0, right = ArenaSize.BOUND.r, top = ArenaSize.MAP_Y0, bottom = ArenaSize.BOUND.b;
+      run(left, right, function (x) { return { x: x, z: top - half, yaw: 0 }; });
+      run(left, right, function (x) { return { x: x, z: bottom + half, yaw: Math.PI }; });
+      run(top, bottom, function (z) { return { x: left - half, z: z, yaw: Math.PI / 2 }; });
+      run(top, bottom, function (z) { return { x: right + half, z: z, yaw: -Math.PI / 2 }; });
+      this.add("dgWall", walls);
+    }
+    addCorners() {
+      var tile = ArenaSize.TILE, half = tile / 2, rubble = DungeonCorridorProps.RUBBLE, pillars = [], piles = [];
+      [[ArenaSize.MAP_X0, -1], [ArenaSize.BOUND.r, 1]].forEach(function (side) {
+        [[ArenaSize.MAP_Y0, -1], [ArenaSize.BOUND.b, 1]].forEach(function (end) {
+          pillars.push({ w: tile * 1.1, h: DungeonCorridorProps.CORNER_H, d: tile * 1.1, x: side[0] + side[1] * half, z: end[0] + end[1] * half });
+          piles.push({ w: rubble.w, h: rubble.h, d: rubble.d, x: side[0] - side[1] * rubble.inset, z: end[0] - end[1] * rubble.inset, yaw: Math.atan2(-side[1], -end[1]) });
+        });
+      });
+      this.add("dgBlock", pillars);
+      this.add("dgRubble", piles);
+    }
+    addBanners() {
+      var banner = DungeonCorridorProps.BANNER, left = ArenaSize.MAP_X0, width = ArenaSize.BOUND.r - left;
+      var hung = function (z, yaw) {
+        return banner.at.map(function (k) { return { w: banner.w, h: banner.h, d: banner.d, y: banner.y, x: left + width * k, z: z, yaw: yaw }; });
+      };
+      this.add("dgBannerBlue", hung(ArenaSize.MAP_Y0 + banner.d / 2, 0));
+      this.add("dgBannerRed", hung(ArenaSize.BOUND.b - banner.d / 2, Math.PI));
+    }
+    addTorches(spots) {
+      var size = DungeonTorches.SIZE;
+      this.add("dgTorch", spots.map(function (t) {
+        return { w: size.w, h: size.h, d: size.d, y: DungeonTorches.MOUNT_Y, x: t.x + t.nx * size.d / 2, z: t.z + t.nz * size.d / 2, yaw: Math.atan2(t.nx, t.nz) };
+      }));
     }
   }
   class SnowPlazaProps {
@@ -14096,19 +14285,20 @@ SinglePassMaterials.enable(THREE);
       { name: "하늘에서 본 아레나", orbit: true, center: [450, 0, 675], radius: 300, height: 1750, arc: [0.2, 0.9] }
     ];
     static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.5, 1.5] };
-    static STILL_REDRAW_MS = 1000;
     static SHOT_MS = 7000;
     static FADE_MS = 600;
     constructor(services) { this.services = services;
-      this.state = { on: false, index: 0, start: 0, dirty: true, drawnAt: 0 };
+      this.state = { on: false, index: 0, start: 0, dirty: true };
       this.group = null;
       this.look = new THREE.Vector3();
       this.lowEnd = Environment.TOUCH || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
     }
     attachTo(stageScene) { var services = this.services;
       this.group = new THREE.Group(); this.group.visible = false; stageScene.add(this.group);
-      window.addEventListener("resize", function () { services.tourView.state.dirty = true; });
+      window.addEventListener("resize", function () { services.tourView.redraw(); });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) services.tourView.redraw(); });
     }
+    redraw() { this.state.dirty = true; }
     tourStill() { var services = this.services; return services.tourView.lowEnd || services.cameraRig.pix < Environment.PIX_START; }
     bushShot(shot) { var services = this.services;
       var ideal = shot.lookFrom, best = null, bestD = Infinity;
@@ -14145,10 +14335,10 @@ SinglePassMaterials.enable(THREE);
         services.tourView.state.mapShown = services.arenaMap.id; services.tourView.state.dirty = true;
       }
       if (still) {
-        if (!services.tourView.state.dirty && nowMs - services.tourView.state.drawnAt < TourView.STILL_REDRAW_MS) return;
+        if (!services.tourView.state.dirty) return;
         dt = Math.min(dt, 0.05);
       }
-      services.tourView.state.dirty = false; services.tourView.state.drawnAt = nowMs;
+      services.tourView.state.dirty = false;
       var elapsed = nowMs - services.tourView.state.start;
       if (elapsed > TourView.SHOT_MS) { services.tourView.state.index = (services.tourView.state.index + 1) % TourView.SHOTS.length; services.tourView.state.start = nowMs; elapsed = 0; }
       var shot = still ? TourView.STILL_SHOT : TourView.SHOTS[services.tourView.state.index], k = elapsed / TourView.SHOT_MS, e = k * k * (3 - 2 * k) * 0.6 + k * 0.4;
@@ -14872,7 +15062,7 @@ SinglePassMaterials.enable(THREE);
     }
     place(sprite, x, y) {
       var dpr = this.services.cameraRig.dpr;
-      Canvases.overlayCtx.drawImage(sprite.cv, Math.round((x - sprite.w / 2) * dpr) / dpr, Math.round((y - sprite.anchorY) * dpr) / dpr, sprite.w, sprite.h);
+      Canvases.overlayCtx.drawImage(sprite.cv, x - sprite.w / 2, y - sprite.anchorY, sprite.cv.width / dpr, sprite.cv.height / dpr);
     }
     drawOutlinedText(text, size, stroke, color, x, y, baseline) {
       var key = this.services.cameraRig.dpr + "|t|" + size + "|" + stroke + "|" + color + "|" + baseline + "|" + text, sprite = this.sprites.get(key), sprites = this;
@@ -14974,24 +15164,24 @@ SinglePassMaterials.enable(THREE);
   }
   class MapThemes {
     static GRASS_LOOK = { sky: 0x33443A, outer: 0x4E6B43, ambient: 1.5, sun: 0xffffff, sunI: 2.0,
-                     floor: ["#81B853", "#8CC25B"], wallFloor: "#6F7A5A", hideFloor: "#5E9640",
+                     floor: ["#81B853", "#8CC25B"], hideFloor: "#5E9640",
                      fleck: ["rgba(255,255,230,.10)", "rgba(30,60,20,.10)"], line: "rgba(40,70,30,.10)" };
     static THEMES = {
     snow: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0x9FB6D4, outer: 0xC9D8EA, ambient: 1.35, sun: 0xFFF1DC, sunI: 1.75,
-                                           floor: ["#CBD9EA", "#D3E0EF"], wallFloor: "#AFC0D6", hideFloor: "#9DB8CC", rockShade: "86,110,148",
+                                           floor: ["#CBD9EA", "#D3E0EF"], hideFloor: "#9DB8CC", rockShade: "86,110,148",
                                            fleck: ["rgba(255,255,255,.35)", "rgba(80,110,160,.10)"], line: "rgba(60,90,140,.10)",
                                            flowers: ["rgba(255,255,255,.9)", "rgba(244,250,255,.9)"], plaza: ["#BFAE93", "#B3A185"],
                                            noCenterMark: true, snowy: true }),
     river: Object.assign({}, MapThemes.GRASS_LOOK, { water: "#3E9FC4", waterHi: "rgba(210,245,255,.45)", bank: "#D8C58E", bridgeFloor: "#9C6B45", noCenterMark: true }),
     dungeon: { sky: 0x16131B, outer: 0x1C1922, ambient: 1.15, sun: 0xFFE2B8, sunI: 1.7, dungeon: true,
-               floor: ["#6B6762", "#625E59"], wallFloor: "#34313A", hideFloor: "#2B2533",
+               floor: ["#6B6762", "#625E59"], hideFloor: "#2B2533",
                fleck: ["rgba(255,240,220,.06)", "rgba(0,0,0,.12)"], line: "rgba(0,0,0,.18)" },
     windhill: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0x9CCBEA, outer: 0x7FA650, ambient: 1.75, sun: 0xFFF4DC, sunI: 2.35,
-                                              floor: ["#98C660", "#A3CF69"], wallFloor: "#8A8466", hideFloor: "#4E8B35", rockShade: "58,96,34",
+                                              floor: ["#98C660", "#A3CF69"], hideFloor: "#4E8B35", rockShade: "58,96,34",
                                               flowers: ["rgba(255,255,255,.9)", "rgba(255,222,90,.9)", "rgba(246,166,196,.9)"],
                                               noCenterMark: true, windy: true }),
     oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.35, ambientColor: 0xC4D2F4, sun: 0xFFD49A, sunI: 2.45,
-                                           floor: ["#E3C07E", "#E5C382"], hideFloor: "#D2B06C", openRockFloor: true,
+                                           floor: ["#E3C07E", "#E5C382"], hideFloor: "#D2B06C",
                                            zoneFloor: { blue: ["#6FA6F0", "#7DB0F3"], red: ["#E4937F", "#EBA08D"] },
                                            water: "#2F9E93", waterHi: "rgba(215,255,245,.5)", bank: "#A9C46A",
                                            fleck: ["rgba(255,248,220,.24)", "rgba(150,100,40,.14)"], line: "rgba(130,90,40,.06)",
@@ -16326,6 +16516,8 @@ SinglePassMaterials.enable(THREE);
       services.propThemes = new PropThemes(services);
       services.snowPlaza = new SnowPlazaProps(services);
       services.desertOasis = new DesertOasisProps(services);
+      services.dungeonCorridor = new DungeonCorridorProps(services);
+      services.portraits = new PortraitStudio(services);
       services.desertFloor = new DesertFloorPainter(services);
       services.fighterView = new FighterView(services);
       services.fighterMotion = new FighterMotion(services);
