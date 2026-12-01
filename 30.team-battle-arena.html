@@ -1819,7 +1819,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120102;
+    static NUMBER = 2026120103;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -9741,7 +9741,7 @@ SinglePassMaterials.enable(THREE);
       for (var r = 0; r < services.arenaMap.rowCount; r++) for (var c = 0; c < services.arenaMap.cols; c++) {
         var x = ArenaSize.MAP_X0 + c * ArenaSize.TILE, y = ArenaSize.MAP_Y0 + r * ArenaSize.TILE, ch = services.arenaMap.rows[r].charAt(c), odd = (r + c) % 2, zone = services.arenaView.zoneOfRow(r);
         if (ch === "o") continue;
-        g2.fillStyle = TileKinds.ROCK_TILES.indexOf(ch) >= 0 ? (th.rockShade ? th.floor[odd] : th.wallFloor) : ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
+        g2.fillStyle = TileKinds.ROCK_TILES.indexOf(ch) >= 0 ? (th.rockShade || th.openRockFloor ? th.floor[odd] : th.wallFloor) : ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
                        zone ? ArenaBuilder.ZONE_FLOOR[zone][odd] : th.floor[odd];
         g2.fillRect(x, y, ArenaSize.TILE, ArenaSize.TILE);
         if (ch === "~") {
@@ -10420,7 +10420,6 @@ SinglePassMaterials.enable(THREE);
     static CACTUS_GREENS = [0x4F8A48, 0x5B9A4E, 0x47803F];
     static CACTUS_FLOWER = 0xD97B4F;
     static CACTUS_H = 78;
-    static CACTUS_BASE = 0xB9874C;
     static SANDSTONE = [0xD9A45B, 0xC8904A, 0xE3B46C];
     static DRY_LEAVES = [0xA89440, 0x96842F, 0xB6A24C];
     constructor(services) { this.services = services; this.shapes = null; }
@@ -10445,12 +10444,11 @@ SinglePassMaterials.enable(THREE);
       this.addDryBushes(th);
     }
     addCacti(group) {
-      var props = this.services.props, posts = [], domes = [], flowers = [], bases = [];
+      var props = this.services.props, posts = [], domes = [], flowers = [];
       this.services.arenaMap.tileRects("#").forEach((rect) => {
         var big = rect.w > ArenaSize.TILE, girth = big ? 1.6 : 1, tall = big ? 1.25 : 1, x = rect.x, z = rect.y;
         var height = (DesertOasisProps.CACTUS_H + props.seeded() * 12) * tall;
         var yaw = big ? 0 : (props.seeded() - 0.5) * 0.9, color = this.pick(DesertOasisProps.CACTUS_GREENS);
-        bases.push({ w: rect.w, h: 9, d: rect.h, x: x, z: z, color: DesertOasisProps.CACTUS_BASE });
         posts.push({ w: 34 * girth, h: height, d: 34 * girth, x: x, z: z, color: color });
         domes.push({ w: 34 * girth, h: 18 * girth, d: 34 * girth, x: x, y: height, z: z, color: color });
         [-1, 1].forEach((side) => {
@@ -10463,7 +10461,6 @@ SinglePassMaterials.enable(THREE);
         flowers.push({ w: 13 * girth, h: 9 * girth, d: 13 * girth, x: x, y: height + 15 * girth, z: z, color: DesertOasisProps.CACTUS_FLOWER });
       });
       if (!posts.length) return;
-      group.add(this.instanced("block", bases));
       group.add(this.instanced("post", posts));
       group.add(this.instanced("dome", domes));
       group.add(this.instanced("ball", flowers));
@@ -14856,7 +14853,7 @@ SinglePassMaterials.enable(THREE);
                                               flowers: ["rgba(255,255,255,.9)", "rgba(255,222,90,.9)", "rgba(246,166,196,.9)"],
                                               noCenterMark: true, windy: true }),
     oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.45, sun: 0xFFEBC2, sunI: 1.9,
-                                           floor: ["#E2BF7C", "#E8C785"], wallFloor: "#C9A064", hideFloor: "#C4A75C", rockShade: "128,84,34",
+                                           floor: ["#E2BF7C", "#E8C785"], hideFloor: "#C4A75C", openRockFloor: true,
                                            water: "#2F9E93", waterHi: "rgba(215,255,245,.5)", bank: "#A9C46A",
                                            fleck: ["rgba(255,248,220,.28)", "rgba(150,100,40,.12)"], line: "rgba(130,90,40,.10)",
                                            noCenterMark: true, desert: true }),
