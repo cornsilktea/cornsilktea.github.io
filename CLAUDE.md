@@ -146,7 +146,7 @@
 - **계정 통계(내 통계·최근 20매치·교사 반 별 통계) 작업은 시작 전에 `docs/common/account-stats-prompt.md`(계정 통계 노트)를 읽는다.** 30번 계정 통계 설명은 `docs/30.team-battle/30.team-battle-notes.md` 5-2b.
 - **32번(미니게임 모음) 작업은 시작 전에 `docs/32.minigames/32.minigames-notes.md` 를 읽는다.** `games/32.minigames/last-tile/`(옛 마지막 발판 규칙 코드, 설명은 `docs/32.minigames/32.minigames-last-tile-notes.md`)도 같은 모음 안의 코드다. 종목 추가 방법·클래스 지도·Firebase 구조·검사 방법이 거기 있다.
 
-- **새 게임에 쓸 3D 에셋(캐릭터·애니메이션·건물·소품)을 고를 때는 먼저 `kaykit-catalog/README.md` 를 읽는다**(2026-10-03 선생님 요청). `3d-assets` 21개 팩의 용도·캐릭터·애니메이션 클립을 정리해 두었고, `node tools/kaykit-find.js 단어` 로 모델·클립을 바로 검색한다. 전체 이름표는 `kaykit-catalog/names.md`. 팩을 더 받으면 README 맨 위 명령으로 다시 만든다.
+- **새 게임에 쓸 3D 에셋(캐릭터·애니메이션·건물·소품)을 고를 때는 먼저 `kaykit-catalog/README.md` 를 읽는다**(2026-10-03 선생님 요청). `3d-assets`(KayKit 전체판 24팩+추가 3팩, 2026-12-01)의 용도·캐릭터(`characters.md`, 사람형 64)·애니메이션 클립을 정리해 두었고, `node tools/kaykit-find.js 단어` 로 모델·클립을 바로 검색한다. 전체 이름표는 `kaykit-catalog/names.md`. 팩을 더 받으면 README 맨 위 명령으로 다시 만든다.
 
 ## 환경
 

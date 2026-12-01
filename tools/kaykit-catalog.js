@@ -190,6 +190,28 @@ class RepoUsage {
     return [...this.namesByFolder.values()].some((names) => names.has(modelName.toLowerCase()));
   }
 }
+class ColorVariantGroups {
+  static COLOR_TOKEN = /_(blue|green|red|yellow|color\d)(?=_|$)/gi;
+
+  constructor(byCategory) {
+    this.byCategory = byCategory;
+  }
+
+  signature(models) {
+    return models.map((model) => model.name.replace(ColorVariantGroups.COLOR_TOKEN, "")).sort().join("|");
+  }
+
+  list() {
+    const groups = new Map();
+    for (const [category, models] of this.byCategory) {
+      const key = this.signature(models);
+      if (groups.has(key)) groups.get(key).variants.push(category);
+      else groups.set(key, { category, models, variants: [] });
+    }
+    return [...groups.values()];
+  }
+}
+
 class NamesMarkdown {
   constructor(catalog, repoUsage) {
     this.catalog = catalog;
@@ -229,15 +251,16 @@ class NamesMarkdown {
       if (!byCategory.has(model.category)) byCategory.set(model.category, []);
       byCategory.get(model.category).push(model);
     }
-    for (const [category, models] of byCategory) {
-      lines.push(`### ${category} (${models.length})`);
-      lines.push(models.map((model) => this.label(pack, model)).join(", "), "");
+    for (const group of new ColorVariantGroups(byCategory).list()) {
+      lines.push(`### ${group.category} (${group.models.length})`);
+      if (group.variants.length) lines.push(`색만 다른 같은 구성: ${group.variants.join(", ")} (파일 이름의 색 부분만 바꾸면 됨)`);
+      lines.push(group.models.map((model) => this.label(pack, model)).join(", "), "");
     }
     return lines;
   }
 
   render() {
-    const lines = ["# 3D 에셋 전체 이름표 — KayKit·Quaternius·Kenney (자동 생성)", "", "`*` 표시는 이미 이 저장소 `assets/kaykit/` 에 복사해 둔 모델(이름이 같은 모델로 판단). 만든 도구: `tools/kaykit-catalog.js`", ""];
+    const lines = ["# 3D 에셋 전체 이름표 — KayKit (자동 생성)", "", "`*` 표시는 이미 이 저장소 `assets/kaykit/` 에 복사해 둔 모델(이름이 같은 모델로 판단). 만든 도구: `tools/kaykit-catalog.js`", ""];
     lines.push(...this.animationSection());
     for (const pack of this.catalog) lines.push(...this.packSection(pack));
     return lines.join("\n");
