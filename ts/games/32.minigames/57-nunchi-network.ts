@@ -11,6 +11,7 @@ interface NunchiRevealRecord {
 interface NunchiResultRecord {
   readonly c: Readonly<Record<string, number>>;
   readonly a: string;
+  readonly t: number;
 }
 
 class NunchiRecords {
@@ -27,14 +28,14 @@ class NunchiRecords {
   }
 
   static result(value: unknown): NunchiResultRecord | null {
-    const raw = value as { c?: unknown; a?: unknown } | null;
+    const raw = value as { c?: unknown; a?: unknown; t?: unknown } | null;
     if (!raw || typeof raw !== "object" || !raw.c || typeof raw.c !== "object") return null;
     const offered = raw.c as Record<string, unknown>;
     const cards: Record<string, number> = {};
     Object.keys(offered).forEach((id) => {
       if (typeof offered[id] === "number") cards[id] = offered[id] as number;
     });
-    return { c: cards, a: typeof raw.a === "string" ? raw.a : "" };
+    return { c: cards, a: typeof raw.a === "string" ? raw.a : "", t: typeof raw.t === "number" ? raw.t : 0 };
   }
 }
 
@@ -63,17 +64,38 @@ interface NunchiMoment {
   readonly round: number;
   readonly phase: NunchiPhase;
   readonly elapsedMs: number;
+  readonly pickLeftMs: number;
 }
 
 class NunchiSchedule {
+  private readonly closes = new Map<number, number>();
+  private readonly resolved = new Map<number, number>();
+
   constructor(private readonly startAt: number) {}
 
+  close(round: number, at: number): void {
+    if (!this.closes.has(round) && at < this.roundStart(round) + NunchiRules.PICK_MS) this.closes.set(round, at);
+  }
+
+  resolve(round: number, at: number): void {
+    if (at > 0 && !this.resolved.has(round)) this.resolved.set(round, at);
+  }
+
+  isClosedEarly(round: number): boolean {
+    return this.closes.has(round);
+  }
+
   roundStart(round: number): number {
-    return this.startAt + round * NunchiRules.ROUND_MS;
+    let start = this.startAt;
+    for (let previous = 0; previous < round; previous++) {
+      const planned = Math.min(this.closes.get(previous) ?? Infinity, start + NunchiRules.PICK_MS) + NunchiRules.RESOLVE_DELAY_MS;
+      start = (this.resolved.get(previous) ?? planned) + NunchiRules.SHOW_MS;
+    }
+    return start;
   }
 
   pickDeadline(round: number): number {
-    return this.roundStart(round) + NunchiRules.PICK_MS;
+    return Math.min(this.closes.get(round) ?? Infinity, this.roundStart(round) + NunchiRules.PICK_MS);
   }
 
   commitCutoff(round: number): number {
@@ -81,7 +103,7 @@ class NunchiSchedule {
   }
 
   revealAt(round: number): number {
-    return this.pickDeadline(round) + NunchiRules.REVEAL_DELAY_MS;
+    return this.pickDeadline(round) + (this.isClosedEarly(round) ? NunchiRules.EARLY_REVEAL_DELAY_MS : NunchiRules.REVEAL_DELAY_MS);
   }
 
   resolveAt(round: number): number {
@@ -97,12 +119,14 @@ class NunchiSchedule {
   }
 
   moment(now: number): NunchiMoment {
-    if (now < this.startAt) return { round: 0, phase: "intro", elapsedMs: now - this.startAt };
-    const round = Math.min(NunchiRules.ROUNDS - 1, Math.floor((now - this.startAt) / NunchiRules.ROUND_MS));
+    if (now < this.startAt) return { round: 0, phase: "intro", elapsedMs: now - this.startAt, pickLeftMs: NunchiRules.PICK_MS };
+    let round = 0;
+    while (round < NunchiRules.ROUNDS - 1 && now >= this.roundStart(round + 1)) round++;
     const elapsedMs = now - this.roundStart(round);
-    if (elapsedMs < NunchiRules.PICK_MS) return { round, phase: "pick", elapsedMs };
-    if (elapsedMs < NunchiRules.PICK_MS + NunchiRules.RESOLVE_DELAY_MS) return { round, phase: "resolve", elapsedMs };
-    return { round, phase: "show", elapsedMs };
+    const pickLeftMs = Math.max(0, this.pickDeadline(round) - now);
+    if (pickLeftMs > 0) return { round, phase: "pick", elapsedMs, pickLeftMs };
+    const phase: NunchiPhase = now < (this.resolved.get(round) ?? this.resolveAt(round)) ? "resolve" : "show";
+    return { round, phase, elapsedMs, pickLeftMs };
   }
 }
 
@@ -175,18 +199,21 @@ interface NunchiWireTarget {
   receiveCommit(key: string, value: unknown): void;
   receiveReveal(key: string, value: unknown): void;
   receiveResult(key: string, value: unknown): void;
+  receiveClose(key: string, value: unknown): void;
 }
 
 class NunchiWire {
   private static readonly COMMIT = "commit";
   private static readonly REVEAL = "reveal";
   private static readonly RESULT = "result";
+  private static readonly CLOSE = "close";
 
   static streams(): readonly WireStream[] {
     return [
       { name: NunchiWire.COMMIT, events: ["child_added"] },
       { name: NunchiWire.REVEAL, events: ["child_added"] },
-      { name: NunchiWire.RESULT, events: ["child_added"] }
+      { name: NunchiWire.RESULT, events: ["child_added"] },
+      { name: NunchiWire.CLOSE, events: ["child_added"] }
     ];
   }
 
@@ -194,7 +221,8 @@ class NunchiWire {
     return {
       [NunchiWire.COMMIT]: (key, value) => target.receiveCommit(key, value),
       [NunchiWire.REVEAL]: (key, value) => target.receiveReveal(key, value),
-      [NunchiWire.RESULT]: (key, value) => target.receiveResult(key, value)
+      [NunchiWire.RESULT]: (key, value) => target.receiveResult(key, value),
+      [NunchiWire.CLOSE]: (key, value) => target.receiveClose(key, value)
     };
   }
 
@@ -210,6 +238,10 @@ class NunchiWire {
 
   publishResult(round: number, record: NunchiResultRecord): void {
     this.wire.set(NunchiWire.RESULT, String(round), record);
+  }
+
+  publishClose(round: number, at: number): void {
+    this.wire.set(NunchiWire.CLOSE, String(round), at);
   }
 }
 
@@ -253,6 +285,7 @@ class NunchiAiPicker {
 interface NunchiRefereeOutlet {
   publishResult(round: number, record: NunchiResultRecord): void;
   announcePlaced(round: number, id: string, record: NunchiCommitRecord): void;
+  closeEarly(round: number, at: number): void;
 }
 
 class NunchiReferee {
@@ -264,18 +297,37 @@ class NunchiReferee {
     private readonly state: NunchiMatchState,
     private readonly ledger: NunchiLedger,
     private readonly ai: NunchiAiPicker,
-    private readonly outlet: NunchiRefereeOutlet
+    private readonly outlet: NunchiRefereeOutlet,
+    private readonly departed: ReadonlySet<string>
   ) {}
 
   step(now: number): void {
     if (!this.host.isHost()) return;
     const round = this.state.nextRound();
     if (round >= NunchiRules.ROUNDS) return;
-    if (now < this.schedule.resolveAt(round)) {
+    if (now < this.schedule.resolveAt(round) && !this.allRevealed(round, now)) {
       this.announceAiPlacements(round, now);
+      this.closeIfAllPlaced(round, now);
       return;
     }
-    this.outlet.publishResult(round, this.collect(round));
+    this.outlet.publishResult(round, this.collect(round, now));
+  }
+
+  private waitedHumans(): readonly MatchParticipant[] {
+    return this.participants.filter((participant) => !participant.ai && !this.departed.has(participant.id));
+  }
+
+  private closeIfAllPlaced(round: number, now: number): void {
+    const humans = this.waitedHumans();
+    const at = now + NunchiRules.EARLY_CLOSE_LEAD_MS;
+    if (!humans.length || this.schedule.isClosedEarly(round) || now < this.schedule.roundStart(round) || at >= this.schedule.pickDeadline(round)) return;
+    if (humans.every((participant) => this.ledger.isPlaced(round, participant.id))) this.outlet.closeEarly(round, at);
+  }
+
+  private allRevealed(round: number, now: number): boolean {
+    const humans = this.waitedHumans();
+    return humans.length > 0 && now >= this.schedule.revealAt(round)
+      && humans.every((participant) => this.ledger.verifiedCard(this.seed, round, participant.id, this.schedule.commitCutoff(round), this.state.hand(participant.id)) !== null);
   }
 
   private announceAiPlacements(round: number, now: number): void {
@@ -286,7 +338,7 @@ class NunchiReferee {
     });
   }
 
-  private collect(round: number): NunchiResultRecord {
+  private collect(round: number, now: number): NunchiResultRecord {
     const cards: Record<string, number> = {};
     const autos: string[] = [];
     this.participants.forEach((participant) => {
@@ -301,6 +353,6 @@ class NunchiReferee {
       cards[participant.id] = NunchiAutoPick.card(this.seed, round, participant.id, hand.remaining());
       autos.push(participant.id);
     });
-    return { c: cards, a: autos.join(",") };
+    return { c: cards, a: autos.join(","), t: now };
   }
 }

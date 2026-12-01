@@ -1,15 +1,16 @@
 class NunchiRules {
   static readonly ROUNDS = 6;
   static readonly CARD_COUNT = 6;
-  static readonly PICK_MS = 10000;
-  static readonly COMMIT_GRACE_MS = 700;
-  static readonly REVEAL_DELAY_MS = 1000;
-  static readonly RESOLVE_DELAY_MS = 2300;
-  static readonly SHOW_MS = 3200;
-  static readonly ROUND_MS = NunchiRules.PICK_MS + NunchiRules.RESOLVE_DELAY_MS + NunchiRules.SHOW_MS;
+  static readonly PICK_MS = 8000;
+  static readonly COMMIT_GRACE_MS = 600;
+  static readonly REVEAL_DELAY_MS = 800;
+  static readonly EARLY_CLOSE_LEAD_MS = 300;
+  static readonly EARLY_REVEAL_DELAY_MS = 200;
+  static readonly RESOLVE_DELAY_MS = 1800;
+  static readonly SHOW_MS = 3000;
   static readonly OVER_FALLBACK_MS = 8000;
-  static readonly AI_PLACE_MIN_MS = 1500;
-  static readonly AI_PLACE_SPAN_MS = 7000;
+  static readonly AI_PLACE_MIN_MS = 1000;
+  static readonly AI_PLACE_SPAN_MS = 3500;
   static readonly AI_MARK = "ai";
   static readonly SEAT_COUNT = 6;
   static readonly PRIZE_POOL: readonly number[] = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];

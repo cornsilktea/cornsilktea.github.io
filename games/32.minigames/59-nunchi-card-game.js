@@ -158,7 +158,7 @@ class NunchiHudBuilder {
     clockText(input) {
         if (input.moment.phase !== "pick")
             return "0:00";
-        const left = Math.ceil((NunchiRules.PICK_MS - input.moment.elapsedMs) / 1000);
+        const left = Math.ceil(input.moment.pickLeftMs / 1000);
         return "0:" + ("0" + Math.max(0, left)).slice(-2);
     }
     rowOf(participant, input) {
@@ -183,7 +183,7 @@ class NunchiHudBuilder {
         if (input.shown)
             return { banner: this.outcomeText(input.shown), warning: false, center: "" };
         if (input.moment.phase === "pick") {
-            const urgent = NunchiRules.PICK_MS - input.moment.elapsedMs < NunchiHudBuilder.WARNING_LEFT_MS && !input.sealed;
+            const urgent = input.moment.pickLeftMs < NunchiHudBuilder.WARNING_LEFT_MS && !input.sealed;
             return { banner: input.sealed ? "카드를 냈어요! 다른 사람을 기다려요" : "카드를 한 장 골라 내세요", warning: urgent, center: "" };
         }
         return { banner: "카드를 공개해요…", warning: false, center: "" };
@@ -218,7 +218,7 @@ class NunchiCardGame extends MiniGame {
         this.camera = new NunchiCamera(this.stage.camera, context.env);
         const viewKit = new FighterViewKit(context.libs, context.page, new NameTagFactory(context.libs, context.page));
         this.table = new NunchiTableStage(viewKit, context.characters.factory, context.characters.assets, new NunchiCardKit(context.libs, context.page), this.stage.world, context.participants, context.looks, mine ? mine.slot : 0, this.viewStyle);
-        this.referee = new NunchiReferee(context.host, context.seed, context.participants, this.schedule, this.state, this.ledger, new NunchiAiPicker(context.seed, ids), this);
+        this.referee = new NunchiReferee(context.host, context.seed, context.participants, this.schedule, this.state, this.ledger, new NunchiAiPicker(context.seed, ids), this, this.departed);
         const vault = new NunchiVault(context.seed, context.localId, new TokenSource(new RandomRange(new MathRandomSource())));
         this.local = mine ? new NunchiLocalPlayer(context.localId, this.schedule, this.state, vault, this) : null;
         this.handView = new NunchiHandView(context.page, new ElementFactory(), context.env, this);
@@ -270,6 +270,15 @@ class NunchiCardGame extends MiniGame {
             return;
         this.ledger.addResult(round, record);
         this.applyResults();
+    }
+    receiveClose(key, value) {
+        const round = +key;
+        if (Number.isInteger(round) && typeof value === "number")
+            this.schedule.close(round, value);
+    }
+    closeEarly(round, at) {
+        this.schedule.close(round, at);
+        this.wire.publishClose(round, at);
     }
     publishResult(round, record) {
         this.ledger.addResult(round, record);
@@ -323,6 +332,7 @@ class NunchiCardGame extends MiniGame {
             const record = this.ledger.resultFor(round);
             if (!record)
                 return;
+            this.schedule.resolve(round, record.t);
             const offered = new Map();
             Object.keys(record.c).forEach((id) => offered.set(id, record.c[id]));
             if (!this.state.apply(round, offered))
@@ -460,7 +470,7 @@ class NunchiCardDefinition extends GameDefinition {
         ];
         this.rules = [
             "모두 <b>1~6 카드 한 벌</b>을 들고 시작해요. 카드는 한 번 쓰면 사라져요. 총 <b>6라운드</b>예요.",
-            "라운드마다 <b>상품 카드</b>(1~5점, 가끔 ★ +2점)가 공개돼요. 제한 시간 <b>10초</b> 안에 카드를 한 장 뒷면으로 내려놓아요. 못 정하면 남은 카드 중 하나가 자동으로 나가요.",
+            "라운드마다 <b>상품 카드</b>(1~5점, 가끔 ★ +2점)가 공개돼요. 제한 시간 <b>8초</b> 안에 카드를 한 장 뒷면으로 내려놓아요. 모두 내면 바로 공개해요. 못 정하면 남은 카드 중 하나가 자동으로 나가요.",
             "한꺼번에 공개해서 <b>같은 숫자를 낸 사람끼리는 카드가 부딪쳐 사라져요</b>. 남은 카드 중 가장 큰 숫자를 낸 사람이 상품 카드를 가져가요.",
             "모든 카드가 부딪치면 상품 카드는 <b>다음 라운드로 이월</b>돼 상금이 쌓여요. 6라운드 뒤 점수가 높은 순으로 순위가 정해져요."
         ];

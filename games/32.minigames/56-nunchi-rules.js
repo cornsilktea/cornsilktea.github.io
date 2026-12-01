@@ -3,15 +3,16 @@ class NunchiRules {
 }
 NunchiRules.ROUNDS = 6;
 NunchiRules.CARD_COUNT = 6;
-NunchiRules.PICK_MS = 10000;
-NunchiRules.COMMIT_GRACE_MS = 700;
-NunchiRules.REVEAL_DELAY_MS = 1000;
-NunchiRules.RESOLVE_DELAY_MS = 2300;
-NunchiRules.SHOW_MS = 3200;
-NunchiRules.ROUND_MS = NunchiRules.PICK_MS + NunchiRules.RESOLVE_DELAY_MS + NunchiRules.SHOW_MS;
+NunchiRules.PICK_MS = 8000;
+NunchiRules.COMMIT_GRACE_MS = 600;
+NunchiRules.REVEAL_DELAY_MS = 800;
+NunchiRules.EARLY_CLOSE_LEAD_MS = 300;
+NunchiRules.EARLY_REVEAL_DELAY_MS = 200;
+NunchiRules.RESOLVE_DELAY_MS = 1800;
+NunchiRules.SHOW_MS = 3000;
 NunchiRules.OVER_FALLBACK_MS = 8000;
-NunchiRules.AI_PLACE_MIN_MS = 1500;
-NunchiRules.AI_PLACE_SPAN_MS = 7000;
+NunchiRules.AI_PLACE_MIN_MS = 1000;
+NunchiRules.AI_PLACE_SPAN_MS = 3500;
 NunchiRules.AI_MARK = "ai";
 NunchiRules.SEAT_COUNT = 6;
 NunchiRules.PRIZE_POOL = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
