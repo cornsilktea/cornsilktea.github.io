@@ -203,7 +203,12 @@ class PlayScreenPhase extends CollectionPhase {
 }
 PlayScreenPhase.ROSTER_REFRESH_SECONDS = 0.2;
 class ResultScreenPhase extends CollectionPhase {
+    constructor() {
+        super(...arguments);
+        this.stalled = false;
+    }
     enter() {
+        this.stalled = false;
         this.services.screens.show("result");
         this.services.runtime.conclude();
         this.services.profilePanel.setActive(false);
@@ -212,6 +217,15 @@ class ResultScreenPhase extends CollectionPhase {
     update(dt, draw) {
         this.services.runtime.step(dt, draw);
         this.showCountdown();
+        this.watchStall();
+    }
+    watchStall() {
+        const session = this.services.session();
+        const stalled = !!session && session.status === "roundEnd" && !!session.nextAt && session.now() >= session.nextAt + ResultScreenPhase.STALL_MS;
+        if (stalled === this.stalled)
+            return;
+        this.stalled = stalled;
+        this.refresh();
     }
     refresh() {
         const session = this.services.session();
@@ -224,7 +238,7 @@ class ResultScreenPhase extends CollectionPhase {
             view.renderFinal(scores, this.services.localId, this.services.directory);
         else
             view.renderRound(session.round, session.plan.length, scores, (session.resultsRecord() || {})[session.round.n] || {}, this.services.localId, this.services.directory);
-        view.showButtons(final, session.isHost(), this.services.matchedInfo);
+        view.showButtons(final, session.isHost(), this.services.matchedInfo, this.stalled && !final);
     }
     showCountdown() {
         const session = this.services.session();
@@ -239,6 +253,7 @@ class ResultScreenPhase extends CollectionPhase {
         this.services.resultView.showCountdown(next ? "다음 종목 · " + next.title + " · " + left + "초 후 시작" : "최종 결과 " + left + "초 후");
     }
 }
+ResultScreenPhase.STALL_MS = 8000;
 class CollectionFlow {
     constructor(services) {
         this.services = services;
@@ -350,6 +365,8 @@ class CollectionFlow {
     }
     hostChanged() {
         this.services.lobbyPhase.refresh();
+        if (this.current && (this.current.status === "roundEnd" || this.current.status === "final"))
+            this.services.resultPhase.refresh();
         this.settleDepartures();
     }
     winsChanged() { this.services.lobbyPhase.refresh(); }

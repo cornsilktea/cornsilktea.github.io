@@ -329,10 +329,10 @@ class CollectionResultView {
     this.page.setText(this.nextIn, winners.length ? "🏆 최종 우승: " + winners.join(", ") : "");
   }
 
-  showButtons(final: boolean, host: boolean, matched: MatchedResultInfo): void {
+  showButtons(final: boolean, host: boolean, matched: MatchedResultInfo, stalled: boolean): void {
     const fromMatch = matched.matched();
     this.page.show(this.toLobbyButton, final && host && !fromMatch);
-    this.page.show(this.leaveButton, final);
+    this.page.show(this.leaveButton, final || stalled);
     this.page.setText(this.leaveButton, fromMatch ? "매칭 대기실로" : "방 나가기");
     if (final && fromMatch) this.page.setText(this.nextIn, matched.streakText());
     else if (final && !host) this.page.setText(this.nextIn, (this.nextIn.textContent || "") + " · 방장이 대기실로 이동할 때까지 기다려 주세요");

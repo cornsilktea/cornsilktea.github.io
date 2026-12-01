@@ -834,9 +834,24 @@ class BombPassCamera {
   private static readonly ORBIT_HEIGHT = 12;
   private static readonly ORBIT_SPEED = 0.18;
 
+  private static readonly FOLLOW_HEIGHT = 15;
+  private static readonly FOLLOW_DEPTH = 10;
+  private static readonly FOLLOW_SMOOTHING = 5;
+
   private orbit = 0;
+  private readonly focus = { x: 0, z: 0 };
 
   constructor(private readonly camera: Three<"PerspectiveCamera">, private readonly env: BrowserEnv) {}
+
+  follow(dt: number, x: number, z: number): void {
+    const size = this.env.viewport();
+    const zoom = Math.pow(MathUtil.clamp(1.6 / (size.width / size.height), 1, 2.1), 0.8);
+    const ratio = Math.min(1, dt * BombPassCamera.FOLLOW_SMOOTHING);
+    this.focus.x += (x - this.focus.x) * ratio;
+    this.focus.z += (z - this.focus.z) * ratio;
+    this.camera.position.set(this.focus.x, BombPassCamera.FOLLOW_HEIGHT * zoom, this.focus.z + BombPassCamera.FOLLOW_DEPTH * zoom);
+    this.camera.lookAt(this.focus.x, 0, this.focus.z);
+  }
 
   place(): void {
     const size = this.env.viewport();
@@ -1130,7 +1145,7 @@ class BombPassHudBuilder {
     private readonly standings: BombPassStandings
   ) {}
 
-  build(now: number): HudModel {
+  build(now: number, viewingId: string | null): HudModel {
     const started = now >= this.startAt;
     const mine = this.arena.get(this.localId);
     const holderId = this.state.holderId();
@@ -1142,13 +1157,13 @@ class BombPassHudBuilder {
       summary: holder ? "폭탄: " + holder.runner.participant.nick : "폭탄 준비 중",
       clock: started ? Math.floor(elapsed / 60) + ":" + ("0" + Math.floor(elapsed % 60)).slice(-2) : "0:00",
       footer: "남은 인원 " + this.standings.survivors() + "명",
-      viewTargets: [],
-      viewingId: null,
+      viewTargets: viewingId === null ? [] : this.arena.all().map((contestant) => ({ id: contestant.runner.id, nick: contestant.runner.participant.nick, slot: contestant.runner.participant.slot, ai: contestant.runner.participant.ai, out: contestant.runner.isOut() })),
+      viewingId,
       cooldowns: mine && !mine.runner.isOut() ? [{ action: "dash", label: "대시", left: mine.runner.dashCooldownLeft(now) }] : [],
       bannerHtml: message.banner,
       bannerWarning: message.warning,
       centerText: message.center,
-      spectateButton: false
+      spectateButton: viewingId !== null
     };
   }
 
@@ -1197,9 +1212,11 @@ class BombPassGame extends MiniGame implements BombPassWireTarget, BombPassOutle
   private lastPositionAt = 0;
   private concluded = false;
   private readonly declaredOut = new Set<string>();
+  private readonly cursor: SpectatorCursor;
 
   constructor(context: MiniGameContext) {
     super(context);
+    this.cursor = new SpectatorCursor(context.localId);
     this.stage = new BombPassScene(context.libs);
     this.camera = new BombPassCamera(this.stage.camera, context.env);
     this.arena = new BombPassArena(context.participants, new BombPassDriverFactory(context.localId, context.movement, context.host, new MathRandomSource()));
@@ -1254,7 +1271,11 @@ class BombPassGame extends MiniGame implements BombPassWireTarget, BombPassOutle
   }
 
   spectateNext(): void {
-    return;
+    this.cursor.cycle(this.aliveIds());
+  }
+
+  spectateTo(id: string): void {
+    this.cursor.select(id, this.aliveIds());
   }
 
   receive(stream: string, key: string, value: unknown): void {
@@ -1316,7 +1337,16 @@ class BombPassGame extends MiniGame implements BombPassWireTarget, BombPassOutle
   }
 
   hud(now: number): HudModel {
-    return this.hudBuilder.build(now);
+    return this.hudBuilder.build(now, this.watchedId());
+  }
+
+  private aliveIds(): string[] {
+    return this.arena.all().filter((contestant) => !contestant.runner.isOut()).map((contestant) => contestant.runner.id);
+  }
+
+  private watchedId(): string | null {
+    const mine = this.arena.get(this.context.localId);
+    return mine && !mine.runner.isOut() ? null : this.cursor.choose(this.aliveIds());
   }
 
   conclude(): void {
@@ -1370,7 +1400,9 @@ class BombPassGame extends MiniGame implements BombPassWireTarget, BombPassOutle
     else this.bomb.hide();
     this.shieldViews.update(this.shields, now, now);
     this.blasts.update(now);
-    this.camera.place();
+    const watched = this.arena.get(this.watchedId() || "");
+    if (watched) this.camera.follow(dt, watched.runner.x, watched.runner.z);
+    else this.camera.place();
     this.context.render.render(this.stage.scene, this.stage.camera);
   }
 }

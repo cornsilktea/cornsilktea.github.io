@@ -1,7 +1,10 @@
 "use strict";
 class RoomSeats {
+    static isHuman(record) {
+        return !record.isAI && !!record.nick;
+    }
     static isPlayer(record) {
-        return !record.isAI && !record.spectator;
+        return RoomSeats.isHuman(record) && !record.spectator;
     }
     static playerCount(records) {
         return RoomSeats.count(records, (record) => RoomSeats.isPlayer(record));
@@ -21,7 +24,7 @@ class RoomSeats {
     }
     static hostOrder(records) {
         return Array.from(records.keys())
-            .filter((id) => !records.get(id).isAI)
+            .filter((id) => RoomSeats.isHuman(records.get(id)))
             .sort((a, b) => RoomSeats.hostRank(records.get(a)) - RoomSeats.hostRank(records.get(b))
             || (records.get(a).joinedAt || 0) - (records.get(b).joinedAt || 0));
     }
@@ -199,6 +202,14 @@ class CollectionSession {
     closeGame() {
         this.gameSubscriptions.closeAll();
     }
+    async claimFinal() {
+        let changed = false;
+        const result = await this.ref.child("status").transaction((current) => {
+            changed = current === "roundEnd";
+            return changed ? "final" : current;
+        });
+        return changed && result.committed;
+    }
     updateRoom(values) {
         return this.ref.update(values);
     }
@@ -305,7 +316,7 @@ class CollectionSession {
         if (!this.hostLoaded || !this.players.has(this.myId))
             return;
         const current = this.hostPlayerId ? this.players.get(this.hostPlayerId) : null;
-        if (current && !current.isAI)
+        if (current && RoomSeats.isHuman(current))
             return;
         if (this.humanIds()[0] === this.myId) {
             this.hostPlayerId = this.myId;
@@ -446,9 +457,11 @@ class CollectionDirector {
         this.session.updateRoom(updates);
     }
     tick(game) {
-        if (!this.session.isHost())
-            return;
         const now = this.session.now();
+        if (!this.session.isHost()) {
+            this.finishForStalledHost(now);
+            return;
+        }
         if (this.session.status === "play") {
             if (game && game.isOver())
                 this.finishRound(game);
@@ -456,6 +469,15 @@ class CollectionDirector {
         else if (this.session.status === "roundEnd" && this.session.nextAt && now >= this.session.nextAt && this.session.round) {
             this.advanceAfterResult(this.session.round.n);
         }
+    }
+    finishForStalledHost(now) {
+        const session = this.session;
+        if (session.practice || session.status !== "roundEnd" || !session.nextAt || !session.round || !session.plan.length || session.round.n < session.plan.length)
+            return;
+        const turn = session.humanIds().filter((id) => id !== session.hostId).indexOf(session.myId);
+        if (turn < 0 || now < session.nextAt + CollectionDirector.RESCUE_AFTER_MS + turn * CollectionDirector.RESCUE_STEP_MS)
+            return;
+        this.finishCollection();
     }
     startRound(roundNumber, plan) {
         const source = this.session.playerRecords();
@@ -468,6 +490,7 @@ class CollectionDirector {
         this.separateSeats(ids, source, updates);
         this.roundEnding = false;
         this.advancing = false;
+        this.closing = false;
         if (ids.length < CollectionRules.MIN_PLAYERS || !plan[roundNumber - 1]) {
             this.session.updateRoom({ status: "lobby" });
             return;
@@ -531,12 +554,19 @@ class CollectionDirector {
             return;
         this.closing = true;
         const scores = new TournamentScores(this.session.resultsRecord());
-        const updates = { status: "final" };
-        scores.winnerIds().forEach((id) => {
-            if (this.session.hasPlayer(id))
-                updates["wins/" + id] = this.session.winsOf(id) + 1;
-        });
-        this.session.updateRoom(updates);
+        this.session.claimFinal().then((claimed) => {
+            if (!claimed)
+                return;
+            const updates = {};
+            scores.winnerIds().forEach((id) => {
+                if (this.session.hasPlayer(id))
+                    updates["wins/" + id] = this.session.winsOf(id) + 1;
+            });
+            if (!this.session.isHost())
+                updates.hostPlayerId = this.session.myId;
+            if (Object.keys(updates).length)
+                this.session.updateRoom(updates);
+        }).catch(() => { this.closing = false; });
     }
     balanceAi(players, updates) {
         const needed = Math.max(0, CollectionRules.MIN_FIELD_SIZE - RoomSeats.playerCount(players.values()));
@@ -559,3 +589,5 @@ class CollectionDirector {
         players.set(id, record);
     }
 }
+CollectionDirector.RESCUE_AFTER_MS = 4000;
+CollectionDirector.RESCUE_STEP_MS = 1500;

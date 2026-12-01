@@ -726,6 +726,16 @@ class BombPassCamera {
         this.camera = camera;
         this.env = env;
         this.orbit = 0;
+        this.focus = { x: 0, z: 0 };
+    }
+    follow(dt, x, z) {
+        const size = this.env.viewport();
+        const zoom = Math.pow(MathUtil.clamp(1.6 / (size.width / size.height), 1, 2.1), 0.8);
+        const ratio = Math.min(1, dt * BombPassCamera.FOLLOW_SMOOTHING);
+        this.focus.x += (x - this.focus.x) * ratio;
+        this.focus.z += (z - this.focus.z) * ratio;
+        this.camera.position.set(this.focus.x, BombPassCamera.FOLLOW_HEIGHT * zoom, this.focus.z + BombPassCamera.FOLLOW_DEPTH * zoom);
+        this.camera.lookAt(this.focus.x, 0, this.focus.z);
     }
     place() {
         const size = this.env.viewport();
@@ -744,6 +754,9 @@ BombPassCamera.DEPTH = 15;
 BombPassCamera.ORBIT_RADIUS = 17;
 BombPassCamera.ORBIT_HEIGHT = 12;
 BombPassCamera.ORBIT_SPEED = 0.18;
+BombPassCamera.FOLLOW_HEIGHT = 15;
+BombPassCamera.FOLLOW_DEPTH = 10;
+BombPassCamera.FOLLOW_SMOOTHING = 5;
 class BombPassBombMarker {
     constructor(libs, world) {
         this.world = world;
@@ -970,7 +983,7 @@ class BombPassHudBuilder {
         this.state = state;
         this.standings = standings;
     }
-    build(now) {
+    build(now, viewingId) {
         const started = now >= this.startAt;
         const mine = this.arena.get(this.localId);
         const holderId = this.state.holderId();
@@ -982,13 +995,13 @@ class BombPassHudBuilder {
             summary: holder ? "폭탄: " + holder.runner.participant.nick : "폭탄 준비 중",
             clock: started ? Math.floor(elapsed / 60) + ":" + ("0" + Math.floor(elapsed % 60)).slice(-2) : "0:00",
             footer: "남은 인원 " + this.standings.survivors() + "명",
-            viewTargets: [],
-            viewingId: null,
+            viewTargets: viewingId === null ? [] : this.arena.all().map((contestant) => ({ id: contestant.runner.id, nick: contestant.runner.participant.nick, slot: contestant.runner.participant.slot, ai: contestant.runner.participant.ai, out: contestant.runner.isOut() })),
+            viewingId,
             cooldowns: mine && !mine.runner.isOut() ? [{ action: "dash", label: "대시", left: mine.runner.dashCooldownLeft(now) }] : [],
             bannerHtml: message.banner,
             bannerWarning: message.warning,
             centerText: message.center,
-            spectateButton: false
+            spectateButton: viewingId !== null
         };
     }
     messageFor(now, started, mine, holderId) {
@@ -1032,6 +1045,7 @@ class BombPassGame extends MiniGame {
         this.lastPositionAt = 0;
         this.concluded = false;
         this.declaredOut = new Set();
+        this.cursor = new SpectatorCursor(context.localId);
         this.stage = new BombPassScene(context.libs);
         this.camera = new BombPassCamera(this.stage.camera, context.env);
         this.arena = new BombPassArena(context.participants, new BombPassDriverFactory(context.localId, context.movement, context.host, new MathRandomSource()));
@@ -1082,7 +1096,10 @@ class BombPassGame extends MiniGame {
         mine.runner.tryDash(now, axis.x, axis.z);
     }
     spectateNext() {
-        return;
+        this.cursor.cycle(this.aliveIds());
+    }
+    spectateTo(id) {
+        this.cursor.select(id, this.aliveIds());
     }
     receive(stream, key, value) {
         const handler = this.handlers[stream];
@@ -1138,7 +1155,14 @@ class BombPassGame extends MiniGame {
         return this.standings.ranking();
     }
     hud(now) {
-        return this.hudBuilder.build(now);
+        return this.hudBuilder.build(now, this.watchedId());
+    }
+    aliveIds() {
+        return this.arena.all().filter((contestant) => !contestant.runner.isOut()).map((contestant) => contestant.runner.id);
+    }
+    watchedId() {
+        const mine = this.arena.get(this.context.localId);
+        return mine && !mine.runner.isOut() ? null : this.cursor.choose(this.aliveIds());
     }
     conclude() {
         this.concluded = true;
@@ -1195,7 +1219,11 @@ class BombPassGame extends MiniGame {
             this.bomb.hide();
         this.shieldViews.update(this.shields, now, now);
         this.blasts.update(now);
-        this.camera.place();
+        const watched = this.arena.get(this.watchedId() || "");
+        if (watched)
+            this.camera.follow(dt, watched.runner.x, watched.runner.z);
+        else
+            this.camera.place();
         this.context.render.render(this.stage.scene, this.stage.camera);
     }
 }

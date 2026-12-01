@@ -11,7 +11,7 @@ class FreezeHudBuilder {
     private readonly standings: FreezeStandings
   ) {}
 
-  build(now: number): HudModel {
+  build(now: number, viewingId: string | null): HudModel {
     const mine = this.arena.get(this.localId);
     const order = this.standings.order();
     return {
@@ -19,13 +19,13 @@ class FreezeHudBuilder {
       summary: mine ? "걸린 횟수 " + mine.runner.hits + "회" : "",
       clock: this.clockText(now),
       footer: mine ? this.remainingText(mine.runner) : "",
-      viewTargets: [],
-      viewingId: null,
+      viewTargets: viewingId === null ? [] : this.arena.runners().map((runner) => ({ id: runner.id, nick: runner.participant.nick, slot: runner.participant.slot, ai: runner.participant.ai, out: runner.isFinished() })),
+      viewingId,
       cooldowns: [],
       bannerHtml: "",
       bannerWarning: false,
       centerText: now < this.startAt ? String(Math.max(1, Math.ceil((this.startAt - now) / 1000))) : "",
-      spectateButton: false
+      spectateButton: viewingId !== null
     };
   }
 
@@ -66,6 +66,7 @@ class FreezeHudBuilder {
 }
 
 class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
+  private static readonly SPECTATE_PULL_BACK = 5;
   private readonly endAt: number;
   private readonly input = new FreezeRunInput();
   private readonly log = new FreezeCycleLog();
@@ -84,9 +85,11 @@ class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
   private readonly handlers: Readonly<Record<string, (key: string, value: unknown) => void>>;
   private lastPositionAt = 0;
   private concluded = false;
+  private readonly cursor: SpectatorCursor;
 
   constructor(context: MiniGameContext, assets: FreezeAssets) {
     super(context);
+    this.cursor = new SpectatorCursor(context.localId);
     this.endAt = context.startAt + FreezeRules.GAME_MS;
     this.arena = new FreezeArena(context.participants, context.seed, new FreezeDriverFactory(context.localId, this.input, context.host, new MathRandomSource()));
     this.standings = new FreezeStandings(this.arena.runners());
@@ -140,7 +143,11 @@ class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
   }
 
   spectateNext(): void {
-    return;
+    this.cursor.cycle(this.runningIds());
+  }
+
+  spectateTo(id: string): void {
+    this.cursor.select(id, this.runningIds());
   }
 
   receive(stream: string, key: string, value: unknown): void {
@@ -204,7 +211,16 @@ class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
   }
 
   hud(now: number): HudModel {
-    return this.hudBuilder.build(now);
+    return this.hudBuilder.build(now, this.watchedId());
+  }
+
+  private runningIds(): string[] {
+    return this.arena.runners().filter((runner) => !runner.isFinished()).map((runner) => runner.id);
+  }
+
+  private watchedId(): string | null {
+    const mine = this.arena.get(this.context.localId);
+    return mine && !mine.runner.isFinished() ? null : this.cursor.choose(this.runningIds());
   }
 
   conclude(): void {
@@ -244,7 +260,8 @@ class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
     this.watcher.update(phase, now, dt);
     this.cone.update(phase, now);
     this.views.update(this.arena.runners(), now, dt);
-    if (mine && !mine.runner.isFinished()) this.camera.follow(dt, mine.runner.dist, FreezeLanes.xOf(mine.runner.lane));
+    const watched = mine && !mine.runner.isFinished() ? mine : this.arena.get(this.watchedId() || "");
+    if (watched) this.camera.follow(dt, watched.runner.dist - (watched === mine ? 0 : FreezeGame.SPECTATE_PULL_BACK), FreezeLanes.xOf(watched.runner.lane));
     else this.camera.overview(dt);
     this.signal.update(now >= this.context.startAt, phase, now, this.hudBuilder.noteFor(now));
     this.context.render.render(this.stage.scene, this.stage.camera);

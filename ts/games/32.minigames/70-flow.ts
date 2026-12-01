@@ -247,7 +247,11 @@ class PlayScreenPhase extends CollectionPhase {
 }
 
 class ResultScreenPhase extends CollectionPhase {
+  private static readonly STALL_MS = 8000;
+  private stalled = false;
+
   enter(): void {
+    this.stalled = false;
     this.services.screens.show("result");
     this.services.runtime.conclude();
     this.services.profilePanel.setActive(false);
@@ -257,6 +261,15 @@ class ResultScreenPhase extends CollectionPhase {
   update(dt: number, draw: boolean): void {
     this.services.runtime.step(dt, draw);
     this.showCountdown();
+    this.watchStall();
+  }
+
+  private watchStall(): void {
+    const session = this.services.session();
+    const stalled = !!session && session.status === "roundEnd" && !!session.nextAt && session.now() >= session.nextAt + ResultScreenPhase.STALL_MS;
+    if (stalled === this.stalled) return;
+    this.stalled = stalled;
+    this.refresh();
   }
 
   refresh(): void {
@@ -267,7 +280,7 @@ class ResultScreenPhase extends CollectionPhase {
     const scores = new TournamentScores(session.resultsRecord());
     if (final) view.renderFinal(scores, this.services.localId, this.services.directory);
     else view.renderRound(session.round, session.plan.length, scores, (session.resultsRecord() || {})[session.round.n] || {}, this.services.localId, this.services.directory);
-    view.showButtons(final, session.isHost(), this.services.matchedInfo);
+    view.showButtons(final, session.isHost(), this.services.matchedInfo, this.stalled && !final);
   }
 
   private showCountdown(): void {
@@ -420,6 +433,7 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
   }
   hostChanged(): void {
     this.services.lobbyPhase.refresh();
+    if (this.current && (this.current.status === "roundEnd" || this.current.status === "final")) this.services.resultPhase.refresh();
     this.settleDepartures();
   }
   winsChanged(): void { this.services.lobbyPhase.refresh(); }

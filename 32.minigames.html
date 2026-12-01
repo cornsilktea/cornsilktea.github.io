@@ -109,6 +109,7 @@
   #viewBtns button.on { background: #D97B4F; }
   #viewBtns button.on small { color: #FFE3D2; }
   #viewBtns button:disabled { opacity: .4; text-decoration: line-through; cursor: default; }
+  body:has(#viewBtns:not([hidden])) .actBtn { display: none; }
   .plRow.empty { color: #8E93A0; font-weight: 700; font-size: 14px; }
   #joyZone { position: fixed; left: 0; bottom: 0; width: 46%; height: 58%; z-index: 18; touch-action: none; }
   #joyZone.swipeArea { width: 100%; height: calc(100% - 56px); }
@@ -371,11 +372,11 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261103a"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="games/32.minigames/40-session.js?v=20261201"></script>
+<script charset="utf-8" src="games/32.minigames/40-session.js?v=20261201c"></script>
 <script charset="utf-8" src="games/32.minigames/45-random-match.js?v=20261201b"></script>
 <script charset="utf-8" src="games/32.minigames/46-versus.js?v=20261103a"></script>
 <script charset="utf-8" src="games/32.minigames/50-last-tile-game.js"></script>
-<script charset="utf-8" src="games/32.minigames/55-bomb-pass-game.js"></script>
+<script charset="utf-8" src="games/32.minigames/55-bomb-pass-game.js?v=20261201d"></script>
 <script charset="utf-8" src="games/32.minigames/56-nunchi-rules.js"></script>
 <script charset="utf-8" src="games/32.minigames/57-nunchi-network.js"></script>
 <script charset="utf-8" src="games/32.minigames/58-nunchi-table.js"></script>
@@ -387,7 +388,7 @@
 <script charset="utf-8" src="games/32.minigames/65-freeze-rules.js"></script>
 <script charset="utf-8" src="games/32.minigames/66-freeze-play.js"></script>
 <script charset="utf-8" src="games/32.minigames/67-freeze-view.js?v=20261201"></script>
-<script charset="utf-8" src="games/32.minigames/68-freeze-game.js"></script>
+<script charset="utf-8" src="games/32.minigames/68-freeze-game.js?v=20261201d"></script>
 <script charset="utf-8" src="games/32.minigames/71-glassbridge-rules.js"></script>
 <script charset="utf-8" src="games/32.minigames/72-glassbridge-play.js"></script>
 <script charset="utf-8" src="games/32.minigames/73-glassbridge-view.js"></script>
@@ -396,8 +397,8 @@
 <script charset="utf-8" src="games/32.minigames/76-mole-play.js"></script>
 <script charset="utf-8" src="games/32.minigames/77-mole-view.js"></script>
 <script charset="utf-8" src="games/32.minigames/78-mole-game.js"></script>
-<script charset="utf-8" src="games/32.minigames/60-views.js?v=20261201"></script>
-<script charset="utf-8" src="games/32.minigames/70-flow.js?v=20261201"></script>
+<script charset="utf-8" src="games/32.minigames/60-views.js?v=20261201c"></script>
+<script charset="utf-8" src="games/32.minigames/70-flow.js?v=20261201d"></script>
 <script charset="utf-8" src="games/32.minigames/80-app.js?v=20261118c"></script>
 <script type="module">
 new MiniGamesBoot(async () => {

@@ -265,10 +265,10 @@ class CollectionResultView {
         const winners = scores.topIds().map((id) => scores.nick(id));
         this.page.setText(this.nextIn, winners.length ? "🏆 최종 우승: " + winners.join(", ") : "");
     }
-    showButtons(final, host, matched) {
+    showButtons(final, host, matched, stalled) {
         const fromMatch = matched.matched();
         this.page.show(this.toLobbyButton, final && host && !fromMatch);
-        this.page.show(this.leaveButton, final);
+        this.page.show(this.leaveButton, final || stalled);
         this.page.setText(this.leaveButton, fromMatch ? "매칭 대기실로" : "방 나가기");
         if (final && fromMatch)
             this.page.setText(this.nextIn, matched.streakText());
