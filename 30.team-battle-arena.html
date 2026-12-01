@@ -2733,6 +2733,7 @@ SinglePassMaterials.enable(THREE);
     skillGlow(E, t) { return 0; }
     skillAuraOn(E, t) { return false; }
     showStealthStart(x, y) { this.services.fxView.smoke(x, y, this.smokeColor); }
+    watchStealthExit(v, E, t, seen) {}
     ultDesc() { return ""; }
     passiveDesc() { return ""; }
     basicDesc() {
@@ -3065,6 +3066,11 @@ SinglePassMaterials.enable(THREE);
     addMarkers(v, root, body) { v.skillAura = this.services.arenaFx.stealthVeils.attachTo(root); }
     skillAuraOn(E, t) { return E.isStealthed(t); }
     showStealthStart(x, y) { this.services.arenaFx.stealthBursts.burst(x, y); }
+    watchStealthExit(v, E, t, seen) {
+      var stealthed = E.alive && E.isStealthed(t);
+      if (v.stealthShown && !stealthed && E.alive && seen) this.showStealthStart(E.x, E.y);
+      v.stealthShown = stealthed;
+    }
     get meleeTrail() { return 22; }
     static MELEE = { color: 0xC9D6E6, spark: "#DCE3EC" };
     static MODEL = { file: "Rogue_Hooded", right: "dagger", left: "dagger",
@@ -14470,7 +14476,9 @@ SinglePassMaterials.enable(THREE);
         if (v && (v.team !== E.team || v.char !== E.char || (services.models.kit.ready && !v.kit))) { services.fighterView.dropVis(id); v = null; }
         if (!v) v = services.fighterView.fighters[id] = services.fighterView.makeVis(E);
         var ally = spec || E.team === me.team, hid = services.vision.hiddenFrom(E, t);
-        if (!ally && hid && !services.vision.revealedTo(E, me, t)) { services.match.lastHp[id] = E.hp; v.root.visible = false; return; }
+        var unseen = !ally && hid && !services.vision.revealedTo(E, me, t);
+        services.charTypes.of(E.char).watchStealthExit(v, E, t, !unseen);
+        if (unseen) { services.match.lastHp[id] = E.hp; v.root.visible = false; return; }
         v.root.visible = true;
         var bi = services.vision.bushIndexAt(E.x, E.y); if (bi >= 0) bushSeen[bi] = 1;
         var revealedByAttack = E.revealUntil > t;
@@ -15936,7 +15944,7 @@ SinglePassMaterials.enable(THREE);
       var hunters = this.castersByTeam("hunter"); services.hunterEchoes.prefill((hunters.blue + hunters.red) * HunterEchoView.PER_HUNTER);
       this.prefillReusedFx();
       this.rehearseFirstUses();
-      services.arenaFx.prefillForMatch({ toxicPools: throwerCount * (ThrowerType.ULT.plMax + 1), domains: shamans.blue + shamans.red, starfalls: starCount, stealthBursts: rogues.blue + rogues.red });
+      services.arenaFx.prefillForMatch({ toxicPools: throwerCount * (ThrowerType.ULT.plMax + 1), domains: shamans.blue + shamans.red, starfalls: starCount, stealthBursts: (rogues.blue + rogues.red) * 2 });
       services.poolView.prefillBottles(throwerCount * 2);
       services.hitmanSlashView.prefill(hitmanCount * 3);
       services.sniperShots.prefill(sniperCount * 3 + (rangers.blue + rangers.red) * 4);
