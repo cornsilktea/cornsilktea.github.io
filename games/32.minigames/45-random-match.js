@@ -51,9 +51,9 @@ class CollectionRandomMatch {
             gameRoot: "minigames",
             queue: "minigames",
             partyLimit: CollectionRandomMatch.PARTY_LIMIT,
-            matcher: new MkFreeForAllMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS),
+            matcher: new MkFreeForAllMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS, MkMatcher.TIMING, Infinity, CollectionRandomMatch.HOLD_FROM, CollectionRandomMatch.HOLD_MS),
             solo: true,
-            intro: "매칭 시작을 누르면 다른 학생들과 최대 " + CollectionRules.MAX_PLAYERS + "명이 모여 미니게임 모음을 해요. 모자란 자리는 AI가 채워요.",
+            intro: "매칭 시작을 누르면 학생 " + CollectionRandomMatch.HOLD_FROM + "명 이상이 모여야 시작해요. 최대 " + CollectionRules.MAX_PLAYERS + "명까지 함께해요.",
             showRank: true,
             stats: new RandomMatchAccount(CollectionRandomMatch.STATS_KEY, "미니게임 랜덤 매칭 통계", true)
         };
@@ -89,3 +89,5 @@ class CollectionRandomMatch {
 }
 CollectionRandomMatch.PARTY_LIMIT = 1;
 CollectionRandomMatch.STATS_KEY = "minigames";
+CollectionRandomMatch.HOLD_FROM = 4;
+CollectionRandomMatch.HOLD_MS = 60000;
