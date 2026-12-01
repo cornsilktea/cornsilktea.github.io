@@ -2826,7 +2826,7 @@ class ResultCollector {
     } finally { roster.rows = realRows; board.update(false); }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "6행·7열·팀 구분선·변경 때만 다시 그림·숨김");
   });
-  run(FLOWG, "킬 로그(우측 상단): 줄마다 화살표·피해자·연속 킬 열이 같은 세로줄에 서고, 최대 줄 수와 화면 높이(관전은 오른쪽 카드 위)를 넘지 않는가", function (done) {
+  run(FLOWG, "킬 로그(우측 상단): 줄마다 오른쪽 끝이 맞고, 최대 줄 수와 화면 높이(관전은 오른쪽 카드 위)를 넘지 않는가", function (done) {
     var bad = [], scr = document.getElementById("scrGame"), feed = document.getElementById("killFeed"), specR = document.getElementById("specR"), K = api.KILL_FEED;
     var saved = { hidden: scr.hidden, cls: scr.className, feed: feed.innerHTML, specHidden: specR.hidden };
     function fill(n) {
@@ -2834,13 +2834,12 @@ class ResultCollector {
       for (var i = 0; i < n; i++) html += '<div class="kf"><b class="b">가나다 <small>투척병</small></b><span class="kfArrow">▶</span><b class="r">' + (i % 2 ? "라마바사" : "라") + ' <small>화염술사</small></b>' + (i % 3 === 0 ? '<span class="kfStreak">더블 킬</span>' : "") + "</div>";
       feed.innerHTML = html;
     }
-    function lefts(sel) { return Array.prototype.map.call(feed.querySelectorAll(sel), function (e) { return Math.round(e.getBoundingClientRect().left); }); }
     try {
       scr.hidden = false; scr.className = ""; specR.hidden = true;
       fill(6);
       var rows = feed.querySelectorAll(".kf");
-      ["b.b", ".kfArrow", "b.r"].forEach(function (sel) { var l = lefts(sel); if (l.some(function (v) { return v !== l[0]; })) bad.push(sel + " 줄이 안 맞음 " + l); });
-      var streaks = lefts(".kfStreak"); if (streaks.some(function (v) { return v !== streaks[0]; })) bad.push("연속 킬 줄이 안 맞음 " + streaks);
+      var rights = Array.prototype.map.call(rows, function (e) { return Math.round(e.getBoundingClientRect().right); });
+      if (rights.some(function (v) { return v !== rights[0]; })) bad.push("오른쪽 끝이 안 맞음 " + rights);
       if (feed.getBoundingClientRect().right > window.innerWidth + 1) bad.push("오른쪽으로 넘침");
       K.fitToScreen(feed);
       if (feed.children.length > 4) bad.push("선수 화면 최대 줄 수 초과 " + feed.children.length);
@@ -2850,7 +2849,7 @@ class ResultCollector {
       if (feed.children.length > 1 && feed.getBoundingClientRect().bottom > limit) bad.push("관전 화면에서 오른쪽 카드를 가림 " + feed.getBoundingClientRect().bottom + " / " + limit);
       if (rows.length !== 6) bad.push("만든 줄 수 " + rows.length);
     } finally { scr.hidden = saved.hidden; scr.className = saved.cls; feed.innerHTML = saved.feed; specR.hidden = saved.specHidden; }
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "화살표·피해자·연속 킬 세로줄 정렬, 선수 4줄·높이 절반 이하, 관전은 카드 위까지");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "오른쪽 끝 정렬, 선수 4줄·높이 절반 이하, 관전은 카드 위까지");
   });
   run(FLOWG, "관전 자동 추적: 버튼이 관전 때만 보이고 '자동 추적'↔'전체 화면'으로 바뀌며, 살아 있는 선수 범위만큼 가까워지되 전체 화면보다 멀어지지 않는가", function (done) {
     var bad = [], F = api.SPEC_FOLLOW, R = api.CAMERA_RIG, btn = document.getElementById("btnSpecFollow"), view = R.view;
@@ -3311,9 +3310,9 @@ class ResultCollector {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "1연속 표시 없음 → 더블 → 트리플 → 쿼드라 → 펜타(5·6연속)");
     } finally { clearKillFeed(); }
   });
-  run(KILLG, "관전 다중 킬 알림: 관전자에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 선수에게는 안 뜨는가", function (done) {
+  run(KILLG, "다중 킬 알림: 관전자와 선수에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 내 연속 처치는 처치 배너만 뜨는가", function (done) {
     var y = OPEN_Y.testfield, list = [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 400, y: y }];
-    var W = world("testfield", list), t = W.t(), bad = [], streak = document.getElementById("specStreak"), feed = document.getElementById("killFeed");
+    var W = world("testfield", list), t = W.t(), bad = [], streak = document.getElementById("streakBanner"), feed = document.getElementById("killFeed");
     clearKillFeed(); streak.hidden = true;
     try {
       api.onKillFeed(killRow(W, "s1", "a", "b", t));
@@ -3326,8 +3325,12 @@ class ResultCollector {
       try {
         api.onKillFeed(killRow(V, "p1", "foe", api.myId, V.t()));
         api.onKillFeed(killRow(V, "p2", "foe", api.myId, V.t() + 1));
-        if (!streak.hidden) bad.push("선수 화면에 관전 알림이 뜸");
-        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "관전은 더블 킬부터 알림, 선수는 없음");
+        if (streak.hidden) bad.push("선수 화면에 남의 연속 킬 알림이 없음");
+        streak.hidden = true;
+        api.onKillFeed(killRow(V, "q1", api.myId, "foe", V.t() + 2));
+        api.onKillFeed(killRow(V, "q2", api.myId, "foe", V.t() + 3));
+        if (!streak.hidden) bad.push("내 연속 처치에 알림이 겹쳐 뜸");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "더블 킬부터 알림, 내 연속 처치는 처치 배너만");
       } finally { clearKillFeed(); }
     });
   });

@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120201">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120203">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -198,7 +198,7 @@
   </div>
  <div id="killFeed"></div>
   <div id="killBanner"></div>
-  <div id="specStreak" hidden></div>
+  <div id="streakBanner" hidden></div>
   <div id="pauseOv" hidden><b id="pauseTitle"></b><span id="pauseSub"></span></div>
   <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
   <div id="endBanner" hidden></div>
@@ -5846,7 +5846,7 @@ SinglePassMaterials.enable(THREE);
       Dom.$("killFeed").innerHTML = "";
       var banner = Dom.$("killBanner");
       banner.className = ""; banner.innerHTML = ""; banner._h = "";
-      this.services.specStreak.clear();
+      this.services.streakBanner.clear();
     }
     multiKillCount(chainByKiller, k) {
       var chain = chainByKiller[k.k];
@@ -5877,7 +5877,7 @@ SinglePassMaterials.enable(THREE);
         + services.killfeed.multiKillTag(streak));
       feed.appendChild(row);
       if (k.k === services.session.myId && k.v !== services.session.myId) services.killfeed.showKillBanner(nameTag(victim, services.targets.ent(k.v)), streak);
-      if (!services.match.me) services.specStreak.show(killer.nickname || (killerEntity && killerEntity.nickname) || "?", killerTeam, killerEntity, streak);
+      if (!services.match.me || k.k !== services.session.myId) services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak);
       services.killfeed.fitToScreen(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
     }
@@ -5898,25 +5898,24 @@ SinglePassMaterials.enable(THREE);
       services.sound.killSound(streak);
     }
   }
-  class SpectatorStreakBanner {
+  class StreakBanner {
     static SHOW_MS = 2200;
     constructor(services) { this.services = services; this.timer = 0; }
-    show(killerName, team, killerEntity, streak) {
+    show(killerHtml, team, streak) {
       var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
       if (!tag) return;
-      var banner = Dom.$("specStreak");
-      var portrait = killerEntity ? '<span class="ssFace"><img alt="" src="' + this.services.catalog.charImgSrc(killerEntity.char, team) + '"></span>' : "";
-      banner.innerHTML = portrait + '<span class="ssText"><b>' + tag[1] + "!</b><span>" + Dom.esc(killerName) + "</span></span>";
+      var banner = Dom.$("streakBanner");
+      banner.innerHTML = "<b>" + tag[1] + "!</b>" + killerHtml;
       banner.className = team === "blue" ? "byBlue" : "byRed";
       banner.hidden = false;
       void banner.offsetWidth;
       banner.classList.add("show");
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.clear(), SpectatorStreakBanner.SHOW_MS);
+      this.timer = setTimeout(() => this.clear(), StreakBanner.SHOW_MS);
     }
     clear() {
       clearTimeout(this.timer);
-      var banner = Dom.$("specStreak");
+      var banner = Dom.$("streakBanner");
       banner.hidden = true; banner.className = ""; banner.innerHTML = "";
     }
   }
@@ -15324,7 +15323,6 @@ SinglePassMaterials.enable(THREE);
   }
   class SpectatorOverheadLook extends PlayerOverheadLook {
     static TEAM_HEALTH = { blue: "#4C8DFF", red: "#FF5A4E" };
-    static NOTCH_HP = 100;
     tagFont = 15;
     tagHeight = 21;
     tagLift = 15;
@@ -15333,7 +15331,6 @@ SinglePassMaterials.enable(THREE);
     statusFont = 15;
     statusLift = 38;
     healthColor(entity) { return SpectatorOverheadLook.TEAM_HEALTH[entity.team]; }
-    notchStep() { return SpectatorOverheadLook.NOTCH_HP; }
   }
   class HudBars {
     static PLAYER_LOOK = new PlayerOverheadLook();
@@ -16719,7 +16716,7 @@ SinglePassMaterials.enable(THREE);
       services.charTypes = new CharacterRegistry(services);
       services.flow = new MatchFlow(services);
       services.killfeed = new KillFeed(services);
-      services.specStreak = new SpectatorStreakBanner(services);
+      services.streakBanner = new StreakBanner(services);
       services.overtime = new CupOvertime(services);
       services.matchPause = new MatchPause(services);
       services.targets = new TargetQuery(services);
