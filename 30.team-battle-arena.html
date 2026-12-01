@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120118">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120201">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -198,6 +198,7 @@
   </div>
  <div id="killFeed"></div>
   <div id="killBanner"></div>
+  <div id="specStreak" hidden></div>
   <div id="pauseOv" hidden><b id="pauseTitle"></b><span id="pauseSub"></span></div>
   <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
   <div id="endBanner" hidden></div>
@@ -5845,6 +5846,7 @@ SinglePassMaterials.enable(THREE);
       Dom.$("killFeed").innerHTML = "";
       var banner = Dom.$("killBanner");
       banner.className = ""; banner.innerHTML = ""; banner._h = "";
+      this.services.specStreak.clear();
     }
     multiKillCount(chainByKiller, k) {
       var chain = chainByKiller[k.k];
@@ -5869,11 +5871,13 @@ SinglePassMaterials.enable(THREE);
         return '<b class="' + (team === "blue" ? "b" : "r") + '">' + Dom.esc(d.nickname || (E && E.nickname) || "?") + c + "</b>";
       };
       var row = document.createElement("div");
-      row.className = "kf" + (k.k === services.session.myId || k.v === services.session.myId ? " mine" : "");
+      var killerEntity = services.targets.ent(k.k), killerTeam = killer.team || (killerEntity && killerEntity.team);
+      row.className = "kf " + (killerTeam === "blue" ? "byBlue" : "byRed") + (k.k === services.session.myId || k.v === services.session.myId ? " mine" : "");
       Dom.setHtml(row, nameTag(killer, services.targets.ent(k.k)) + '<span class="kfArrow">▶</span>' + nameTag(victim, services.targets.ent(k.v))
         + services.killfeed.multiKillTag(streak));
       feed.appendChild(row);
       if (k.k === services.session.myId && k.v !== services.session.myId) services.killfeed.showKillBanner(nameTag(victim, services.targets.ent(k.v)), streak);
+      if (!services.match.me) services.specStreak.show(killer.nickname || (killerEntity && killerEntity.nickname) || "?", killerTeam, killerEntity, streak);
       services.killfeed.fitToScreen(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
     }
@@ -5892,6 +5896,28 @@ SinglePassMaterials.enable(THREE);
       void banner.offsetWidth;
       banner.className = "show" + (tag ? " multi" : "");
       services.sound.killSound(streak);
+    }
+  }
+  class SpectatorStreakBanner {
+    static SHOW_MS = 2200;
+    constructor(services) { this.services = services; this.timer = 0; }
+    show(killerName, team, killerEntity, streak) {
+      var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
+      if (!tag) return;
+      var banner = Dom.$("specStreak");
+      var portrait = killerEntity ? '<span class="ssFace"><img alt="" src="' + this.services.catalog.charImgSrc(killerEntity.char, team) + '"></span>' : "";
+      banner.innerHTML = portrait + '<span class="ssText"><b>' + tag[1] + "!</b><span>" + Dom.esc(killerName) + "</span></span>";
+      banner.className = team === "blue" ? "byBlue" : "byRed";
+      banner.hidden = false;
+      void banner.offsetWidth;
+      banner.classList.add("show");
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.clear(), SpectatorStreakBanner.SHOW_MS);
+    }
+    clear() {
+      clearTimeout(this.timer);
+      var banner = Dom.$("specStreak");
+      banner.hidden = true; banner.className = ""; banner.innerHTML = "";
     }
   }
   class TargetQuery {
@@ -15266,21 +15292,52 @@ SinglePassMaterials.enable(THREE);
       }
       this.place(sprite, x, y);
     }
-    drawNameTag(name, teamCss, mine, x, y, compact) {
-      var key = this.services.cameraRig.dpr + "|n|" + teamCss + "|" + (mine ? 1 : 0) + (compact ? "c" : "") + "|" + name, sprite = this.sprites.get(key), sprites = this;
+    drawNameTag(name, teamCss, mine, x, y, look) {
+      var key = this.services.cameraRig.dpr + "|n|" + teamCss + "|" + (mine ? 1 : 0) + "|" + look.tagFont + "|" + name, sprite = this.sprites.get(key), sprites = this;
       if (!sprite) {
-        var fontPx = compact ? 10 : 13, tagH = compact ? 14 : 18, tagW = Math.max(compact ? 26 : 40, this.textWidth(name, fontPx) + (compact ? 10 : 16)), pad = OverlayTextSprites.PAD, w = tagW + pad * 2, h = tagH + pad * 2;
+        var fontPx = look.tagFont, tagH = look.tagHeight, tagW = Math.max(look.tagMinWidth, this.textWidth(name, fontPx) + look.tagPadding), pad = OverlayTextSprites.PAD, w = tagW + pad * 2, h = tagH + pad * 2;
         sprite = this.remember(key, w, h, h / 2, function (ctx) {
           ctx.beginPath(); ctx.roundRect(pad, pad, tagW, tagH, tagH / 2);
           ctx.fillStyle = teamCss; ctx.fill();
-          ctx.lineWidth = mine ? 3 : (compact ? 1 : 1.5); ctx.strokeStyle = mine ? MeMarker.CSS : "rgba(255,255,255,.55)"; ctx.stroke();
+          ctx.lineWidth = mine ? 3 : 1.5; ctx.strokeStyle = mine ? MeMarker.CSS : "rgba(255,255,255,.55)"; ctx.stroke();
           ctx.font = sprites.fontOf(fontPx); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#FFFFFF"; ctx.fillText(name, w / 2, h / 2 + 1);
         });
       }
       this.place(sprite, x, y);
     }
   }
+  class PlayerOverheadLook {
+    static ALLY = "#4CC27E";
+    static ALLY_LOW = "#F2A33A";
+    static FOE = "#E8505A";
+    tagFont = 13;
+    tagHeight = 18;
+    tagMinWidth = 40;
+    tagPadding = 16;
+    tagLift = 13;
+    barWidth = 62;
+    barHeight = 7;
+    statusFont = 13;
+    statusLift = 33;
+    healthColor(entity, ally, ratio) { return !ally ? PlayerOverheadLook.FOE : (ratio < 0.3 ? PlayerOverheadLook.ALLY_LOW : PlayerOverheadLook.ALLY); }
+    notchStep(maxHp) { return maxHp <= 1000 ? 50 : 0; }
+  }
+  class SpectatorOverheadLook extends PlayerOverheadLook {
+    static TEAM_HEALTH = { blue: "#4C8DFF", red: "#FF5A4E" };
+    static NOTCH_HP = 100;
+    tagFont = 15;
+    tagHeight = 21;
+    tagLift = 15;
+    barWidth = 60;
+    barHeight = 9;
+    statusFont = 15;
+    statusLift = 38;
+    healthColor(entity) { return SpectatorOverheadLook.TEAM_HEALTH[entity.team]; }
+    notchStep() { return SpectatorOverheadLook.NOTCH_HP; }
+  }
   class HudBars {
+    static PLAYER_LOOK = new PlayerOverheadLook();
+    static SPECTATOR_LOOK = new SpectatorOverheadLook();
     static MARK_OVER_TAG = 24;
     static MARK_OVER_MINION_BAR = 15;
     static STATUS_OVER_MARK = 58;
@@ -15301,26 +15358,28 @@ SinglePassMaterials.enable(THREE);
     drawStatus(E, x, y) { var services = this.services;
       var t = services.clock.now(), label = E.isStunned(t) ? "💫 기절" : (E.isSnared(t) ? "속박" : (E.isSlowed(t) ? "느려짐" : ""));
       if (!label) return;
-      services.overlaySprites.drawOutlinedText(label, services.match.me ? 13 : 11, 3, E.isStunned(t) ? "#FFE066" : (E.isSnared(t) ? "#9BE36A" : "#8CD3FF"), x, y, "middle");
+      services.overlaySprites.drawOutlinedText(label, services.hudBars.look().statusFont, 3, E.isStunned(t) ? "#FFE066" : (E.isSnared(t) ? "#9BE36A" : "#8CD3FF"), x, y, "middle");
     }
+    look() { return this.services.match.me ? HudBars.PLAYER_LOOK : HudBars.SPECTATOR_LOOK; }
     drawBars(E, alpha, ally) { var services = this.services;
       var p = services.hud.toScreen(E.x, services.charTypes.of(E.char).headY, E.y); if (!p) return;
-      var compact = !services.match.me, bw = compact ? 34 : 62, bh = compact ? 4 : 7, x0 = p.x - bw / 2, top = p.y - 4, ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
+      var look = this.look(), bw = look.barWidth, bh = look.barHeight, x0 = p.x - bw / 2, top = p.y - 4, ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
       Canvases.overlayCtx.save(); Canvases.overlayCtx.globalAlpha = alpha;
       var mark = services.focusMarks.styleFor(E, services.clock.now());
-      services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : (mark ? HudBars.STATUS_OVER_MARK : (compact ? 24 : 33))));
-      var mine = E === services.match.me, teamCss = E.team === "blue" ? "#2F6FD6" : "#D6453D", ny = top - (compact ? 10 : 13), gauge = ally;
-      services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, compact);
+      services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : (mark ? HudBars.STATUS_OVER_MARK : look.statusLift)));
+      var mine = E === services.match.me, teamCss = E.team === "blue" ? "#2F6FD6" : "#D6453D", ny = top - look.tagLift, gauge = ally;
+      services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look);
       if (mark) services.focusMarks.draw(mark, p.x, ny - HudBars.MARK_OVER_TAG, Date.now());
       if (mine) services.hudBars.drawMeArrow(p.x, ny - 14);
       var frameH = bh + 4 + (gauge ? 7 : 0);
       Canvases.overlayCtx.fillStyle = "rgba(10,14,12,.85)"; services.hud.pill(x0 - 2, top - 2, bw + 4, frameH, 3); Canvases.overlayCtx.fill();
       Canvases.overlayCtx.lineWidth = mine ? 2.5 : 1.5; Canvases.overlayCtx.strokeStyle = mine ? MeMarker.CSS : teamCss; Canvases.overlayCtx.stroke();
-      Canvases.overlayCtx.fillStyle = ally ? (ratio < 0.3 ? "#F2A33A" : "#4CC27E") : "#E8505A";
+      Canvases.overlayCtx.fillStyle = look.healthColor(E, ally, ratio);
       Canvases.overlayCtx.fillRect(x0, top, bw * ratio, bh);
       Canvases.overlayCtx.fillStyle = "rgba(255,255,255,.28)"; Canvases.overlayCtx.fillRect(x0, top, bw * ratio, 2);
       Canvases.overlayCtx.fillStyle = "rgba(10,14,12,.6)";
-      if (E.maxHp <= 1000 && !compact) for (var hp = 50; hp < E.maxHp; hp += 50) Canvases.overlayCtx.fillRect(x0 + bw * hp / E.maxHp, top, 1, bh);
+      var notch = look.notchStep(E.maxHp);
+      if (notch) for (var hp = notch; hp < E.maxHp; hp += notch) Canvases.overlayCtx.fillRect(x0 + bw * hp / E.maxHp, top, 1, bh);
       if (gauge) {
         var gy = top + bh + 3, gh = 4, full = E.gauge >= MatchRules.GAUGE_MAX, t = services.clock.now(), act = E.hasSkillActive(t);
         Canvases.overlayCtx.fillStyle = "rgba(10,14,12,.8)"; Canvases.overlayCtx.fillRect(x0 - 1, gy - 1, bw + 2, gh + 2);
@@ -16660,6 +16719,7 @@ SinglePassMaterials.enable(THREE);
       services.charTypes = new CharacterRegistry(services);
       services.flow = new MatchFlow(services);
       services.killfeed = new KillFeed(services);
+      services.specStreak = new SpectatorStreakBanner(services);
       services.overtime = new CupOvertime(services);
       services.matchPause = new MatchPause(services);
       services.targets = new TargetQuery(services);

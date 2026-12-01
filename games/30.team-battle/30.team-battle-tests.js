@@ -3311,7 +3311,27 @@ class ResultCollector {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "1연속 표시 없음 → 더블 → 트리플 → 쿼드라 → 펜타(5·6연속)");
     } finally { clearKillFeed(); }
   });
-  run(KILLG, "내 처치 배너: 내가 잡으면 '처치!' 배너가 뜨고 줄이 내 것으로 표시되며, 남이 잡은 건 배너가 안 뜨는가", function (done) {
+  run(KILLG, "관전 다중 킬 알림: 관전자에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 선수에게는 안 뜨는가", function (done) {
+    var y = OPEN_Y.testfield, list = [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 400, y: y }];
+    var W = world("testfield", list), t = W.t(), bad = [], streak = document.getElementById("specStreak"), feed = document.getElementById("killFeed");
+    clearKillFeed(); streak.hidden = true;
+    try {
+      api.onKillFeed(killRow(W, "s1", "a", "b", t));
+      if (!streak.hidden) bad.push("첫 처치에 알림이 뜸");
+      if (feed.children[0].className.indexOf("byBlue") < 0) bad.push("처치한 팀 색 표시 없음");
+      api.onKillFeed(killRow(W, "s2", "a", "b", t + 500));
+      if (streak.hidden || streak.textContent.indexOf("더블 킬") < 0 || streak.className.indexOf("byBlue") < 0) bad.push("더블 킬 알림 없음: " + streak.className + " " + streak.textContent);
+    } finally { clearKillFeed(); streak.hidden = true; streak.innerHTML = ""; }
+    withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (V) {
+      try {
+        api.onKillFeed(killRow(V, "p1", "foe", api.myId, V.t()));
+        api.onKillFeed(killRow(V, "p2", "foe", api.myId, V.t() + 1));
+        if (!streak.hidden) bad.push("선수 화면에 관전 알림이 뜸");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "관전은 더블 킬부터 알림, 선수는 없음");
+      } finally { clearKillFeed(); }
+    });
+  });
+  run(KILLG, "내 처치 배너:내가 잡으면 '처치!' 배너가 뜨고 줄이 내 것으로 표시되며, 남이 잡은 건 배너가 안 뜨는가", function (done) {
     var y = OPEN_Y.testfield;
     withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (W, me) {
       var bad = [], banner = document.getElementById("killBanner"), feed = document.getElementById("killFeed"), t = W.t();
