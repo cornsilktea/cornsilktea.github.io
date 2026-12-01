@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120109">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120110">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120109;
+    static NUMBER = 2026120110;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -8834,6 +8834,9 @@ SinglePassMaterials.enable(THREE);
       reach = MathKit.clamp(reach, minR, maxR);
       return { x: MathKit.clamp(E.x + Math.cos(ang) * reach, ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: MathKit.clamp(E.y + Math.sin(ang) * reach, ArenaSize.BOUND.t, ArenaSize.BOUND.b) };
     }
+    skillTapAngle(E) { var services = this.services;
+      return services.autoAim.target(E) ? services.autoAim.angle(E) : services.frameRenderer.faceAngle(E, services.clock.now());
+    }
     useUlt(E, ang, reach) { var services = this.services;
       if (E.gauge < MatchRules.GAUGE_MAX || !E.alive || E.isStunned() || E.type.cannotCast(E, services.clock.now()) || (E.isSnared() && E.type.skillMoves(E, services.clock.now()))) return;
       E.gauge = 0;
@@ -9559,7 +9562,7 @@ SinglePassMaterials.enable(THREE);
       var k = services.input.keyName(e);
       if (k) { services.input.keys[k] = true; e.preventDefault(); services.sound.audio(); return; }
       if (e.code === "KeyJ" && !e.repeat && services.input.canAct() && services.match.me.gauge >= MatchRules.GAUGE_MAX && !services.match.me.burst) {
-        e.preventDefault(); var ua = services.autoAim.angle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua);
+        e.preventDefault(); var ua = services.attack.skillTapAngle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua);
       }
       if (e.code === "KeyH" && !e.repeat && services.session.practiceMode()) { e.preventDefault(); services.practice.fillPracticeGauge(); }
     }
@@ -9611,7 +9614,7 @@ SinglePassMaterials.enable(THREE);
         if (which === "ult") {
           if (services.match.me.gauge < MatchRules.GAUGE_MAX || services.match.me.burst) return;
           if (!services.charTypes.statsOf(services.match.me.char).ultAim) {
-            var ua = services.autoAim.angle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua); return;
+            var ua = services.attack.skillTapAngle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua); return;
           }
         }
         services.input.aim.id = e.pointerId; services.input.aim.btn = which; services.input.aim.ox = e.clientX; services.input.aim.oy = e.clientY; services.input.aim.dx = 0; services.input.aim.dy = 0; services.input.aim.drag = false; services.input.aim.cancel = false;
@@ -9630,7 +9633,7 @@ SinglePassMaterials.enable(THREE);
         var cancelled = services.input.aim.cancel;
         services.input.aim.id = null; services.input.aim.cancel = false;
         if (cancelled || !services.input.canAct() || e.type === "pointercancel") return;
-        var ang = drag ? services.input.screenToWorldAngle(Math.atan2(services.input.aim.dy, services.input.aim.dx)) : services.autoAim.angle(services.match.me);
+        var ang = drag ? services.input.screenToWorldAngle(Math.atan2(services.input.aim.dy, services.input.aim.dx)) : btn === "ult" ? services.attack.skillTapAngle(services.match.me) : services.autoAim.angle(services.match.me);
         services.match.me.angle = ang;
         if (btn === "atk") services.attack.tryFire(services.match.me, ang, reach, services.input.moveAim());
         else if (btn === "ult") services.attack.useUlt(services.match.me, ang, reach);
@@ -9725,7 +9728,7 @@ SinglePassMaterials.enable(THREE);
       for (var r = 0; r < services.arenaMap.rowCount; r++) for (var c = 0; c < services.arenaMap.cols; c++) {
         var x = ArenaSize.MAP_X0 + c * ArenaSize.TILE, y = ArenaSize.MAP_Y0 + r * ArenaSize.TILE, ch = services.arenaMap.rows[r].charAt(c), odd = (r + c) % 2, zone = services.arenaView.zoneOfRow(r);
         if (ch === "o") continue;
-        g2.fillStyle = ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
+        g2.fillStyle = ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
                        zone ? (th.zoneFloor || ArenaBuilder.ZONE_FLOOR)[zone][odd] : th.floor[odd];
         g2.fillRect(x, y, ArenaSize.TILE, ArenaSize.TILE);
         if (ch === "~") {
@@ -9781,12 +9784,19 @@ SinglePassMaterials.enable(THREE);
     }
     paintPlaza(g2, colors) {
       var cx = ArenaSize.MW / 2, cy = ArenaSize.MH / 2, ring = 26;
+      function oval(grow) { g2.beginPath(); g2.ellipse(cx, cy, 60 + grow, 40 + grow, 0, 0, Math.PI * 2); }
       for (var i = 6; i >= 1; i--) {
-        g2.fillStyle = colors[i % 2];
-        g2.beginPath(); g2.ellipse(cx, cy, 60 + i * ring, 40 + i * ring, 0, 0, Math.PI * 2); g2.fill();
+        var stones = 10 + i * 5, step = Math.PI * 2 / stones;
+        for (var s = 0; s < stones; s++) {
+          var from = (s + (i % 2) * 0.5) * step;
+          g2.beginPath(); g2.moveTo(cx, cy); g2.ellipse(cx, cy, 60 + i * ring, 40 + i * ring, 0, from, from + step); g2.closePath();
+          g2.fillStyle = colors[(s * 7 + i * 3) % 5 < 2 ? 1 : 0]; g2.fill();
+          g2.strokeStyle = "rgba(110,92,70,.55)"; g2.lineWidth = 2; g2.stroke();
+        }
+        g2.strokeStyle = "rgba(236,242,250,.5)"; g2.lineWidth = 2.5; oval((i - 1) * ring); g2.stroke();
       }
-      g2.strokeStyle = "rgba(255,255,255,.85)"; g2.lineWidth = 9;
-      g2.beginPath(); g2.ellipse(cx, cy, 60 + 6 * ring, 40 + 6 * ring, 0, 0, Math.PI * 2); g2.stroke();
+      g2.fillStyle = colors[0]; oval(0); g2.fill();
+      g2.strokeStyle = "rgba(255,255,255,.9)"; g2.lineWidth = 9; oval(6 * ring); g2.stroke();
     }
     paintRockShade(g2, rgb) { var services = this.services;
       for (var r = 0; r < services.arenaMap.rowCount; r++) for (var c = 0; c < services.arenaMap.cols; c++) {
@@ -9898,7 +9908,7 @@ SinglePassMaterials.enable(THREE);
       dgWall: "dungeon/wall.gltf", dgTorch: "dungeon/torch_mounted.gltf", dgRubble: "dungeon/rubble_half.gltf",
       dgBannerBlue: "dungeon/banner_shield_blue.gltf", dgBannerRed: "dungeon/banner_shield_red.gltf",
       turret: "props/turret_base.gltf", shellBomb: "props/smokebomb.gltf",
-      snowman: "snow/snowman_A.gltf",
+      snowman: "snow/snowman_A.gltf", snowFence: "snow/fence.gltf", snowLantern: "holiday/lantern.gltf",
       snowRockA: "snow/Rock_1_E_Color1.gltf", snowRockB: "snow/Rock_1_G_Color1.gltf",
       giftRed: "holiday/present_B_red.gltf", giftGreen: "holiday/present_D_green.gltf", giftBlue: "holiday/present_D_blue.gltf",
       giftYellow: "snow/present_A_yellow.gltf", giftWhite: "snow/present_A_white.gltf" };
@@ -10494,8 +10504,13 @@ SinglePassMaterials.enable(THREE);
     static PINE_GREEN = 0x2F6B4F;
     static PINE_DEEP = 0x265A47;
     static SNOW = 0xF4F9FF;
-    static DRIFT = [0xEEF4FC, 0xE0EAF7, 0xF8FBFF];
-    static SHRUB = 0x3F8F6E;
+    static BANK = [0xDCE7F6, 0xCFDDF0, 0xE6EEF9];
+    static PINE_SHADES = [[0x2F6B4F, 0x265A47], [0x38785A, 0x2C654C], [0x2A6152, 0x215047]];
+    static PINE_CLUSTER = [[-12, -10, 1], [13, -7, 0.84], [-2, 12, 0.92]];
+    static PINE_SPOT = { w: 34, h: 66 };
+    static FENCE = { h: 34, d: 11, y: 15, tiles: 2, inset: 8 };
+    static LANTERN = { h: 92, at: [0.2, 0.5, 0.8] };
+    static LAMP_COLOR = 0xFFD27A;
     static BIG_SNOWMAN_H = 124;
     static BIG_SNOWMAN_SPAN = { w: 4.1, d: 2.4 };
     static TREE_H = 150;
@@ -10508,7 +10523,8 @@ SinglePassMaterials.enable(THREE);
         var disc = new THREE.CylinderGeometry(0.5, 0.56, 1, 24), star = new THREE.OctahedronGeometry(0.5);
         var matte = new THREE.MeshLambertMaterial({ color: 0xffffff });
         this.shapes = { cone: new THREE.Mesh(cone, matte), ball: new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff })),
-                        disc: new THREE.Mesh(disc, matte), star: new THREE.Mesh(star, new THREE.MeshBasicMaterial({ color: 0xFFE27A })), drift: matte };
+                        disc: new THREE.Mesh(disc, matte), star: new THREE.Mesh(star, new THREE.MeshBasicMaterial({ color: 0xFFE27A })), drift: matte,
+                        pine: new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 7), matte), lamp: new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: SnowPlazaProps.LAMP_COLOR })) };
       }
       return this.shapes;
     }
@@ -10516,8 +10532,10 @@ SinglePassMaterials.enable(THREE);
       var services = this.services, group = services.stage.arenaGroup;
       this.addBigSnowmen(group);
       this.addCenterTree(group);
-      this.addDrifts(group);
-      this.addShrubs(th);
+      this.addSnowBanks(group);
+      this.addFences(group);
+      this.addLanterns(group);
+      this.addSnowPines(th);
     }
     prop(name) { return this.services.models.kit.props[name]; }
     facingCenter(z) { return z < ArenaSize.MH / 2 ? 0 : Math.PI; }
@@ -10527,13 +10545,14 @@ SinglePassMaterials.enable(THREE);
         group.add(services.props.fitProp(this.prop("snowman"), ArenaSize.TILE * span.w, SnowPlazaProps.BIG_SNOWMAN_H, ArenaSize.TILE * span.d, rect.x, rect.y, this.facingCenter(rect.y)));
       });
     }
-    pineParts(parts, x, z, width, depth, height, lift) {
+    pineParts(parts, x, z, width, depth, height, lift, shades) {
+      var tones = shades || [SnowPlazaProps.PINE_GREEN, SnowPlazaProps.PINE_DEEP];
       for (var tier = 0; tier < 3; tier++) {
-        var k = 1 - tier * 0.24;
-        parts.push({ w: width * k, h: height * 0.42, d: depth * k, x: x, y: lift + height * (0.1 + 0.24 * tier), z: z, color: tier === 1 ? SnowPlazaProps.PINE_DEEP : SnowPlazaProps.PINE_GREEN });
+        var k = 1 - tier * 0.24, tall = height * 0.42, base = lift + height * (0.1 + 0.24 * tier);
+        parts.push({ w: width * k, h: tall, d: depth * k, x: x, y: base, z: z, color: tones[tier % 2] });
+        var snow = tier === 2 ? 0.52 : 0.64;
+        parts.push({ w: width * k * snow * 1.08, h: tall * snow * 1.03, d: depth * k * snow * 1.08, x: x, y: base + tall * (1 - snow), z: z, color: SnowPlazaProps.SNOW });
       }
-      var cap = 0.52 * (0.2 / 0.42) * 1.1;
-      parts.push({ w: width * cap, h: height * 0.2, d: depth * cap, x: x, y: lift + height * 0.805, z: z, color: SnowPlazaProps.SNOW });
     }
     addCenterTree(group) {
       var services = this.services, rect = services.arenaMap.tileRects("t");
@@ -10563,29 +10582,55 @@ SinglePassMaterials.enable(THREE);
       });
     }
     uniform(name, height, x, z, yaw) { return this.services.propThemes.uniformProp(this.prop(name), height, x, z, yaw); }
-    addDrifts(group) {
-      var services = this.services, props = services.props, piles = [[], []];
+    addSnowBanks(group) {
+      var services = this.services, props = services.props, banks = [];
       services.arenaView.borderTiles().forEach((tile) => {
-        piles[props.seeded() < 0.5 ? 0 : 1].push({ w: ArenaSize.TILE * 1.16, h: 24 + props.seeded() * 18, d: ArenaSize.TILE * 1.16,
-          x: services.arenaMap.tileX(tile[0]), z: services.arenaMap.tileY(tile[1]), yaw: props.quarterTurn(),
-          color: SnowPlazaProps.DRIFT[Math.floor(props.seeded() * SnowPlazaProps.DRIFT.length)] });
+        banks.push({ w: ArenaSize.TILE * 1.16, h: 18 + props.seeded() * 11, d: ArenaSize.TILE * 1.16, x: services.arenaMap.tileX(tile[0]), z: services.arenaMap.tileY(tile[1]), yaw: props.quarterTurn(), color: SnowPlazaProps.BANK[Math.floor(props.seeded() * SnowPlazaProps.BANK.length)] });
       });
-      ["snowRockA", "snowRockB"].forEach((name, i) => {
-        if (piles[i].length) group.add(props.instancedProp(this.prop(name), piles[i], this.templates().drift));
-      });
+      group.add(props.instancedProp(this.prop("snowRockA"), banks, this.templates().drift));
     }
-    addShrubs(th) {
-      var services = this.services, props = services.props, bush = this.prop("bushBig");
-      services.arenaPaint.hideVolumes(th, (volume) => {
-        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true });
-        var list = [];
-        volume.tiles.forEach((tile) => {
-          var size = ArenaSize.TILE * (1.3 + props.seeded() * 0.15), yaw = props.seeded() * 6.28;
-          var x = services.arenaMap.tileX(tile[0]) + (props.seeded() - 0.5) * 8, z = services.arenaMap.tileY(tile[1]) + (props.seeded() - 0.5) * 8;
-          list.push({ w: size, h: 48 + props.seeded() * 10, d: size, x: x, z: z, yaw: yaw, color: SnowPlazaProps.SHRUB });
-          list.push({ w: size * 0.46, h: 14, d: size * 0.46, x: x, y: 44, z: z, yaw: yaw, color: SnowPlazaProps.SNOW });
+    borderRuns() {
+      var left = ArenaSize.MAP_X0, right = ArenaSize.BOUND.r, top = ArenaSize.MAP_Y0, bottom = ArenaSize.BOUND.b;
+      return [
+        { from: left, to: right, yaw: 0, at: function (v, out) { return { x: v, z: top - out }; } },
+        { from: left, to: right, yaw: 0, at: function (v, out) { return { x: v, z: bottom + out }; } },
+        { from: top, to: bottom, yaw: Math.PI / 2, at: function (v, out) { return { x: left - out, z: v }; } },
+        { from: top, to: bottom, yaw: Math.PI / 2, at: function (v, out) { return { x: right + out, z: v }; } }
+      ];
+    }
+    addFences(group) {
+      var fence = SnowPlazaProps.FENCE, list = [];
+      this.borderRuns().forEach(function (run) {
+        var count = Math.max(1, Math.round((run.to - run.from) / (ArenaSize.TILE * fence.tiles))), length = (run.to - run.from) / count;
+        for (var i = 0; i < count; i++) list.push(Object.assign({ w: length, h: fence.h, d: fence.d, y: fence.y, yaw: run.yaw }, run.at(run.from + length * (i + 0.5), fence.inset)));
+      });
+      group.add(this.services.props.instancedProp(this.prop("snowFence"), list));
+    }
+    addLanterns(group) {
+      var posts = [], lamps = [], size = this.services.props.propSize(this.prop("snowLantern")).getSize(new THREE.Vector3()), k = SnowPlazaProps.LANTERN.h / size.y;
+      this.borderRuns().forEach(function (run) {
+        SnowPlazaProps.LANTERN.at.forEach(function (share) {
+          var spot = run.at(run.from + (run.to - run.from) * share, SnowPlazaProps.FENCE.inset);
+          posts.push({ w: size.x * k, h: SnowPlazaProps.LANTERN.h, d: size.z * k, x: spot.x, y: 10, z: spot.z });
+          lamps.push({ w: 9, h: 11, d: 9, x: spot.x, y: SnowPlazaProps.LANTERN.h + 8, z: spot.z });
         });
-        return { mesh: props.instancedProp(bush, list, mat), mat: mat, full: 1 };
+      });
+      group.add(this.services.props.instancedProp(this.prop("snowLantern"), posts));
+      group.add(this.services.props.instancedProp(this.templates().lamp, lamps));
+    }
+    addSnowPines(th) {
+      var services = this.services, props = services.props, cone = this.templates().pine, spot = SnowPlazaProps.PINE_SPOT;
+      services.arenaPaint.hideVolumes(th, (volume) => {
+        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, flatShading: true });
+        var parts = [];
+        volume.tiles.forEach((tile) => {
+          SnowPlazaProps.PINE_CLUSTER.forEach((pine) => {
+            var grow = pine[2] * (0.9 + props.seeded() * 0.2);
+            var x = services.arenaMap.tileX(tile[0]) + pine[0] + (props.seeded() - 0.5) * 6, z = services.arenaMap.tileY(tile[1]) + pine[1] + (props.seeded() - 0.5) * 6;
+            this.pineParts(parts, x, z, spot.w * grow, spot.w * grow, spot.h * grow, 0, SnowPlazaProps.PINE_SHADES[Math.floor(props.seeded() * SnowPlazaProps.PINE_SHADES.length)]);
+          });
+        });
+        return { mesh: props.instancedProp(cone, parts, mat), mat: mat, full: 1 };
       });
     }
   }
@@ -15164,24 +15209,24 @@ SinglePassMaterials.enable(THREE);
   }
   class MapThemes {
     static GRASS_LOOK = { sky: 0x33443A, outer: 0x4E6B43, ambient: 1.5, sun: 0xffffff, sunI: 2.0,
-                     floor: ["#81B853", "#8CC25B"], hideFloor: "#5E9640",
+                     floor: ["#81B853", "#8CC25B"],
                      fleck: ["rgba(255,255,230,.10)", "rgba(30,60,20,.10)"], line: "rgba(40,70,30,.10)" };
     static THEMES = {
     snow: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0x9FB6D4, outer: 0xC9D8EA, ambient: 1.35, sun: 0xFFF1DC, sunI: 1.75,
-                                           floor: ["#CBD9EA", "#D3E0EF"], hideFloor: "#9DB8CC", rockShade: "86,110,148",
+                                           floor: ["#CBD9EA", "#D3E0EF"], rockShade: "86,110,148",
                                            fleck: ["rgba(255,255,255,.35)", "rgba(80,110,160,.10)"], line: "rgba(60,90,140,.10)",
                                            flowers: ["rgba(255,255,255,.9)", "rgba(244,250,255,.9)"], plaza: ["#BFAE93", "#B3A185"],
                                            noCenterMark: true, snowy: true }),
     river: Object.assign({}, MapThemes.GRASS_LOOK, { water: "#3E9FC4", waterHi: "rgba(210,245,255,.45)", bank: "#D8C58E", bridgeFloor: "#9C6B45", noCenterMark: true }),
     dungeon: { sky: 0x16131B, outer: 0x1C1922, ambient: 1.15, sun: 0xFFE2B8, sunI: 1.7, dungeon: true,
-               floor: ["#6B6762", "#625E59"], hideFloor: "#2B2533",
+               floor: ["#6B6762", "#625E59"],
                fleck: ["rgba(255,240,220,.06)", "rgba(0,0,0,.12)"], line: "rgba(0,0,0,.18)" },
     windhill: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0x9CCBEA, outer: 0x7FA650, ambient: 1.75, sun: 0xFFF4DC, sunI: 2.35,
-                                              floor: ["#98C660", "#A3CF69"], hideFloor: "#4E8B35", rockShade: "58,96,34",
+                                              floor: ["#98C660", "#A3CF69"], rockShade: "58,96,34",
                                               flowers: ["rgba(255,255,255,.9)", "rgba(255,222,90,.9)", "rgba(246,166,196,.9)"],
                                               noCenterMark: true, windy: true }),
     oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.35, ambientColor: 0xC4D2F4, sun: 0xFFD49A, sunI: 2.45,
-                                           floor: ["#E3C07E", "#E5C382"], hideFloor: "#D2B06C",
+                                           floor: ["#E3C07E", "#E5C382"],
                                            zoneFloor: { blue: ["#6FA6F0", "#7DB0F3"], red: ["#E4937F", "#EBA08D"] },
                                            water: "#2F9E93", waterHi: "rgba(215,255,245,.5)", bank: "#A9C46A",
                                            fleck: ["rgba(255,248,220,.24)", "rgba(150,100,40,.14)"], line: "rgba(130,90,40,.06)",
