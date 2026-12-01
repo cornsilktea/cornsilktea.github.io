@@ -394,14 +394,29 @@ class CollectionDirectory {
     const players = playersSnapshot.val<Record<string, CollectionPlayerRecord>>();
     if (!players || !Object.keys(players).some((id) => !players[id].isAI)) return { ok: false, message: "그런 방이 없어요. 코드를 확인해 주세요." };
     if (practiceSnapshot.val<boolean>() === true) return { ok: false, message: "연습 방은 혼자만 쓸 수 있어요." };
-    const role = RoomSeats.roleForJoin(Object.keys(players).map((id) => players[id]));
-    if (!role) return { ok: false, message: "방이 가득 찼어요. (참가 " + CollectionRules.MAX_PLAYERS + "명 · 관전 " + CollectionRules.MAX_SPECTATORS + "명)" };
     try {
-      await room.child("players/" + myId).set(makeRecord(new Map(Object.keys(players).map((id) => [id, players[id]] as [string, CollectionPlayerRecord])), role === "spectator"));
+      if (!(await this.takeSeat(room.child("players"), myId, makeRecord))) {
+        return { ok: false, message: "방이 가득 찼어요. (참가 " + CollectionRules.MAX_PLAYERS + "명 · 관전 " + CollectionRules.MAX_SPECTATORS + "명)" };
+      }
     } catch (error) {
       return { ok: false, message: "입장하지 못했어요." };
     }
     return { ok: true, message: "" };
+  }
+
+  private async takeSeat(seats: FirebaseRef, myId: string, makeRecord: (existing: Map<string, CollectionPlayerRecord>, spectator: boolean) => CollectionPlayerRecord): Promise<boolean> {
+    let seated = false;
+    const result = await seats.transaction((current) => {
+      seated = false;
+      const players = current as Record<string, CollectionPlayerRecord> | null;
+      if (!players) return null;
+      const others = new Map(Object.keys(players).filter((id) => id !== myId).map((id) => [id, players[id]] as [string, CollectionPlayerRecord]));
+      const role = RoomSeats.roleForJoin(Array.from(others.values()));
+      if (!role) return undefined;
+      seated = true;
+      return Object.assign({}, players, { [myId]: makeRecord(others, role === "spectator") });
+    });
+    return seated && result.committed;
   }
 
   private async sweep(): Promise<void> {
@@ -427,6 +442,18 @@ class CollectionDirectory {
     const records = players.val<Record<string, CollectionPlayerRecord>>() || {};
     const hasHuman = Object.keys(records).some((id) => records[id] && !records[id].isAI);
     return (!hasHuman && age > CollectionRules.STALE_EMPTY_ROOM_MS) || age > CollectionRules.STALE_OLD_ROOM_MS;
+  }
+}
+
+class CollectionSeatNumbers {
+  static unique(wanted: readonly number[]): number[] {
+    const used = new Set<number>();
+    return wanted.map((slot) => {
+      let seat = slot >= 0 && slot < CollectionRules.MAX_PLAYERS && !used.has(slot) ? slot : 0;
+      while (used.has(seat)) seat++;
+      used.add(seat);
+      return seat;
+    });
   }
 }
 
@@ -480,7 +507,9 @@ class CollectionDirector {
     this.balanceAi(source, updates);
     const ids = Array.from(source.keys())
       .filter((id) => !(source.get(id) as CollectionPlayerRecord).spectator)
-      .sort((a, b) => ((source.get(a) as CollectionPlayerRecord).slot || 0) - ((source.get(b) as CollectionPlayerRecord).slot || 0));
+      .sort((a, b) => ((source.get(a) as CollectionPlayerRecord).slot || 0) - ((source.get(b) as CollectionPlayerRecord).slot || 0))
+      .slice(0, CollectionRules.MAX_PLAYERS);
+    this.separateSeats(ids, source, updates);
     this.roundEnding = false;
     this.advancing = false;
     if (ids.length < CollectionRules.MIN_PLAYERS || !plan[roundNumber - 1]) {
@@ -493,6 +522,16 @@ class CollectionDirector {
     updates.nextAt = 0;
     updates.round = { n: roundNumber, kind: plan[roundNumber - 1], seed: Math.floor(this.random.next() * 1e9), startAt, roster: ids };
     this.session.updateRoom(updates);
+  }
+
+  private separateSeats(ids: readonly string[], players: Map<string, CollectionPlayerRecord>, updates: Record<string, unknown>): void {
+    const records = ids.map((id) => players.get(id) as CollectionPlayerRecord);
+    const seats = CollectionSeatNumbers.unique(records.map((record) => record.slot || 0));
+    ids.forEach((id, index) => {
+      if (records[index].slot === seats[index]) return;
+      if (updates["players/" + id]) records[index].slot = seats[index];
+      else updates["players/" + id + "/slot"] = seats[index];
+    });
   }
 
   private advanceAfterResult(finishedRound: number): void {

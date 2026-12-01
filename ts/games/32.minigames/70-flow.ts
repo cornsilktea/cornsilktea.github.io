@@ -605,9 +605,10 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
     if (!session || !round || this.services.runtime.isRoundStarted(round.startAt)) return;
     const participants: MatchParticipant[] = [];
     const looks = new Map<string, CharacterLook>();
+    const seats = CollectionSeatNumbers.unique(round.roster.map((id, index) => (session.hasPlayer(id) ? session.player(id).slot || 0 : index)));
     round.roster.forEach((id, index) => {
       const record = session.hasPlayer(id) ? session.player(id) : null;
-      participants.push({ id, nick: record ? record.nick || "?" : "?", ai: !!(record && (record.ai || record.isAI)), slot: record ? record.slot || 0 : index });
+      participants.push({ id, nick: record ? record.nick || "?" : "?", ai: !!(record && (record.ai || record.isAI)), slot: seats[index] });
       looks.set(id, record ? record.look : CharacterLooks.createDefault());
     });
     if (this.services.runtime.begin(round, participants, looks, session)) this.services.phases.goTo(this.services.playPhase);
