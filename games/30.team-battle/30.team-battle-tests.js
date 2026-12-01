@@ -4972,10 +4972,9 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "창 4가지 크기(세로 0·배율 3·배율 0 포함)에서 값·그림판·카메라·장치 크기 일치");
   });
   run(RENDERG, "화질 자동 조절(ArenaQuality·QualityGovernor): 느린 프레임이 쌓이면 3D 배율을 0.25씩 0.75 까지, 그다음 2D 배율을 1 까지 내리고, 빠른 프레임은 느림 수를 줄이며 멈춘 프레임은 세지 않는가", function (done) {
-    var R = api.CAMERA_RIG, Q = api.QA, bad = [], limit = Q.constructor.SLOW_LIMIT, saved = { pix: R.pix, cap: R.overlayCap, dropped: api.SCENERY.droppedForFps };
+    var R = api.CAMERA_RIG, Q = api.QA, bad = [], limit = Q.constructor.SLOW_LIMIT, saved = { pix: R.pix, cap: R.overlayCap };
     function frames(ms, count) { for (var i = 0; i < count; i++) Q.count(ms); }
     try {
-      api.SCENERY.droppedForFps = true;
       R.pix = 1.5; R.overlayCap = 2; R.resize(); Q.reset();
       var dpr0 = R.dpr;
       frames(100, limit);
@@ -4992,11 +4991,11 @@ class ResultCollector {
       frames(100, (limit + 1) * 8);
       if (R.pix !== api.PIX_MIN) bad.push("최저 아래로 내려감 " + R.pix);
       if (R.dpr !== Math.min(dpr0, 1)) bad.push("2D 배율 " + dpr0 + " → " + R.dpr);
-    } finally { R.pix = saved.pix; R.overlayCap = saved.cap; R.resize(); Q.reset(); api.SCENERY.droppedForFps = saved.dropped; if (R.renderer) R.renderer.setPixelRatio(R.pix); }
+    } finally { R.pix = saved.pix; R.overlayCap = saved.cap; R.resize(); Q.reset(); if (R.renderer) R.renderer.setPixelRatio(R.pix); }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "느림 쌓이면 0.25씩 하향, 3D 0.75·2D 1 에서 멈춤, 빠른 프레임은 느림 수 감소, 멈춘 프레임 무시");
   });
-  run(RENDERG, "장면 상태(ARENA_VIEW·PROPS): 소품 난수가 씨앗대로 같은 수열을 내고, 풍차 날개가 돌며, 바닥 판이 장면에 있는가", function (done) {
-    var P = api.PROPS, A = api.ARENA_VIEW, bad = [], savedSeed = P.seed, savedBlades = P.millBlades;
+  run(RENDERG, "장면 상태(ARENA_VIEW·PROPS): 소품 난수가 씨앗대로 같은 수열을 내고, 바닥 판이 장면에 있는가", function (done) {
+    var P = api.PROPS, A = api.ARENA_VIEW, bad = [], savedSeed = P.seed;
     try {
       function expected(seed, n) { var out = []; for (var i = 0; i < n; i++) { seed = (seed * 1664525 + 1013904223) % 4294967296; out.push(seed / 4294967296); } return out; }
       P.seed = 20260926;
@@ -5004,13 +5003,9 @@ class ResultCollector {
       if (JSON.stringify(got) !== JSON.stringify(want)) bad.push("난수 수열 " + JSON.stringify(got));
       P.seed = 20260926; var again = [P.seeded(), P.seeded(), P.seeded()];
       if (JSON.stringify(again) !== JSON.stringify(got)) bad.push("같은 씨앗인데 다른 수열");
-      var blade = { rotation: { z: 1 } };
-      P.millBlades = [blade]; api.PROP_THEMES.spinMillBlades(0.5);
-      if (Math.abs(blade.rotation.z - 1.35) > 1e-9) bad.push("날개 회전 " + blade.rotation.z);
-      P.millBlades = []; api.PROP_THEMES.spinMillBlades(1);
       if (!A.ground || A.ground.position.x !== 450 || A.ground.position.z !== 675 || !Array.isArray(A.bushVis) || typeof A.builtArena !== "string") bad.push("바닥·풀 상태 " + (A.ground ? A.ground.position.x + "," + A.ground.position.z : "없음"));
-    } finally { P.seed = savedSeed; P.millBlades = savedBlades; }
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "씨앗 수열 재현, 날개 회전, 바닥 위치·풀 목록 확인");
+    } finally { P.seed = savedSeed; }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "씨앗 수열 재현, 바닥 위치·풀 목록 확인");
   });
   run(SOUNDG, "소리: 모든 효과음 이름과 연속 처치음을 불러도 오류가 없고, 검사·시뮬레이션 주소에서는 소리 엔진을 만들지 않는가", function (done) {
     var bad = [];

@@ -49,7 +49,7 @@
   .optLabBtn span { text-decoration: underline dotted 2px; text-underline-offset: 4px; }
   .optLabBtn:hover span { color: #F2D06B; }
   .optRow .modeBtn:not(.on) { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .34); color: #FFFFFF; }
-  .optRow .modeBtns { margin-left: 0; }
+  .optRow .modeBtns { margin-left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .optRow .modeBtn:disabled:not(.on) { opacity: .75; }
   .danger { border-color: var(--sg-danger); color: var(--sg-danger); }
   .modeBtns { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: 6px; }
