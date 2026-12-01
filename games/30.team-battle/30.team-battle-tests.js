@@ -2858,6 +2858,7 @@ class ResultCollector {
     try {
       view.specXMax = 0.6;
       view.fullDist = R.fitDist([[0, 0, 1350], [900, 0, 1350], [0, 110, 0], [900, 110, 0]], 450, 675, view.pitchSpec, 0.6);
+      if (!new F.constructor(null).on) bad.push("처음 상태가 자동 추적이 아님");
       F.on = false; F.paint();
       if (btn.textContent !== "자동 추적") bad.push("처음 글자 " + btn.textContent);
       F.sync(true); if (btn.hidden) bad.push("관전인데 버튼이 숨겨짐");
@@ -2875,8 +2876,8 @@ class ResultCollector {
       if (none.dist !== view.fullDist) bad.push("살아 있는 선수가 없으면 전체 화면이어야 함");
       F.toggle(); F.aliveBounds = function () { return { x0: 300, x1: 420, z0: 600, z1: 760 }; };
       if (F.frame().dist !== view.fullDist) bad.push("전체 화면 상태인데 추적함");
-      F.toggle(); F.sync(false);
-      if (F.on || !btn.hidden) bad.push("선수 화면으로 가면 꺼지고 숨겨져야 함");
+      F.sync(false);
+      if (!F.on || !btn.hidden) bad.push("선수 화면으로 가면 기본(자동 추적)으로 돌아가고 숨겨져야 함");
     } finally { view.fullDist = saved.full; view.specXMax = saved.xMax; F.on = saved.on; F.aliveBounds = saved.bounds; F.paint(); btn.hidden = saved.hidden; }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "버튼 글자·표시, 범위에 맞춘 거리, 최소·최대 한계, 선수 없을 때 전체 화면");
   });
@@ -4818,7 +4819,13 @@ class ResultCollector {
     W.room.status = "ended"; W.room.endedAt = 0;
     api.setClock(W.room.startAt + 99999); api.againOrBackToLobby();
     if (cap.updates.length !== 1 || cap.updates[0].u.status !== "lobby") bad.push("붙잡지 않았으면 다시하기 " + JSON.stringify(cap.updates));
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "붙잡기·놓기·대기실 화면·일반 다시하기");
+    W = world("testfield", [{ id: api.myId, team: "spec", char: "knight", x: 300, y: 600 }]); cap = recordRef(W); api.showScreen("game");
+    api.keepsSpecResult("lobby", "ended");
+    if (!api.keepsSpecResult("lobby", "ended")) bad.push("선수가 다시하기를 누른 관전자는 결과 창을 붙잡아야 함");
+    W.room.status = "ended"; W.room.endedAt = 0; api.restart();
+    if (api.keepsSpecResult("lobby", "ended")) bad.push("관전자가 직접 누른 다시하기인데 결과 창을 붙잡음");
+    if (!api.keepsSpecResult("lobby", "ended")) bad.push("직접 누른 표시가 다음 판까지 남음");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "붙잡기·놓기·대기실 화면·일반 다시하기·관전자가 직접 누르면 바로 대기실");
   });
   run(JUDGEG, "경기 준비: makeEnt 는 체력 가득·보호막(해당 캐릭터)·없는 캐릭터는 기본 캐릭터로, initGame 은 내 캐릭터(관전은 없음)와 경기 정보를 새로 만드는가", function (done) {
     var y = OPEN_Y.testfield, bad = []; api.MATCH.stateByKey = {};

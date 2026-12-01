@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120112">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120114">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -199,7 +199,7 @@
  <div id="killFeed"></div>
   <div id="killBanner"></div>
   <div id="pauseOv" hidden><b id="pauseTitle"></b><span id="pauseSub"></span></div>
-  <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" type="button" hidden>자동 추적</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
+  <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
   <div id="endBanner" hidden></div>
   <div id="practiceBar" hidden><button id="btnPracExit" type="button">연습장 나가기</button><button id="btnPracChar" type="button">캐릭터 변경</button><button id="btnPracGauge" type="button">스킬 게이지 채우기(H)</button></div>
   <div id="practiceInfo" hidden></div>
@@ -1173,7 +1173,7 @@ SinglePassMaterials.enable(THREE);
         var st = s.val();
         if (st === null) { if (!services.session.leaving) services.session.exitToStart("방이 종료되었어요."); return; }
         var prev = services.session.room.status; services.session.room.status = st; services.arenaView.syncArena();
-        var keepSpecResult = st === "lobby" && prev === "ended" && services.screens.now === "game" && services.flow.isSpec();
+        var keepSpecResult = services.flow.keepsSpecResult(st, prev);
         if (!keepSpecResult) services.flow.releaseSpecResult();
         if (st !== "ended" && !keepSpecResult) Dom.show(Dom.$("endOv"), false);
         if (st === "lobby") { services.match.game = null; services.match.me = null; services.match.bots = {}; if (keepSpecResult) services.flow.holdSpecResult(); else services.screens.showScreen("lobby"); services.lobby.playersChanged(); }
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120112;
+    static NUMBER = 2026120114;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -5579,10 +5579,11 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class MatchFlow {
-    constructor(services) { this.services = services; this.specHeld = false; }
+    constructor(services) { this.services = services; this.specHeld = false; this.restartPressed = false; }
     makeEnt(id, d) { var services = this.services; return new Fighter(services, id, d); }
     initGame() { var services = this.services;
       services.fxView.clear3d();
+      this.restartPressed = false;
       services.match.game = { startAt: services.session.room.startAt, endSent: false, playingSent: false, lastNet: 0, sent: {}, finalSent: false, beeped: -1 };
       services.match.me = services.flow.isSpec() ? null : services.flow.makeEnt(services.session.myId, services.session.players[services.session.myId]);
       services.flow.grantStartGauge(services.match.me);
@@ -5711,7 +5712,13 @@ SinglePassMaterials.enable(THREE);
     restart() { var services = this.services;
       if (!services.session.room || services.session.room.status !== "ended") return;
       if (services.stats.holdActive() || (services.session.room.endedAt && services.clock.now() - services.session.room.endedAt < 1500)) return;
+      this.restartPressed = true;
       services.flow.backToLobby();
+    }
+    keepsSpecResult(status, prevStatus) {
+      if (status !== "lobby") return false;
+      var pressedHere = this.restartPressed; this.restartPressed = false;
+      return !pressedHere && prevStatus === "ended" && this.services.screens.now === "game" && this.isSpec();
     }
     backToLobby() { var services = this.services;
       var u = { status: "lobby", winner: null, overtimeAt: null, final: null, statsNote: null, startAt: null, endedAt: null, pauseAt: null, resumeAt: null, pausedMs: null, roster: null, draft: null, bans: null,
@@ -14204,12 +14211,12 @@ SinglePassMaterials.enable(THREE);
     static ZOOM_IN_EASE = 0.7;
     static ZOOM_OUT_EASE = 0.3;
     static MIN_DIST_RATIO = 0.55;
-    constructor(services) { this.services = services; this.on = false; this.held = null; }
+    constructor(services) { this.services = services; this.on = true; this.held = null; }
     bind() { var follow = this; Dom.$("btnSpecFollow").addEventListener("click", function () { follow.toggle(); }); }
     toggle() { this.on = !this.on; this.held = null; this.paint(); }
     paint() { Dom.setText(Dom.$("btnSpecFollow"), this.on ? "전체 화면" : "자동 추적"); Dom.$("btnSpecFollow").classList.toggle("on", this.on); }
     sync(spec) {
-      if (!spec && this.on) { this.on = false; this.held = null; this.paint(); }
+      if (!spec) { this.held = null; if (!this.on) { this.on = true; this.paint(); } }
       Dom.show(Dom.$("btnSpecFollow"), spec);
     }
     aliveBounds() { var services = this.services, b = null;
@@ -14248,7 +14255,7 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services;
       this.tmpV = new THREE.Vector3();
       this.w = 0; this.h = 0; this.dpr = 1; this.pix = Environment.PIX_START; this.overlayCap = CameraRig.OVERLAY_START; this.renderer = null;
-      this.view = { pitchPlay: 0.92, pitchSpec: 1.12, dist: 1400, look: new THREE.Vector3(ArenaSize.MW / 2, 0, ArenaSize.MH / 2), fitKey: "", snap: true, halfW: 0 };
+      this.view = { pitchPlay: 0.92, pitchSpec: 1.12, dist: 1400, look: new THREE.Vector3(ArenaSize.MW / 2, 0, ArenaSize.MH / 2), fitKey: "", snap: true, halfW: 0, specFitted: false };
     }
     resize() { var services = this.services;
       services.cameraRig.w = window.innerWidth; services.cameraRig.h = window.innerHeight;
@@ -14295,7 +14302,8 @@ SinglePassMaterials.enable(THREE);
       var spec = !services.match.me, fl = !spec && services.input.flip(), b = services.cameraRig.camBasis(fl);
       var key = services.cameraRig.w + "x" + services.cameraRig.h + (spec ? "s" + services.hud.specPanelW() : "p") + (fl ? "f" : "");
       if (services.cameraRig.view.fitKey !== key) {
-        var keepFollowView = spec && services.specFollow.on;
+        var keepFollowView = spec && services.specFollow.on && services.cameraRig.view.specFitted;
+        services.cameraRig.view.specFitted = spec;
         services.cameraRig.view.fitKey = key; if (!keepFollowView) services.cameraRig.view.snap = true;
         if (spec) {
           var xMax = Math.max(0.3, 1 - 2 * (services.hud.specPanelW() + 16) / Math.max(1, services.cameraRig.w));
@@ -16222,7 +16230,7 @@ SinglePassMaterials.enable(THREE);
       renderLobby: services.lobby.renderLobby.bind(services.lobby), flashHint: services.lobby.flashHint.bind(services.lobby), clearHint: function () { services.lobby.hintUntil = 0; services.lobby.hintText = ""; }, practiceMode: services.session.practiceMode.bind(services.session), TEAM_MAX: MatchRules.TEAM_MAX, SPEC_MAX: MatchRules.SPEC_MAX, FALLBACK_CHAR: services.charTypes.fallbackId, MODES: GameModes.LIST,
       tileX: services.arenaMap.tileX.bind(services.arenaMap), tileY: services.arenaMap.tileY.bind(services.arenaMap), fullMap: services.arenaMap.fullMap.bind(services.arenaMap), mapRows: function () { return services.arenaMap.rows; }, bushIds: function () { return services.arenaMap.bushId; }, bridges: function () { return services.arenaMap.bridges; }, MW: ArenaSize.MW, MH: ArenaSize.MH, TILE: ArenaSize.TILE, SPAWN_X: ArenaMap.SPAWN_X,
       packState: services.netstate.packState.bind(services.netstate), stateOf: services.netstate.stateOf.bind(services.netstate), packMinions: services.netstate.packMinions.bind(services.netstate), unpackMinions: services.netstate.unpackMinions.bind(services.netstate), relTime: services.netstate.relTime.bind(services.netstate), absTime: services.netstate.absTime.bind(services.netstate), angDeg: services.netstate.angDeg.bind(services.netstate), netWrite: services.netstate.netWrite.bind(services.netstate), NET_MS: NetPace.FIREBASE.sendMs, STATE_TIMES: NetState.STATE_TIMES,
-      teamTotals: services.flow.teamTotals.bind(services.flow), teamAllQuit: services.flow.teamAllQuit.bind(services.flow), hostJudge: services.flow.hostJudge.bind(services.flow), hostCleanup: services.flow.hostCleanup.bind(services.flow), onEnded: services.flow.onEnded.bind(services.flow), restart: services.flow.restart.bind(services.flow), holdSpecResult: services.flow.holdSpecResult.bind(services.flow), releaseSpecResult: services.flow.releaseSpecResult.bind(services.flow),
+      teamTotals: services.flow.teamTotals.bind(services.flow), teamAllQuit: services.flow.teamAllQuit.bind(services.flow), hostJudge: services.flow.hostJudge.bind(services.flow), hostCleanup: services.flow.hostCleanup.bind(services.flow), onEnded: services.flow.onEnded.bind(services.flow), restart: services.flow.restart.bind(services.flow), keepsSpecResult: services.flow.keepsSpecResult.bind(services.flow), holdSpecResult: services.flow.holdSpecResult.bind(services.flow), releaseSpecResult: services.flow.releaseSpecResult.bind(services.flow),
       againOrBackToLobby: services.flow.againOrBackToLobby.bind(services.flow), initGame: services.flow.initGame.bind(services.flow), isSpec: services.flow.isSpec.bind(services.flow), syncRemote: services.flow.syncRemote.bind(services.flow), specResultHeld: function () { return services.flow.specHeld; }, matchMs: function () { return services.timescale.matchMs; },
       startGame: services.launcher.startGame.bind(services.launcher), launchMatch: services.launcher.launchMatch.bind(services.launcher), practiceSpots: services.launcher.practiceSpots.bind(services.launcher), PRACTICE_BOTS: PracticeMode.BOTS, leavePractice: services.practice.leavePractice.bind(services.practice), fillPracticeGauge: services.practice.fillPracticeGauge.bind(services.practice),
       openPracticeChars: services.practice.openPracticeChars.bind(services.practice), changePracticeChar: services.practice.changePracticeChar.bind(services.practice), renderPracticeModal: services.practice.renderPracticeModal.bind(services.practice), showScreen: services.screens.showScreen.bind(services.screens),
