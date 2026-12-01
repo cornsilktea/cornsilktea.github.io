@@ -7140,6 +7140,27 @@ class BannerBearerTests {
       if (rig.aura.visible) bad.push("끝났는데 보임");
       self.verdict(done, bad, "스킬 중에만");
     });
+    run(G, "전투태세 범위 원: 다른 사람 화면에서 스킬 중에 가로·세로 모두 반경의 두 배 크기로 보이는가", function (done) {
+      var bad = [], W = self.squad([]), B = W.ent("bn"), v = api.FIGHTER_VIEW.makeVis(B, new api.THREE.Group()), rig = v.bannerRig;
+      self.stance(W); rig.update(B, W.t(), 0);
+      if (!rig.stanceRange || !rig.stanceRange.visible) bad.push("원이 안 보임");
+      else {
+        v.root.updateMatrixWorld(true);
+        var size = new api.THREE.Box3().setFromObject(rig.stanceRange).getSize(new api.THREE.Vector3());
+        if (Math.abs(size.x - ULT.bnR * 2) > 2 || Math.abs(size.z - ULT.bnR * 2) > 2) bad.push("크기 " + Math.round(size.x) + "×" + Math.round(size.z));
+      }
+      self.verdict(done, bad, "가로·세로 " + ULT.bnR * 2);
+    });
+    run(G, "클레릭 기도: 스킬 방향으로 돌아선 뒤 지속시간이 끝날 때까지 시선이 고정되는가", function (done) {
+      var bad = [], W = self.squad([{ id: "cl", team: "blue", char: "cleric", x: 500, slot: 2, gauge: api.GAUGE_MAX }]), E = W.ent("cl"), type = api.CHAR_TYPES.of("cleric");
+      E.gauge = api.GAUGE_MAX; E.angle = 1; api.useUlt(E, 1);
+      if (!type.locksFacing(E, W.t()) || !type.holdsAim(E, W.t())) bad.push("기도 중 고정 안 됨");
+      W.step(900);
+      if (!type.locksFacing(E, W.t())) bad.push("시전 동작 뒤 풀림");
+      W.step(3000);
+      if (type.locksFacing(E, W.t()) || type.holdsAim(E, W.t())) bad.push("끝난 뒤에도 고정");
+      self.verdict(done, bad, "지속시간 동안만");
+    });
     run(G, "몸 오라: 반경 안의 모든 아군과 선봉장에게 나오고, 반경 밖 아군·상대에게는 안 나오며 끝나면 사라지는가", function (done) {
       var bad = [], W = self.squad([{ id: "al", team: "blue", char: "guardian", x: 300 + ULT.bnR - 5, slot: 2 }, { id: "far", team: "blue", char: "knight", x: 300 + ULT.bnR + 5, slot: 3 }, { id: "foe", x: 340, slot: 1 }]);
       self.stance(W);

@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120116">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120117">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120116;
+    static NUMBER = 2026120117;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2704,6 +2704,7 @@ SinglePassMaterials.enable(THREE);
     adoptRemote(r, pos) {}
     renderMarkers(v, E, t, nowMs) {}
     locksFacing(E, t) { return false; }
+    holdsAim(E, t) { return false; }
     showAimGuide(E, ult, c) { return false; }
     ultAimShot() { return { len: RangerType.ULT.mkRange, pr: RangerType.ULT.mkPr }; }
     skillShotSpec() { return { count: RangerType.ULT.mkCount, gap: RangerType.ULT.mkGap, sp: RangerType.ULT.mkSpeed, dmg: RangerType.ULT.mkDmg, pr: RangerType.ULT.mkPr, range: RangerType.ULT.mkRange, ultKey: "volley" }; }
@@ -3429,6 +3430,8 @@ SinglePassMaterials.enable(THREE);
     latePose(E, t) { return this.isRevealing(E, t) ? ["Ranged_Magic_Spellcasting", 1] : null; }
     isRooted(E, t) { return this.isRevealing(E, t); }
     cannotAttack(E, t) { return this.isRevealing(E, t); }
+    locksFacing(E, t) { return this.isRevealing(E, t); }
+    holdsAim(E, t) { return this.isRevealing(E, t); }
     get showsHealRange() { return true; }
     overrideBasic(E, ang, reach, t) { var services = this.services; services.fieldFx.graceStrike(E, t); return true; }
     botAct(B, target, enemies, t) { var services = this.services; services.brain.botCleric(B, enemies, t); return true; }
@@ -8853,6 +8856,7 @@ SinglePassMaterials.enable(THREE);
       var t = services.clock.now();
       return t - Math.max(E.atkAt || 0, E.stabAt || 0) < AttackController.TAP_KEEP_ATTACK_MS ? E.angle : services.frameRenderer.faceAngle(E, t);
     }
+    turnAim(E, ang) { if (!this.services.charTypes.of(E.char).holdsAim(E, this.services.clock.now())) E.angle = ang; }
     useUlt(E, ang, reach) { var services = this.services;
       if (E.gauge < MatchRules.GAUGE_MAX || !E.alive || E.isStunned() || E.type.cannotCast(E, services.clock.now()) || (E.isSnared() && E.type.skillMoves(E, services.clock.now()))) return;
       E.gauge = 0;
@@ -9271,8 +9275,8 @@ SinglePassMaterials.enable(THREE);
       var c = services.charTypes.statsOf(B.char), k = B.bot, melee = services.catalog.isMelee(B.char), botType = services.charTypes.of(B.char), target = thought.target, td = thought.td;
       var aimAt = target;
       if (B.isLancerWinding(t) || B.isHammerWinding(t) || B.isHammerLeaping(t) || B.dash) return;
-      if (aimAt) B.angle = Math.atan2(aimAt.y - B.y, aimAt.x - B.x);
-      else if (B.mv) B.angle = Math.atan2(k.vy, k.vx);
+      if (aimAt) services.attack.turnAim(B, Math.atan2(aimAt.y - B.y, aimAt.x - B.x));
+      else if (B.mv) services.attack.turnAim(B, Math.atan2(k.vy, k.vx));
       if (B.burst) return;
       if (botType.botAct(B, target, enemies, t)) return;
       if (target && B.gauge >= MatchRules.GAUGE_MAX && t - k.seenAt > 500 && services.physics.losClear(B.x, B.y, target.x, target.y) && td <= botType.botUltRange() && botType.botUltAllowed(B, target)) {
@@ -9578,7 +9582,7 @@ SinglePassMaterials.enable(THREE);
       var k = services.input.keyName(e);
       if (k) { services.input.keys[k] = true; e.preventDefault(); services.sound.audio(); return; }
       if (e.code === "KeyJ" && !e.repeat && services.input.canAct() && services.match.me.gauge >= MatchRules.GAUGE_MAX && !services.match.me.burst) {
-        e.preventDefault(); var ua = services.attack.skillTapAngle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua);
+        e.preventDefault(); var ua = services.attack.skillTapAngle(services.match.me); services.attack.turnAim(services.match.me, ua); services.attack.useUlt(services.match.me, ua);
       }
       if (e.code === "KeyH" && !e.repeat && services.session.practiceMode()) { e.preventDefault(); services.practice.fillPracticeGauge(); }
     }
@@ -9630,7 +9634,7 @@ SinglePassMaterials.enable(THREE);
         if (which === "ult") {
           if (services.match.me.gauge < MatchRules.GAUGE_MAX || services.match.me.burst) return;
           if (!services.charTypes.statsOf(services.match.me.char).ultAim) {
-            var ua = services.attack.skillTapAngle(services.match.me); services.match.me.angle = ua; services.attack.useUlt(services.match.me, ua); return;
+            var ua = services.attack.skillTapAngle(services.match.me); services.attack.turnAim(services.match.me, ua); services.attack.useUlt(services.match.me, ua); return;
           }
         }
         services.input.aim.id = e.pointerId; services.input.aim.btn = which; services.input.aim.ox = e.clientX; services.input.aim.oy = e.clientY; services.input.aim.dx = 0; services.input.aim.dy = 0; services.input.aim.drag = false; services.input.aim.cancel = false;
@@ -9650,7 +9654,7 @@ SinglePassMaterials.enable(THREE);
         services.input.aim.id = null; services.input.aim.cancel = false;
         if (cancelled || !services.input.canAct() || e.type === "pointercancel") return;
         var ang = drag ? services.input.screenToWorldAngle(Math.atan2(services.input.aim.dy, services.input.aim.dx)) : btn === "ult" ? services.attack.skillTapAngle(services.match.me) : services.autoAim.angle(services.match.me);
-        services.match.me.angle = ang;
+        services.attack.turnAim(services.match.me, ang);
         if (btn === "atk") services.attack.tryFire(services.match.me, ang, reach, services.input.moveAim());
         else if (btn === "ult") services.attack.useUlt(services.match.me, ang, reach);
       }
@@ -11602,8 +11606,9 @@ SinglePassMaterials.enable(THREE);
     static POLE = null;
     static rangeRing() { return BannerBearerRig.RANGE_RING || (BannerBearerRig.RANGE_RING = new THREE.RingGeometry(0.985, 1, 72)); }
     static OTHERS_RING = null;
-    static OTHERS_RING_INNER = 0.99;
-    static OTHERS_RING_OPACITY = 0.2;
+    static OTHERS_RING_INNER = 0.982;
+    static OTHERS_RING_OPACITY = 0.42;
+    static OTHERS_RING_COLOR = 0xE89A16;
     static othersRing() { return BannerBearerRig.OTHERS_RING || (BannerBearerRig.OTHERS_RING = new THREE.RingGeometry(BannerBearerRig.OTHERS_RING_INNER, 1, 96)); }
     static poleGeo() {
       var length = BannerBearerRig.POLE_TOP - BannerBearerRig.POLE_BOTTOM;
@@ -11644,8 +11649,8 @@ SinglePassMaterials.enable(THREE);
       root.add(range); this.marchRange = range;
     }
     buildStanceRange(root) { var services = this.services;
-      var edge = services.arenaView.flatMesh(BannerBearerRig.othersRing(), services.models.glowMat("bannerStanceEdge", BannerBearerRig.GOLD_PALE, BannerBearerRig.OTHERS_RING_OPACITY));
-      edge.position.y = 1.2; edge.scale.set(BannerBearerType.ULT.bnR, 1, BannerBearerType.ULT.bnR); edge.visible = false;
+      var edge = services.arenaView.flatMesh(BannerBearerRig.othersRing(), services.models.basicMat("bannerStanceEdge", BannerBearerRig.OTHERS_RING_COLOR, BannerBearerRig.OTHERS_RING_OPACITY));
+      edge.material.depthWrite = false; edge.position.y = 1.6; edge.scale.set(BannerBearerType.ULT.bnR, BannerBearerType.ULT.bnR, 1); edge.visible = false;
       root.add(edge); this.stanceRange = edge;
     }
     followFacing(nowMs) { var v = this.v;
@@ -13848,9 +13853,9 @@ SinglePassMaterials.enable(THREE);
     static TONES = { hot: 0xFFF4D8, mid: 0xFF9A2E, scorch: 0x2A1608, fireHot: 0xFFF0C8, fire: 0xFF8A1E, smoke: 0x4A3A2E, chip: 0x3C2A1C, ember: 0xFFC24A };
   }
   class SniperBullet {
-    static LENGTH = 30;
-    static PROFILE = [[0, -0.5], [0.095, -0.5], [0.115, -0.46], [0.115, -0.4], [0.098, -0.37], [0.12, -0.33], [0.12, 0.08], [0.108, 0.2], [0.082, 0.32], [0.046, 0.43], [0, 0.5]];
-    static TONES = { casing: 0xB67A2C, jacket: 0xE8B452, tip: 0xFFE3B0 };
+    static LENGTH = 21;
+    static PROFILE = [[0, -0.5], [0.15, -0.5], [0.18, -0.4], [0.18, -0.05], [0.165, 0.12], [0.13, 0.28], [0.075, 0.42], [0, 0.5]];
+    static TONES = { base: 0xA85A2A, jacket: 0xD98A48, tip: 0xFFCE94 };
     static GEOMETRY = null;
     static BODY = null;
     static geometry() { var B = SniperBullet;
@@ -13860,7 +13865,7 @@ SinglePassMaterials.enable(THREE);
       var at = geometry.attributes.position, colors = new Float32Array(at.count * 3), tone = new THREE.Color();
       for (var i = 0; i < at.count; i++) {
         var along = at.getX(i);
-        tone.setHex(along < -0.35 ? B.TONES.casing : along > 0.12 ? B.TONES.tip : B.TONES.jacket).toArray(colors, i * 3);
+        tone.setHex(along < -0.38 ? B.TONES.base : along > 0.2 ? B.TONES.tip : B.TONES.jacket).toArray(colors, i * 3);
       }
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       return B.GEOMETRY = geometry;
@@ -13870,6 +13875,48 @@ SinglePassMaterials.enable(THREE);
       var bullet = new THREE.Mesh(B.geometry(), B.BODY);
       bullet.scale.setScalar(length);
       return bullet;
+    }
+  }
+  class SniperCasings {
+    static COUNT = 16;
+    static SIZE = { length: 13, radius: 2.8 };
+    static HEIGHT = 40;
+    static FLOOR = 3;
+    static BACK = 34;
+    static SIDE_SPEED = 85;
+    static BACK_SPEED = 30;
+    static UP_SPEED = 130;
+    static GRAVITY = 520;
+    static SPIN = 17;
+    static LIFE_SEC = 1.8;
+    static FADE_SEC = 0.3;
+    constructor(services) { this.services = services; this.pool = []; this.next = 0; this.geometry = null; this.material = null; }
+    mesh() { var S = SniperCasings.SIZE;
+      this.geometry = this.geometry || new THREE.CylinderGeometry(S.radius, S.radius * 1.12, S.length, 8).rotateZ(Math.PI / 2);
+      this.material = this.material || new THREE.MeshLambertMaterial({ color: 0xE0B04A, emissive: 0x4A3406 });
+      return new THREE.Mesh(this.geometry, this.material);
+    }
+    prefill() {
+      while (this.pool.length < SniperCasings.COUNT) { var mesh = this.mesh(); mesh.visible = false; this.services.stage.scene.add(mesh); this.pool.push({ mesh: mesh, at: -Infinity, x: 0, y: 0, vx: 0, vy: 0, angle: 0 }); }
+    }
+    eject(spot, angle, at) { var C = SniperCasings;
+      this.prefill();
+      var casing = this.pool[this.next++ % this.pool.length], fx = Math.cos(angle), fy = Math.sin(angle);
+      casing.at = at; casing.angle = angle;
+      casing.x = spot.x - fx * C.BACK; casing.y = spot.y - fy * C.BACK;
+      casing.vx = -fy * C.SIDE_SPEED - fx * C.BACK_SPEED; casing.vy = fx * C.SIDE_SPEED - fy * C.BACK_SPEED;
+    }
+    render(t) { var C = SniperCasings, scale = this.services.clock.scale;
+      var fall = (C.UP_SPEED + Math.sqrt(C.UP_SPEED * C.UP_SPEED + 2 * C.GRAVITY * (C.HEIGHT - C.FLOOR))) / C.GRAVITY;
+      this.pool.forEach(function (casing) {
+        var sec = (t - casing.at) / scale / 1000, shown = sec >= 0 && sec < C.LIFE_SEC;
+        casing.mesh.visible = shown;
+        if (!shown) return;
+        var air = Math.min(sec, fall);
+        casing.mesh.position.set(casing.x + casing.vx * air, Math.max(C.FLOOR, C.HEIGHT + C.UP_SPEED * air - C.GRAVITY * air * air / 2), casing.y + casing.vy * air);
+        casing.mesh.rotation.set(0, -casing.angle + C.SPIN * air * 0.6, air < fall ? C.SPIN * air : 0);
+        casing.mesh.scale.setScalar(Math.min(1, (C.LIFE_SEC - sec) / C.FADE_SEC));
+      });
     }
   }
   class SniperShockRing extends ShaderMark {
@@ -13894,16 +13941,19 @@ SinglePassMaterials.enable(THREE);
     static RING_BLAST = { size: 170, sec: 0.5 };
     static TRAIL_FIRST = 100;
     static TRAIL_GAP = 130;
+    get casings() { return this.casingSet || (this.casingSet = new SniperCasings(this.services)); }
+    prefill(count) { super.prefill(count); if (count > 0) this.casings.prefill(); }
     get fieldName() { return "sniperMarks"; }
     get partSpecs() { var S = SniperShotShaders; return { flash: { shape: "flat", fragment: S.FLASH_FRAGMENT }, lane: { shape: "line", fragment: S.LANE_FRAGMENT }, ring: { shape: "flat", fragment: S.RING_FRAGMENT } }; }
     shockRings(p) { var V = SniperShotView, d = p.d, scale = this.services.clock.scale, gold = SniperShotShaders.TONES.blade, travelSec = p.life / scale / 1000;
       this.add(new SniperShockRing({ x: d.x, y: d.y }, V.RING_MUZZLE, gold, d.createdAt));
       for (var s = V.TRAIL_FIRST; s < p.dist; s += V.TRAIL_GAP) this.add(new SniperShockRing({ x: d.x + p.dx / Math.hypot(p.dx, p.dy) * s, y: d.y + p.dy / Math.hypot(p.dx, p.dy) * s }, V.RING_TRAIL, gold, d.createdAt, travelSec * s / p.dist, p));
     }
-    warmSample() { var vis = this.warmVis(); vis.group.add(SniperShotShaders.tailMesh(Palette.C_FX.blue, 100, 8)); return vis.group; }
+    warmSample() { var vis = this.warmVis(); vis.group.add(SniperShotShaders.tailMesh(Palette.C_FX.blue, 100, 8), this.casings.mesh()); return vis.group; }
     flash(x, y, angle, spec, hex, at) { return this.add(new SniperFlash(x, y, angle, spec.size, hex, spec.sec, at)); }
     launched(p) { var services = this.services, d = p.d, angle = Math.atan2(p.dy, p.dx), skill = d.isSkill, spec = skill ? SniperShotView.MUZZLE_SKILL : SniperShotView.MUZZLE, at = services.effectView.launchSpot(p);
       this.flash(at.x, at.y, angle, spec, skill ? SniperShotShaders.TONES.blade : Palette.C_FX[d.team], d.createdAt);
+      this.casings.eject(at, angle, d.createdAt);
       if (skill) { this.add(new SniperLane(p, services.clock.scale)); this.shockRings(p); }
     }
     hit(d, x, y, far) { var services = this.services, now = services.clock.now(), angle = Math.atan2(d.vy, d.vx), spec = far || d.isSkill ? SniperShotView.HIT_FAR : SniperShotView.HIT;
@@ -13912,7 +13962,7 @@ SinglePassMaterials.enable(THREE);
       this.add(new SniperShockRing({ x: x, y: y }, d.isSkill ? SniperShotView.RING_BLAST : SniperShotView.RING_HIT, hex, now));
       if (d.isSkill) services.impactBlasts.add(new SniperPierceBlast(x, y, SniperPierceBlast.R, d.team, now));
     }
-    render(t, nowMs) { SniperShotShaders.TIME.value = (nowMs % 100000) / 1000; super.render(t, nowMs); }
+    render(t, nowMs) { SniperShotShaders.TIME.value = (nowMs % 100000) / 1000; this.casings.render(t); super.render(t, nowMs); }
   }
   class StarfallView {
     constructor(services) { this.services = services; }
