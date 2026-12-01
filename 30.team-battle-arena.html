@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120106">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120107">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1802,7 +1802,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120106;
+    static NUMBER = 2026120107;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -9690,7 +9690,7 @@ SinglePassMaterials.enable(THREE);
       var th = MapThemes.THEMES[services.arenaMap.id];
       services.stage.scene.background.setHex(th.sky); services.stage.scene.fog.color.setHex(th.sky);
       services.stage.outerGround.material.color.setHex(th.outer);
-      services.stage.ambient.intensity = th.ambient; services.stage.sun.color.setHex(th.sun); services.stage.sun.intensity = th.sunI;
+      services.stage.ambient.intensity = th.ambient; services.stage.ambient.color.setHex(th.ambientColor || 0xffffff); services.stage.sun.color.setHex(th.sun); services.stage.sun.intensity = th.sunI;
       if (services.stage.groundMat.map) services.stage.groundMat.map.dispose();
       services.stage.groundMat.map = services.arenaPaint.paintFloor(th); services.stage.groundMat.needsUpdate = true;
       services.props.seed = 20260926;
@@ -9725,7 +9725,7 @@ SinglePassMaterials.enable(THREE);
         var x = ArenaSize.MAP_X0 + c * ArenaSize.TILE, y = ArenaSize.MAP_Y0 + r * ArenaSize.TILE, ch = services.arenaMap.rows[r].charAt(c), odd = (r + c) % 2, zone = services.arenaView.zoneOfRow(r);
         if (ch === "o") continue;
         g2.fillStyle = TileKinds.ROCK_TILES.indexOf(ch) >= 0 ? (th.rockShade || th.openRockFloor ? th.floor[odd] : th.wallFloor) : ch === '"' ? th.hideFloor : ch === "~" ? th.water : ch === "=" ? th.bridgeFloor :
-                       zone ? ArenaBuilder.ZONE_FLOOR[zone][odd] : th.floor[odd];
+                       zone ? (th.zoneFloor || ArenaBuilder.ZONE_FLOOR)[zone][odd] : th.floor[odd];
         g2.fillRect(x, y, ArenaSize.TILE, ArenaSize.TILE);
         if (ch === "~") {
           g2.strokeStyle = th.waterHi; g2.lineWidth = 2;
@@ -9755,6 +9755,7 @@ SinglePassMaterials.enable(THREE);
           }
         }
       }
+      if (th.desert) services.desertFloor.paint(g2);
       if (th.plaza) services.arenaPaint.paintPlaza(g2, th.plaza);
       if (th.rockShade) services.arenaPaint.paintRockShade(g2, th.rockShade);
       var practice = !!MapCatalog.of(services.arenaMap.id).practice;
@@ -10399,47 +10400,211 @@ SinglePassMaterials.enable(THREE);
       });
     }
   }
+  class DesertRandom {
+    constructor(seed) { this.state = seed; }
+    next() { this.state = (this.state * 16807) % 2147483647; return this.state / 2147483647; }
+    between(low, high) { return low + this.next() * (high - low); }
+  }
+  class CactusPlan {
+    static HEIGHT = 78;
+    static BIG_GIRTH = 1.6;
+    static BIG_HEIGHT = 1.25;
+    static of(rects) {
+      var random = new DesertRandom(4217);
+      return rects.map(function (rect) {
+        var big = rect.w > ArenaSize.TILE, girth = big ? CactusPlan.BIG_GIRTH : 1, tall = big ? CactusPlan.BIG_HEIGHT : 1;
+        var height = (CactusPlan.HEIGHT + random.next() * 12) * tall, yaw = big ? 0 : random.between(-0.45, 0.45);
+        var arms = [-1, 1].map(function (side) {
+          return { side: side, lift: (side < 0 ? 28 : 44) * tall, reach: (26 + random.next() * 8) * tall };
+        });
+        return { x: rect.x, z: rect.y, girth: girth, height: height, yaw: yaw, shade: random.next(), arms: arms };
+      });
+    }
+  }
+  class DesertFloorPainter {
+    static LEAN_X = 0.44;
+    static LEAN_Z = -0.33;
+    static SHADOW_COLOR = "#4E3320";
+    static SHADOW_ALPHA = 0.34;
+    static BUSH_HEIGHT = 34;
+    static WALL_HEIGHT = 36;
+    constructor(services) { this.services = services; this.random = null; }
+    paint(g2) {
+      this.random = new DesertRandom(9173);
+      g2.save();
+      this.keepOnOpenSand(g2);
+      this.paintPatches(g2);
+      this.paintRipples(g2);
+      this.paintPebbles(g2);
+      this.paintDryGrass(g2);
+      g2.restore();
+      this.paintShadows(g2);
+    }
+    keepOnOpenSand(g2) {
+      var zone = ArenaSize.TILE * ArenaBuilder.SPAWN_ROWS;
+      g2.beginPath();
+      g2.rect(0, 0, ArenaSize.MW, ArenaSize.MH);
+      g2.rect(ArenaSize.BOUND.l, ArenaSize.BOUND.t, ArenaSize.BOUND.r - ArenaSize.BOUND.l, zone);
+      g2.rect(ArenaSize.BOUND.l, ArenaSize.BOUND.b - zone, ArenaSize.BOUND.r - ArenaSize.BOUND.l, zone);
+      this.services.arenaMap.water.forEach((rect) => { g2.rect(rect.x - rect.w / 2, rect.y - rect.h / 2, rect.w, rect.h); });
+      g2.clip("evenodd");
+    }
+    anywhere() {
+      var zone = ArenaSize.TILE * ArenaBuilder.SPAWN_ROWS;
+      return { x: this.random.between(ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: this.random.between(ArenaSize.BOUND.t + zone, ArenaSize.BOUND.b - zone) };
+    }
+    paintPatches(g2) {
+      for (var i = 0; i < 90; i++) {
+        var spot = this.anywhere(), radius = this.random.between(40, 120), light = i % 2 === 0;
+        var glow = g2.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, radius);
+        glow.addColorStop(0, light ? "rgba(255,238,196,.28)" : "rgba(176,118,56,.20)");
+        glow.addColorStop(1, light ? "rgba(255,238,196,0)" : "rgba(176,118,56,0)");
+        g2.fillStyle = glow;
+        g2.fillRect(spot.x - radius, spot.y - radius, radius * 2, radius * 2);
+      }
+    }
+    paintRipples(g2) {
+      g2.lineCap = "round";
+      for (var i = 0; i < 80; i++) {
+        var spot = this.anywhere(), length = this.random.between(34, 90), bend = this.random.between(5, 11), lines = 2 + Math.floor(this.random.next() * 3);
+        for (var k = 0; k < lines; k++) {
+          var x = spot.x + k * 5, y = spot.y + k * 9;
+          [["rgba(152,98,44,.20)", 0], ["rgba(255,240,204,.32)", 2.4]].forEach((stroke) => {
+            g2.strokeStyle = stroke[0]; g2.lineWidth = 2.2;
+            g2.beginPath(); g2.moveTo(x, y + stroke[1]);
+            g2.quadraticCurveTo(x + length * 0.25, y - bend + stroke[1], x + length * 0.5, y + stroke[1]);
+            g2.quadraticCurveTo(x + length * 0.75, y + bend + stroke[1], x + length, y + stroke[1]);
+            g2.stroke();
+          });
+        }
+      }
+    }
+    paintPebbles(g2) {
+      for (var i = 0; i < 260; i++) {
+        var spot = this.anywhere(), size = this.random.between(1.6, 4.2), tilt = this.random.next() * 3.14;
+        g2.fillStyle = "rgba(90,56,28,.30)";
+        g2.beginPath(); g2.ellipse(spot.x + size * 0.6, spot.y - size * 0.45, size, size * 0.7, tilt, 0, Math.PI * 2); g2.fill();
+        g2.fillStyle = i % 3 ? "#C79C66" : "#EAD3A6";
+        g2.beginPath(); g2.ellipse(spot.x, spot.y, size, size * 0.7, tilt, 0, Math.PI * 2); g2.fill();
+      }
+    }
+    paintDryGrass(g2) {
+      g2.strokeStyle = "rgba(128,104,40,.55)"; g2.lineWidth = 1.3;
+      for (var i = 0; i < 70; i++) {
+        var spot = this.anywhere();
+        for (var blade = -2; blade <= 2; blade++) {
+          g2.beginPath(); g2.moveTo(spot.x, spot.y);
+          g2.lineTo(spot.x + blade * 3 + this.random.between(-1, 1), spot.y - this.random.between(5, 11));
+          g2.stroke();
+        }
+      }
+    }
+    paintShadows(g2) {
+      var layer = document.createElement("canvas");
+      layer.width = g2.canvas.width; layer.height = g2.canvas.height;
+      var pen = layer.getContext("2d");
+      pen.setTransform(g2.getTransform());
+      pen.filter = "blur(2px)";
+      pen.fillStyle = pen.strokeStyle = DesertFloorPainter.SHADOW_COLOR;
+      pen.lineCap = "round";
+      this.castCacti(pen);
+      this.castBushes(pen);
+      this.castWalls(pen);
+      g2.save();
+      g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.globalAlpha = DesertFloorPainter.SHADOW_ALPHA;
+      g2.drawImage(layer, 0, 0);
+      g2.restore();
+    }
+    fallen(x, z, height, aside) {
+      return [x + DesertFloorPainter.LEAN_X * height + (aside || 0), z + DesertFloorPainter.LEAN_Z * height];
+    }
+    stroke(pen, from, to, width) {
+      pen.lineWidth = width;
+      pen.beginPath(); pen.moveTo(from[0], from[1]); pen.lineTo(to[0], to[1]); pen.stroke();
+    }
+    oval(pen, x, z, across, deep) {
+      pen.beginPath(); pen.ellipse(x, z, across, deep, 0, 0, Math.PI * 2); pen.fill();
+    }
+    castCacti(pen) {
+      CactusPlan.of(this.services.arenaMap.tileRects("#")).forEach((cactus) => {
+        var x = cactus.x, z = cactus.z, girth = cactus.girth;
+        this.oval(pen, x + 4, z - 2, 22 * girth, 17 * girth);
+        this.stroke(pen, [x, z], this.fallen(x, z, cactus.height), 28 * girth);
+        cactus.arms.forEach((arm) => {
+          var aside = arm.side * 23 * girth;
+          this.stroke(pen, this.fallen(x, z, arm.lift), this.fallen(x, z, arm.lift, aside), 14 * girth);
+          this.stroke(pen, this.fallen(x, z, arm.lift, aside), this.fallen(x, z, arm.lift + arm.reach, aside), 15 * girth);
+        });
+      });
+    }
+    castBushes(pen) {
+      var arenaMap = this.services.arenaMap;
+      arenaMap.bushes.forEach((bush) => {
+        bush.tiles.forEach((tile) => {
+          var spot = this.fallen(arenaMap.tileX(tile[0]), arenaMap.tileY(tile[1]), DesertFloorPainter.BUSH_HEIGHT);
+          this.oval(pen, spot[0], spot[1], ArenaSize.TILE * 0.56, ArenaSize.TILE * 0.5);
+        });
+      });
+    }
+    castWalls(pen) {
+      var arenaMap = this.services.arenaMap, size = ArenaSize.TILE;
+      this.services.arenaView.borderTiles().forEach((tile) => {
+        var spot = this.fallen(arenaMap.tileX(tile[0]), arenaMap.tileY(tile[1]), DesertFloorPainter.WALL_HEIGHT);
+        pen.fillRect(spot[0] - size / 2, spot[1] - size / 2, size, size);
+      });
+    }
+  }
   class DesertOasisProps {
     static CACTUS_GREENS = [0x4F8A48, 0x5B9A4E, 0x47803F];
     static CACTUS_FLOWER = 0xD97B4F;
-    static CACTUS_H = 78;
-    static SANDSTONE = [0xD9A45B, 0xC8904A, 0xE3B46C];
-    static DRY_LEAVES = [0xA89440, 0x96842F, 0xB6A24C];
+    static SANDSTONE = [0xD39A55, 0xBC8445, 0xE0AE68, 0xC99A62];
+    static DRY_LEAVES = [0xB59A45, 0x9A8233, 0xC8B061, 0x8C7A36];
+    static RIBS = 8;
     constructor(services) { this.services = services; this.shapes = null; }
     templates() {
       if (!this.shapes) {
         var matte = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        var ribbed = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
         this.shapes = {
-          post: new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), matte),
-          dome: new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), matte),
+          post: new THREE.Mesh(this.groove(new THREE.CylinderGeometry(0.5, 0.5, 1, DesertOasisProps.RIBS * 2)), ribbed),
+          dome: new THREE.Mesh(this.groove(new THREE.SphereGeometry(0.5, DesertOasisProps.RIBS * 2, 5, 0, Math.PI * 2, 0, Math.PI / 2)), ribbed),
           ball: new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), matte),
-          block: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matte)
+          matte: matte
         };
       }
       return this.shapes;
     }
+    groove(geometry) {
+      var position = geometry.attributes.position, step = Math.PI * 2 / (DesertOasisProps.RIBS * 2);
+      for (var i = 0; i < position.count; i++) {
+        var x = position.getX(i), z = position.getZ(i);
+        var depth = Math.round(Math.atan2(x, z) / step) % 2 ? 0.82 : 1;
+        position.setXYZ(i, x * depth, position.getY(i), z * depth);
+      }
+      geometry.computeVertexNormals();
+      return geometry;
+    }
     pick(colors) { return colors[Math.floor(this.services.props.seeded() * colors.length)]; }
     instanced(shape, list) { return this.services.props.instancedProp(this.templates()[shape], list); }
     build(th) {
-      var services = this.services, group = services.stage.arenaGroup;
+      var group = this.services.stage.arenaGroup;
       this.addCacti(group);
       this.addSandstoneBorder(group);
       this.addDryBushes(th);
     }
     addCacti(group) {
-      var props = this.services.props, posts = [], domes = [], flowers = [];
-      this.services.arenaMap.tileRects("#").forEach((rect) => {
-        var big = rect.w > ArenaSize.TILE, girth = big ? 1.6 : 1, tall = big ? 1.25 : 1, x = rect.x, z = rect.y;
-        var height = (DesertOasisProps.CACTUS_H + props.seeded() * 12) * tall;
-        var yaw = big ? 0 : (props.seeded() - 0.5) * 0.9, color = this.pick(DesertOasisProps.CACTUS_GREENS);
+      var posts = [], domes = [], flowers = [];
+      CactusPlan.of(this.services.arenaMap.tileRects("#")).forEach((cactus) => {
+        var x = cactus.x, z = cactus.z, girth = cactus.girth, height = cactus.height;
+        var color = DesertOasisProps.CACTUS_GREENS[Math.floor(cactus.shade * DesertOasisProps.CACTUS_GREENS.length)];
         posts.push({ w: 34 * girth, h: height, d: 34 * girth, x: x, z: z, color: color });
         domes.push({ w: 34 * girth, h: 18 * girth, d: 34 * girth, x: x, y: height, z: z, color: color });
-        [-1, 1].forEach((side) => {
-          var cos = Math.cos(yaw) * side, sin = Math.sin(yaw) * side;
-          var lift = (side < 0 ? 28 : 44) * tall, reach = (26 + props.seeded() * 8) * tall;
-          posts.push({ w: 18 * girth, h: 17 * girth, d: 18 * girth, x: x + cos * 15 * girth, y: lift, z: z - sin * 15 * girth, color: color });
-          posts.push({ w: 18 * girth, h: reach, d: 18 * girth, x: x + cos * 23 * girth, y: lift, z: z - sin * 23 * girth, color: color });
-          domes.push({ w: 18 * girth, h: 11 * girth, d: 18 * girth, x: x + cos * 23 * girth, y: lift + reach, z: z - sin * 23 * girth, color: color });
+        cactus.arms.forEach((arm) => {
+          var cos = Math.cos(cactus.yaw) * arm.side, sin = Math.sin(cactus.yaw) * arm.side;
+          posts.push({ w: 18 * girth, h: 17 * girth, d: 18 * girth, x: x + cos * 15 * girth, y: arm.lift, z: z - sin * 15 * girth, color: color });
+          posts.push({ w: 18 * girth, h: arm.reach, d: 18 * girth, x: x + cos * 23 * girth, y: arm.lift, z: z - sin * 23 * girth, color: color });
+          domes.push({ w: 18 * girth, h: 11 * girth, d: 18 * girth, x: x + cos * 23 * girth, y: arm.lift + arm.reach, z: z - sin * 23 * girth, color: color });
         });
         flowers.push({ w: 13 * girth, h: 9 * girth, d: 13 * girth, x: x, y: height + 15 * girth, z: z, color: DesertOasisProps.CACTUS_FLOWER });
       });
@@ -10449,22 +10614,29 @@ SinglePassMaterials.enable(THREE);
       group.add(this.instanced("ball", flowers));
     }
     addSandstoneBorder(group) {
-      var props = this.services.props, arenaMap = this.services.arenaMap;
-      var blocks = this.services.arenaView.borderTiles().map((tile) => ({
-        w: ArenaSize.TILE * 0.98, h: 24 + props.seeded() * 20, d: ArenaSize.TILE * 0.98,
-        x: arenaMap.tileX(tile[0]), z: arenaMap.tileY(tile[1]), color: this.pick(DesertOasisProps.SANDSTONE) }));
-      group.add(this.instanced("block", blocks));
+      var props = this.services.props, arenaMap = this.services.arenaMap, kit = this.services.models.kit.props, piles = [[], []];
+      this.services.arenaView.borderTiles().forEach((tile) => {
+        var size = ArenaSize.TILE * (1.06 + props.seeded() * 0.18);
+        piles[props.seeded() < 0.5 ? 0 : 1].push({ w: size, h: 24 + props.seeded() * 30, d: size, x: arenaMap.tileX(tile[0]), z: arenaMap.tileY(tile[1]),
+          yaw: props.quarterTurn() + (props.seeded() - 0.5) * 0.5, color: this.pick(DesertOasisProps.SANDSTONE) });
+      });
+      [kit.blockA, kit.blockB].forEach((rock, i) => {
+        if (piles[i].length) group.add(props.instancedProp(rock, piles[i], this.templates().matte));
+      });
     }
     addDryBushes(th) {
-      var services = this.services, props = services.props, bush = services.models.kit.props.bushBig;
+      var services = this.services, props = services.props, grass = services.models.kit.props.tuft;
       services.arenaPaint.hideVolumes(th, (volume) => {
-        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, flatShading: true });
-        var list = volume.tiles.map((tile) => {
-          var size = ArenaSize.TILE * (1.3 + props.seeded() * 0.15);
-          return { w: size, h: 52 + props.seeded() * 14, d: size, x: services.arenaMap.tileX(tile[0]) + (props.seeded() - 0.5) * 8,
-                   z: services.arenaMap.tileY(tile[1]) + (props.seeded() - 0.5) * 8, yaw: props.seeded() * 6.28, color: this.pick(DesertOasisProps.DRY_LEAVES) };
+        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide });
+        var list = [];
+        volume.tiles.forEach((tile) => {
+          [[0, 0, 1.15], [-13, -12, 0.85], [13, -11, 0.9], [-12, 13, 0.9], [12, 12, 0.85]].forEach((clump) => {
+            var size = ArenaSize.TILE * clump[2] * (0.78 + props.seeded() * 0.2);
+            list.push({ w: size, h: (50 + props.seeded() * 20) * clump[2], d: size, x: services.arenaMap.tileX(tile[0]) + clump[0] + (props.seeded() - 0.5) * 7,
+              z: services.arenaMap.tileY(tile[1]) + clump[1] + (props.seeded() - 0.5) * 7, yaw: props.seeded() * 6.28, color: this.pick(DesertOasisProps.DRY_LEAVES) });
+          });
         });
-        return { mesh: props.instancedProp(bush, list, mat), mat: mat, full: 1 };
+        return { mesh: props.instancedProp(grass, list, mat), mat: mat, full: 1 };
       });
     }
   }
@@ -14835,10 +15007,11 @@ SinglePassMaterials.enable(THREE);
                                               floor: ["#98C660", "#A3CF69"], wallFloor: "#8A8466", hideFloor: "#4E8B35", rockShade: "58,96,34",
                                               flowers: ["rgba(255,255,255,.9)", "rgba(255,222,90,.9)", "rgba(246,166,196,.9)"],
                                               noCenterMark: true, windy: true }),
-    oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.45, sun: 0xFFEBC2, sunI: 1.9,
-                                           floor: ["#E2BF7C", "#E8C785"], hideFloor: "#C4A75C", openRockFloor: true,
+    oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.35, ambientColor: 0xC4D2F4, sun: 0xFFD49A, sunI: 2.45,
+                                           floor: ["#E3C07E", "#E5C382"], hideFloor: "#D2B06C", openRockFloor: true,
+                                           zoneFloor: { blue: ["#6FA6F0", "#7DB0F3"], red: ["#E4937F", "#EBA08D"] },
                                            water: "#2F9E93", waterHi: "rgba(215,255,245,.5)", bank: "#A9C46A",
-                                           fleck: ["rgba(255,248,220,.28)", "rgba(150,100,40,.12)"], line: "rgba(130,90,40,.10)",
+                                           fleck: ["rgba(255,248,220,.24)", "rgba(150,100,40,.14)"], line: "rgba(130,90,40,.06)",
                                            noCenterMark: true, desert: true }),
     practice: Object.assign({}, MapThemes.GRASS_LOOK, { noCenterMark: true })
   };
@@ -16170,6 +16343,7 @@ SinglePassMaterials.enable(THREE);
       services.propThemes = new PropThemes(services);
       services.snowPlaza = new SnowPlazaProps(services);
       services.desertOasis = new DesertOasisProps(services);
+      services.desertFloor = new DesertFloorPainter(services);
       services.fighterView = new FighterView(services);
       services.fighterMotion = new FighterMotion(services);
       services.fighterAuras = new FighterAuras(services);
