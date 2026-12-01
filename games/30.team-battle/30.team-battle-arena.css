@@ -441,7 +441,7 @@
   .dfBan.wait { font-size: 13px; font-weight: 700; color: var(--sg-ink-faint); }
   .dfBan.now { font-size: 13px; color: #FFB38A; }
   .modalBox.mapViewBox { max-width: 1100px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
-  .mapViewGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .mapViewGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .mapViewGrid figure { margin: 0; }
   .mapViewGrid.single { grid-template-columns: 1fr; }
   .mapViewGrid.single img { margin: 0 auto; }

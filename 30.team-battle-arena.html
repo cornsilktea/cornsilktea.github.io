@@ -670,6 +670,23 @@ SinglePassMaterials.enable(THREE);
       "................"
     ] };
   }
+  class OasisMap {
+    static DATA = { name: "오아시스", blueHalf: [
+      "................",
+      "................",
+      "................",
+      "................",
+      "....#......#....",
+      "................",
+      '""............""',
+      '""....#..#....""',
+      "................",
+      "...#........#...",
+      '......""""......',
+      "......~~~~......",
+      '"""...~~~~..."""'
+    ] };
+  }
   class PracticeMap {
     static DATA = { name: "연습장", practice: true, spawnY: { blue: 375, red: ArenaSize.MH - 375 }, blueHalf: [
       "oooooooooooooooo",
@@ -688,8 +705,8 @@ SinglePassMaterials.enable(THREE);
     ] };
   }
   class MapCatalog {
-    static KINDS = { snow: SnowPlazaMap, river: RiverMap, dungeon: DungeonMap, windhill: WindhillMap, practice: PracticeMap };
-    static IDS = ["river", "snow", "dungeon", "windhill"];
+    static KINDS = { snow: SnowPlazaMap, river: RiverMap, dungeon: DungeonMap, windhill: WindhillMap, oasis: OasisMap, practice: PracticeMap };
+    static IDS = ["river", "snow", "dungeon", "windhill", "oasis"];
     static of(id) { return Object.prototype.hasOwnProperty.call(MapCatalog.KINDS, id) ? MapCatalog.KINDS[id].DATA : undefined; }
     static table() {
       var table = {};
@@ -1802,7 +1819,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026113001;
+    static NUMBER = 2026120101;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -10224,6 +10241,7 @@ SinglePassMaterials.enable(THREE);
     buildOutdoorProps(th) { var services = this.services;
       if (th.windy) { services.propThemes.buildWindhillProps(th); return; }
       if (th.snowy) { services.snowPlaza.build(th); return; }
+      if (th.desert) { services.desertOasis.build(th); return; }
       var P3 = services.models.kit.props, g = services.stage.arenaGroup, blocks = [[], []];
       function rockTile(c, r, hMin, hRange) {
         blocks[services.props.seeded() < 0.5 ? 0 : 1].push({ w: ArenaSize.TILE * 1.08, h: hMin + services.props.seeded() * hRange, d: ArenaSize.TILE * 1.08, x: services.arenaMap.tileX(c), z: services.arenaMap.tileY(r), yaw: services.props.quarterTurn() });
@@ -10474,6 +10492,146 @@ SinglePassMaterials.enable(THREE);
       });
       [[-70, 420], [ArenaSize.MW + 70, 930]].forEach((spot) => { group.add(this.uniform("snowman", 74, spot[0], spot[1], spot[0] < 0 ? Math.PI / 2 : -Math.PI / 2)); });
       [[-66, 760], [ArenaSize.MW + 66, 590]].forEach((spot) => { group.add(this.uniform("snowPile", 34, spot[0], spot[1], props.quarterTurn())); });
+    }
+  }
+  class DesertOasisProps {
+    static CACTUS_GREENS = [0x4F8A48, 0x5B9A4E, 0x47803F];
+    static CACTUS_FLOWER = 0xD97B4F;
+    static CACTUS_H = 78;
+    static CACTUS_BASE = 0xB9874C;
+    static SANDSTONE = [0xD9A45B, 0xC8904A, 0xE3B46C];
+    static DRY_LEAVES = [0xA89440, 0x96842F, 0xB6A24C];
+    static PALM_TRUNK = [0x8A6236, 0x9C7442];
+    static PALM_LEAVES = [0x3F8F4A, 0x4FA356];
+    static COCONUT = 0x6B4423;
+    static DUNE = [0xDDB877, 0xE6C486, 0xD3AC6A];
+    constructor(services) { this.services = services; this.shapes = null; }
+    templates() {
+      if (!this.shapes) {
+        var matte = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        var leafMatte = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        this.shapes = {
+          post: new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), matte),
+          dome: new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), matte),
+          ball: new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), matte),
+          block: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matte),
+          leaf: new THREE.Mesh(this.leafGeometry(), leafMatte)
+        };
+      }
+      return this.shapes;
+    }
+    leafGeometry() {
+      var geometry = new THREE.PlaneGeometry(1, 1, 8, 2), position = geometry.attributes.position;
+      for (var i = 0; i < position.count; i++) {
+        var along = position.getX(i) + 0.5, across = position.getY(i);
+        var width = Math.sin(Math.PI * (0.12 + along * 0.88)) * 0.2;
+        position.setXYZ(i, along - 0.5, along * 0.55 - along * along * 0.75 - Math.abs(across) * 0.12, across * width);
+      }
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+    pick(colors) { return colors[Math.floor(this.services.props.seeded() * colors.length)]; }
+    instanced(shape, list) { return this.services.props.instancedProp(this.templates()[shape], list); }
+    build(th) {
+      var services = this.services, group = services.stage.arenaGroup;
+      this.addCacti(group);
+      this.addSandstoneBorder(group);
+      this.addDryBushes(th);
+      this.addPalms(group, this.oasisPalmSpots());
+      if (!services.props.sceneryWanted()) return;
+      var scenery = services.arenaView.scenery.group = new THREE.Group();
+      group.add(scenery);
+      this.addScenery(scenery);
+    }
+    addCacti(group) {
+      var props = this.services.props, arenaMap = this.services.arenaMap, posts = [], domes = [], flowers = [], bases = [];
+      this.services.arenaView.tilesOf("#").forEach((tile) => {
+        var x = arenaMap.tileX(tile[0]), z = arenaMap.tileY(tile[1]), height = DesertOasisProps.CACTUS_H + props.seeded() * 12;
+        var yaw = (props.seeded() - 0.5) * 0.9, color = this.pick(DesertOasisProps.CACTUS_GREENS);
+        bases.push({ w: ArenaSize.TILE, h: 9, d: ArenaSize.TILE, x: x, z: z, color: DesertOasisProps.CACTUS_BASE });
+        posts.push({ w: 34, h: height, d: 34, x: x, z: z, color: color });
+        domes.push({ w: 34, h: 18, d: 34, x: x, y: height, z: z, color: color });
+        [-1, 1].forEach((side) => {
+          var cos = Math.cos(yaw) * side, sin = Math.sin(yaw) * side;
+          var lift = side < 0 ? 28 : 44, reach = 26 + props.seeded() * 8;
+          posts.push({ w: 18, h: 17, d: 18, x: x + cos * 15, y: lift, z: z - sin * 15, color: color });
+          posts.push({ w: 18, h: reach, d: 18, x: x + cos * 23, y: lift, z: z - sin * 23, color: color });
+          domes.push({ w: 18, h: 11, d: 18, x: x + cos * 23, y: lift + reach, z: z - sin * 23, color: color });
+        });
+        flowers.push({ w: 13, h: 9, d: 13, x: x, y: height + 15, z: z, color: DesertOasisProps.CACTUS_FLOWER });
+      });
+      if (!posts.length) return;
+      group.add(this.instanced("block", bases));
+      group.add(this.instanced("post", posts));
+      group.add(this.instanced("dome", domes));
+      group.add(this.instanced("ball", flowers));
+    }
+    addSandstoneBorder(group) {
+      var props = this.services.props, arenaMap = this.services.arenaMap;
+      var blocks = this.services.arenaView.borderTiles().map((tile) => ({
+        w: ArenaSize.TILE * 0.98, h: 24 + props.seeded() * 20, d: ArenaSize.TILE * 0.98,
+        x: arenaMap.tileX(tile[0]), z: arenaMap.tileY(tile[1]), color: this.pick(DesertOasisProps.SANDSTONE) }));
+      group.add(this.instanced("block", blocks));
+    }
+    addDryBushes(th) {
+      var services = this.services, props = services.props, bush = services.models.kit.props.bushBig;
+      services.arenaPaint.hideVolumes(th, (volume) => {
+        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, flatShading: true });
+        var list = volume.tiles.map((tile) => {
+          var size = ArenaSize.TILE * (1.3 + props.seeded() * 0.15);
+          return { w: size, h: 52 + props.seeded() * 14, d: size, x: services.arenaMap.tileX(tile[0]) + (props.seeded() - 0.5) * 8,
+                   z: services.arenaMap.tileY(tile[1]) + (props.seeded() - 0.5) * 8, yaw: props.seeded() * 6.28, color: this.pick(DesertOasisProps.DRY_LEAVES) };
+        });
+        return { mesh: props.instancedProp(bush, list, mat), mat: mat, full: 1 };
+      });
+    }
+    oasisPalmSpots() {
+      var left = ArenaSize.MAP_X0 - ArenaSize.TILE * 1.7, right = ArenaSize.BOUND.r + ArenaSize.TILE * 1.7, middle = ArenaSize.MH / 2, spots = [];
+      [-250, 0, 250].forEach((offset) => {
+        var height = offset ? 128 : 154;
+        spots.push({ x: left, z: middle + offset, height: height }, { x: right, z: middle - offset, height: height });
+      });
+      return spots;
+    }
+    addPalms(group, spots) {
+      var props = this.services.props, trunks = [], leaves = [], nuts = [];
+      spots.forEach((spot) => {
+        var bend = props.seeded() * 6.28, segments = 5, step = spot.height / segments, x = spot.x, z = spot.z;
+        for (var i = 0; i < segments; i++) {
+          x = spot.x + Math.cos(bend) * i * i * 1.1;
+          z = spot.z + Math.sin(bend) * i * i * 1.1;
+          trunks.push({ w: 20 - i * 2, h: step * 1.08, d: 20 - i * 2, x: x, y: i * step, z: z, color: DesertOasisProps.PALM_TRUNK[i % 2] });
+        }
+        var length = spot.height * 0.5, turn = props.seeded() * 6.28;
+        for (var k = 0; k < 7; k++) {
+          var angle = turn + k * Math.PI * 2 / 7;
+          leaves.push({ w: length, h: length * 0.28, d: length, x: x + Math.cos(angle) * length / 2, y: spot.height - length * 0.18,
+                        z: z - Math.sin(angle) * length / 2, yaw: angle, color: DesertOasisProps.PALM_LEAVES[k % 2] });
+        }
+        [0, 2.1, 4.2].forEach((around) => {
+          nuts.push({ w: 13, h: 14, d: 13, x: x + Math.cos(around) * 9, y: spot.height - 13, z: z + Math.sin(around) * 9, color: DesertOasisProps.COCONUT });
+        });
+      });
+      group.add(this.instanced("post", trunks));
+      group.add(this.instanced("leaf", leaves));
+      group.add(this.instanced("ball", nuts));
+    }
+    addScenery(group) {
+      var props = this.services.props, palms = [], dunes = [];
+      for (var z = -120; z <= ArenaSize.MH + 120; z += 330) {
+        [-170 - props.seeded() * 80, ArenaSize.MW + 170 + props.seeded() * 80].forEach((x) => {
+          palms.push({ x: x, z: z + props.seeded() * 90, height: 140 + props.seeded() * 60 });
+        });
+      }
+      this.addPalms(group, palms);
+      for (var dz = -520; dz <= ArenaSize.MH + 520; dz += 360) {
+        [-520 - props.seeded() * 180, ArenaSize.MW + 520 + props.seeded() * 180].forEach((x) => {
+          var width = 380 + props.seeded() * 220;
+          dunes.push({ w: width, h: 60 + props.seeded() * 70, d: width * 0.8, x: x, z: dz + props.seeded() * 90,
+                       yaw: props.seeded() * 6.28, color: this.pick(DesertOasisProps.DUNE) });
+        });
+      }
+      group.add(this.instanced("dome", dunes));
     }
   }
   class FighterView {
@@ -14843,6 +15001,11 @@ SinglePassMaterials.enable(THREE);
                                               floor: ["#98C660", "#A3CF69"], wallFloor: "#8A8466", hideFloor: "#4E8B35", rockShade: "58,96,34",
                                               flowers: ["rgba(255,255,255,.9)", "rgba(255,222,90,.9)", "rgba(246,166,196,.9)"],
                                               noCenterMark: true, windy: true }),
+    oasis: Object.assign({}, MapThemes.GRASS_LOOK, { sky: 0xBFDDEB, outer: 0xD9B473, ambient: 1.45, sun: 0xFFEBC2, sunI: 1.9,
+                                           floor: ["#E2BF7C", "#E8C785"], wallFloor: "#C9A064", hideFloor: "#C4A75C", rockShade: "128,84,34",
+                                           water: "#2F9E93", waterHi: "rgba(215,255,245,.5)", bank: "#A9C46A",
+                                           fleck: ["rgba(255,248,220,.28)", "rgba(150,100,40,.12)"], line: "rgba(130,90,40,.10)",
+                                           noCenterMark: true, desert: true }),
     practice: Object.assign({}, MapThemes.GRASS_LOOK, { noCenterMark: true })
   };
   }
@@ -16173,6 +16336,7 @@ SinglePassMaterials.enable(THREE);
       services.props = new PropBuilder(services);
       services.propThemes = new PropThemes(services);
       services.snowPlaza = new SnowPlazaProps(services);
+      services.desertOasis = new DesertOasisProps(services);
       services.fighterView = new FighterView(services);
       services.fighterMotion = new FighterMotion(services);
       services.fighterAuras = new FighterAuras(services);

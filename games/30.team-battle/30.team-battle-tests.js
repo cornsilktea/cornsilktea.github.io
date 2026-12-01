@@ -5145,7 +5145,7 @@ class ResultCollector {
   });
   runAsync(LAUNCHG, "연습장 봇 자리(practiceSpots): 봇 3자리가 맵 안·벽 밖이고 서로 떨어져 있으며 연습장은 정해진 자리를 쓰는가", async function (done) {
     var bad = [];
-    ["snow", "river", "dungeon", "windhill"].forEach(function (id) {
+    ["snow", "river", "dungeon", "windhill", "oasis"].forEach(function (id) {
       api.loadMapData(id);
       var spots = api.practiceSpots(id, "blue");
       if (spots.length !== api.PRACTICE_BOTS.length) bad.push(id + " 자리 수 " + spots.length);
@@ -5155,7 +5155,7 @@ class ResultCollector {
     api.loadMapData("practice");
     var fixed = api.practiceSpots("practice", "red");
     if (fixed.some(function (p) { return p.x < api.BOUND.l || p.x > api.BOUND.r; }) || fixed.length !== 3) bad.push("연습장 자리");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.slice(0, 4).join(" / ") : "일반 맵 4개 × 3자리 + 연습장");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.slice(0, 4).join(" / ") : "일반 맵 5개 × 3자리 + 연습장");
   });
   runAsync(LAUNCHG, "연습모드 시작: 연습 봇 3기(상대 2·아군 1)가 방에 들어오고 시작 상태에 체력·자리가 맞게 적히며, 로비로 돌아오면 봇이 사라지는가", async function (done) {
     var bad = [];
@@ -6215,7 +6215,7 @@ class HookPathTests {
         done(ok ? "pass" : "fail", p.kind + ", 끝 (" + p.ex.toFixed(1) + "," + p.ey.toFixed(1) + "), 이동 " + p.dist.toFixed(1));
       });
     });
-    ["snow", "river", "dungeon", "windhill", "practice"].forEach(function (map, i) {
+    ["snow", "river", "dungeon", "windhill", "oasis", "practice"].forEach(function (map, i) {
       run(G, "무작위 경로 불변식 — " + map + " " + HookPathTests.PAIRS_PER_MAP + "쌍: 설 수 있음·벽 통과 없음·직선 위·길이·재현·막힘·이름·숫자·강 건너기", function (done) {
         api.loadMapData(map);
         var rnd = self.random(7300 + i * 31), bad = [], made = 0, kinds = { full: 0, partial: 0, none: 0 };
@@ -7618,7 +7618,7 @@ class MarinaTests {
       var bad = [];
       api.loadMapData("practice");
       if (!allFull(L.plan(MarinaTests.X, MarinaTests.Y, Math.PI / 2))) bad.push("연습장 " + L.plan(MarinaTests.X, MarinaTests.Y, Math.PI / 2));
-      var maps = ["snow", "river", "dungeon", "windhill"], found = null;
+      var maps = ["snow", "river", "dungeon", "windhill", "oasis"], found = null;
       for (var i = 0; i < maps.length && !found; i++) found = self.spotWhere(maps[i], function (lens) { return lens.slice(0, ULT.mrLanes - 2).every(function (n) { return n === ULT.mrLen; }) && lens.slice(ULT.mrLanes - 2).every(function (n) { return n > 0 && n < ULT.mrLen; }); });
       if (!found) bad.push("오른쪽 2칸만 막히는 자리를 못 찾음");
       self.verdict(done, bad, found ? "일부 칸만 막힘 예 " + found.map + " " + found.lens.join(",") : "");
