@@ -1345,6 +1345,222 @@ class SharedSkeleton {
   }
 }
 
+class SkinnedBodyMerge {
+  static readonly OUTLINE_ATTRIBUTE = "hullOffset";
+  private static readonly MERGED_NAME = "mergedBody";
+  private readonly built = new Map<string, Three<"BufferGeometry">>();
+
+  constructor(private readonly three: ThreeModule, private readonly outlineGrow: number) {}
+
+  apply(root: Three<"Object3D">): void {
+    const groups = new Map<string, Three<"SkinnedMesh">[]>();
+    root.traverse((node) => {
+      const mesh = node as Three<"SkinnedMesh">;
+      if (!mesh.isSkinnedMesh || !this.mergeable(mesh)) return;
+      const key = this.groupKey(mesh), group = groups.get(key);
+      if (group) group.push(mesh); else groups.set(key, [mesh]);
+    });
+    groups.forEach((parts) => this.replace(parts));
+  }
+
+  private mergeable(mesh: Three<"SkinnedMesh">): boolean {
+    if (mesh.children.length || Array.isArray(mesh.material) || Object.keys(mesh.geometry.morphAttributes).length) return false;
+    for (let node: Three<"Object3D"> | null = mesh; node; node = node.parent) if (!node.visible) return false;
+    return true;
+  }
+
+  private groupKey(mesh: Three<"SkinnedMesh">): string {
+    mesh.updateMatrix();
+    const geometry = mesh.geometry;
+    const layout = Object.keys(geometry.attributes).sort().map((name) => {
+      const attribute = geometry.attributes[name] as Three<"BufferAttribute">;
+      return name + attribute.itemSize + attribute.array.constructor.name + attribute.normalized;
+    });
+    return [mesh.parent?.uuid, (mesh.material as Three<"Material">).uuid, mesh.skeleton.uuid, mesh.bindMode,
+            mesh.matrix.elements.join(","), mesh.bindMatrix.elements.join(","), layout.join(";")].join("|");
+  }
+
+  private replace(parts: Three<"SkinnedMesh">[]): void {
+    const first = parts[0], key = parts.map((part) => part.geometry.uuid).join(",");
+    let geometry = this.built.get(key);
+    if (!geometry) this.built.set(key, geometry = this.merge(parts.map((part) => part.geometry)));
+    const merged = new this.three.SkinnedMesh(geometry as Three<"SkinnedMesh">["geometry"], first.material);
+    merged.name = SkinnedBodyMerge.MERGED_NAME;
+    merged.position.copy(first.position);
+    merged.quaternion.copy(first.quaternion);
+    merged.scale.copy(first.scale);
+    merged.bindMode = first.bindMode;
+    merged.bind(first.skeleton, first.bindMatrix);
+    merged.frustumCulled = first.frustumCulled;
+    first.parent!.add(merged);
+    parts.forEach((part) => part.removeFromParent());
+  }
+
+  private merge(sources: Three<"BufferGeometry">[]): Three<"BufferGeometry"> {
+    const merged = new this.three.BufferGeometry();
+    const counts = sources.map((source) => source.attributes.position.count);
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    Object.keys(sources[0].attributes).forEach((name) => merged.setAttribute(name, this.joinAttribute(sources, name, total)));
+    merged.setAttribute(SkinnedBodyMerge.OUTLINE_ATTRIBUTE, this.outlineOffsets(sources, total));
+    const indices: number[] = [];
+    let base = 0;
+    sources.forEach((source, i) => {
+      const index = source.index, length = index ? index.count : counts[i];
+      for (let k = 0; k < length; k++) indices.push(base + (index ? index.getX(k) : k));
+      base += counts[i];
+    });
+    merged.setIndex(new this.three.BufferAttribute(total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices), 1));
+    merged.computeBoundingBox();
+    merged.computeBoundingSphere();
+    return merged;
+  }
+
+  private joinAttribute(sources: Three<"BufferGeometry">[], name: string, total: number): Three<"BufferAttribute"> {
+    const model = sources[0].attributes[name] as Three<"BufferAttribute">;
+    const size = model.itemSize;
+    const ArrayType = ((model as unknown as { data?: { array: Float32Array } }).data?.array ?? model.array).constructor as new (length: number) => Float32Array;
+    const out = new ArrayType(total * size);
+    let at = 0;
+    sources.forEach((source) => {
+      const attribute = source.attributes[name] as unknown as { count: number; offset?: number; array?: ArrayLike<number>; data?: { array: ArrayLike<number>; stride: number } };
+      const raw = attribute.data ? attribute.data.array : attribute.array!;
+      const stride = attribute.data ? attribute.data.stride : size, offset = attribute.offset ?? 0;
+      for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) out[at++] = raw[i * stride + offset + k];
+    });
+    return new this.three.BufferAttribute(out, size, model.normalized);
+  }
+
+  private outlineOffsets(sources: Three<"BufferGeometry">[], total: number): Three<"BufferAttribute"> {
+    const out = new Float32Array(total * 3);
+    const point = new this.three.Vector3(), middle = new this.three.Vector3(), extent = new this.three.Vector3();
+    const nudge = new this.three.Vector3(0.0001, 0.0001, 0.0001);
+    let at = 0;
+    sources.forEach((source) => {
+      if (!source.boundingBox) source.computeBoundingBox();
+      const box = source.boundingBox!;
+      box.getCenter(middle);
+      box.getSize(extent);
+      const grow = Math.max(extent.x, extent.y, extent.z) * this.outlineGrow;
+      const position = source.attributes.position as Three<"BufferAttribute">;
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).sub(middle).add(nudge).normalize().multiplyScalar(grow);
+        point.toArray(out, at);
+        at += 3;
+      }
+    });
+    return new this.three.BufferAttribute(out, 3);
+  }
+}
+
+class OffscreenBodyCull {
+  private static readonly TAG = "bodyCull";
+  private static readonly REACH = 2.2;
+  private readonly sphere: Three<"Sphere">;
+
+  constructor(private readonly three: ThreeModule) {
+    this.sphere = new three.Sphere();
+  }
+
+  prepare(model: Three<"Object3D">): void {
+    model.updateMatrixWorld(true);
+    const bodies: Three<"SkinnedMesh">[] = [];
+    const box = new this.three.Box3(), part = new this.three.Box3();
+    const toModel = new this.three.Matrix4().copy(model.matrixWorld).invert(), relative = new this.three.Matrix4();
+    model.traverse((node) => {
+      const mesh = node as Three<"SkinnedMesh">;
+      if (!mesh.isMesh) return;
+      this.mark(mesh);
+      if (!mesh.isSkinnedMesh) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(relative.multiplyMatrices(toModel, mesh.matrixWorld)));
+      bodies.push(mesh);
+    });
+    if (!bodies.length) return;
+    box.getBoundingSphere(this.sphere);
+    this.sphere.radius *= OffscreenBodyCull.REACH;
+    bodies.forEach((mesh) => {
+      relative.multiplyMatrices(toModel, mesh.matrixWorld).invert();
+      mesh.boundingSphere = this.sphere.clone().applyMatrix4(relative);
+    });
+  }
+
+  private mark(mesh: Three<"Mesh">): void {
+    mesh.userData[OffscreenBodyCull.TAG] = true;
+    mesh.frustumCulled = true;
+  }
+
+  allow(root: Three<"Object3D">, culled: boolean): void {
+    root.traverse((node) => {
+      if (node.userData[OffscreenBodyCull.TAG]) node.frustumCulled = culled;
+    });
+  }
+}
+
+class FadeMaterials {
+  private static readonly SOLID_FROM = 0.995;
+
+  static apply(material: Three<"Material">, opacity: number): void {
+    const solid = opacity >= FadeMaterials.SOLID_FROM;
+    material.opacity = solid ? 1 : opacity;
+    if (material.transparent !== solid) return;
+    material.transparent = !solid;
+    material.needsUpdate = true;
+  }
+}
+
+class HiddenFaceTrim {
+  private static readonly DOWNWARD = -0.9;
+  private static readonly UPRIGHT = 0.5;
+  private static readonly EDGE_EPS = 1e-3;
+  private readonly underside = new Map<Three<"BufferGeometry">, Three<"BufferGeometry">>();
+  private readonly sides = new Map<Three<"BufferGeometry">, Three<"BufferGeometry">>();
+
+  constructor(private readonly three: ThreeModule) {}
+
+  withoutUnderside(source: Three<"BufferGeometry">): Three<"BufferGeometry"> {
+    return this.cached(this.underside, source, (a, b, c, normal) => normal.y < HiddenFaceTrim.DOWNWARD);
+  }
+
+  withoutOuterSides(source: Three<"BufferGeometry">): Three<"BufferGeometry"> {
+    if (!source.boundingBox) source.computeBoundingBox();
+    const box = source.boundingBox!;
+    const planes = [["x", box.min.x], ["x", box.max.x], ["z", box.min.z], ["z", box.max.z]] as const;
+    return this.cached(this.sides, source, (a, b, c, normal) => Math.abs(normal.y) < HiddenFaceTrim.UPRIGHT
+      && planes.some(([axis, at]) => [a, b, c].every((corner) => Math.abs(corner[axis] - at) < HiddenFaceTrim.EDGE_EPS)));
+  }
+
+  private cached(store: Map<Three<"BufferGeometry">, Three<"BufferGeometry">>, source: Three<"BufferGeometry">,
+                 hidden: (a: Three<"Vector3">, b: Three<"Vector3">, c: Three<"Vector3">, normal: Three<"Vector3">) => boolean): Three<"BufferGeometry"> {
+    let trimmed = store.get(source);
+    if (!trimmed) store.set(source, trimmed = this.filter(source, hidden));
+    return trimmed;
+  }
+
+  private filter(source: Three<"BufferGeometry">,
+                 hidden: (a: Three<"Vector3">, b: Three<"Vector3">, c: Three<"Vector3">, normal: Three<"Vector3">) => boolean): Three<"BufferGeometry"> {
+    const position = source.attributes.position as Three<"BufferAttribute">, index = source.index;
+    const total = index ? index.count : position.count;
+    const triangle = new this.three.Triangle(), normal = new this.three.Vector3();
+    const kept: number[] = [];
+    for (let at = 0; at < total; at += 3) {
+      const ids = [0, 1, 2].map((k) => index ? index.getX(at + k) : at + k);
+      triangle.a.fromBufferAttribute(position, ids[0]);
+      triangle.b.fromBufferAttribute(position, ids[1]);
+      triangle.c.fromBufferAttribute(position, ids[2]);
+      triangle.getNormal(normal);
+      if (!hidden(triangle.a, triangle.b, triangle.c, normal)) kept.push(...ids);
+    }
+    if (!source.boundingBox) source.computeBoundingBox();
+    if (!source.boundingSphere) source.computeBoundingSphere();
+    const trimmed = new this.three.BufferGeometry();
+    Object.keys(source.attributes).forEach((name) => trimmed.setAttribute(name, source.attributes[name] as Three<"BufferAttribute">));
+    trimmed.setIndex(kept);
+    trimmed.boundingBox = source.boundingBox!.clone();
+    trimmed.boundingSphere = source.boundingSphere!.clone();
+    return trimmed;
+  }
+}
+
 class ArenaFxViews {
   readonly arcBlades: ArcBladePool;
   readonly thrustBlades: ThrustBladePool;

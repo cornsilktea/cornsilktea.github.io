@@ -1171,6 +1171,226 @@ class SharedSkeleton {
     }
 }
 SharedSkeleton.SAME_INVERSE_EPS = 1e-5;
+class SkinnedBodyMerge {
+    constructor(three, outlineGrow) {
+        this.three = three;
+        this.outlineGrow = outlineGrow;
+        this.built = new Map();
+    }
+    apply(root) {
+        const groups = new Map();
+        root.traverse((node) => {
+            const mesh = node;
+            if (!mesh.isSkinnedMesh || !this.mergeable(mesh))
+                return;
+            const key = this.groupKey(mesh), group = groups.get(key);
+            if (group)
+                group.push(mesh);
+            else
+                groups.set(key, [mesh]);
+        });
+        groups.forEach((parts) => this.replace(parts));
+    }
+    mergeable(mesh) {
+        if (mesh.children.length || Array.isArray(mesh.material) || Object.keys(mesh.geometry.morphAttributes).length)
+            return false;
+        for (let node = mesh; node; node = node.parent)
+            if (!node.visible)
+                return false;
+        return true;
+    }
+    groupKey(mesh) {
+        mesh.updateMatrix();
+        const geometry = mesh.geometry;
+        const layout = Object.keys(geometry.attributes).sort().map((name) => {
+            const attribute = geometry.attributes[name];
+            return name + attribute.itemSize + attribute.array.constructor.name + attribute.normalized;
+        });
+        return [mesh.parent?.uuid, mesh.material.uuid, mesh.skeleton.uuid, mesh.bindMode,
+            mesh.matrix.elements.join(","), mesh.bindMatrix.elements.join(","), layout.join(";")].join("|");
+    }
+    replace(parts) {
+        const first = parts[0], key = parts.map((part) => part.geometry.uuid).join(",");
+        let geometry = this.built.get(key);
+        if (!geometry)
+            this.built.set(key, geometry = this.merge(parts.map((part) => part.geometry)));
+        const merged = new this.three.SkinnedMesh(geometry, first.material);
+        merged.name = SkinnedBodyMerge.MERGED_NAME;
+        merged.position.copy(first.position);
+        merged.quaternion.copy(first.quaternion);
+        merged.scale.copy(first.scale);
+        merged.bindMode = first.bindMode;
+        merged.bind(first.skeleton, first.bindMatrix);
+        merged.frustumCulled = first.frustumCulled;
+        first.parent.add(merged);
+        parts.forEach((part) => part.removeFromParent());
+    }
+    merge(sources) {
+        const merged = new this.three.BufferGeometry();
+        const counts = sources.map((source) => source.attributes.position.count);
+        const total = counts.reduce((sum, count) => sum + count, 0);
+        Object.keys(sources[0].attributes).forEach((name) => merged.setAttribute(name, this.joinAttribute(sources, name, total)));
+        merged.setAttribute(SkinnedBodyMerge.OUTLINE_ATTRIBUTE, this.outlineOffsets(sources, total));
+        const indices = [];
+        let base = 0;
+        sources.forEach((source, i) => {
+            const index = source.index, length = index ? index.count : counts[i];
+            for (let k = 0; k < length; k++)
+                indices.push(base + (index ? index.getX(k) : k));
+            base += counts[i];
+        });
+        merged.setIndex(new this.three.BufferAttribute(total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices), 1));
+        merged.computeBoundingBox();
+        merged.computeBoundingSphere();
+        return merged;
+    }
+    joinAttribute(sources, name, total) {
+        const model = sources[0].attributes[name];
+        const size = model.itemSize;
+        const ArrayType = (model.data?.array ?? model.array).constructor;
+        const out = new ArrayType(total * size);
+        let at = 0;
+        sources.forEach((source) => {
+            const attribute = source.attributes[name];
+            const raw = attribute.data ? attribute.data.array : attribute.array;
+            const stride = attribute.data ? attribute.data.stride : size, offset = attribute.offset ?? 0;
+            for (let i = 0; i < attribute.count; i++)
+                for (let k = 0; k < size; k++)
+                    out[at++] = raw[i * stride + offset + k];
+        });
+        return new this.three.BufferAttribute(out, size, model.normalized);
+    }
+    outlineOffsets(sources, total) {
+        const out = new Float32Array(total * 3);
+        const point = new this.three.Vector3(), middle = new this.three.Vector3(), extent = new this.three.Vector3();
+        const nudge = new this.three.Vector3(0.0001, 0.0001, 0.0001);
+        let at = 0;
+        sources.forEach((source) => {
+            if (!source.boundingBox)
+                source.computeBoundingBox();
+            const box = source.boundingBox;
+            box.getCenter(middle);
+            box.getSize(extent);
+            const grow = Math.max(extent.x, extent.y, extent.z) * this.outlineGrow;
+            const position = source.attributes.position;
+            for (let i = 0; i < position.count; i++) {
+                point.fromBufferAttribute(position, i).sub(middle).add(nudge).normalize().multiplyScalar(grow);
+                point.toArray(out, at);
+                at += 3;
+            }
+        });
+        return new this.three.BufferAttribute(out, 3);
+    }
+}
+SkinnedBodyMerge.OUTLINE_ATTRIBUTE = "hullOffset";
+SkinnedBodyMerge.MERGED_NAME = "mergedBody";
+class OffscreenBodyCull {
+    constructor(three) {
+        this.three = three;
+        this.sphere = new three.Sphere();
+    }
+    prepare(model) {
+        model.updateMatrixWorld(true);
+        const bodies = [];
+        const box = new this.three.Box3(), part = new this.three.Box3();
+        const toModel = new this.three.Matrix4().copy(model.matrixWorld).invert(), relative = new this.three.Matrix4();
+        model.traverse((node) => {
+            const mesh = node;
+            if (!mesh.isMesh)
+                return;
+            this.mark(mesh);
+            if (!mesh.isSkinnedMesh)
+                return;
+            if (!mesh.geometry.boundingBox)
+                mesh.geometry.computeBoundingBox();
+            box.union(part.copy(mesh.geometry.boundingBox).applyMatrix4(relative.multiplyMatrices(toModel, mesh.matrixWorld)));
+            bodies.push(mesh);
+        });
+        if (!bodies.length)
+            return;
+        box.getBoundingSphere(this.sphere);
+        this.sphere.radius *= OffscreenBodyCull.REACH;
+        bodies.forEach((mesh) => {
+            relative.multiplyMatrices(toModel, mesh.matrixWorld).invert();
+            mesh.boundingSphere = this.sphere.clone().applyMatrix4(relative);
+        });
+    }
+    mark(mesh) {
+        mesh.userData[OffscreenBodyCull.TAG] = true;
+        mesh.frustumCulled = true;
+    }
+    allow(root, culled) {
+        root.traverse((node) => {
+            if (node.userData[OffscreenBodyCull.TAG])
+                node.frustumCulled = culled;
+        });
+    }
+}
+OffscreenBodyCull.TAG = "bodyCull";
+OffscreenBodyCull.REACH = 2.2;
+class FadeMaterials {
+    static apply(material, opacity) {
+        const solid = opacity >= FadeMaterials.SOLID_FROM;
+        material.opacity = solid ? 1 : opacity;
+        if (material.transparent !== solid)
+            return;
+        material.transparent = !solid;
+        material.needsUpdate = true;
+    }
+}
+FadeMaterials.SOLID_FROM = 0.995;
+class HiddenFaceTrim {
+    constructor(three) {
+        this.three = three;
+        this.underside = new Map();
+        this.sides = new Map();
+    }
+    withoutUnderside(source) {
+        return this.cached(this.underside, source, (a, b, c, normal) => normal.y < HiddenFaceTrim.DOWNWARD);
+    }
+    withoutOuterSides(source) {
+        if (!source.boundingBox)
+            source.computeBoundingBox();
+        const box = source.boundingBox;
+        const planes = [["x", box.min.x], ["x", box.max.x], ["z", box.min.z], ["z", box.max.z]];
+        return this.cached(this.sides, source, (a, b, c, normal) => Math.abs(normal.y) < HiddenFaceTrim.UPRIGHT
+            && planes.some(([axis, at]) => [a, b, c].every((corner) => Math.abs(corner[axis] - at) < HiddenFaceTrim.EDGE_EPS)));
+    }
+    cached(store, source, hidden) {
+        let trimmed = store.get(source);
+        if (!trimmed)
+            store.set(source, trimmed = this.filter(source, hidden));
+        return trimmed;
+    }
+    filter(source, hidden) {
+        const position = source.attributes.position, index = source.index;
+        const total = index ? index.count : position.count;
+        const triangle = new this.three.Triangle(), normal = new this.three.Vector3();
+        const kept = [];
+        for (let at = 0; at < total; at += 3) {
+            const ids = [0, 1, 2].map((k) => index ? index.getX(at + k) : at + k);
+            triangle.a.fromBufferAttribute(position, ids[0]);
+            triangle.b.fromBufferAttribute(position, ids[1]);
+            triangle.c.fromBufferAttribute(position, ids[2]);
+            triangle.getNormal(normal);
+            if (!hidden(triangle.a, triangle.b, triangle.c, normal))
+                kept.push(...ids);
+        }
+        if (!source.boundingBox)
+            source.computeBoundingBox();
+        if (!source.boundingSphere)
+            source.computeBoundingSphere();
+        const trimmed = new this.three.BufferGeometry();
+        Object.keys(source.attributes).forEach((name) => trimmed.setAttribute(name, source.attributes[name]));
+        trimmed.setIndex(kept);
+        trimmed.boundingBox = source.boundingBox.clone();
+        trimmed.boundingSphere = source.boundingSphere.clone();
+        return trimmed;
+    }
+}
+HiddenFaceTrim.DOWNWARD = -0.9;
+HiddenFaceTrim.UPRIGHT = 0.5;
+HiddenFaceTrim.EDGE_EPS = 1e-3;
 class ArenaFxViews {
     constructor(host) {
         const kit = new ArenaFxKit(host);

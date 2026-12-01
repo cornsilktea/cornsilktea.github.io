@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120111">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120112">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -314,7 +314,7 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261128a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261104a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261125hunter"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261201lite"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script type="module">
 import * as THREE from "three";
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120111;
+    static NUMBER = 2026120112;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -9928,7 +9928,16 @@ SinglePassMaterials.enable(THREE);
     static PLANT_LEAN = 0.12;
     constructor(services) { this.services = services; this.tmpV = new THREE.Vector3(); this.yUp = new THREE.Vector3(0, 1, 0); this.kit = { ready: false, chars: {}, weapons: {}, clips: {}, largeClips: {}, props: {}, muzzle: {} }; }
     glslVec3(v) { return "vec3(" + v.x.toFixed(4) + ", " + v.y.toFixed(4) + ", " + v.z.toFixed(4) + ")"; }
+    mergedHullMat() {
+      var mat = new THREE.MeshBasicMaterial({ color: MeMarker.COLOR, side: THREE.BackSide }), name = SkinnedBodyMerge.OUTLINE_ATTRIBUTE;
+      mat.onBeforeCompile = function (sh) {
+        sh.vertexShader = "attribute vec3 " + name + ";\n" + sh.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = vec3( position ) + " + name + ";");
+      };
+      mat.customProgramCacheKey = function () { return "meHullMerged"; };
+      return mat;
+    }
     meHullMat(geo) { var services = this.services;
+      if (geo.attributes[SkinnedBodyMerge.OUTLINE_ATTRIBUTE]) return this.mergedHullMat();
       if (!geo.boundingBox) geo.computeBoundingBox();
       var box = geo.boundingBox, mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
       var grow = (Math.max(size.x, size.y, size.z) * MeMarker.OUTLINE_K).toFixed(4), key = "meHull" + services.models.glslVec3(mid) + grow;
@@ -9954,7 +9963,9 @@ SinglePassMaterials.enable(THREE);
         var mat = services.models.meHullMat(o.geometry), hull = new THREE.SkinnedMesh(o.geometry, mat);
         hull.bind(o.skeleton, o.bindMatrix);
         hull.position.copy(o.position); hull.quaternion.copy(o.quaternion); hull.scale.copy(o.scale);
-        hull.frustumCulled = false;
+        hull.frustumCulled = o.frustumCulled;
+        hull.boundingSphere = o.boundingSphere && o.boundingSphere.clone();
+        hull.userData = Object.assign({}, o.userData);
         o.parent.add(hull);
         hulls.push(hull); mats.push(mat);
       });
@@ -10224,7 +10235,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class PropBuilder {
-    constructor(services) { this.services = services; this.box = new Map(); this.seed = 20260926; }
+    constructor(services) { this.services = services; this.box = new Map(); this.seed = 20260926; this.hiddenFaces = new HiddenFaceTrim(THREE); }
     seeded() { var services = this.services; services.props.seed = (services.props.seed * 1664525 + 1013904223) % 4294967296; return services.props.seed / 4294967296; }
     propSize(tpl) { var services = this.services;
       var b = services.props.box.get(tpl);
@@ -10237,10 +10248,12 @@ SinglePassMaterials.enable(THREE);
       m.scale.set(sx, sy, sz);
       m.rotation.y = yaw || 0;
       m.position.set(x, -b.min.y * sy, z);
+      var trim = this.hiddenFaces;
+      m.traverse(function (o) { if (o.isMesh) o.geometry = trim.withoutUnderside(o.geometry); });
       return m;
     }
     instancedProp(tpl, list, mat) {
-      var src = tpl.getObjectByProperty("isMesh", true), geo = src.geometry;
+      var src = tpl.getObjectByProperty("isMesh", true), geo = this.hiddenFaces.withoutUnderside(src.geometry);
       if (!geo.boundingBox) geo.computeBoundingBox();
       var b = geo.boundingBox, size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
       var im = new THREE.InstancedMesh(geo, mat || src.material, list.length);
@@ -10451,11 +10464,18 @@ SinglePassMaterials.enable(THREE);
           var ch = row.charAt(c), x = map.tileX(c), z = map.tileY(r);
           var broken = !zone && ch === "." && services.props.seeded() < DungeonCorridorProps.BROKEN_CHANCE;
           var kind = !broken ? "dgFloor" : services.props.seeded() < 0.5 ? "dgFloorBrokenA" : "dgFloorBrokenB";
-          floors[kind].push({ w: ArenaSize.TILE, h: DungeonCorridorProps.TILE_H, d: ArenaSize.TILE, y: 0.2 - DungeonCorridorProps.TILE_H, x: x, z: z,
-            yaw: services.props.quarterTurn(), color: this.floorShade(ch, zone, x, z, spots) });
+          var tile = { w: ArenaSize.TILE, h: DungeonCorridorProps.TILE_H, d: ArenaSize.TILE, y: 0.2 - DungeonCorridorProps.TILE_H, x: x, z: z,
+            yaw: services.props.quarterTurn(), color: this.floorShade(ch, zone, x, z, spots) };
+          if (ch !== "#") floors[kind].push(tile);
         }
       });
-      Object.keys(floors).forEach((kind) => { this.add(kind, floors[kind]); });
+      Object.keys(floors).forEach((kind) => { this.addFloorTiles(kind, floors[kind]); });
+    }
+    addFloorTiles(kind, list) {
+      if (!list.length) return;
+      var mesh = this.services.props.instancedProp(this.prop(kind), list, this.stone());
+      mesh.geometry = this.services.props.hiddenFaces.withoutOuterSides(mesh.geometry);
+      this.services.stage.arenaGroup.add(mesh);
     }
     wallShade() { return DungeonCorridorProps.WALL_SHADES[Math.floor(this.services.props.seeded() * DungeonCorridorProps.WALL_SHADES.length)]; }
     addInnerWalls() {
@@ -10865,7 +10885,7 @@ SinglePassMaterials.enable(THREE);
     static CLERIC_BOOK_Y = 84;
     static CLERIC_BOOK_AHEAD = 30;
     static CLERIC_BOOK_RISE_MS = 350;
-    constructor(services) { this.services = services; this.clericRange = null; this.fighters = {}; this.minions = {}; this.spareMinions = { blue: [], red: [] }; }
+    constructor(services) { this.services = services; this.clericRange = null; this.fighters = {}; this.minions = {}; this.spareMinions = { blue: [], red: [] }; this.bodyMerge = new SkinnedBodyMerge(THREE, MeMarker.OUTLINE_K); this.bodyCull = new OffscreenBodyCull(THREE); }
     makeVis(E, parent) { var services = this.services;
       var root = new THREE.Group(), body = new THREE.Group();
       var v = { root: root, body: body, team: E.team, char: E.char, yaw: -E.angle, mats: [], glowMats: [], kit: false,
@@ -10910,6 +10930,8 @@ SinglePassMaterials.enable(THREE);
         if (!m) { m = o.material.clone(); m.transparent = true; if (E.id === services.session.myId) services.models.addMeRim(m); made.set(o.material, m); v.mats.push(m); v.glowMats.push(m); }
         o.material = m;
       });
+      this.bodyMerge.apply(model);
+      this.bodyCull.prepare(model);
       if (E.id === services.session.myId) v.hulls = (v.hulls || []).concat(services.models.addMeOutline(model, v.mats));
       return { model: model, mixer: new THREE.AnimationMixer(model), actions: {}, cur: null, curName: "", launchHand: services.charTypes.of(E.char).launchHandOf(model) };
     }
@@ -14402,7 +14424,7 @@ SinglePassMaterials.enable(THREE);
       services.stage.camera.lookAt(services.tourView.look);
       services.stage.camera.updateMatrixWorld();
       Dom.$("tourFade").style.opacity = still ? "0" : Math.max(0, 1 - Math.min(elapsed, TourView.SHOT_MS - elapsed) / TourView.FADE_MS).toFixed(3);
-      services.arenaView.bushVis.forEach(function (bv) { bv.mats.forEach(function (m) { m.opacity = bv.full; }); });
+      services.arenaView.bushVis.forEach(function (bv) { bv.mats.forEach(function (m) { FadeMaterials.apply(m, bv.full); }); });
       services.cameraRig.renderer.render(services.stage.scene, services.stage.camera);
     }
   }
@@ -14483,6 +14505,7 @@ SinglePassMaterials.enable(THREE);
         services.bannerAura.renderFollower(v, E, t, nowMs);
         alpha = services.charTypes.of(E.char).bodyAlpha(E, t, alpha);
         v.mats.forEach(function (m) { m.opacity = alpha; });
+        v.glowMats.forEach(function (m) { FadeMaterials.apply(m, alpha); });
         var glow = services.frameRenderer.glowOf(E, t);
         v.glowMats.forEach(function (m) { m.emissive.setHex(glow); });
         if (v.aura) { v.aura.visible = E.alive && (E.isBerserk(t) || E.isRiposting(t)); v.aura.scale.y = 0.9 + 0.15 * Math.sin(nowMs / 90); }
@@ -14521,6 +14544,7 @@ SinglePassMaterials.enable(THREE);
         else { v.body.rotation.set(0, v.yaw, M.alive ? 0 : Math.PI / 2); v.body.position.y = M.alive ? 0 : 17; }
         services.fighterMotion.animateMinion(v, M, t, dt);
         v.mats.forEach(function (m) { m.opacity = alpha; });
+        v.glowMats.forEach(function (m) { FadeMaterials.apply(m, alpha); });
         var glow = M.flashUntil > nowMs ? 0x999999 : (t < M.rise ? 0x2A1044 : (services.minions.frenzied(services.targets.ent(M.owner), t) ? NecroType.FRENZY_GLOW : services.bannerAura.stanceGlow(M, t)));
         v.glowMats.forEach(function (m) { m.emissive.setHex(glow); });
         v.ring.visible = M.alive;
@@ -14530,7 +14554,7 @@ SinglePassMaterials.enable(THREE);
       Object.keys(services.fighterView.minions || {}).forEach(function (id) { if (!shown[id]) services.fighterView.dropMinionVis(id, true); });
       services.arenaView.bushVis.forEach(function (bv, i) {
         bv.fade += ((bushSeen[i] ? 0.42 : 1) - bv.fade) * Math.min(1, dt * 8);
-        bv.mats.forEach(function (m) { m.opacity = bv.full * bv.fade; });
+        bv.mats.forEach(function (m) { FadeMaterials.apply(m, bv.full * bv.fade); });
       });
 
       Object.keys(services.match.remoteShots || {}).forEach(function (id) {
@@ -15769,6 +15793,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ShaderWarmup {
+    static FADED_PROBE = 0.5;
     static PROBE_SPOT = -9000;
     static DOT_PX = 24;
     static DOT_SCALE = 0.04;
@@ -15874,12 +15899,25 @@ SinglePassMaterials.enable(THREE);
       views.forEach(function (v) { warmup.revealEverythingIn(v.root, shown); });
       var objects = this.warmObjects();
       this.placeWarmObjects(objects, shown);
+      var cull = services.fighterView.bodyCull, bodyRoots = views.map(function (v) { return v.root; }).concat(services.fighterView.spareMinionRoots());
+      bodyRoots.forEach(function (root) { cull.allow(root, false); });
       renderer.render(scene, camera);
-      this.paintRealPixels(objects);
+      this.paintBothFadeStates(views, objects);
+      bodyRoots.forEach(function (root) { cull.allow(root, true); });
       shown.forEach(function (o) { o.visible = false; });
       objects.forEach(function (obj) { if (obj.parent) obj.parent.remove(obj); });
       this.rehearsal.finish();
       renderer.render(scene, camera);
+    }
+    paintBothFadeStates(views, objects) { var services = this.services, warmup = this;
+      var fading = views.reduce(function (all, v) { return all.concat(v.glowMats); }, []).concat(services.arenaView.bushVis.reduce(function (all, bv) { return bv.full < 1 ? all : all.concat(bv.mats); }, []));
+      var kept = fading.map(function (m) { return m.opacity; });
+      [ShaderWarmup.FADED_PROBE, 1].forEach(function (opacity) {
+        fading.forEach(function (m) { FadeMaterials.apply(m, opacity); });
+        services.cameraRig.renderer.render(services.stage.scene, services.stage.camera);
+        warmup.paintRealPixels(objects);
+      });
+      fading.forEach(function (m, i) { FadeMaterials.apply(m, kept[i]); });
     }
     matchStarting() { this.formsPending = true; this.prefillPooledViews(); }
     castersByTeam(charId) { var services = this.services, players = services.session.players || {}, count = { blue: 0, red: 0 };
@@ -16134,7 +16172,7 @@ SinglePassMaterials.enable(THREE);
         services.stage.camera.position.set(ArenaSize.MW / 2, ArenaSize.MH * 0.5 / Math.tan(CameraRig.FOV * Math.PI / 360) * 1.02, ArenaSize.MH / 2);
         services.stage.camera.lookAt(ArenaSize.MW / 2, 0, ArenaSize.MH / 2); services.stage.camera.up.set(0, 1, 0);
         services.stage.camera.updateMatrixWorld();
-        services.arenaView.bushVis.forEach(function (bv) { bv.mats.forEach(function (m) { m.opacity = bv.full; }); });
+        services.arenaView.bushVis.forEach(function (bv) { bv.mats.forEach(function (m) { FadeMaterials.apply(m, bv.full); }); });
         services.cameraRig.renderer.render(services.stage.scene, services.stage.camera);
         return services.cameraRig.renderer.domElement.toDataURL("image/png");
       },
