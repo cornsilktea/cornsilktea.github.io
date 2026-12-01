@@ -66,7 +66,7 @@ class CollectionFinalOutcome {
 }
 
 class CollectionRandomMatch implements MatchedResultInfo {
-  static readonly PARTY_LIMIT = 3;
+  static readonly PARTY_LIMIT = 1;
   static readonly STATS_KEY = "minigames";
 
   readonly flow: MkRandomFlow | null = null;
@@ -78,6 +78,7 @@ class CollectionRandomMatch implements MatchedResultInfo {
       queue: "minigames",
       partyLimit: CollectionRandomMatch.PARTY_LIMIT,
       matcher: new MkFreeForAllMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS),
+      solo: true,
       intro: "매칭 시작을 누르면 다른 학생들과 최대 " + CollectionRules.MAX_PLAYERS + "명이 모여 미니게임 모음을 해요. 모자란 자리는 AI가 채워요.",
       showRank: true,
       stats: new RandomMatchAccount(CollectionRandomMatch.STATS_KEY, "미니게임 랜덤 매칭 통계", true)

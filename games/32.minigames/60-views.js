@@ -269,7 +269,7 @@ class CollectionResultView {
         const fromMatch = matched.matched();
         this.page.show(this.toLobbyButton, final && host && !fromMatch);
         this.page.show(this.leaveButton, final);
-        this.page.setText(this.leaveButton, fromMatch ? "팀 대기실로" : "방 나가기");
+        this.page.setText(this.leaveButton, fromMatch ? "매칭 대기실로" : "방 나가기");
         if (final && fromMatch)
             this.page.setText(this.nextIn, matched.streakText());
         else if (final && !host)

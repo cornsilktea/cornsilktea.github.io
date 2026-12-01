@@ -333,7 +333,7 @@ class CollectionResultView {
     const fromMatch = matched.matched();
     this.page.show(this.toLobbyButton, final && host && !fromMatch);
     this.page.show(this.leaveButton, final);
-    this.page.setText(this.leaveButton, fromMatch ? "팀 대기실로" : "방 나가기");
+    this.page.setText(this.leaveButton, fromMatch ? "매칭 대기실로" : "방 나가기");
     if (final && fromMatch) this.page.setText(this.nextIn, matched.streakText());
     else if (final && !host) this.page.setText(this.nextIn, (this.nextIn.textContent || "") + " · 방장이 대기실로 이동할 때까지 기다려 주세요");
   }
