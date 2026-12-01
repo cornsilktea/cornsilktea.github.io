@@ -20,8 +20,8 @@ FreezeLook.TREE_NEAR_EDGE = 13;
 FreezeLook.TREE_FAR_EDGE = 30;
 FreezeLook.LASER_MS = 450;
 FreezeLook.ALERT_MS = 900;
-FreezeLook.FAN_RADIUS = FreezeRules.TRACK_LENGTH + 14;
-FreezeLook.FAN_HALF_ANGLE = 0.42;
+FreezeLook.SIGHT_WIDTH = FreezeLook.TRACK_WIDTH + 2;
+FreezeLook.SIGHT_BEHIND_START = 6;
 class FreezeAssets {
     constructor(libs, characters) {
         this.libs = libs;
@@ -410,10 +410,11 @@ class FreezeVisionCone {
         this.world = world;
         const THREE = libs.THREE;
         this.material = new THREE.MeshBasicMaterial({ color: FreezeLook.LOOK_FAN, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
-        const geometry = new THREE.CircleGeometry(FreezeLook.FAN_RADIUS, 28, -Math.PI / 2 - FreezeLook.FAN_HALF_ANGLE, FreezeLook.FAN_HALF_ANGLE * 2);
+        const length = FreezeLook.SIGHT_BEHIND_START - FreezeLook.WATCHER_Z;
+        const geometry = new THREE.PlaneGeometry(FreezeLook.SIGHT_WIDTH, length);
         this.mesh = new THREE.Mesh(geometry, this.material);
         this.mesh.rotation.x = -Math.PI / 2;
-        this.mesh.position.set(0, 0.06, FreezeLook.WATCHER_Z);
+        this.mesh.position.set(0, 0.06, FreezeLook.WATCHER_Z + length / 2);
         this.mesh.visible = false;
         world.add(this.mesh);
     }
