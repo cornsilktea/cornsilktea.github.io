@@ -7,6 +7,14 @@ class TeamBattleBuild {
   static FILE = path.join(TeamBattleBuild.ROOT, "games", "30.team-battle", "build.json");
   static PATTERN = /(class ArenaBuild \{\s*static NUMBER = )(\d+)(;)/;
 
+  static STYLE_PATTERN = /(30\.team-battle-arena\.css\?v=)([^"]+)(")/;
+
+  styleVersion() {
+    const found = fs.readFileSync(TeamBattleBuild.GAME, "utf8").match(TeamBattleBuild.STYLE_PATTERN);
+    if (!found) throw new Error("30번 CSS 주소의 ?v= 를 찾지 못했습니다.");
+    return found[2];
+  }
+
   inGame() {
     const found = fs.readFileSync(TeamBattleBuild.GAME, "utf8").match(TeamBattleBuild.PATTERN);
     if (!found) throw new Error("ArenaBuild.NUMBER 를 찾지 못했습니다.");
@@ -26,7 +34,7 @@ class TeamBattleBuild {
   bump() {
     const number = this.next();
     const game = fs.readFileSync(TeamBattleBuild.GAME, "utf8");
-    fs.writeFileSync(TeamBattleBuild.GAME, game.replace(TeamBattleBuild.PATTERN, "$1" + number + "$3"));
+    fs.writeFileSync(TeamBattleBuild.GAME, game.replace(TeamBattleBuild.PATTERN, "$1" + number + "$3").replace(TeamBattleBuild.STYLE_PATTERN, "$1" + number + "$3"));
     fs.writeFileSync(TeamBattleBuild.FILE, '{ "build": ' + number + " }\n");
     console.log("빌드 번호: " + number);
   }
@@ -36,6 +44,11 @@ class TeamBattleBuild {
     const file = this.inFile();
     if (game !== file) {
       console.error("빌드 번호가 다릅니다: 게임 " + game + " / build.json " + file);
+      process.exitCode = 1;
+      return;
+    }
+    if (this.styleVersion() !== String(game)) {
+      console.error("CSS 주소의 ?v= 가 빌드 번호와 다릅니다: " + this.styleVersion() + " / " + game);
       process.exitCode = 1;
       return;
     }
