@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120107">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120108">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1802,7 +1802,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120107;
+    static NUMBER = 2026120108;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -10434,7 +10434,6 @@ SinglePassMaterials.enable(THREE);
       g2.save();
       this.keepOnOpenSand(g2);
       this.paintPatches(g2);
-      this.paintRipples(g2);
       this.paintPebbles(g2);
       this.paintDryGrass(g2);
       g2.restore();
@@ -10461,22 +10460,6 @@ SinglePassMaterials.enable(THREE);
         glow.addColorStop(1, light ? "rgba(255,238,196,0)" : "rgba(176,118,56,0)");
         g2.fillStyle = glow;
         g2.fillRect(spot.x - radius, spot.y - radius, radius * 2, radius * 2);
-      }
-    }
-    paintRipples(g2) {
-      g2.lineCap = "round";
-      for (var i = 0; i < 80; i++) {
-        var spot = this.anywhere(), length = this.random.between(34, 90), bend = this.random.between(5, 11), lines = 2 + Math.floor(this.random.next() * 3);
-        for (var k = 0; k < lines; k++) {
-          var x = spot.x + k * 5, y = spot.y + k * 9;
-          [["rgba(152,98,44,.20)", 0], ["rgba(255,240,204,.32)", 2.4]].forEach((stroke) => {
-            g2.strokeStyle = stroke[0]; g2.lineWidth = 2.2;
-            g2.beginPath(); g2.moveTo(x, y + stroke[1]);
-            g2.quadraticCurveTo(x + length * 0.25, y - bend + stroke[1], x + length * 0.5, y + stroke[1]);
-            g2.quadraticCurveTo(x + length * 0.75, y + bend + stroke[1], x + length, y + stroke[1]);
-            g2.stroke();
-          });
-        }
       }
     }
     paintPebbles(g2) {
