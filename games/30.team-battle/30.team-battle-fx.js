@@ -1178,6 +1178,7 @@ class SkinnedBodyMerge {
         this.built = new Map();
     }
     apply(root) {
+        this.liftPrimitiveGroups(root);
         const groups = new Map();
         root.traverse((node) => {
             const mesh = node;
@@ -1190,6 +1191,23 @@ class SkinnedBodyMerge {
                 groups.set(key, [mesh]);
         });
         groups.forEach((parts) => this.replace(parts));
+    }
+    liftPrimitiveGroups(root) {
+        const wrappers = [];
+        root.traverse((node) => { if (node !== root && this.wrapsOnlySkin(node))
+            wrappers.push(node); });
+        wrappers.forEach((wrapper) => {
+            const parent = wrapper.parent;
+            [...wrapper.children].forEach((child) => parent.add(child));
+            wrapper.removeFromParent();
+        });
+    }
+    wrapsOnlySkin(node) {
+        if (node.type !== "Group" || !node.visible || !node.parent || !node.children.length)
+            return false;
+        node.updateMatrix();
+        return node.matrix.equals(new this.three.Matrix4())
+            && node.children.every((child) => child.isSkinnedMesh && !child.children.length);
     }
     mergeable(mesh) {
         if (mesh.children.length || Array.isArray(mesh.material) || Object.keys(mesh.geometry.morphAttributes).length)

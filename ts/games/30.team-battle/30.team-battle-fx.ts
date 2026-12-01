@@ -1353,6 +1353,7 @@ class SkinnedBodyMerge {
   constructor(private readonly three: ThreeModule, private readonly outlineGrow: number) {}
 
   apply(root: Three<"Object3D">): void {
+    this.liftPrimitiveGroups(root);
     const groups = new Map<string, Three<"SkinnedMesh">[]>();
     root.traverse((node) => {
       const mesh = node as Three<"SkinnedMesh">;
@@ -1361,6 +1362,23 @@ class SkinnedBodyMerge {
       if (group) group.push(mesh); else groups.set(key, [mesh]);
     });
     groups.forEach((parts) => this.replace(parts));
+  }
+
+  private liftPrimitiveGroups(root: Three<"Object3D">): void {
+    const wrappers: Three<"Object3D">[] = [];
+    root.traverse((node) => { if (node !== root && this.wrapsOnlySkin(node)) wrappers.push(node); });
+    wrappers.forEach((wrapper) => {
+      const parent = wrapper.parent!;
+      [...wrapper.children].forEach((child) => parent.add(child));
+      wrapper.removeFromParent();
+    });
+  }
+
+  private wrapsOnlySkin(node: Three<"Object3D">): boolean {
+    if (node.type !== "Group" || !node.visible || !node.parent || !node.children.length) return false;
+    node.updateMatrix();
+    return node.matrix.equals(new this.three.Matrix4())
+      && node.children.every((child) => (child as Three<"SkinnedMesh">).isSkinnedMesh && !child.children.length);
   }
 
   private mergeable(mesh: Three<"SkinnedMesh">): boolean {
