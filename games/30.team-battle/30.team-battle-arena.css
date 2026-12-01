@@ -250,10 +250,6 @@
   #killBanner { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; padding: 5px 16px; border-radius: 8px;
                 background: rgba(14,20,17,.72); border: 1px solid rgba(255,255,255,.14); border-bottom: 2px solid #D97B4F; color: #F4F1E8; font-size: 18px; font-weight: 800; opacity: 0; }
   #killBanner .kbHead { color: #D97B4F; margin-right: 8px; }
-  #killBanner.multi .kbHead { color: #FFCF5A; }
-  #killBanner .b { color: #6FA8FF; }
-  #killBanner .r { color: #FF7A70; }
-  #killBanner small { margin-left: 3px; font-size: 12px; font-weight: 700; color: rgba(244,241,232,.6); }
   #killBanner.show { animation: killBannerPop 1.1s ease-out forwards; }
   @keyframes killBannerPop { 0% { opacity: 0; transform: translateX(-50%) scale(.7); } 12% { opacity: 1; transform: translateX(-50%) scale(1.08); } 22% { transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
   .kf { display: flex; align-items: center; column-gap: 8px; white-space: nowrap; padding: 3px 10px; border-radius: 6px; font-size: 17px; font-weight: 800; color: #fff; border: 2px solid transparent; box-shadow: 0 4px 12px rgba(0,0,0,.25); animation: kfIn .18s ease-out; }
@@ -275,6 +271,7 @@
   #streakBanner[hidden] { display: none; }
   #streakBanner.byBlue { border-color: #4C8DFF; }
   #streakBanner.byRed { border-color: #FF5A4E; }
+  #streakBanner.mine { border-color: #FFD54A; box-shadow: 0 0 0 2px #FFD54A; }
   #streakBanner.show { animation: streakIn .25s ease-out; }
   #streakBanner > b:first-child { font-size: 26px; color: #FFCF5A; }
   #streakBanner > b + b { font-size: 16px; }

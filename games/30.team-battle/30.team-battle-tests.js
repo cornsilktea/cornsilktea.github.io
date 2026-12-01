@@ -3310,7 +3310,7 @@ class ResultCollector {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "1연속 표시 없음 → 더블 → 트리플 → 쿼드라 → 펜타(5·6연속)");
     } finally { clearKillFeed(); }
   });
-  run(KILLG, "다중 킬 알림: 관전자와 선수에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 내 연속 처치는 처치 배너만 뜨는가", function (done) {
+  run(KILLG, "다중 킬 알림: 관전자와 선수에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 내가 관련된 알림에만 노란 테두리(mine)가 붙는가", function (done) {
     var y = OPEN_Y.testfield, list = [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 400, y: y }];
     var W = world("testfield", list), t = W.t(), bad = [], streak = document.getElementById("streakBanner"), feed = document.getElementById("killFeed");
     clearKillFeed(); streak.hidden = true;
@@ -3326,26 +3326,27 @@ class ResultCollector {
         api.onKillFeed(killRow(V, "p1", "foe", api.myId, V.t()));
         api.onKillFeed(killRow(V, "p2", "foe", api.myId, V.t() + 1));
         if (streak.hidden) bad.push("선수 화면에 남의 연속 킬 알림이 없음");
+        if (streak.className.indexOf("mine") < 0) bad.push("나를 두 번 잡은 알림에 mine 없음");
         streak.hidden = true;
         api.onKillFeed(killRow(V, "q1", api.myId, "foe", V.t() + 2));
         api.onKillFeed(killRow(V, "q2", api.myId, "foe", V.t() + 3));
-        if (!streak.hidden) bad.push("내 연속 처치에 알림이 겹쳐 뜸");
-        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "더블 킬부터 알림, 내 연속 처치는 처치 배너만");
+        if (streak.hidden || streak.className.indexOf("mine") < 0) bad.push("내 연속 처치 알림이 없음");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "더블 킬부터 알림, 내가 관련되면 mine");
       } finally { clearKillFeed(); }
     });
   });
-  run(KILLG, "내 처치 배너:내가 잡으면 '처치!' 배너가 뜨고 줄이 내 것으로 표시되며, 남이 잡은 건 배너가 안 뜨는가", function (done) {
+  run(KILLG, "내 처치: 따로 처치 배너는 뜨지 않고, 내가 관련된 킬 로그 줄만 내 것(mine)으로 표시되는가", function (done) {
     var y = OPEN_Y.testfield;
     withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (W, me) {
-      var bad = [], banner = document.getElementById("killBanner"), feed = document.getElementById("killFeed"), t = W.t();
-      clearKillFeed();
+      var bad = [], banner = document.getElementById("killBanner"), feed = document.getElementById("killFeed"), streak = document.getElementById("streakBanner"), t = W.t();
+      clearKillFeed(); streak.hidden = true;
       try {
         api.onKillFeed(killRow(W, "o1", "foe", api.myId, t));
-        if (banner.className.indexOf("show") >= 0) bad.push("남이 나를 잡았는데 처치 배너가 뜸");
         if (feed.children[0].className.indexOf("mine") < 0) bad.push("내가 관련된 줄이 강조되지 않음");
         api.onKillFeed(killRow(W, "o2", api.myId, "foe", t + 1));
-        if (banner.className.indexOf("show") < 0 || banner.textContent.indexOf("처치") < 0) bad.push("내가 잡았는데 배너가 안 뜸: '" + banner.className + "' " + banner.textContent);
-        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "내가 잡으면 배너(show), 잡힌 줄은 mine 표시");
+        if (banner.className.indexOf("show") >= 0) bad.push("처치 배너가 아직 뜸: " + banner.textContent);
+        if (!streak.hidden) bad.push("한 번 처치에 가운데 알림이 뜸");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "처치 배너·단일 처치 알림 없음, 줄만 mine 표시");
       } finally { clearKillFeed(); }
     });
   });

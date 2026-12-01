@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120204">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120205">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -5876,8 +5876,8 @@ SinglePassMaterials.enable(THREE);
       Dom.setHtml(row, nameTag(killer, services.targets.ent(k.k)) + '<span class="kfArrow">▶</span>' + nameTag(victim, services.targets.ent(k.v))
         + services.killfeed.multiKillTag(streak));
       feed.appendChild(row);
-      if (k.k === services.session.myId && k.v !== services.session.myId) services.killfeed.showKillBanner(nameTag(victim, services.targets.ent(k.v)), streak);
-      if (!services.match.me || k.k !== services.session.myId) services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak);
+      if (k.k === services.session.myId && k.v !== services.session.myId) services.sound.killSound(streak);
+      services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak, !!services.match.me && (k.k === services.session.myId || k.v === services.session.myId));
       services.killfeed.fitToScreen(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
     }
@@ -5889,24 +5889,16 @@ SinglePassMaterials.enable(THREE);
     fitToScreen(feed) { var limit = this.bottomLimit();
       while (feed.children.length > 1 && (feed.children.length > KillFeed.KILL_FEED_MAX || feed.getBoundingClientRect().bottom > limit)) feed.firstChild.remove();
     }
-    showKillBanner(victimTag, streak) { var services = this.services;
-      var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)], banner = Dom.$("killBanner");
-      Dom.setHtml(banner, '<span class="kbHead">' + (tag ? tag[1] + "!" : "처치!") + "</span>" + victimTag);
-      banner.className = "";
-      void banner.offsetWidth;
-      banner.className = "show" + (tag ? " multi" : "");
-      services.sound.killSound(streak);
-    }
   }
   class StreakBanner {
     static SHOW_MS = 2200;
     constructor(services) { this.services = services; this.timer = 0; }
-    show(killerHtml, team, streak) {
+    show(killerHtml, team, streak, mine) {
       var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
       if (!tag) return;
       var banner = Dom.$("streakBanner");
       banner.innerHTML = "<b>" + tag[1] + "!</b>" + killerHtml;
-      banner.className = team === "blue" ? "byBlue" : "byRed";
+      banner.className = (team === "blue" ? "byBlue" : "byRed") + (mine ? " mine" : "");
       banner.hidden = false;
       void banner.offsetWidth;
       banner.classList.add("show");
