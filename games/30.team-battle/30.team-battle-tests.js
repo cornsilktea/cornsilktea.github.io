@@ -8956,7 +8956,7 @@ class AimGuideReachTests {
       { name: "창술사 창 찌르기(옆)", char: "lancer", reach: 200, ms: U.lnWind + 600, edge: U.lnW / 2 + R, place: function (d, y) { return { x: 380, y: y + d }; } },
       { name: "방패병 밀어내기(옆)", char: "shielder", reach: 200, ms: 1200, edge: U.sgWidth / 2 + R, place: function (d, y) { return { x: 300, y: y + d }; } },
       { name: "방패병 밀어내기(앞)", char: "shielder", reach: 200, ms: 1200, edge: U.sgPushLen + R, place: function (d, y) { return { x: 200 + d, y: y }; } },
-      { name: "저격수 거대 화살(옆)", char: "sniper", reach: 200, ms: 1500, edge: U.pnPr + R, place: function (d, y) { return { x: 600, y: y + d }; } },
+      { name: "저격수 거대 탄환(옆)", char: "sniper", reach: 200, ms: 1500, edge: U.pnPr + R, place: function (d, y) { return { x: 600, y: y + d }; } },
       { name: "아르카 결계", char: "arca", reach: 200, ms: U.akDelay + 300, edge: U.akR, place: round() }
     ];
   }

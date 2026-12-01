@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120114">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120115">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120114;
+    static NUMBER = 2026120115;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -3158,11 +3158,11 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class SniperType extends CharacterType {
-    static MODEL = { file: "Rogue_Hooded", portraitPlant: true, plantTilt: -Math.PI / 2, right: "crossbow_2handed", rightTurn: Math.PI / 2, muzzle: [0, 0.12, 1.12] };
+    static MODEL = { file: "Marksman", portraitPlant: true, plantTilt: -Math.PI / 2, right: "Marksman_Rifle",rightTurn: Math.PI / 2, muzzle: [0, 0.14, 1.69] };
     static ULT = {
-      pnDmg: 90, pnSpeed: GameTime.gameSpeed(700), pnRange: 900, pnPr: 16, pnRefund: 4, pnScale: 3
+      pnDmg: 90, pnSpeed: GameTime.gameSpeed(700), pnRange: 900, pnPr: 16, pnRefund: 4, pnScale: 2.3
     };
-    static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 37, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 화살", ultAim: true };
+    static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 37, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 탄환", ultAim: true };
     get idleClip() { return "Ranged_2H_Aiming"; }
     ultAimShot() { return { len: SniperType.ULT.pnRange, pr: SniperType.ULT.pnPr }; }
     skillShotSpec() { return { count: 1, gap: 0, sp: SniperType.ULT.pnSpeed, dmg: SniperType.ULT.pnDmg, pr: SniperType.ULT.pnPr, range: SniperType.ULT.pnRange, ultKey: "giant" }; }
@@ -3171,18 +3171,15 @@ SinglePassMaterials.enable(THREE);
     get holdsFullRange() { return true; }
     rangeRingOf(E, t) { return SniperType.STATS.farDist; }
     projectileMesh(g, d) { var services = this.services;
-      var big = d.isSkill ? SniperType.ULT.pnScale : 1, boltCol = d.isSkill ? 0xFFB347 : Palette.C_FX[d.team];
-      if (services.models.kit.weapons.arrow_crossbow) {
-        var bolt = services.models.kit.weapons.arrow_crossbow.clone(); bolt.rotation.y = Math.PI / 2; bolt.scale.setScalar((d.isSkill ? 34 : 46) * big); g.add(bolt);
-      } else {
-        var boltShaft = new THREE.Mesh(services.geo.shaft, services.models.basicMat("shaft", 0xEADFC4, 1)); boltShaft.scale.setScalar(big); g.add(boltShaft);
-      }
-      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(boltCol, d.isSkill ? 300 : 240, d.isSkill ? 40 : 22)));
+      var big = d.isSkill ? SniperType.ULT.pnScale : 1, tailCol = d.isSkill ? SniperShotShaders.TONES.blade : Palette.C_FX[d.team];
+      g.add(SniperBullet.build(SniperBullet.LENGTH * big, tailCol));
+      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(tailCol, d.isSkill ? 360 : 260, d.isSkill ? 58 : 28)));
+      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(SniperShotShaders.TONES.core, d.isSkill ? 240 : 150, d.isSkill ? 20 : 9)));
     }
     onShotLaunched(p) { this.services.sniperShots.launched(p); }
     onShotHitShown(d, T) { var services = this.services; services.sniperShots.hit(d, T.x, T.y, services.projectiles.damageBonusSum(d, T) > 0); }
     skillGlow(E, t) { return E.ultUntil > t ? 0x663300 : 0; }
-    get shotName() { return "화살"; }
+    get shotName() { return "총알"; }
     cast(E, ang, reach, t) { var services = this.services;
       E.angle = ang;
       E.ultUntil = t + 450;
@@ -3190,7 +3187,7 @@ SinglePassMaterials.enable(THREE);
       services.projectiles.emitShots(E, ang, true);
     }
     ultDesc() {
-      return "사거리 " + SniperType.ULT.pnRange + "의 거대한 화살 발사. 적은 " + SniperType.ULT.pnDmg + "의 피해, 적중 시 게이지 " + SniperType.ULT.pnRefund + " 회복";
+      return "사거리 " + SniperType.ULT.pnRange + "의 거대한 탄환 발사. 적은 " + SniperType.ULT.pnDmg + "의 피해, 적중 시 게이지 " + SniperType.ULT.pnRefund + " 회복";
     }
     passiveDesc() {
       var c = this.data;
@@ -3413,9 +3410,9 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ClericType extends CharacterType {
-    static MODEL = { file: "Rogue_Hooded", portraitPlant: true, plantLean: 0.3, right: "staff", left: "spellbook_closed", hide: ["RogueHooded_Mask"],
-               recolor: [[1, 1, 1, "#FFFFFF", "#D8D0BE"], [2, 1, 1, "#FFFFFF", "#D8D0BE"], [1, 0, 1, "#FFE58A", "#E0B040"], [0, 5, 2, "#E0B24A", "#8F6A22"],
-                         [1, 5, 2, "#E0B24A", "#8F6A22"], [2, 3, 1, "#E0B24A", "#8F6A22"], [2, 4, 2, "#E0B24A", "#8F6A22"], [2, 7, 1, "#E0B24A", "#8F6A22"]],
+    static MODEL = { file: "Cleric", portraitPlant: true, plantLean: 0.3, right: "staff", left: "spellbook_closed",
+               recolor: [[1, 1, 2, "#FFFFFF", "#D8D0BE"], [0, 3, 1, "#FFFFFF", "#D8D0BE"], [1, 3, 1, "#FFE58A", "#E0B040"], [1, 7, 1, "#E0B24A", "#8F6A22"],
+                         [0, 6, 2, "#E0B24A", "#8F6A22"], [1, 0, 1, "#E0B24A", "#8F6A22"]],
                rightRecolor: [[2, 6, 1, "#FFFBD6", "#F5CE4E"], [0, 6, 1, "#FFFFFF", "#D8D0BE"], [1, 5, 1, "#FFFFFF", "#D8D0BE"], [0, 3, 2, "#F7DC7A", "#C0902E"],
                               [1, 3, 1, "#F7DC7A", "#C0902E"], [1, 4, 1, "#F7DC7A", "#C0902E"]],
                leftRecolor: [[1, 2, 1, "#F2CF6A", "#A87A26"], [2, 1, 1, "#F2CF6A", "#A87A26"], [0, 3, 2, "#FFF3C4", "#E0B24A"], [1, 3, 1, "#FFF3C4", "#E0B24A"],
@@ -4009,9 +4006,8 @@ SinglePassMaterials.enable(THREE);
   class BannerBearerType extends CharacterType {
     static MELEE = { color: 0xFFD66B, spark: "#FFD66B" };
     static FLAG_MODELS = { blue: "banner_patternA_blue", red: "banner_patternA_red" };
-    static MODEL = { file: "Knight", portraitPlant: true, right: "spear_A", rightScale: 1.35,
-                rightRecolor: [[2, 7, 1, "#FFF0B0", "#EDB73F"], [2, 4, 1, "#FFF0B0", "#E0A83A"], [1, 6, 1, "#E8B44A", "#A9741F"], [3, 0, 1, "#FFF0B0", "#EDB73F"]],
-                recolor: [[0, 3, 1, "#25386E", "#121C3D"], [1, 0, 1, "#25386E", "#121C3D"], [2, 2, 1, "#25386E", "#121C3D"], [1, 1, 1, "#FFE08A", "#C8892A"], [1, 2, 2, "#E8EDF2", "#8F9AA6"]] };
+    static MODEL = { file: "Paladin_Banner", portraitPlant: true, right: "spear_A", rightScale: 1.35,
+                rightRecolor: [[2, 7, 1, "#FFF0B0", "#EDB73F"], [2, 4, 1, "#FFF0B0", "#E0A83A"], [1, 6, 1, "#E8B44A", "#A9741F"], [3, 0, 1, "#FFF0B0", "#EDB73F"]] };
     static ULT = {
       bnDur: GameTime.gameMs(8), bnR: 350, bnDef: 0.8, bnAtk: 1.2, bnMarchR: 350, bnMarchSpeed: GameTime.gameSpeed(40), bnBotFoeR: 500, bnRaiseMs: GameTime.gameMs(0.6)
     };
@@ -9968,7 +9964,7 @@ SinglePassMaterials.enable(THREE);
     }
     addMeOutline(model, mats) { var services = this.services;
       var bodies = [], hulls = [];
-      model.traverse(function (o) { if (o.isSkinnedMesh) bodies.push(o); });
+      model.traverse(function (o) { if (o.isSkinnedMesh && !o.material.userData.cutout) bodies.push(o); });
       bodies.forEach(function (o) {
         var shown = true;
         for (var p = o; p; p = p.parent) if (!p.visible) shown = false;
@@ -10188,6 +10184,7 @@ SinglePassMaterials.enable(THREE);
         if (!m) {
           m = new THREE.MeshLambertMaterial({ map: o.material.map, color: o.material.color, side: o.material.side, vertexColors: !!keepVertexColors && !!o.material.vertexColors });
           if (o.material.emissive && o.material.emissive.getHex() !== 0) { m.color.setHex(0x000000); m.emissive.copy(o.material.emissive); m.emissiveIntensity = o.material.emissiveIntensity; }
+          if (o.material.alphaTest > 0 || o.material.transparent) { m.alphaTest = o.material.alphaTest; m.transparent = o.material.transparent; m.userData.cutout = true; }
           made.set(o.material, m);
         }
         o.material = m;
@@ -13791,6 +13788,17 @@ SinglePassMaterials.enable(THREE);
         gl_FragColor = vec4(mix(uBlade, uCore, min(1.0, max(along, across) * 1.3)), max(max(along, across), ring) * uFade);
         #include <colorspace_fragment>
       }`;
+    static RING_FRAGMENT = `
+      uniform float uHead; uniform float uFade; uniform vec3 uBlade; uniform vec3 uCore; varying vec2 vP;
+      void main() {
+        float r = length(vP);
+        if (r > 1.0) discard;
+        float edge = 0.2 + 0.8 * uHead;
+        float outer = smoothstep(0.13, 0.0, abs(r - edge * 0.88));
+        float inner = smoothstep(0.07, 0.0, abs(r - edge * 0.55));
+        gl_FragColor = vec4(mix(uBlade, uCore, inner), max(outer, inner * 0.75) * uFade);
+        #include <colorspace_fragment>
+      }`;
     static TIME = { value: 0 };
     static TAIL_GEOMETRY = null;
     static TAIL_MATERIALS = {};
@@ -13842,21 +13850,78 @@ SinglePassMaterials.enable(THREE);
     static R = 84;
     static TONES = { hot: 0xFFF4D8, mid: 0xFF9A2E, scorch: 0x2A1608, fireHot: 0xFFF0C8, fire: 0xFF8A1E, smoke: 0x4A3A2E, chip: 0x3C2A1C, ember: 0xFFC24A };
   }
+  class SniperBullet {
+    static LENGTH = 42;
+    static PROFILE = [[0, -0.5], [0.17, -0.5], [0.2, -0.44], [0.17, -0.38], [0.19, -0.34], [0.19, 0.08], [0.17, 0.2], [0.12, 0.34], [0.06, 0.45], [0, 0.5]];
+    static TONES = { band: 0x7A4A18, brass: 0xFFC93C, tip: 0xFFF1C4 };
+    static GEOMETRY = null;
+    static BODY = null;
+    static EDGE = null;
+    static GLOWS = {};
+    static geometry() { var B = SniperBullet;
+      if (B.GEOMETRY) return B.GEOMETRY;
+      var geometry = new THREE.LatheGeometry(B.PROFILE.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 10);
+      geometry.rotateZ(-Math.PI / 2);
+      var at = geometry.attributes.position, colors = new Float32Array(at.count * 3), tone = new THREE.Color();
+      for (var i = 0; i < at.count; i++) {
+        var along = at.getX(i);
+        tone.setHex(along < -0.37 ? B.TONES.band : along > 0.15 ? B.TONES.tip : B.TONES.brass).multiplyScalar(0.72 + 0.28 * MathKit.clamp(at.getY(i) / 0.19 * 0.5 + 0.5, 0, 1));
+        tone.toArray(colors, i * 3);
+      }
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      return B.GEOMETRY = geometry;
+    }
+    static glow(hex) { var B = SniperBullet;
+      return B.GLOWS[hex] || (B.GLOWS[hex] = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
+    }
+    static build(length, hex) { var B = SniperBullet, bullet = new THREE.Group();
+      B.BODY = B.BODY || new THREE.MeshBasicMaterial({ vertexColors: true });
+      B.EDGE = B.EDGE || new THREE.MeshBasicMaterial({ color: 0x1A1206, side: THREE.BackSide });
+      var body = new THREE.Mesh(B.geometry(), B.BODY), edge = new THREE.Mesh(B.geometry(), B.EDGE), glow = new THREE.Mesh(B.geometry(), B.glow(hex));
+      edge.scale.set(1.08, 1.22, 1.22); glow.scale.set(1.28, 1.75, 1.75); glow.renderOrder = 6;
+      bullet.add(body, edge, glow);
+      bullet.scale.setScalar(length);
+      return bullet;
+    }
+  }
+  class SniperShockRing extends ShaderMark {
+    constructor(spot, spec, hex, at, delaySec, shot) { super(at); this.spot = spot; this.size = spec.size; this.ringSec = spec.sec; this.hex = hex; this.delaySec = delaySec || 0; this.shot = shot || null; this.cutSec = Infinity; }
+    get partName() { return "ring"; }
+    get lifeSec() { return this.delaySec + this.ringSec; }
+    place(vis) { var u = vis.uniforms; vis.group.position.set(this.spot.x, 5, this.spot.y); vis.group.rotation.y = 0; vis.ring.scale.set(this.size, 1, this.size); u.uBlade.value.set(this.hex); u.uCore.value.set(SniperShotShaders.TONES.core); }
+    paint(vis, sec) {
+      if (this.shot && this.cutSec === Infinity && (this.shot.gone || this.shot.dead)) this.cutSec = sec;
+      var k = (sec - this.delaySec) / this.ringSec, shown = k >= 0 && this.delaySec <= this.cutSec;
+      vis.uniforms.uHead.value = shown ? Math.min(1, k) : 0; vis.uniforms.uFade.value = shown ? MathKit.clamp(1 - k, 0, 1) : 0;
+    }
+  }
   class SniperShotView extends ShaderMarkView {
-    static MUZZLE = { size: 46, sec: 0.12 };
-    static MUZZLE_SKILL = { size: 150, sec: 0.2 };
-    static HIT = { size: 40, sec: 0.16 };
-    static HIT_FAR = { size: 74, sec: 0.24 };
+    static MUZZLE = { size: 72, sec: 0.14 };
+    static MUZZLE_SKILL = { size: 200, sec: 0.24 };
+    static HIT = { size: 58, sec: 0.18 };
+    static HIT_FAR = { size: 100, sec: 0.26 };
+    static RING_HIT = { size: 48, sec: 0.25 };
+    static RING_MUZZLE = { size: 120, sec: 0.35 };
+    static RING_TRAIL = { size: 66, sec: 0.35 };
+    static RING_BLAST = { size: 170, sec: 0.5 };
+    static TRAIL_FIRST = 100;
+    static TRAIL_GAP = 130;
     get fieldName() { return "sniperMarks"; }
-    get partSpecs() { var S = SniperShotShaders; return { flash: { shape: "flat", fragment: S.FLASH_FRAGMENT }, lane: { shape: "line", fragment: S.LANE_FRAGMENT } }; }
+    get partSpecs() { var S = SniperShotShaders; return { flash: { shape: "flat", fragment: S.FLASH_FRAGMENT }, lane: { shape: "line", fragment: S.LANE_FRAGMENT }, ring: { shape: "flat", fragment: S.RING_FRAGMENT } }; }
+    shockRings(p) { var V = SniperShotView, d = p.d, scale = this.services.clock.scale, gold = SniperShotShaders.TONES.blade, travelSec = p.life / scale / 1000;
+      this.add(new SniperShockRing({ x: d.x, y: d.y }, V.RING_MUZZLE, gold, d.createdAt));
+      for (var s = V.TRAIL_FIRST; s < p.dist; s += V.TRAIL_GAP) this.add(new SniperShockRing({ x: d.x + p.dx / Math.hypot(p.dx, p.dy) * s, y: d.y + p.dy / Math.hypot(p.dx, p.dy) * s }, V.RING_TRAIL, gold, d.createdAt, travelSec * s / p.dist, p));
+    }
     warmSample() { var vis = this.warmVis(); vis.group.add(SniperShotShaders.tailMesh(Palette.C_FX.blue, 100, 8)); return vis.group; }
     flash(x, y, angle, spec, hex, at) { return this.add(new SniperFlash(x, y, angle, spec.size, hex, spec.sec, at)); }
     launched(p) { var services = this.services, d = p.d, angle = Math.atan2(p.dy, p.dx), skill = d.isSkill, spec = skill ? SniperShotView.MUZZLE_SKILL : SniperShotView.MUZZLE, at = services.effectView.launchSpot(p);
       this.flash(at.x, at.y, angle, spec, skill ? SniperShotShaders.TONES.blade : Palette.C_FX[d.team], d.createdAt);
-      if (skill) this.add(new SniperLane(p, services.clock.scale));
+      if (skill) { this.add(new SniperLane(p, services.clock.scale)); this.shockRings(p); }
     }
     hit(d, x, y, far) { var services = this.services, now = services.clock.now(), angle = Math.atan2(d.vy, d.vx), spec = far || d.isSkill ? SniperShotView.HIT_FAR : SniperShotView.HIT;
-      this.flash(x, y, angle, spec, d.isSkill ? SniperShotShaders.TONES.blade : far ? SniperShotShaders.TONES.far : Palette.C_FX[d.team], now);
+      var hex = d.isSkill ? SniperShotShaders.TONES.blade : far ? SniperShotShaders.TONES.far : Palette.C_FX[d.team];
+      this.flash(x, y, angle, spec, hex, now);
+      this.add(new SniperShockRing({ x: x, y: y }, d.isSkill ? SniperShotView.RING_BLAST : SniperShotView.RING_HIT, hex, now));
       if (d.isSkill) services.impactBlasts.add(new SniperPierceBlast(x, y, SniperPierceBlast.R, d.team, now));
     }
     render(t, nowMs) { SniperShotShaders.TIME.value = (nowMs % 100000) / 1000; super.render(t, nowMs); }
@@ -15955,7 +16020,7 @@ SinglePassMaterials.enable(THREE);
       services.arenaFx.prefillForMatch({ toxicPools: throwerCount * (ThrowerType.ULT.plMax + 1), domains: shamans.blue + shamans.red, starfalls: starCount, stealthBursts: (rogues.blue + rogues.red) * 2 });
       services.poolView.prefillBottles(throwerCount * 2);
       services.hitmanSlashView.prefill(hitmanCount * 3);
-      services.sniperShots.prefill(sniperCount * 3 + (rangers.blue + rangers.red) * 4);
+      services.sniperShots.prefill(sniperCount * 14 + (rangers.blue + rangers.red) * 4);
       services.meteorFall.prefill(mageCount);
       services.galeView.prefill(giantCount);
       var arcas = this.castersByTeam("arca"); services.barrierView.prefill(arcas.blue + arcas.red);
