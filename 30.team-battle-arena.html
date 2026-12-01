@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120105">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120106">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1075,7 +1075,7 @@ SinglePassMaterials.enable(THREE);
       function claim(code, n) {
         var t = services.clock.now();
         var me = services.session.newPlayer("blue", t);
-        var obj = { mode: "pvp", map: "random", arena: "snow", status: "lobby", hostPlayerId: services.session.myId, createdAt: t, winner: null, players: {} };
+        var obj = { mode: "cup", map: "random", arena: "snow", status: "lobby", hostPlayerId: services.session.myId, createdAt: t, winner: null, players: {} };
         obj.players[services.session.myId] = me;
         services.backend.db.ref(RoomSession.ROOT + "/" + code).transaction(function (cur) {
           if (cur !== null) return;
@@ -1633,10 +1633,9 @@ SinglePassMaterials.enable(THREE);
 
   class GameModes {
     static LIST = [
-      { id: "pvp", name: "일반모드" },
+      { id: "cup", name: "대회모드" },
       { id: "practice", name: "연습모드" },
-      { id: "cup", name: "대회모드" }
-    
+      { id: "pvp", name: "일반모드" }
     ];
   }
 
@@ -1803,7 +1802,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120105;
+    static NUMBER = 2026120106;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
