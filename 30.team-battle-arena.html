@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120115">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120116">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120115;
+    static NUMBER = 2026120116;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -3158,12 +3158,16 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class SniperType extends CharacterType {
-    static MODEL = { file: "Marksman", portraitPlant: true, plantTilt: -Math.PI / 2, right: "Marksman_Rifle",rightTurn: Math.PI / 2, muzzle: [0, 0.14, 1.69] };
+    static MODEL = { file: "Marksman", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "Marksman_Rifle",rightTurn: Math.PI / 2, muzzle: [0, 0.14, 1.69] };
     static ULT = {
       pnDmg: 90, pnSpeed: GameTime.gameSpeed(700), pnRange: 900, pnPr: 16, pnRefund: 4, pnScale: 2.3
     };
     static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 37, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 탄환", ultAim: true };
     get idleClip() { return "Ranged_2H_Aiming"; }
+    dressPortrait(m) { var spec = SniperType.MODEL, mixer = new THREE.AnimationMixer(m);
+      mixer.clipAction(this.clips[spec.portraitClip]).play(); mixer.update(0.3);
+      m.rotation.y = spec.portraitTurn; m.updateMatrixWorld(true);
+    }
     ultAimShot() { return { len: SniperType.ULT.pnRange, pr: SniperType.ULT.pnPr }; }
     skillShotSpec() { return { count: 1, gap: 0, sp: SniperType.ULT.pnSpeed, dmg: SniperType.ULT.pnDmg, pr: SniperType.ULT.pnPr, range: SniperType.ULT.pnRange, ultKey: "giant" }; }
     onHitLate(owner, h) { if (h.u === "giant") owner.gauge = Math.min(MatchRules.GAUGE_MAX, owner.gauge + SniperType.ULT.pnRefund); }
@@ -3172,9 +3176,9 @@ SinglePassMaterials.enable(THREE);
     rangeRingOf(E, t) { return SniperType.STATS.farDist; }
     projectileMesh(g, d) { var services = this.services;
       var big = d.isSkill ? SniperType.ULT.pnScale : 1, tailCol = d.isSkill ? SniperShotShaders.TONES.blade : Palette.C_FX[d.team];
-      g.add(SniperBullet.build(SniperBullet.LENGTH * big, tailCol));
-      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(tailCol, d.isSkill ? 360 : 260, d.isSkill ? 58 : 28)));
-      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(SniperShotShaders.TONES.core, d.isSkill ? 240 : 150, d.isSkill ? 20 : 9)));
+      g.add(SniperBullet.build(SniperBullet.LENGTH * big));
+      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(tailCol, d.isSkill ? 320 : 200, d.isSkill ? 32 : 13)));
+      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(SniperShotShaders.TONES.core, d.isSkill ? 210 : 110, d.isSkill ? 10 : 4)));
     }
     onShotLaunched(p) { this.services.sniperShots.launched(p); }
     onShotHitShown(d, T) { var services = this.services; services.sniperShots.hit(d, T.x, T.y, services.projectiles.damageBonusSum(d, T) > 0); }
@@ -9920,7 +9924,7 @@ SinglePassMaterials.enable(THREE);
       dgWall: "dungeon/wall.gltf", dgTorch: "dungeon/torch_mounted.gltf", dgRubble: "dungeon/rubble_half.gltf",
       dgBannerBlue: "dungeon/banner_shield_blue.gltf", dgBannerRed: "dungeon/banner_shield_red.gltf",
       turret: "props/turret_base.gltf", shellBomb: "props/smokebomb.gltf",
-      snowman: "snow/snowman_A.gltf", snowFence: "snow/fence.gltf", snowLantern: "holiday/lantern.gltf",
+      snowman: "snow/snowman_A.gltf",
       snowRockA: "snow/Rock_1_E_Color1.gltf", snowRockB: "snow/Rock_1_G_Color1.gltf",
       giftRed: "holiday/present_B_red.gltf", giftGreen: "holiday/present_D_green.gltf", giftBlue: "holiday/present_D_blue.gltf",
       giftYellow: "snow/present_A_yellow.gltf", giftWhite: "snow/present_A_white.gltf" };
@@ -10533,17 +10537,39 @@ SinglePassMaterials.enable(THREE);
       }));
     }
   }
+  class SnowBushShape {
+    static LEAF_LOW = 0x24593E;
+    static LEAF_HIGH = 0x55A374;
+    static SNOW = 0xF6FAFF;
+    static CAP = { minUp: 0.72, minHeight: 0.86, swell: 1.08, lift: 0.045 };
+    static build(source) {
+      var body = source.index ? source.toNonIndexed() : source.clone(), at = body.attributes.position;
+      body.computeBoundingBox();
+      var low = body.boundingBox.min.y, tall = body.boundingBox.max.y - low, positions = [], colors = [];
+      var face = new THREE.Triangle(), normal = new THREE.Vector3(), center = new THREE.Vector3(), tone = new THREE.Color(), leafHigh = new THREE.Color(SnowBushShape.LEAF_HIGH), cap = SnowBushShape.CAP;
+      var push = function (point) { positions.push(point.x, point.y, point.z); colors.push(tone.r, tone.g, tone.b); };
+      for (var i = 0; i < at.count; i += 3) {
+        face.a.fromBufferAttribute(at, i); face.b.fromBufferAttribute(at, i + 1); face.c.fromBufferAttribute(at, i + 2);
+        face.getNormal(normal); face.getMidpoint(center);
+        var height = (center.y - low) / tall, corners = [face.a, face.b, face.c];
+        tone.setHex(SnowBushShape.LEAF_LOW).lerp(leafHigh, MathKit.clamp(height, 0, 1));
+        corners.forEach(push);
+        if (normal.y < cap.minUp || height < cap.minHeight) continue;
+        tone.setHex(SnowBushShape.SNOW);
+        corners.forEach(function (corner) { push(new THREE.Vector3(corner.x * cap.swell, corner.y + tall * cap.lift, corner.z * cap.swell)); });
+      }
+      var geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      return new THREE.Mesh(geometry);
+    }
+  }
   class SnowPlazaProps {
     static PINE_GREEN = 0x2F6B4F;
     static PINE_DEEP = 0x265A47;
     static SNOW = 0xF4F9FF;
     static BANK = [0xDCE7F6, 0xCFDDF0, 0xE6EEF9];
-    static PINE_SHADES = [[0x2F6B4F, 0x265A47], [0x38785A, 0x2C654C], [0x2A6152, 0x215047]];
-    static PINE_CLUSTER = [[-12, -10, 1], [13, -7, 0.84], [-2, 12, 0.92]];
-    static PINE_SPOT = { w: 34, h: 66 };
-    static FENCE = { h: 34, d: 11, y: 15, tiles: 2, inset: 8 };
-    static LANTERN = { h: 92, at: [0.2, 0.5, 0.8] };
-    static LAMP_COLOR = 0xFFD27A;
     static BIG_SNOWMAN_H = 124;
     static BIG_SNOWMAN_SPAN = { w: 4.1, d: 2.4 };
     static TREE_H = 150;
@@ -10556,8 +10582,7 @@ SinglePassMaterials.enable(THREE);
         var disc = new THREE.CylinderGeometry(0.5, 0.56, 1, 24), star = new THREE.OctahedronGeometry(0.5);
         var matte = new THREE.MeshLambertMaterial({ color: 0xffffff });
         this.shapes = { cone: new THREE.Mesh(cone, matte), ball: new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff })),
-                        disc: new THREE.Mesh(disc, matte), star: new THREE.Mesh(star, new THREE.MeshBasicMaterial({ color: 0xFFE27A })), drift: matte,
-                        pine: new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 7), matte), lamp: new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: SnowPlazaProps.LAMP_COLOR })) };
+                        disc: new THREE.Mesh(disc, matte), star: new THREE.Mesh(star, new THREE.MeshBasicMaterial({ color: 0xFFE27A })), drift: matte };
       }
       return this.shapes;
     }
@@ -10566,9 +10591,7 @@ SinglePassMaterials.enable(THREE);
       this.addBigSnowmen(group);
       this.addCenterTree(group);
       this.addSnowBanks(group);
-      this.addFences(group);
-      this.addLanterns(group);
-      this.addSnowPines(th);
+      this.addSnowBushes(th);
     }
     prop(name) { return this.services.models.kit.props[name]; }
     facingCenter(z) { return z < ArenaSize.MH / 2 ? 0 : Math.PI; }
@@ -10578,8 +10601,8 @@ SinglePassMaterials.enable(THREE);
         group.add(services.props.fitProp(this.prop("snowman"), ArenaSize.TILE * span.w, SnowPlazaProps.BIG_SNOWMAN_H, ArenaSize.TILE * span.d, rect.x, rect.y, this.facingCenter(rect.y)));
       });
     }
-    pineParts(parts, x, z, width, depth, height, lift, shades) {
-      var tones = shades || [SnowPlazaProps.PINE_GREEN, SnowPlazaProps.PINE_DEEP];
+    pineParts(parts, x, z, width, depth, height, lift) {
+      var tones = [SnowPlazaProps.PINE_GREEN, SnowPlazaProps.PINE_DEEP];
       for (var tier = 0; tier < 3; tier++) {
         var k = 1 - tier * 0.24, tall = height * 0.42, base = lift + height * (0.1 + 0.24 * tier);
         parts.push({ w: width * k, h: tall, d: depth * k, x: x, y: base, z: z, color: tones[tier % 2] });
@@ -10622,52 +10645,26 @@ SinglePassMaterials.enable(THREE);
       });
       group.add(props.instancedProp(this.prop("snowRockA"), banks, this.templates().drift));
     }
-    borderRuns() {
-      var left = ArenaSize.MAP_X0, right = ArenaSize.BOUND.r, top = ArenaSize.MAP_Y0, bottom = ArenaSize.BOUND.b;
-      return [
-        { from: left, to: right, yaw: 0, at: function (v, out) { return { x: v, z: top - out }; } },
-        { from: left, to: right, yaw: 0, at: function (v, out) { return { x: v, z: bottom + out }; } },
-        { from: top, to: bottom, yaw: Math.PI / 2, at: function (v, out) { return { x: left - out, z: v }; } },
-        { from: top, to: bottom, yaw: Math.PI / 2, at: function (v, out) { return { x: right + out, z: v }; } }
-      ];
+    bushShape() {
+      this.snowBush = this.snowBush || SnowBushShape.build(this.prop("bushBig").getObjectByProperty("isMesh", true).geometry);
+      return this.snowBush;
     }
-    addFences(group) {
-      var fence = SnowPlazaProps.FENCE, list = [];
-      this.borderRuns().forEach(function (run) {
-        var count = Math.max(1, Math.round((run.to - run.from) / (ArenaSize.TILE * fence.tiles))), length = (run.to - run.from) / count;
-        for (var i = 0; i < count; i++) list.push(Object.assign({ w: length, h: fence.h, d: fence.d, y: fence.y, yaw: run.yaw }, run.at(run.from + length * (i + 0.5), fence.inset)));
-      });
-      group.add(this.services.props.instancedProp(this.prop("snowFence"), list));
-    }
-    addLanterns(group) {
-      var posts = [], lamps = [], size = this.services.props.propSize(this.prop("snowLantern")).getSize(new THREE.Vector3()), k = SnowPlazaProps.LANTERN.h / size.y;
-      this.borderRuns().forEach(function (run) {
-        SnowPlazaProps.LANTERN.at.forEach(function (share) {
-          var spot = run.at(run.from + (run.to - run.from) * share, SnowPlazaProps.FENCE.inset);
-          posts.push({ w: size.x * k, h: SnowPlazaProps.LANTERN.h, d: size.z * k, x: spot.x, y: 10, z: spot.z });
-          lamps.push({ w: 9, h: 11, d: 9, x: spot.x, y: SnowPlazaProps.LANTERN.h + 8, z: spot.z });
-        });
-      });
-      group.add(this.services.props.instancedProp(this.prop("snowLantern"), posts));
-      group.add(this.services.props.instancedProp(this.templates().lamp, lamps));
-    }
-    addSnowPines(th) {
-      var services = this.services, props = services.props, cone = this.templates().pine, spot = SnowPlazaProps.PINE_SPOT;
+    addSnowBushes(th) {
+      var services = this.services, props = services.props, shape = this.bushShape();
       services.arenaPaint.hideVolumes(th, (volume) => {
-        var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, flatShading: true });
-        var parts = [];
+        var mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, flatShading: true });
+        var list = [];
         volume.tiles.forEach((tile) => {
-          SnowPlazaProps.PINE_CLUSTER.forEach((pine) => {
-            var grow = pine[2] * (0.9 + props.seeded() * 0.2);
-            var x = services.arenaMap.tileX(tile[0]) + pine[0] + (props.seeded() - 0.5) * 6, z = services.arenaMap.tileY(tile[1]) + pine[1] + (props.seeded() - 0.5) * 6;
-            this.pineParts(parts, x, z, spot.w * grow, spot.w * grow, spot.h * grow, 0, SnowPlazaProps.PINE_SHADES[Math.floor(props.seeded() * SnowPlazaProps.PINE_SHADES.length)]);
-          });
+          var x = services.arenaMap.tileX(tile[0]) + (props.seeded() - 0.5) * 8, z = services.arenaMap.tileY(tile[1]) + (props.seeded() - 0.5) * 8;
+          var size = ArenaSize.TILE * (1.22 + props.seeded() * 0.16), side = props.seeded() * 6.28, small = size * 0.58;
+          list.push({ w: size, h: 46 + props.seeded() * 12, d: size, x: x, z: z, yaw: props.seeded() * 6.28 });
+          list.push({ w: small, h: 28 + props.seeded() * 8, d: small, x: x + Math.cos(side) * size * 0.3, z: z + Math.sin(side) * size * 0.3, yaw: props.seeded() * 6.28 });
+          list.push({ w: small * 0.9, h: 30 + props.seeded() * 8, d: small * 0.9, x: x - Math.cos(side) * size * 0.28, z: z - Math.sin(side) * size * 0.28, yaw: props.seeded() * 6.28 });
         });
-        return { mesh: props.instancedProp(cone, parts, mat), mat: mat, full: 1 };
+        return { mesh: props.instancedProp(shape, list, mat), mat: mat, full: 1 };
       });
     }
-  }
-  class DesertRandom {
+  }  class DesertRandom {
     constructor(seed) { this.state = seed; }
     next() { this.state = (this.state * 16807) % 2147483647; return this.state / 2147483647; }
     between(low, high) { return low + this.next() * (high - low); }
@@ -13851,35 +13848,26 @@ SinglePassMaterials.enable(THREE);
     static TONES = { hot: 0xFFF4D8, mid: 0xFF9A2E, scorch: 0x2A1608, fireHot: 0xFFF0C8, fire: 0xFF8A1E, smoke: 0x4A3A2E, chip: 0x3C2A1C, ember: 0xFFC24A };
   }
   class SniperBullet {
-    static LENGTH = 42;
-    static PROFILE = [[0, -0.5], [0.17, -0.5], [0.2, -0.44], [0.17, -0.38], [0.19, -0.34], [0.19, 0.08], [0.17, 0.2], [0.12, 0.34], [0.06, 0.45], [0, 0.5]];
-    static TONES = { band: 0x7A4A18, brass: 0xFFC93C, tip: 0xFFF1C4 };
+    static LENGTH = 30;
+    static PROFILE = [[0, -0.5], [0.095, -0.5], [0.115, -0.46], [0.115, -0.4], [0.098, -0.37], [0.12, -0.33], [0.12, 0.08], [0.108, 0.2], [0.082, 0.32], [0.046, 0.43], [0, 0.5]];
+    static TONES = { casing: 0xB67A2C, jacket: 0xE8B452, tip: 0xFFE3B0 };
     static GEOMETRY = null;
     static BODY = null;
-    static EDGE = null;
-    static GLOWS = {};
     static geometry() { var B = SniperBullet;
       if (B.GEOMETRY) return B.GEOMETRY;
-      var geometry = new THREE.LatheGeometry(B.PROFILE.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 10);
+      var geometry = new THREE.LatheGeometry(B.PROFILE.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 12);
       geometry.rotateZ(-Math.PI / 2);
       var at = geometry.attributes.position, colors = new Float32Array(at.count * 3), tone = new THREE.Color();
       for (var i = 0; i < at.count; i++) {
         var along = at.getX(i);
-        tone.setHex(along < -0.37 ? B.TONES.band : along > 0.15 ? B.TONES.tip : B.TONES.brass).multiplyScalar(0.72 + 0.28 * MathKit.clamp(at.getY(i) / 0.19 * 0.5 + 0.5, 0, 1));
-        tone.toArray(colors, i * 3);
+        tone.setHex(along < -0.35 ? B.TONES.casing : along > 0.12 ? B.TONES.tip : B.TONES.jacket).toArray(colors, i * 3);
       }
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       return B.GEOMETRY = geometry;
     }
-    static glow(hex) { var B = SniperBullet;
-      return B.GLOWS[hex] || (B.GLOWS[hex] = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
-    }
-    static build(length, hex) { var B = SniperBullet, bullet = new THREE.Group();
-      B.BODY = B.BODY || new THREE.MeshBasicMaterial({ vertexColors: true });
-      B.EDGE = B.EDGE || new THREE.MeshBasicMaterial({ color: 0x1A1206, side: THREE.BackSide });
-      var body = new THREE.Mesh(B.geometry(), B.BODY), edge = new THREE.Mesh(B.geometry(), B.EDGE), glow = new THREE.Mesh(B.geometry(), B.glow(hex));
-      edge.scale.set(1.08, 1.22, 1.22); glow.scale.set(1.28, 1.75, 1.75); glow.renderOrder = 6;
-      bullet.add(body, edge, glow);
+    static build(length) { var B = SniperBullet;
+      B.BODY = B.BODY || new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4A2E08 });
+      var bullet = new THREE.Mesh(B.geometry(), B.BODY);
       bullet.scale.setScalar(length);
       return bullet;
     }
