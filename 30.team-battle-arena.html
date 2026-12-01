@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120110">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120111">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1803,7 +1803,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120110;
+    static NUMBER = 2026120111;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -8801,6 +8801,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AttackController {
+    static TAP_KEEP_ATTACK_MS = GameTime.gameMs(3);
     constructor(services) { this.services = services; }
     fireBasic(E, ang, reach, moveAng) { var services = this.services;
       var c = services.charTypes.statsOf(E.char), t = services.clock.now(), rage = E.isBerserk(t);
@@ -8835,7 +8836,9 @@ SinglePassMaterials.enable(THREE);
       return { x: MathKit.clamp(E.x + Math.cos(ang) * reach, ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: MathKit.clamp(E.y + Math.sin(ang) * reach, ArenaSize.BOUND.t, ArenaSize.BOUND.b) };
     }
     skillTapAngle(E) { var services = this.services;
-      return services.autoAim.target(E) ? services.autoAim.angle(E) : services.frameRenderer.faceAngle(E, services.clock.now());
+      if (services.autoAim.target(E)) return services.autoAim.angle(E);
+      var t = services.clock.now();
+      return t - Math.max(E.atkAt || 0, E.stabAt || 0) < AttackController.TAP_KEEP_ATTACK_MS ? E.angle : services.frameRenderer.faceAngle(E, t);
     }
     useUlt(E, ang, reach) { var services = this.services;
       if (E.gauge < MatchRules.GAUGE_MAX || !E.alive || E.isStunned() || E.type.cannotCast(E, services.clock.now()) || (E.isSnared() && E.type.skillMoves(E, services.clock.now()))) return;
