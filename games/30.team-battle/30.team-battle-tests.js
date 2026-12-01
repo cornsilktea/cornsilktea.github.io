@@ -2149,7 +2149,21 @@ class ResultCollector {
     });
   });
 
-  run(DRAFTG, "AI 자동 선택: 2.5초가 지나야 움직이고, AI 는 밴 없음 없이 남은 캐릭터 중에서 고르는가", function (done) {
+  run(DRAFTG, "AI 밴: 20판을 채운 캐릭터의 승률 상위 5명 중에서만 무작위로 밴하는가", function (done) {
+    var B = api.DRAFT_BAN, saved = B.rates, bad = [], seen = {};
+    var left = api.CHAR_LIST.filter(function (c) { return api.DRAFT.services.draftAi.roleOf(c) !== "fighter"; });
+    try {
+      B.rates = {};
+      left.forEach(function (c, i) { B.rates[c] = { rate: 0.9 - i * 0.02, games: i === 0 ? 19 : 20 }; });
+      var allowed = left.slice(1, 6);
+      withSeed(7, function () { for (var i = 0; i < 200; i++) seen[B.choose(left)] = 1; });
+      Object.keys(seen).forEach(function (c) { if (allowed.indexOf(c) < 0) bad.push("순위 밖 밴: " + c); });
+      if (Object.keys(seen).length !== 5) bad.push("나온 캐릭터 수 " + Object.keys(seen).length);
+    } finally { B.rates = saved; }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "19판은 제외, 상위 5명이 모두 나옴");
+  });
+
+  run(DRAFTG, "AI 자동 선택:2.5초가 지나야 움직이고, AI 는 밴 없음 없이 남은 캐릭터 중에서 고르는가", function (done) {
     withDraft(["b1", "r1"], function (S) {
       var bad = [];
       startDraft(S);

@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120201">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120202">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1804,7 +1804,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120201;
+    static NUMBER = 2026120202;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2033,6 +2033,8 @@ SinglePassMaterials.enable(THREE);
   }
   class DraftAiBanner {
     static FRESH_MS = 600000;
+    static MIN_GAMES = 20;
+    static TOP_COUNT = 5;
     constructor(services) { this.services = services; this.rates = {}; this.loadedAt = 0; this.loading = false; }
     prepare() { var self = this, db = this.services.backend.db;
       if (!db || this.loading || (this.loadedAt && Date.now() - this.loadedAt < DraftAiBanner.FRESH_MS)) return;
@@ -2050,10 +2052,10 @@ SinglePassMaterials.enable(THREE);
     }
     choose(left) { var self = this, ranked = left.filter(function (c) { return self.services.draftAi.roleOf(c) !== DraftAiPicker.FIGHTER; });
       if (!ranked.length) return Draft.NO_BAN;
-      var known = ranked.filter(function (c) { return self.rates[c]; });
+      var known = ranked.filter(function (c) { return self.rates[c] && self.rates[c].games >= DraftAiBanner.MIN_GAMES; });
       if (!known.length) return MathKit.pick(ranked);
       known.sort(function (a, b) { return self.rates[b].rate - self.rates[a].rate || self.rates[b].games - self.rates[a].games; });
-      return known[0];
+      return MathKit.pick(known.slice(0, DraftAiBanner.TOP_COUNT));
     }
   }
   class Draft {
@@ -16365,7 +16367,7 @@ SinglePassMaterials.enable(THREE);
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
       MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView,
-      DRAFT: services.draft, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
+      DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
       CLOCK: services.clock, PAUSE: services.matchPause, DAMAGE: services.damage, GameClock: GameClock, CLOCK_KEEP: GameClock.KEEP, CLOCK_PINGS: GameClock.PINGS,
       MATCH: services.match, FIELD: services.field, resetLocal: services.session.resetLocal.bind(services.session), backToLobby: services.flow.backToLobby.bind(services.flow), stKey: services.netstate.stKey.bind(services.netstate),
