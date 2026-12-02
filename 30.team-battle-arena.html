@@ -10593,7 +10593,8 @@ SinglePassMaterials.enable(THREE);
     static BANK = [0xDCE7F6, 0xCFDDF0, 0xE6EEF9];
     static BIG_SNOWMAN_H = 124;
     static BIG_SNOWMAN_SPAN = { w: 4.1, d: 2.4 };
-    static TREE_H = 120;
+    static TREE_H = 160;
+    static TREE_FILL = 0.9;
     static GIFTS = ["giftRed", "giftGreen", "giftBlue", "giftYellow", "giftWhite"];
     constructor(services) { this.services = services; this.shapes = null; }
     templates() {
@@ -10627,7 +10628,7 @@ SinglePassMaterials.enable(THREE);
       var x = (left + right) / 2, z = (top + bottom) / 2, width = right - left, depth = bottom - top;
       var shapes = this.templates(), props = services.props, snowBaseHeight = 12;
       group.add(props.instancedProp(shapes.disc, [{ w: width, h: snowBaseHeight, d: depth, x: x, z: z, color: SnowPlazaProps.SNOW }]));
-      var tree = this.uniform("christmasTree", SnowPlazaProps.TREE_H, x, z, 0);
+      var fill = SnowPlazaProps.TREE_FILL, tree = props.fitProp(this.prop("christmasTree"), width * fill, SnowPlazaProps.TREE_H, depth * fill, x, z, 0);
       tree.position.y += snowBaseHeight - 4;
       group.add(tree);
       var half = ArenaSize.TILE / 2, index = 0;
