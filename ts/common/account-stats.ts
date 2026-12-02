@@ -115,27 +115,42 @@ class TeamBattleRates extends AccountRates {
   }
 }
 
+/* MVP 는 한 명만 뽑는다(2026-12-02 선생님 결정, 공동 MVP 없음).
+   조건: 끝까지 남았고 처치·어시스트가 있는 사람. 순서: 환산점수 → 승리한 팀 → 처치 → 입힌 피해 → 어시스트 → 이름 가나다순 */
+class MvpRanking {
+  static pick(players: AccountPlayerLine[], scoreOf: (line: AccountPlayerLine) => number, winnerTeam: number): number[] {
+    let best = -1;
+    players.forEach((line, index) => {
+      if (line.left || line.kills + (line.assists || 0) <= 0) return;
+      if (best < 0 || MvpRanking.beats(line, players[best], scoreOf, winnerTeam)) best = index;
+    });
+    return best < 0 ? [] : [best];
+  }
+
+  private static beats(a: AccountPlayerLine, b: AccountPlayerLine, scoreOf: (line: AccountPlayerLine) => number, winnerTeam: number): boolean {
+    const steps: number[] = [
+      scoreOf(a) - scoreOf(b),
+      (a.team === winnerTeam ? 1 : 0) - (b.team === winnerTeam ? 1 : 0),
+      a.kills - b.kills,
+      Math.round(a.dmg) - Math.round(b.dmg),
+      (a.assists || 0) - (b.assists || 0),
+    ];
+    for (const diff of steps) {
+      if (diff !== 0) return diff > 0;
+    }
+    return a.name.localeCompare(b.name, "ko") < 0;
+  }
+}
+
 class AccountMvpJudge {
   constructor(private readonly scoreOf: (line: AccountPlayerLine) => number) {}
 
-  winners(players: AccountPlayerLine[]): number[] {
-    let best: number[] = [];
-    let bestScore = -Infinity;
-    players.forEach((line, index) => {
-      if (line.left || line.kills + line.assists <= 0) return;
-      const score = this.scoreOf(line);
-      if (score > bestScore) {
-        bestScore = score;
-        best = [index];
-      } else if (score === bestScore) {
-        best.push(index);
-      }
-    });
-    return best;
+  winners(players: AccountPlayerLine[], winnerTeam: number = -1): number[] {
+    return MvpRanking.pick(players, this.scoreOf, winnerTeam);
   }
 
-  isMvp(players: AccountPlayerLine[], index: number): boolean {
-    return this.winners(players).indexOf(index) >= 0;
+  isMvp(players: AccountPlayerLine[], index: number, winnerTeam: number = -1): boolean {
+    return this.winners(players, winnerTeam).indexOf(index) >= 0;
   }
 }
 
@@ -168,7 +183,7 @@ class TeamBattlePlan implements AccountMatchPlanBase {
     this.recordsRecent = report.mode === TeamBattlePlan.CUP_MODE && !!me && !leftEarly && (report.winnerTeam === 0 || report.winnerTeam === 1 || report.iLeft);
     this.countsStats = this.recordsRecent && TeamBattleStatsEligibility.counts(report.players);
     this.win = !!me && !report.iLeft && me.team === report.winnerTeam;
-    this.mvp = !!me && !report.iLeft && judge.isMvp(report.players, report.myIndex);
+    this.mvp = !!me && !report.iLeft && judge.isMvp(report.players, report.myIndex, report.winnerTeam);
   }
 }
 
@@ -533,24 +548,16 @@ class TeamBattleScore {
       - line.deaths * TeamBattleScore.DEATH;
   }
 
-  /* 결과 창의 MVP 표시와 같은 규칙: 끝까지 남았고 처치·어시스트가 있는 사람 중 점수 최고, 같으면 피해량이 큰 사람, 그래도 같으면 공동 */
-  static shownMvp(players: AccountPlayerLine[]): number[] {
-    let best: number[] = [];
-    let bestScore = 0;
-    let bestDmg = 0;
-    players.forEach((line, index) => {
-      if (line.left || line.kills + (line.assists || 0) <= 0) return;
-      const score = TeamBattleScore.of(line);
-      const dmg = Math.round(line.dmg);
-      if (!best.length || score > bestScore || (score === bestScore && dmg > bestDmg)) {
-        best = [index];
-        bestScore = score;
-        bestDmg = dmg;
-      } else if (score === bestScore && dmg === bestDmg) {
-        best.push(index);
-      }
-    });
-    return best;
+  /* 결과 창의 MVP 표시와 같은 규칙(MvpRanking) */
+  static shownMvp(players: AccountPlayerLine[], winnerTeam: number = -1): number[] {
+    return MvpRanking.pick(players, (line) => TeamBattleScore.of(line), winnerTeam);
+  }
+}
+
+class RecentWinner {
+  static teamOf(entry: RecentMatchEntry): number {
+    const mine = entry.players[entry.myIndex].team;
+    return entry.win ? mine : 1 - mine;
   }
 }
 
@@ -567,7 +574,7 @@ class TeamBattleMatchSummary {
     this.me = entry.players[entry.myIndex];
     this.score = TeamBattleScore.of(this.me);
     this.rank = 1 + entry.players.filter((line) => TeamBattleScore.of(line) > this.score).length;
-    this.mvp = !this.me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex);
+    this.mvp = !this.me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex, RecentWinner.teamOf(entry));
     this.ours = entry.score[this.me.team] || 0;
     this.theirs = entry.score[1 - this.me.team] || 0;
   }

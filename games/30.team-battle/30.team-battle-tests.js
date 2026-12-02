@@ -9124,17 +9124,23 @@ class AccountStatsTests {
   register() {
     var self = this, api = this.api, A = this.A, run = this.kit.run, runAsync = this.kit.runAsync, G = AccountStatsTests.GROUP;
 
-    run(G, "MVP: 환산점수가 같으면 모두 MVP, 나간 사람과 처치·어시스트가 없는 사람은 후보에서 빠지는가", function (done) {
+    run(G, "MVP: 한 명만 뽑고 동점이면 이긴 팀 → 처치 → 피해 → 어시스트 → 가나다순, 나간 사람과 처치·어시스트가 없는 사람은 후보에서 빠지는가", function (done) {
       var bad = [], judge = self.judge();
       var tie = self.players({ 0: { kills: 2, dmg: 100 }, 3: { kills: 2, dmg: 100 }, 1: { kills: 1 } });
-      if (JSON.stringify(judge.winners(tie)) !== "[0,3]") bad.push("동점 " + JSON.stringify(judge.winners(tie)));
+      if (JSON.stringify(judge.winners(tie, -1)) !== "[0]") bad.push("완전 동점은 가나다순 " + JSON.stringify(judge.winners(tie, -1)));
+      if (JSON.stringify(judge.winners(tie, 1)) !== "[3]") bad.push("동점이면 이긴 팀 " + JSON.stringify(judge.winners(tie, 1)));
+      var sameScore = self.players({ 0: { kills: 2, dmg: 100 }, 3: { kills: 1, dmg: 300 } });
+      if (JSON.stringify(judge.winners(sameScore, -1)) !== "[0]") bad.push("동점이면 처치 많은 쪽 " + JSON.stringify(judge.winners(sameScore, -1)));
+      if (JSON.stringify(judge.winners(sameScore, 1)) !== "[3]") bad.push("이긴 팀이 처치보다 먼저 " + JSON.stringify(judge.winners(sameScore, 1)));
+      var byDamage = self.players({ 0: { kills: 1, assists: 1, dmg: 100 }, 3: { kills: 1, assists: 0, dmg: 260 } });
+      if (judge.winners(byDamage, -1).length !== 1) bad.push("피해·어시스트 동점도 한 명");
       var left = self.players({ 0: { kills: 9, dmg: 2000, left: true }, 2: { kills: 1, dmg: 50 } });
       if (JSON.stringify(judge.winners(left)) !== "[2]") bad.push("나간 사람 제외 " + JSON.stringify(judge.winners(left)));
       var idle = self.players({ 0: { dmg: 3000 }, 4: { assists: 1 } });
       if (JSON.stringify(judge.winners(idle)) !== "[4]") bad.push("처치·어시스트 없음 제외 " + JSON.stringify(judge.winners(idle)));
-      var r = self.report({ players: tie, myIndex: 3, winnerTeam: 0 });
-      if (!self.plan(r).mvp || self.plan(r).win) bad.push("진 팀이어도 동점 MVP 인정");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "동점 2명 모두 MVP, 나간 사람·기여 없는 사람 제외");
+      var win0 = self.report({ players: tie, myIndex: 0, winnerTeam: 0 }), win3 = self.report({ players: tie, myIndex: 3, winnerTeam: 0 });
+      if (!self.plan(win0).mvp || self.plan(win3).mvp) bad.push("이긴 팀 쪽만 MVP 인정");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "MVP 한 명, 동점 순서·나간 사람·기여 없는 사람 제외");
     });
 
     run(G, "집계 대상: AI 포함 6명 경기는 양 팀 사람이 2명 이상일 때만 누적 통계에 넣고 아니면 최근 매치에만, 일반·연습모드는 둘 다 기록하지 않는가", function (done) {
@@ -9280,7 +9286,7 @@ class AccountStatsTests {
       [lines, tie, self.players({ 1: { kills: 2, deaths: 2 } }), self.players()].forEach(function (players, n) {
         var html = api.mvpHtml(A.report.rowsOf(players)), shown = TeamBattleScore.shownMvp(players);
         var names = shown.map(function (i) { return players[i].name; });
-        var ok = shown.length ? names.every(function (nm) { return html.indexOf(">" + nm + "<") >= 0; }) && (shown.length > 1) === (html.indexOf("(공동)") >= 0) : html.indexOf("MVP 없음") >= 0;
+        var ok = shown.length ? shown.length === 1 && names.every(function (nm) { return html.indexOf(">" + nm + "<") >= 0; }) && html.indexOf("(공동)") < 0 : html.indexOf("MVP 없음") >= 0;
         if (!ok) bad.push("MVP 표시 " + n + ": " + names.join() + " / " + html.replace(/<[^>]+>/g, " "));
       });
       var gonePlayers = self.players({ 0: { kills: 9, dmg: 5000, left: true }, 3: { kills: 1, dmg: 100 } }), goneRows = A.report.rowsOf(gonePlayers);

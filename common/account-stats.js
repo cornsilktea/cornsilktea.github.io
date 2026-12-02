@@ -29,29 +29,43 @@ class TeamBattleRates extends AccountRates {
         return node ? AccountRates.ratio(node.m, node.g) : null;
     }
 }
+/* MVP 는 한 명만 뽑는다(2026-12-02 선생님 결정, 공동 MVP 없음).
+   조건: 끝까지 남았고 처치·어시스트가 있는 사람. 순서: 환산점수 → 승리한 팀 → 처치 → 입힌 피해 → 어시스트 → 이름 가나다순 */
+class MvpRanking {
+    static pick(players, scoreOf, winnerTeam) {
+        let best = -1;
+        players.forEach((line, index) => {
+            if (line.left || line.kills + (line.assists || 0) <= 0)
+                return;
+            if (best < 0 || MvpRanking.beats(line, players[best], scoreOf, winnerTeam))
+                best = index;
+        });
+        return best < 0 ? [] : [best];
+    }
+    static beats(a, b, scoreOf, winnerTeam) {
+        const steps = [
+            scoreOf(a) - scoreOf(b),
+            (a.team === winnerTeam ? 1 : 0) - (b.team === winnerTeam ? 1 : 0),
+            a.kills - b.kills,
+            Math.round(a.dmg) - Math.round(b.dmg),
+            (a.assists || 0) - (b.assists || 0),
+        ];
+        for (const diff of steps) {
+            if (diff !== 0)
+                return diff > 0;
+        }
+        return a.name.localeCompare(b.name, "ko") < 0;
+    }
+}
 class AccountMvpJudge {
     constructor(scoreOf) {
         this.scoreOf = scoreOf;
     }
-    winners(players) {
-        let best = [];
-        let bestScore = -Infinity;
-        players.forEach((line, index) => {
-            if (line.left || line.kills + line.assists <= 0)
-                return;
-            const score = this.scoreOf(line);
-            if (score > bestScore) {
-                bestScore = score;
-                best = [index];
-            }
-            else if (score === bestScore) {
-                best.push(index);
-            }
-        });
-        return best;
+    winners(players, winnerTeam = -1) {
+        return MvpRanking.pick(players, this.scoreOf, winnerTeam);
     }
-    isMvp(players, index) {
-        return this.winners(players).indexOf(index) >= 0;
+    isMvp(players, index, winnerTeam = -1) {
+        return this.winners(players, winnerTeam).indexOf(index) >= 0;
     }
 }
 /* 누적 통계에 넣는 판인가(2026-11-09 선생님 결정): AI 가 없던 판, 또는 AI 를 포함해 모두 6명이고 양 팀 모두 사람이 2명 이상인 판 */
@@ -74,7 +88,7 @@ class TeamBattlePlan {
         this.recordsRecent = report.mode === TeamBattlePlan.CUP_MODE && !!me && !leftEarly && (report.winnerTeam === 0 || report.winnerTeam === 1 || report.iLeft);
         this.countsStats = this.recordsRecent && TeamBattleStatsEligibility.counts(report.players);
         this.win = !!me && !report.iLeft && me.team === report.winnerTeam;
-        this.mvp = !!me && !report.iLeft && judge.isMvp(report.players, report.myIndex);
+        this.mvp = !!me && !report.iLeft && judge.isMvp(report.players, report.myIndex, report.winnerTeam);
     }
 }
 TeamBattlePlan.CUP_MODE = "cup";
@@ -396,26 +410,9 @@ class TeamBattleScore {
             + Math.round(AccountNumbers.twoDecimals(line.slowWeight) * TeamBattleScore.SLOW_PER_SEC)
             - line.deaths * TeamBattleScore.DEATH;
     }
-    /* 결과 창의 MVP 표시와 같은 규칙: 끝까지 남았고 처치·어시스트가 있는 사람 중 점수 최고, 같으면 피해량이 큰 사람, 그래도 같으면 공동 */
-    static shownMvp(players) {
-        let best = [];
-        let bestScore = 0;
-        let bestDmg = 0;
-        players.forEach((line, index) => {
-            if (line.left || line.kills + (line.assists || 0) <= 0)
-                return;
-            const score = TeamBattleScore.of(line);
-            const dmg = Math.round(line.dmg);
-            if (!best.length || score > bestScore || (score === bestScore && dmg > bestDmg)) {
-                best = [index];
-                bestScore = score;
-                bestDmg = dmg;
-            }
-            else if (score === bestScore && dmg === bestDmg) {
-                best.push(index);
-            }
-        });
-        return best;
+    /* 결과 창의 MVP 표시와 같은 규칙(MvpRanking) */
+    static shownMvp(players, winnerTeam = -1) {
+        return MvpRanking.pick(players, (line) => TeamBattleScore.of(line), winnerTeam);
     }
 }
 TeamBattleScore.KILL = 100;
@@ -426,6 +423,12 @@ TeamBattleScore.HEAL = 0.5;
 TeamBattleScore.BLOCK = 0.5;
 TeamBattleScore.STUN_PER_SEC = 40;
 TeamBattleScore.SLOW_PER_SEC = 20;
+class RecentWinner {
+    static teamOf(entry) {
+        const mine = entry.players[entry.myIndex].team;
+        return entry.win ? mine : 1 - mine;
+    }
+}
 /* 최근 매치 한 판에서 내 쪽 요약: 환산점수와 그 판 전체 순위, MVP(계정 통계와 같은 AccountMvpJudge), 우리·상대 팀 처치 */
 class TeamBattleMatchSummary {
     constructor(entry) {
@@ -433,7 +436,7 @@ class TeamBattleMatchSummary {
         this.me = entry.players[entry.myIndex];
         this.score = TeamBattleScore.of(this.me);
         this.rank = 1 + entry.players.filter((line) => TeamBattleScore.of(line) > this.score).length;
-        this.mvp = !this.me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex);
+        this.mvp = !this.me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex, RecentWinner.teamOf(entry));
         this.ours = entry.score[this.me.team] || 0;
         this.theirs = entry.score[1 - this.me.team] || 0;
     }

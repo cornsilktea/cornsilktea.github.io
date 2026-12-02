@@ -74,7 +74,7 @@ class TeamBattleStatsReverter {
     const me = entry.players[entry.myIndex];
     const blue = me.team === 0;
     const win = entry.win;
-    const mvp = !me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex);
+    const mvp = !me.left && new AccountMvpJudge((line) => TeamBattleScore.of(line)).isMvp(entry.players, entry.myIndex, RecentWinner.teamOf(entry));
     const down = (value: number, flag: boolean) => Math.max(0, value - (flag ? 1 : 0));
     const node: AccountStatsNode = {
       g: down(before.g, true), w: down(before.w, win), l: down(before.l, !win),
@@ -353,7 +353,7 @@ class TeamBattleRepairFix {
     const line = source.entry.players[index];
     const left = line.left;
     const win = !left && line.team === winnerTeam;
-    const mvp = !left && new AccountMvpJudge((player) => TeamBattleScore.of(player)).isMvp(source.entry.players, index);
+    const mvp = !left && new AccountMvpJudge((player) => TeamBattleScore.of(player)).isMvp(source.entry.players, index, winnerTeam);
     const countsStats = TeamBattleStatsEligibility.counts(source.entry.players);
     const at = match.at;
     if (countsStats) {
@@ -381,7 +381,7 @@ class TeamBattleRepairFix {
         const ids = (this.node && this.node.ids) || AccountStatsMath.normalize(this.user.stats?.teambattle).ids || {};
         if (!entry.withAi || ids[entry.id] != null || !TeamBattleStatsEligibility.counts(entry.players)) return;
         const line = entry.players[entry.myIndex];
-        const mvp = !line.left && new AccountMvpJudge((player) => TeamBattleScore.of(player)).isMvp(entry.players, entry.myIndex);
+        const mvp = !line.left && new AccountMvpJudge((player) => TeamBattleScore.of(player)).isMvp(entry.players, entry.myIndex, RecentWinner.teamOf(entry));
         const win = !line.left && entry.win;
         const change = AccountStatsMath.apply(this.node || this.user.stats?.teambattle, line, { key: entry.id, win, side: line.team, mvp, at: entry.at });
         if (!change) return;
