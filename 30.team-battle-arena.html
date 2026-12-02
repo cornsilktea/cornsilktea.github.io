@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<meta name="darkreader-lock">
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="teambattle" data-lan></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
@@ -26,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120210">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120211">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -192,9 +193,11 @@
 
 <div id="scrGame" hidden>
   <div id="hudTop">
+    <div class="hdClass b" data-team-class="blue" hidden></div>
     <div class="hdSide b" data-team-aria="blue" aria-label="블루팀 킬"><b id="hudKillB">0</b></div>
     <div id="hudMid"><div id="hudTimer">1:30</div><div id="hudCount"></div></div>
     <div class="hdSide r" data-team-aria="red" aria-label="레드팀 킬" data-fps-beside><b id="hudKillR">0</b></div>
+    <div class="hdClass r" data-team-class="red" hidden></div>
   </div>
  <div id="killFeed"></div>
   <div id="killBanner"></div>
@@ -314,7 +317,7 @@
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202c"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261201merge"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1157,7 +1160,7 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(services.backend.db.ref(".info/connected"), "value", function (s) { if (s.val() === true && services.session.room && services.session.room.ref === ref && !services.session.leaving) services.session.armDisconnect(ref); });
       services.session.sub(ref.child("mode"), "value", function (s) { services.session.room.mode = s.val(); services.teamNameHost.syncRoom(); services.lobby.playersChanged(); });
       services.session.sub(ref.child(TeamNameSet.PATH), "value", function (s) { services.session.room.teamNames = s.val(); services.teamNameHost.syncRoom(); });
-      services.session.sub(ref.child("map"), "value", function (s) { services.session.room.map = s.val() || "random"; services.arenaView.syncArena(); services.lobby.playersChanged(); });
+      services.session.sub(ref.child("map"), "value", function (s) { services.session.room.map = s.val() || "random"; services.arenaView.syncArena(); services.lobby.playersChanged(); services.versus.refresh(); });
       services.session.sub(ref.child("arena"), "value", function (s) { services.session.room.arena = s.val() || "snow"; services.arenaView.syncArena(); });
       services.session.sub(ref.child("hostPlayerId"), "value", function (s) { services.session.room.host = s.val(); services.session.room.hostLoaded = true; services.clock.hostChanged(services.session.room.host); services.session.checkHost(); services.lobby.playersChanged(); });
       services.session.sub(ref.child("startAt"), "value", function (s) { services.session.room.startAt = s.val() || 0; });

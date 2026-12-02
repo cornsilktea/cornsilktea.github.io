@@ -38,7 +38,7 @@ class PortalFpsMeter {
         document.body.appendChild(this.meter);
         const besideScoreboard = !!document.querySelector("[data-fps-beside]");
         this.meter.style.top = besideScoreboard ? "2px" : "8px";
-        this.meter.style.left = besideScoreboard ? "calc(50% + 138px)" : "auto";
+        this.meter.style.left = besideScoreboard ? "var(--fps-beside-left, calc(50% + 138px))" : "auto";
         this.meter.style.right = besideScoreboard ? "auto" : "calc(50% + 109px)";
         this.last = this.windowStart = performance.now();
         requestAnimationFrame((now) => this.tick(now));

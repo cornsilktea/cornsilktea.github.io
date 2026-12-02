@@ -51,6 +51,9 @@ class TeamNameSet {
     of(side) {
         return this.customLabel(side) || TeamNameSet.DEFAULTS[side];
     }
+    classLabel(side) {
+        return this.customLabel(side) || "";
+    }
     shortOf(side) {
         return this.customLabel(side) || TeamNameSet.SHORT_DEFAULTS[side];
     }
@@ -167,5 +170,19 @@ class TeamNameLabels {
         document.querySelectorAll("[data-team-aria]").forEach((el) => {
             el.setAttribute("aria-label", names.of(el.getAttribute("data-team-aria")) + " 킬");
         });
+        document.querySelectorAll("[data-team-class]").forEach((el) => {
+            const label = names.classLabel(el.getAttribute("data-team-class"));
+            el.textContent = label;
+            el.hidden = !label;
+        });
+        const hasBlue = !!names.classLabel("blue");
+        const hasRed = !!names.classLabel("red");
+        document.documentElement.classList.toggle("tbClassBlue", hasBlue);
+        document.documentElement.classList.toggle("tbClassRed", hasRed);
+        const scoreboard = document.getElementById("hudTop");
+        if (!scoreboard)
+            return;
+        scoreboard.classList.toggle("hasClassBlue", hasBlue);
+        scoreboard.classList.toggle("hasClassRed", hasRed);
     }
 }
