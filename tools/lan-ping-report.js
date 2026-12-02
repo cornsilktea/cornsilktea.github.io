@@ -11,14 +11,17 @@ class PingCsvReader {
   rows() {
     const text = fs.readFileSync(this.file, "utf8").replace(/^﻿/, "");
     const lines = text.split(/\r?\n/).filter((line) => line.trim());
-    const header = this.cells(lines[0]);
+    const first = this.cells(lines[0]);
+    const hasHeader = !Number.isFinite(Number(first[2])) || first[2] === "";
+    const header = hasHeader ? first : ["시각", "이름", "핑", "신호", "있는곳"];
     const column = (names) => header.findIndex((cell) => names.some((name) => cell.includes(name)));
     const index = { time: column(["시각", "time"]), name: column(["이름", "name"]), ping: column(["핑", "ping"]), level: column(["신호", "level"]), place: column(["있는", "place"]) };
     if (index.time < 0 || index.name < 0 || index.ping < 0) throw new Error("머리줄을 못 알아봤습니다: " + header.join(" | "));
-    return lines.slice(1).map((line) => {
+    return lines.slice(hasHeader ? 1 : 0).map((line) => {
       const cell = this.cells(line);
       const ping = cell[index.ping] === "" ? null : Number(cell[index.ping]);
-      return { time: cell[index.time], name: cell[index.name], ping: Number.isFinite(ping) ? ping : null, level: index.level < 0 ? "" : cell[index.level], place: index.place < 0 ? "" : cell[index.place] };
+      const place = index.place < 0 ? "" : cell[index.place].replace(/\(.*\)/, "");
+      return { time: cell[index.time], name: cell[index.name], ping: Number.isFinite(ping) ? ping : null, level: index.level < 0 ? "" : cell[index.level], place };
     });
   }
 
@@ -147,13 +150,18 @@ class PingReport {
 
 class PingReportMain {
   static run(argv) {
-    const file = argv[0];
+    const excluded = (argv.find((arg) => arg.startsWith("--exclude=")) || "").replace("--exclude=", "").split(",").filter(Boolean);
+    const positional = argv.filter((arg) => !arg.startsWith("--"));
+    const file = positional[0];
     if (!file) {
-      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms]");
+      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름]");
+      console.log("회색(화면 꺼짐) 표본은 늘 뺍니다. 노트북에서 접속한 교사 계정은 --exclude 로 뺍니다.");
       process.exit(1);
     }
-    const rows = new PingCsvReader(path.resolve(file)).rows();
-    new PingReport(rows, Number(argv[1]) || 700).print();
+    const all = new PingCsvReader(path.resolve(file)).rows();
+    const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name));
+    console.log("빼낸 표본: 회색(화면 꺼짐) " + all.filter((row) => row.level === "gray").length + "줄, 제외 이름 " + all.filter((row) => excluded.includes(row.name)).length + "줄\n");
+    new PingReport(rows, Number(positional[1]) || 700).print();
   }
 }
 
