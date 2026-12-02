@@ -684,6 +684,24 @@ class ResultCollector {
     done(plain === base && base === 1 ? "pass" : "fail", "최대 체력 비례 피해 포함 +" + plain + " · 일반 피격 +" + base);
   });
 
+  run(GAUGE, "피해가 0 으로 깎인 맞음(기사 방어력·보호막)에는 피격 게이지가 오르지 않고, 피해가 들어간 맞음은 +1 인가", function (done) {
+    var W = world("testfield", [
+      { id: "fr", team: "red", char: "frost", x: 450, y: OPEN_Y.testfield },
+      { id: "kn", team: "blue", char: "knight", x: 250, y: OPEN_Y.testfield }
+    ]);
+    var kn = W.ent("kn"), bad = [];
+    kn.hp = kn.maxHp = 1e9;
+    kn.gauge = 0;
+    api.damage(kn, api.CHARS.knight.armor, "fr", true, null, null);
+    if (kn.gauge !== 0) bad.push("방어력에 다 깎인 맞음에 +" + kn.gauge);
+    api.damage(kn, api.CHARS.knight.armor + 5, "fr", true, null, null);
+    if (kn.gauge !== 1) bad.push("피해가 들어간 맞음 +" + kn.gauge + " (기대 1)");
+    kn.gauge = 0; kn.shield = true;
+    api.damage(kn, 30, "fr", true, null, null);
+    if (kn.gauge !== 0 || kn.shield) bad.push("보호막에 막힌 맞음 게이지 " + kn.gauge + "·보호막 " + kn.shield);
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "방어력·보호막으로 피해 0 → 게이지 그대로, 피해가 들어가면 +1");
+  });
+
   run(GAUGE, "게이지가 0~" + api.GAUGE_MAX + " 범위를 벗어나지 않는가 (피격 200번)", function (done) {
     var W = world("testfield", [
       { id: "kn", team: "red", char: "knight", x: 450, y: OPEN_Y.testfield },
