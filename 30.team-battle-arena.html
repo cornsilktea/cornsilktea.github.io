@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120203">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120202">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1804,7 +1804,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120203;
+    static NUMBER = 2026120202;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2058,18 +2058,6 @@ SinglePassMaterials.enable(THREE);
       return MathKit.pick(known.slice(0, DraftAiBanner.TOP_COUNT));
     }
   }
-  class DraftLaunchStagger {
-    static MAX_MS = 5000;
-    constructor() { this.timer = 0; }
-    delayMs() { return Environment.SILENT_RUN ? 0 : Math.floor(Math.random() * DraftLaunchStagger.MAX_MS); }
-    after(action) {
-      var delay = this.delayMs();
-      if (!delay) { action(); return; }
-      clearTimeout(this.timer);
-      this.timer = setTimeout(action, delay);
-    }
-  }
-
   class Draft {
     static STEPS = [{ keys: ["b1"], ban: true }, { keys: ["r1"], ban: true }, { keys: ["b1"] }, { keys: ["r1", "r2"] }, { keys: ["b2", "b3"] }, { keys: ["r3"] }];
     static SHOWN_MS = 15000;
@@ -2079,7 +2067,7 @@ SinglePassMaterials.enable(THREE);
     static DENIED_SHOW_MS = 2000;
     static NO_BAN = "-";
     static ABSENT_WAIT_MS = 20000;
-    constructor(services) { this.services = services; this.view = null; this.busy = false; this.launched = 0; this.stagger = new DraftLaunchStagger(); }
+    constructor(services) { this.services = services; this.view = null; this.busy = false; this.launched = 0; }
     isAiSeat(id) { var p = this.services.session.players[id]; return !!p && !!p.isAI; }
     inSeat(d, id) { return !!this.services.session.players[id] || !(d.gone && d.gone[id]); }
     draftAbsent(d) { var services = this.services;
@@ -2226,12 +2214,7 @@ SinglePassMaterials.enable(THREE);
       services.draft.launched = d.stepAt;
       var picks = d.picks || {}, spare = services.draft.draftLeft(d);
       var away = absent.map(function (id) { var side = services.draft.draftSideOf(d, id); return { id: id, team: side === "b" ? "blue" : "red", n: (d.names && d.names[id]) || "" }; });
-      var banned = services.draft.draftBanned(d), stepAt = d.stepAt;
-      services.draft.stagger.after(function () {
-        var room = services.session.room;
-        if (!room || room.status !== "draft" || !room.draft || room.draft.stepAt !== stepAt || !services.session.isHost()) { services.draft.launched = 0; return; }
-        services.launcher.launchMatch(function (id) { return picks[id] || spare.splice(Math.floor(Math.random() * spare.length), 1)[0]; }, MatchRules.COUNT_MS, services.arenaMap.id, banned, away);
-      });
+      services.launcher.launchMatch(function (id) { return picks[id] || spare.splice(Math.floor(Math.random() * spare.length), 1)[0]; }, MatchRules.COUNT_MS, services.arenaMap.id, services.draft.draftBanned(d), away);
     }
     hostDraftTick() { var services = this.services;
       var d = services.session.room.draft, t = services.clock.now();
