@@ -97,7 +97,8 @@ class TeamBattleStatsReverter {
     const down = (value: number, flag: boolean) => Math.max(0, value - (flag ? 1 : 0));
     const skillKnown = line.skillDmg != null;
     const dealt = Math.max(0, Number(line.dmg) || 0);
-    return {
+    const takenKnown = line.taken != null && (before.tkn || 0) > 0;
+    const node: AccountCharNode = {
       n: down(before.n, true), w: down(before.w, win), bg: down(before.bg, blue), bw: down(before.bw, blue && win),
       rg: down(before.rg, !blue), rw: down(before.rw, !blue && win), m: down(before.m, mvp),
       kn: down(before.kn, true),
@@ -117,6 +118,12 @@ class TeamBattleStatsReverter {
       swn: down(before.swn, before.swn > 0),
       sw: before.swn > 0 ? un(before.sw, before.swn, Math.max(0, Number(line.slowWeight) || 0)) : before.sw
     };
+    const takenLeft = down(before.tkn || 0, takenKnown);
+    if (takenLeft > 0) {
+      node.tkn = takenLeft;
+      node.tk = takenKnown ? un(before.tk || 0, before.tkn || 0, Math.max(0, Number(line.taken) || 0)) : before.tk || 0;
+    }
+    return node;
   }
 }
 

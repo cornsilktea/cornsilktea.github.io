@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120205">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120206">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -230,7 +230,7 @@
   <div class="modalBox statsBox">
     <div class="statsTop"><h3>캐릭터 통계</h3><div class="statsTopBtns"><button id="btnStatsRefresh" class="mini" type="button">새로고침</button><div class="patchPick"><button id="btnStatsPatch" class="mini" type="button">패치</button><div id="statsPatchMenu" class="patchMenu" hidden></div></div><button id="btnStatsClose" class="mini" type="button">닫기</button></div></div>
     <div id="statsMsg" class="statsMsg"></div>
-    <div class="boardWrap"><table class="board statsTable"><thead><tr><th class="nm">캐릭터</th><th>승률<small>승리 수 / 픽 수</small></th><th>밴픽률<small>(밴 + 픽) / 게임 수</small></th><th>KDA<small>(킬 + 어시스트) / 데스</small></th><th>평균 피해량<small>(스킬 비율)</small></th><th>평균 회복량</th><th>평균 막은 피해</th><th>평균 기절</th><th>평균 둔화 점수<small>초 × 둔화율</small></th><th>평균 MVP 점수</th></tr></thead><tbody id="statsBody"></tbody></table></div>
+    <div class="boardWrap"><table class="board statsTable"><thead><tr><th class="nm">캐릭터</th><th>승률<small>승리 수 / 픽 수</small></th><th>밴픽률<small>(밴 + 픽) / 게임 수</small></th><th>KDA<small>(킬 + 어시스트) / 데스</small></th><th>평균 피해량<small>(스킬 비율)</small></th><th>평균 회복량</th><th>평균 막은 피해</th><th>평균 받은 피해</th><th>평균 기절</th><th>평균 둔화 점수<small>초 × 둔화율</small></th><th>평균 MVP 점수</th></tr></thead><tbody id="statsBody"></tbody></table></div>
     <ul class="statsNotes">
       <li>AI 없이 학생 6명이 3대3으로 끝까지 마친 대회모드 경기만 집계합니다.</li>
       <li>밸런스 패치마다 통계를 따로 모읍니다. 오른쪽 위 패치 버튼으로 이전 패치의 통계도 볼 수 있습니다.</li>
@@ -273,7 +273,7 @@
     <div id="rmTitle" class="rmTitle"></div>
     <div id="rmWhen" class="rmWhen"></div>
     <div class="scoreRow"><div class="sb">블루팀<b id="rmBlue">0</b></div><div class="sr">레드팀<b id="rmRed">0</b></div></div>
-    <div class="boardWrap"><table class="board"><thead><tr><th>팀</th><th class="nm">닉네임</th><th class="nm">직업</th><th>처치</th><th>쓰러짐</th><th>어시스트</th><th>입힌 피해</th><th>회복</th><th>막은 피해</th><th>기절</th><th>둔화 점수</th><th>환산점수</th></tr></thead><tbody id="rmBoardBody"></tbody></table></div>
+    <div class="boardWrap"><table class="board"><thead><tr><th>팀</th><th class="nm">닉네임</th><th class="nm">직업</th><th>처치</th><th>쓰러짐</th><th>어시스트</th><th>입힌 피해</th><th>회복</th><th>막은 피해</th><th>받은 피해</th><th>기절</th><th>둔화 점수</th><th>환산점수</th></tr></thead><tbody id="rmBoardBody"></tbody></table></div>
     <div id="rmMvp" class="mvpBox"></div>
     <div class="endBtns"><button id="btnRmResultClose" type="button">닫기</button></div>
   </div>
@@ -313,7 +313,7 @@
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="common/account-stats.js?v=20261128a"></script>
+<script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261104a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261201merge"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1889,12 +1889,13 @@ SinglePassMaterials.enable(THREE);
       var ratio = deaths > 0 ? ((kills + assist) / deaths).toFixed(2) : "Perfect";
       return "<td><b>" + ratio + "</b><small>(" + kills.toFixed(1) + " / " + deaths.toFixed(1) + " / " + (asPicks ? assist.toFixed(1) : "-") + ")</small></td>";
     }
-    static TOTAL_COLUMNS = 10;
+    static TOTAL_COLUMNS = 11;
     averageCells(d, c) {
       var picks = +d.picks || 0, ccPicks = +d.ccPicks || 0;
       return TeamBattleSkillShare.cellHtml(picks ? Math.round(+d.dmg || 0) : "-", d.skill, d.skillBase) +
         "<td>" + (picks && c.heals ? Math.round(+d.heal || 0) : "-") + "</td>" +
         "<td>" + (ccPicks && c.blocks ? Math.round(+d.block || 0) : "-") + "</td>" +
+        "<td>" + (+d.tkPicks ? Math.round(+d.taken || 0) : "-") + "</td>" +
         "<td>" + (ccPicks ? (+d.stun || 0).toFixed(1) + "초" : "-") + "</td>" +
         "<td>" + (+d.swPicks ? (+d.slowScore || 0).toFixed(1) : "-") + "</td>";
     }
@@ -9427,11 +9428,11 @@ SinglePassMaterials.enable(THREE);
       var rows = Object.keys(r.roster || {}).map(function (id) {
         var e = services.targets.ent(id) || services.netstate.stateOf(ps[id]);
         return { c: r.roster[id].c, win: r.winner === r.roster[id].team, draw: r.winner === "draw", dmg: +e.dmg || 0, skill: +e.skillDmg || 0, heal: +e.heal || 0,
-                 blocked: +e.blocked || 0, stun: +e.stunDealt || 0, slow: +e.slowDealt || 0, slowScore: +e.slowWeight || 0, assists: +e.assists || 0, kills: +e.kills || 0, deaths: +e.deaths || 0,
+                 blocked: +e.blocked || 0, taken: +e.taken || 0, stun: +e.stunDealt || 0, slow: +e.slowDealt || 0, slowScore: +e.slowWeight || 0, assists: +e.assists || 0, kills: +e.kills || 0, deaths: +e.deaths || 0,
                  mvp: services.resultBoard.mvpScore(e) };
       });
       var banned = (r.bans || []).filter(function (c) { return services.charTypes.statsOf(c); });
-      function addStats(countSelectableGames, countDraws, countSkill, countSlowScore) {
+      function addStats(countSelectableGames, countDraws, countSkill, countSlowScore, countTaken) {
         return services.backend.db.ref(MatchStats.path).transaction(function (cur) {
           cur = cur || {};
           var matchesBefore = +cur.matches || 0;
@@ -9463,6 +9464,11 @@ SinglePassMaterials.enable(THREE);
               st.slowScore = Math.round(((+st.slowScore || 0) * swN + w.slowScore) / (swN + 1) * 100) / 100;
               st.swPicks = swN + 1;
             }
+            if (countTaken) {
+              var tkN = +st.tkPicks || 0;
+              st.taken = MathKit.r1(((+st.taken || 0) * tkN + w.taken) / (tkN + 1));
+              st.tkPicks = tkN + 1;
+            }
             var asN = +st.asPicks || 0;
             st.assist = MathKit.r1(((+st.assist || 0) * asN + w.assists) / (asN + 1));
             st.asPicks = asN + 1;
@@ -9488,7 +9494,7 @@ SinglePassMaterials.enable(THREE);
           return cur;
         });
       }
-      addStats(true, true, true, true).catch(function () { return addStats(true, true, true, false); }).catch(function () { return addStats(true, true, false); }).catch(function () { return addStats(true, false, false); }).catch(function () { return addStats(false, false, false); }).then(function (res) {
+      addStats(true, true, true, true, true).catch(function () { return addStats(true, true, true, true, false); }).catch(function () { return addStats(true, true, true, false); }).catch(function () { return addStats(true, true, false); }).catch(function () { return addStats(true, false, false); }).catch(function () { return addStats(false, false, false); }).then(function (res) {
         services.stats.setNote(r, res && res.committed ? "이 경기는 통계에 반영됐어요" : "통계 저장이 취소됐어요. 다시 경기하면 반영돼요");
       }).catch(function (err) {
         services.stats.setNote(r, "통계 저장에 실패했어요(" + ((err && err.code) || err) + "). 데이터베이스 규칙 게시를 확인해 주세요");
@@ -14779,7 +14785,7 @@ SinglePassMaterials.enable(THREE);
           "<td>" + E.kills + "</td><td>" + E.deaths + "</td><td>" + (E.assists || 0) + "</td><td>" + Math.round(E.dmg) + "</td>" +
           "<td>" + (services.charTypes.statsOf(E.char).heals ? Math.round(E.heal) : "-") + "</td>" +
           "<td>" + (services.charTypes.statsOf(E.char).blocks ? Math.round(E.blocked || 0) : "-") + "</td>" +
-          (list ? "" : "<td>" + Math.round(E.taken || 0) + "</td>") +
+          "<td>" + (E.taken == null && list ? "-" : Math.round(E.taken || 0)) + "</td>" +
           "<td>" + services.resultBoard.secText(E.stunDealt) + "</td><td>" + services.resultBoard.scoreText(E.slowWeight) + "</td>" +
           '<td class="sc">' + services.resultBoard.mvpScore(E) + "</td></tr>";
       });
@@ -14873,11 +14879,11 @@ SinglePassMaterials.enable(THREE);
       var E = row.ent, d = row.player || {};
       return { name: String(d.nickname || E.nickname || ""), team: d.team === "red" ? 1 : 0, char: E.char,
         kills: +E.kills || 0, deaths: +E.deaths || 0, assists: +E.assists || 0, dmg: +E.dmg || 0, skillDmg: +E.skillDmg || 0, heal: +E.heal || 0, blocked: +E.blocked || 0,
-        stun: +E.stunDealt || 0, slow: +E.slowDealt || 0, slowWeight: +E.slowWeight || 0, left: !!left, ai: !!d.isAI || !!rosterAi };
+        stun: +E.stunDealt || 0, slow: +E.slowDealt || 0, slowWeight: +E.slowWeight || 0, taken: +E.taken || 0, left: !!left, ai: !!d.isAI || !!rosterAi };
     }
     entOf(line) {
       return { char: line.char, team: AccountReportBuilder.TEAMS[line.team], nickname: line.name, kills: line.kills, deaths: line.deaths, assists: line.assists,
-        dmg: line.dmg, heal: line.heal, blocked: line.blocked, stunDealt: line.stun, slowDealt: line.slow, slowWeight: line.slowWeight };
+        dmg: line.dmg, heal: line.heal, blocked: line.blocked, stunDealt: line.stun, slowDealt: line.slow, slowWeight: line.slowWeight, taken: line.taken };
     }
     rowsOf(players) { var self = this, slots = [0, 0];
       return players.map(function (line, i) {

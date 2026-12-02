@@ -778,8 +778,8 @@
      30번은 StudentStatsWindow(common/account-stats.js), 나머지는 각 게임 통계 모듈의 Profile·View + AccountStatsDialog(StudentAccountWindow).
      통계가 있는 새 게임을 만들면 그 게임의 통계 .js 를 여기 한 줄 더하고 ClassRankPanel.GAMES 에 account 를 넘긴다. -->
 <script charset="utf-8" src="common/account-match-kit.js?v=20261202a"></script>
-<script charset="utf-8" src="common/account-stats.js?v=20261128a"></script>
-<script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261109b"></script>
+<script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
+<script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
@@ -1822,7 +1822,7 @@ class StudentStatsWindow {
     const wrap = el("div", "tb-board-wrap");
     const table = el("table", "tb-board");
     const head = el("tr");
-    ["팀", "닉네임", "직업", "처치", "쓰러짐", "어시스트", "입힌 피해", "회복", "막은 피해", "기절", "둔화 점수", "환산점수"].forEach((t) => head.appendChild(el("th", null, t)));
+    ["팀", "닉네임", "직업", "처치", "쓰러짐", "어시스트", "입힌 피해", "회복", "막은 피해", "받은 피해", "기절", "둔화 점수", "환산점수"].forEach((t) => head.appendChild(el("th", null, t)));
     table.appendChild(head);
     const sec = (v) => (+v > 0 ? (+v).toFixed(1) + "초" : "-");
     const score = (v) => (+v > 0 ? (Math.round(+v * 10) / 10).toFixed(1) : "-");
@@ -1832,7 +1832,7 @@ class StudentStatsWindow {
       tr.appendChild(el("td", "team " + (p.team === 0 ? "blue" : "red"), StudentStatsWindow.TEAMS[p.team] || "-"));
       tr.appendChild(el("td", "nm", p.name + (p.left ? " (나감)" : "")));
       tr.appendChild(el("td", "job", role.name));
-      [p.kills, p.deaths, p.assists, Math.round(p.dmg), role.heal ? Math.round(p.heal) : "-", role.block ? Math.round(p.blocked) : "-", sec(p.stun), score(p.slowWeight)]
+      [p.kills, p.deaths, p.assists, Math.round(p.dmg), role.heal ? Math.round(p.heal) : "-", role.block ? Math.round(p.blocked) : "-", p.taken == null ? "-" : Math.round(p.taken), sec(p.stun), score(p.slowWeight)]
         .forEach((v) => tr.appendChild(el("td", null, String(v))));
       tr.appendChild(el("td", "sc", String(TeamBattleScore.of(p))));
       table.appendChild(tr);
@@ -2489,7 +2489,7 @@ async function showStats(g) {
     }
     const table = el("table");
     const head = el("tr");
-    [["직업"], ["승률", "승리 수 / 픽 수"], ["밴픽률", "(밴 + 픽) / 게임 수"], ["KDA", "(킬 + 어시스트) / 데스"], ["평균 피해량", "(스킬 비율)"], ["평균 회복량"], ["평균 막은 피해"], ["평균 기절"], ["평균 둔화 점수", "초 × 둔화율"], ["평균 MVP 점수"]].forEach((col) => {
+    [["직업"], ["승률", "승리 수 / 픽 수"], ["밴픽률", "(밴 + 픽) / 게임 수"], ["KDA", "(킬 + 어시스트) / 데스"], ["평균 피해량", "(스킬 비율)"], ["평균 회복량"], ["평균 막은 피해"], ["평균 받은 피해"], ["평균 기절"], ["평균 둔화 점수", "초 × 둔화율"], ["평균 MVP 점수"]].forEach((col) => {
       const th = el("th", null, col[0]);
       if (col[1]) th.appendChild(el("small", null, col[1]));
       head.appendChild(th);
@@ -2543,6 +2543,7 @@ async function showStats(g) {
       /* 기절은 적에게 새로 걸어 늘어난 시간(초)의 1판 평균. 둔화는 2026-11-24 부터 시간 대신 둔화 점수(늘어난 시간 × 둔화율, swPicks 판의 평균)를 보인다 — 약한 둔화가 오래 걸린 것보다 강한 둔화를 더 크게 보려고(선생님 결정) */
       const ccPicks = d.ccPicks || 0;
       tr.appendChild(el("td", null, ccPicks && role.block ? String(Math.round(d.block || 0)) : "-"));
+      tr.appendChild(el("td", null, d.tkPicks ? String(Math.round(d.taken || 0)) : "-"));
       tr.appendChild(el("td", null, ccPicks ? (d.stun || 0).toFixed(1) + "초" : "-"));
       tr.appendChild(el("td", null, d.swPicks ? (d.slowScore || 0).toFixed(1) : "-"));
       tr.appendChild(el("td", null, d.mvpPicks ? String(Math.round(d.mvp || 0)) : "-"));

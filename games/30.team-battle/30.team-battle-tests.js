@@ -2441,6 +2441,7 @@ class ResultCollector {
         db.paths.push(path);
         var cur = db.store[path] === undefined ? null : JSON.parse(JSON.stringify(db.store[path])), out = fn(cur);
         if (out === undefined) return Promise.resolve({ committed: false });
+        if (db.rejectTaken && Object.keys(out).some(function (k) { return out[k] && out[k].tkPicks !== undefined; })) return Promise.reject(new Error("PERMISSION_DENIED"));
         if (db.rejectSlowScore && Object.keys(out).some(function (k) { return out[k] && out[k].swPicks !== undefined; })) return Promise.reject(new Error("PERMISSION_DENIED"));
         if (db.rejectSkill && Object.keys(out).some(function (k) { return out[k] && out[k].skPicks !== undefined; })) return Promise.reject(new Error("PERMISSION_DENIED"));
         if (db.rejectDraws && Object.keys(out).some(function (k) { return out[k] && out[k].draws !== undefined; })) return Promise.reject(new Error("PERMISSION_DENIED"));
@@ -5293,8 +5294,8 @@ class ResultCollector {
     });
     var t = strict.store[key];
     if (!t || t.matches !== 1 || (t[L[0]] && t[L[0]].draws !== undefined)) bad.push("draws 없이 저장돼야 함: " + JSON.stringify(t && t[L[0]]));
-    if (strict.paths.length !== 4) bad.push("저장 시도 " + strict.paths.length + "번 (기대 4: 둔화 점수·스킬·draws 포함 → 둔화 점수 없이 → 스킬 없이 → draws 없이)");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "draws 거부 → draws 없이 네 번째 시도로 저장");
+    if (strict.paths.length !== 5) bad.push("저장 시도 " + strict.paths.length + "번 (기대 5: 받은 피해·둔화 점수·스킬·draws 포함 → 받은 피해 없이 → 둔화 점수 없이 → 스킬 없이 → draws 없이)");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "draws 거부 → draws 없이 다섯 번째 시도로 저장");
   });
   runAsync(STATSG, "저장 규칙에 스킬 비율 칸이 아직 없어 거부되면 스킬 값 없이 다시 저장하는가", async function (done) {
     var bad = [], F, L = api.CHAR_LIST, key = api.STATS_PATH, strict = fakeDb();
@@ -5307,8 +5308,8 @@ class ResultCollector {
     });
     var t = strict.store[key], withSkill = t ? L.filter(function (k) { return t[k] && t[k].skPicks !== undefined; }) : [];
     if (!t || t.matches !== 1 || withSkill.length) bad.push("스킬 없이 저장돼야 함: " + JSON.stringify(withSkill));
-    if (strict.paths.length !== 3) bad.push("저장 시도 " + strict.paths.length + "번 (기대 3)");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "스킬 거부 → 스킬 없이 세 번째 시도로 저장");
+    if (strict.paths.length !== 4) bad.push("저장 시도 " + strict.paths.length + "번 (기대 4)");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "스킬 거부 → 스킬 없이 네 번째 시도로 저장");
   });
   runAsync(STATSG, "저장 규칙에 둔화 점수 칸이 아직 없어 거부되면 둔화 점수 없이 다시 저장하는가", async function (done) {
     var bad = [], F, L = api.CHAR_LIST, key = api.STATS_PATH, strict = fakeDb();
@@ -5321,8 +5322,34 @@ class ResultCollector {
     });
     var t = strict.store[key], withScore = t ? L.filter(function (k) { return t[k] && t[k].swPicks !== undefined; }) : [], withSkill = t ? L.filter(function (k) { return t[k] && t[k].skPicks !== undefined; }) : [];
     if (!t || t.matches !== 1 || withScore.length || !withSkill.length) bad.push("둔화 점수만 빼고 저장돼야 함: 점수 " + withScore.length + "·스킬 " + withSkill.length);
+    if (strict.paths.length !== 3) bad.push("저장 시도 " + strict.paths.length + "번 (기대 3)");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "둔화 점수 거부 → 둔화 점수만 빼고 세 번째 시도로 저장");
+  });
+  runAsync(STATSG, "저장 규칙에 받은 피해 칸이 아직 없어 거부되면 받은 피해 없이 다시 저장하는가", async function (done) {
+    var bad = [], F, L = api.CHAR_LIST, key = api.STATS_PATH, strict = fakeDb();
+    strict.rejectTaken = true;
+    await withStatsEnvAsync(async function () {
+      F = statsFixture(); api.setDb(strict);
+      var room = endedRoom(F); api.bindRoom(room, F.players);
+      STATS.save(room, F.players);
+      await sleep(20);
+    });
+    var t = strict.store[key], withTaken = t ? L.filter(function (k) { return t[k] && t[k].tkPicks !== undefined; }) : [], withScore = t ? L.filter(function (k) { return t[k] && t[k].swPicks !== undefined; }) : [];
+    if (!t || t.matches !== 1 || withTaken.length || !withScore.length) bad.push("받은 피해만 빼고 저장돼야 함: 받은 피해 " + withTaken.length + "·둔화 점수 " + withScore.length);
     if (strict.paths.length !== 2) bad.push("저장 시도 " + strict.paths.length + "번 (기대 2)");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "둔화 점수 거부 → 둔화 점수만 빼고 두 번째 시도로 저장");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "받은 피해 거부 → 받은 피해만 빼고 두 번째 시도로 저장");
+  });
+  runAsync(STATSG, "받은 피해가 전체 통계에 판마다 평균으로 쌓이고 표에 나오는가", async function (done) {
+    var bad = [], F, L = api.CHAR_LIST, key = api.STATS_PATH, ok = fakeDb();
+    await withStatsEnvAsync(async function () {
+      F = statsFixture(); api.setDb(ok);
+      var room = endedRoom(F); api.bindRoom(room, F.players);
+      STATS.save(room, F.players);
+      await sleep(20);
+    });
+    var t = ok.store[key], withTaken = t ? L.filter(function (k) { return t[k] && t[k].tkPicks === 1 && t[k].taken !== undefined; }) : [];
+    if (!t || !withTaken.length) bad.push("받은 피해·판 수가 저장돼야 함");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "받은 피해 칸이 있는 캐릭터 " + withTaken.length + "명");
   });
   runAsync(STATSVG, "통계 창 불러오기: 열면 현재 패치 통계를 보여 주고, 오른쪽 위 패치 버튼으로 이전 패치를 고르며, 연결이 없거나 실패하면 안내하는가", async function (done) {
     var bad = [], L = HUMAN_CHARS, P = api.STATS_PATCHES, now = P.current.id, old = P.LIST[0].id, tree = {};
@@ -9108,12 +9135,12 @@ class AccountStatsTests {
   liveEntries() {
     var L = this.api.CHAR_LIST, entries = {};
     var specs = [
-      ["me", "blue", 1, "나", L[0], { kills: 3, deaths: 1, assists: 2, dmg: 1234.6, heal: 45.4, blocked: 210.5, stunDealt: 1.26, slowDealt: 0.84, slowWeight: 0.4567 }],
-      ["b2", "blue", 2, "둘", L[1], { kills: 1, deaths: 2, assists: 4, dmg: 640.2, heal: 300.7, blocked: 0, stunDealt: 0, slowDealt: 3.33, slowWeight: 1.111 }],
-      ["b3", "blue", 3, "셋", L[2], { kills: 0, deaths: 3, assists: 1, dmg: 410, heal: 0, blocked: 12.2, stunDealt: 2.05, slowDealt: 0, slowWeight: 0 }],
-      ["r1", "red", 1, "AI 봇", L[3], { kills: 2, deaths: 2, assists: 0, dmg: 980.5, heal: 0, blocked: 0, stunDealt: 0, slowDealt: 0, slowWeight: 0 }, true],
-      ["r2", "red", 2, "넷", L[4], { kills: 2, deaths: 1, assists: 1, dmg: 777.7, heal: 10.1, blocked: 0, stunDealt: 0.5, slowDealt: 1.5, slowWeight: 0.75 }],
-      ["r3", "red", 3, "다섯", L[5], { kills: 0, deaths: 0, assists: 0, dmg: 5.5, heal: 0, blocked: 0, stunDealt: 0, slowDealt: 0, slowWeight: 0 }]
+      ["me", "blue", 1, "나", L[0], { kills: 3, deaths: 1, assists: 2, dmg: 1234.6, heal: 45.4, blocked: 210.5, stunDealt: 1.26, slowDealt: 0.84, slowWeight: 0.4567, taken: 612.4 }],
+      ["b2", "blue", 2, "둘", L[1], { kills: 1, deaths: 2, assists: 4, dmg: 640.2, heal: 300.7, blocked: 0, stunDealt: 0, slowDealt: 3.33, slowWeight: 1.111, taken: 305.2 }],
+      ["b3", "blue", 3, "셋", L[2], { kills: 0, deaths: 3, assists: 1, dmg: 410, heal: 0, blocked: 12.2, stunDealt: 2.05, slowDealt: 0, slowWeight: 0, taken: 880 }],
+      ["r1", "red", 1, "AI 봇", L[3], { kills: 2, deaths: 2, assists: 0, dmg: 980.5, heal: 0, blocked: 0, stunDealt: 0, slowDealt: 0, slowWeight: 0, taken: 455.5 }, true],
+      ["r2", "red", 2, "넷", L[4], { kills: 2, deaths: 1, assists: 1, dmg: 777.7, heal: 10.1, blocked: 0, stunDealt: 0.5, slowDealt: 1.5, slowWeight: 0.75, taken: 120.6 }],
+      ["r3", "red", 3, "다섯", L[5], { kills: 0, deaths: 0, assists: 0, dmg: 5.5, heal: 0, blocked: 0, stunDealt: 0, slowDealt: 0, slowWeight: 0, taken: 0 }]
     ];
     specs.forEach(function (s) {
       entries[s[0]] = { player: { team: s[1], slot: s[2], nickname: s[3], isAI: !!s[6] }, ent: Object.assign({ char: s[4], team: s[1], nickname: s[3] }, s[5]) };
@@ -9167,6 +9194,24 @@ class AccountStatsTests {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "진행 " + half * 100 + "% 이상 → 패배 기록, 미만 → 기록 없음");
     });
 
+    run(G, "받은 피해: 계정 통계는 받은 피해를 센 판만 따로 평균 내고, 받은 피해가 없던 옛 판에는 칸을 쓰지 않으며, 내 통계 표에 나오는가", function (done) {
+      var bad = [], M = A.Math, ch = api.CHAR_LIST[0], none = { key: "t0", win: true, side: 0, mvp: false, at: 1 };
+      var without = self.line("나", 0, ch, { kills: 1, deaths: 1, assists: 0, dmg: 100, heal: 0, blocked: 0, stun: 0, slow: 0 });
+      var first = M.apply(null, without, none).node;
+      if (first.c[ch].tkn !== undefined || first.c[ch].tk !== undefined) bad.push("받은 피해 없는 판에 칸이 생김 " + JSON.stringify(first.c[ch]));
+      var l1 = Object.assign({}, without, { taken: 400 }), l2 = Object.assign({}, without, { taken: 201 });
+      var second = M.apply(JSON.parse(JSON.stringify(first)), l1, { key: "t1", win: true, side: 0, mvp: false, at: 2 }).node;
+      var third = M.apply(JSON.parse(JSON.stringify(second)), l2, { key: "t2", win: false, side: 0, mvp: false, at: 3 }).node.c[ch];
+      if (third.n !== 3 || third.tkn !== 2 || third.tk !== 300.5) bad.push("받은 피해 판 수·평균 " + JSON.stringify([third.n, third.tkn, third.tk]));
+      var fourth = M.apply(JSON.parse(JSON.stringify(second)), without, { key: "t3", win: true, side: 0, mvp: false, at: 4 }).node.c[ch];
+      if (fourth.tkn !== 1 || fourth.tk !== 400) bad.push("받은 피해 없는 판이 평균을 바꿈 " + JSON.stringify([fourth.tkn, fourth.tk]));
+      var rows = A.Table.legacyRows(M.apply(JSON.parse(JSON.stringify(second)), l2, { key: "t4", win: true, side: 0, mvp: false, at: 5 }).node);
+      var html = A.myRowsHtml(rows);
+      if (html.indexOf("<td>301</td>") < 0) bad.push("내 통계 표에 평균 받은 피해 301 이 없음");
+      if (A.myRowsHtml(A.Table.legacyRows(first)).indexOf("<td>301</td>") >= 0) bad.push("옛 판만 있는데 받은 피해가 나옴");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "받은 피해 판 수 2·평균 300.5, 옛 판은 칸 없음·표는 '-', 새 판 평균 301");
+    });
+
     run(G, "누적 통계: 판·승·진영·MVP 합산과 캐릭터 평균(통계 표와 같은 방식), 같은 경기 열쇠는 두 번 올라가지 않는가", function (done) {
       var bad = [], M = A.Math, ch = api.CHAR_LIST[0];
       var l1 = self.line("나", 0, ch, { kills: 3, deaths: 1, assists: 2, dmg: 1000, heal: 0, blocked: 10, stun: 1.2, slow: 0.4 });
@@ -9201,7 +9246,7 @@ class AccountStatsTests {
       var emptyHtml = A.myRowsHtml(unplayed);
       if (emptyHtml.indexOf('class="nm"') >= 0 || emptyHtml.indexOf('class="grp"') >= 0 || emptyHtml.indexOf("아직 집계된 경기가 없어요") < 0) bad.push("판 수 0 캐릭터 숨김");
       if (html.indexOf("62.5%") < 0 || html.indexOf("(2 / 8판)") < 0 || html.indexOf("(5 / 8)") < 0 || html.indexOf("밴") >= 0) bad.push("표 내용");
-      if (html.indexOf('colspan="10"') < 0) bad.push("직업군 제목 칸 수");
+      if (html.indexOf('colspan="11"') < 0) bad.push("직업군 제목 칸 수");
       if (html.indexOf("<td>1234</td>") < 0) bad.push("평균 MVP 점수 칸");
       var text = A.myStats.summaryText(node);
       if (text.indexOf("유효한 경기 8판") < 0 || text.indexOf("MVP율 25.0%") < 0 || text.indexOf("블루 75.0%") < 0 || text.indexOf("레드 50.0%") < 0) bad.push("요약 '" + text + "'");

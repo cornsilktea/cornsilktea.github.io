@@ -406,7 +406,7 @@
   #endOv.blue { background: rgba(47,111,214,.62); }
   #endOv.red { background: rgba(214,69,61,.62); }
   #endOv.draw { background: rgba(60,60,60,.62); }
-  .endBox { background: rgba(16,24,19,.94); color: #F4F1E8; border-radius: 12px; padding: 24px 22px; width: 100%; max-width: 780px; max-height: 100%; overflow-y: auto; text-align: center; border: 2px solid rgba(255,255,255,.2); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+  .endBox { background: rgba(16,24,19,.94); color: #F4F1E8; border-radius: 12px; padding: 24px 22px; width: 100%; max-width: 900px; max-height: 100%; overflow-y: auto; text-align: center; border: 2px solid rgba(255,255,255,.2); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
   #endTitle { font-size: 38px; font-weight: 800; margin-bottom: 16px; }
   .endBtns button:disabled { opacity: .45; cursor: default; }
   #endStats { margin: -6px 0 12px; font-size: 13px; font-weight: 700; color: #A3B0A6; }
@@ -542,7 +542,7 @@
   .modalBox h3 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 14px; }
   .modalBox .row input { font-size: 24px; letter-spacing: 1px; }
   .modalBox .cancel { display: block; margin: 12px auto 0; }
-  .statsBox { max-width: 900px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+  .statsBox { max-width: 1060px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
   .statsTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .statsTop h3 { margin: 0; text-align: left; }
   .statsTopBtns { display: flex; align-items: center; gap: 6px; }
