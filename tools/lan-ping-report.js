@@ -148,8 +148,37 @@ class PingReport {
   }
 }
 
+class ClipboardCopy {
+  constructor() {
+    this.lines = [];
+    this.print = console.log.bind(console);
+  }
+
+  start() {
+    console.log = (...parts) => {
+      const line = parts.join(" ");
+      this.lines.push(line);
+      this.print(line);
+    };
+  }
+
+  finish() {
+    console.log = this.print;
+    if (process.platform !== "win32") return this.print("(클립보드 복사는 윈도우에서만 됩니다)");
+    const result = require("child_process").spawnSync("clip", { input: Buffer.from("﻿" + this.lines.join("\r\n"), "utf16le") });
+    this.print(result.status === 0 ? "\n>> 위 결과를 클립보드에 복사했습니다. 채팅에 붙여넣기(Ctrl+V) 하세요." : "\n>> 클립보드 복사에 실패했습니다. 화면을 직접 복사하세요.");
+  }
+}
+
 class PingReportMain {
   static run(argv) {
+    const copy = new ClipboardCopy();
+    copy.start();
+    PingReportMain.report(argv);
+    copy.finish();
+  }
+
+  static report(argv) {
     const excluded = (argv.find((arg) => arg.startsWith("--exclude=")) || "").replace("--exclude=", "").split(",").filter(Boolean);
     const positional = argv.filter((arg) => !arg.startsWith("--"));
     const file = positional[0];
