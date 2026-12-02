@@ -777,7 +777,7 @@
 <!-- 반 별 통계에서 학생 이름을 누르면 여는 개인 통계 창이 게임과 같은 계산·되살리기·표 클래스를 쓰려고 불러온다.
      30번은 StudentStatsWindow(common/account-stats.js), 나머지는 각 게임 통계 모듈의 Profile·View + AccountStatsDialog(StudentAccountWindow).
      통계가 있는 새 게임을 만들면 그 게임의 통계 .js 를 여기 한 줄 더하고 ClassRankPanel.GAMES 에 account 를 넘긴다. -->
-<script charset="utf-8" src="common/account-match-kit.js?v=20261104a"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261202a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261128a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261109b"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1339,6 +1339,24 @@ class ZombieRankGame extends RankGame {
   }
 }
 
+/* 32번 미니게임: 승 = 우승(최종 1등)이라 승률 대신 "우승 확률", 순위 합(rs)·순위 센 판(rn)으로 평균 등수 열을 더한다(2026-12-02 선생님 요청) */
+class MinigamesRankGame extends RankGame {
+  rowOf(uid, v) { return Object.assign(super.rowOf(uid, v), { rs: +v.rs || 0, rn: +v.rn || 0 }); }
+
+  stored(row) { return Object.assign(super.stored(row), { rs: row.rs, rn: row.rn }); }
+
+  average(row) { return row.rn > 0 ? row.rs / row.rn : null; }
+
+  winColumns() {
+    return [["우승 확률", "rate", (r) => ClassRankPanel.pct(r.w, r.g)], ["평균 등수", "avgrank", (r) => this.average(r) === null ? "-" : this.average(r).toFixed(1) + "위"]];
+  }
+
+  sortValue(key, row) {
+    if (key === "avgrank") return this.average(row) === null ? -99 : -this.average(row);
+    return super.sortValue(key, row);
+  }
+}
+
 /* 30번만 classStats 에 MVP 수(m)를 둔다. 화면에서는 다른 게임의 x 칸처럼 보이고 MVP율 열이 하나 더 붙는다 */
 class TeamBattleRankGame extends RankGame {
   get opensStudent() { return true; }
@@ -1364,8 +1382,8 @@ class ClassRankPanel {
     new TeamBattleRankGame("teambattle", "팀 배틀(30)", { label: "MVP 수", rate: "MVP율" }, "AI 없이 치른 대회모드 경기(랜덤 매칭 포함)만 셉니다."),
     new ZombieRankGame("zombieoutbreak", "좀비(31)", { label: "감염시킨 수", yLabel: "완료한 미션" }, "온라인 방(랜덤 매칭 포함) 중 AI 가 1명 이하인 판만 셉니다(사람 4명 + AI 1명도 포함). 좀비 승률 = 숙주로 시작한 판, 시민 승률 = 시민으로 시작한 판(감염되면 패배). 두 승률은 2026-11-04 부터 쌓입니다.",
       () => ({ profile: new ZombieProfile(), view: new ZombieStatsView() })),
-    new RankGame("minigames", "미니게임(32)", { label: "3위 안" }, "랜덤 매칭에서 사람과 함께한 판만 셉니다. 승 = 우리 팀이 최종 1등.",
-      () => ({ profile: new RandomMatchProfile("minigames"), view: new RandomMatchView("미니게임 랜덤 매칭 통계", true) })),
+    new MinigamesRankGame("minigames", "미니게임(32)", { label: "3위 안" }, "랜덤 매칭에서 사람과 함께한 판만 셉니다. 우승 확률 = 최종 1등 비율, 평균 등수는 2026-12-02 부터 쌓입니다.",
+      () => ({ profile: new RandomMatchProfile("minigames", true), view: new RandomMatchView("미니게임 랜덤 매칭 통계", true) })),
     new RankGame("volleyball", "배구(34)", null, "랜덤 매칭에서 사람 상대와 한 판만 셉니다.",
       () => ({ profile: new RandomMatchProfile("volleyball"), view: new RandomMatchView("배구 랜덤 매칭 통계", false) })),
     new RankGame("soccer", "축구(35)", null, "랜덤 매칭에서 사람 상대와 한 판만 셉니다. 비긴 판은 세지 않습니다.",

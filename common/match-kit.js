@@ -212,7 +212,7 @@ class MkMatcher {
         const ready = this.ready(entries, now);
         if (!ready.length)
             return null;
-        const picked = this.pick(ready, { now, othersComing: this.othersComing(entries, now, false), owedComing: this.othersComing(entries, now, true), crowded: this.isCrowded(entries, now) });
+        const picked = this.pick(ready, { now, lastArrivalAt: this.lastArrivalOf(entries), othersComing: this.othersComing(entries, now, false), owedComing: this.othersComing(entries, now, true), crowded: this.isCrowded(entries, now) });
         if (!picked || picked[0][0] !== ready[0][0])
             return null;
         const sides = this.sides(picked.length, random);
@@ -222,6 +222,13 @@ class MkMatcher {
             binder: ready[0][0],
             groups: picked.map(([code, entry], index) => ({ code, entry, side: sides[index] })),
         };
+    }
+    // 대기열에 가장 늦게 들어온 사람의 들어온 시각(아직 준비 중인 사람 포함, 경기 중 표지판은 제외). 없으면 0.
+    lastArrivalOf(entries) {
+        return Object.keys(entries || {}).reduce((latest, code) => {
+            const entry = entries[code];
+            return entry && entry.size > 0 ? Math.max(latest, entry.at) : latest;
+        }, 0);
     }
     isFree(entry, now) {
         return !entry.claim || now - entry.claim.at > this.timing.claimExpireMs;
@@ -404,12 +411,15 @@ class MkFreeForAllMatcher extends MkMatcher {
         if (this.holdMs > 0) {
             const total = picked.reduce((sum, item) => sum + item[1].size, 0);
             const gatheredAt = Math.max(...picked.map((item) => item[1].at)) + this.timing.settleMs;
-            if (total < this.holdFrom)
-                return null;
-            if (total < this.capacity && context.now - gatheredAt < this.holdMs)
+            if (!this.mayStart(total, gatheredAt, context))
                 return null;
         }
         return picked;
+    }
+    mayStart(total, gatheredAt, context) {
+        if (total < this.holdFrom)
+            return false;
+        return total >= this.capacity || context.now - gatheredAt >= this.holdMs;
     }
     // 새로 넣으면 바로 전 판 상대를 maxRepeat 명보다 많이 만나는 사람이 생기는지(31번: 같은 방에 최대 2명 = maxRepeat 1).
     tooManyRepeats(picked, item) {
@@ -421,6 +431,44 @@ class MkFreeForAllMatcher extends MkMatcher {
         for (let index = 0; index < count; index++)
             sides.push(index);
         return sides;
+    }
+}
+// 정원(보통 6명)을 되도록 채워서 시작하는 한 방 매칭(32번, 2026-12-02 선생님 요청: 4명이 모였다고 바로 시작하지 말고 5~6인 판이 되게).
+// waitMsByCount[n] = n명이 모였을 때, 가장 늦게 들어온 사람(아직 준비 중인 사람 포함)이 들어온 뒤 더 기다려 주는 시간. 정원이 차면 바로 시작한다.
+// 기다린 시간이 아니라 "마지막으로 사람이 늘어난 때"부터 재므로, 오래 기다린 사람들이 있어도 새 사람이 들어오면 다시 그 시간만큼 기다린다.
+class MkFillRoomMatcher extends MkFreeForAllMatcher {
+    constructor(partyLimit, capacity, minPeople, waitMsByCount, timing = MkMatcher.TIMING) {
+        super(partyLimit, capacity, timing, Infinity, minPeople, MkFillRoomMatcher.longest(waitMsByCount));
+        this.minPeople = minPeople;
+        this.waitMsByCount = waitMsByCount;
+    }
+    static longest(waits) {
+        return Math.max(...Object.keys(waits).map((count) => waits[Number(count)]));
+    }
+    waitFor(total) {
+        return this.waitMsByCount[total] ?? this.holdWaitMs;
+    }
+    mayStart(total, gatheredAt, context) {
+        if (total < this.minPeople)
+            return false;
+        if (total >= this.capacity)
+            return true;
+        const settledAt = Math.max(gatheredAt, context.lastArrivalAt + this.timing.settleMs);
+        return context.now - settledAt >= this.waitFor(total);
+    }
+    nextCheck(entries, now) {
+        let next = super.nextCheck(entries, now);
+        Object.keys(entries || {}).forEach((code) => {
+            const entry = entries[code];
+            if (!entry || MkMatcher.isSign(entry))
+                return;
+            Object.keys(this.waitMsByCount).forEach((count) => {
+                const moment = entry.at + this.timing.settleMs + this.waitMsByCount[Number(count)] + 1;
+                if (moment > now && (next === null || moment < next))
+                    next = moment;
+            });
+        });
+        return next;
     }
 }
 // 전적에서 합계·연승을 계산한다. 연승은 따로 저장하지 않고 전적 끝에서부터 센다(진실은 한 곳).

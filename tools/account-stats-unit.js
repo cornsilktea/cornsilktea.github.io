@@ -494,6 +494,13 @@ const randomReport = (extra) => Object.assign({ matchId: "rm1", result: "win", r
   check("랜덤 매칭 승패: 값 배열 왕복(이름·맵 20자, 순위)", back.rank === 2 && back.of === 6 && back.map.length === 20 && back.rivals[0].length === 20 && back.rivals[1] === "나" && back.win && !back.withAi, back);
   const a = K.RandomMatchMath.apply(null, randomReport(), true, "k1", 1), b = K.RandomMatchMath.apply(a.node, randomReport({ rank: 5 }), false, "k2", 2);
   check("랜덤 매칭 승패: 누적 판·승·패·3위 안", b.node.g === 2 && b.node.w === 1 && b.node.l === 1 && b.node.t === 1 && K.RandomMatchMath.apply(b.node, randomReport(), true, "k1", 3) === null, b.node);
+  const r1 = K.RandomMatchMath.apply(null, randomReport({ rank: 1 }), true, "r1", 1, true), r2 = K.RandomMatchMath.apply(r1.node, randomReport({ rank: 4 }), false, "r2", 2, true), r3 = K.RandomMatchMath.apply(r2.node, randomReport({ rank: 0, result: "lose" }), false, "r3", 3, true);
+  check("랜덤 매칭 승패(32번): 순위 합·센 판으로 평균 등수, 순위 없는 패배는 평균에서 뺌, 켜지 않으면 0", r2.node.rs === 5 && r2.node.rn === 2 && K.RandomMatchMath.averageRank(r2.node) === 2.5 && r3.node.rn === 2 && r3.node.g === 3 && a.node.rs === 0 && K.RandomMatchMath.averageRank(a.node) === null, r3.node);
+  const rankedProfile = new K.RandomMatchProfile("minigames", true), plainProfile = new K.RandomMatchProfile("soccer");
+  const rankedChange = rankedProfile.applyStats(null, randomReport({ rank: 3 }), rankedProfile.planOf(randomReport({ rank: 3 })), "k9", 9), plainChange = plainProfile.applyStats(null, randomReport({ rank: 3 }), plainProfile.planOf(randomReport({ rank: 3 })), "k9", 9);
+  check("랜덤 매칭 승패(32번): 저장 항목에 rs·rn 은 순위전만, 교사 요약에도 담김", rankedChange.patch.rs === 3 && rankedChange.patch.rn === 1 && !("rs" in plainChange.patch) && rankedProfile.rankFields(rankedChange.node).extra.rs === 3 && !plainProfile.rankFields(plainChange.node).extra);
+  const rankedView = new K.RandomMatchView("제목", true).statsHtml(r2.node);
+  check("랜덤 매칭 승패(32번): 통계 창에 우승 확률·평균 등수", rankedView.indexOf("우승 확률") >= 0 && rankedView.indexOf("2.5위") >= 0 && new K.RandomMatchView("제목", false).statsHtml(r2.node).indexOf("평균 등수") < 0);
   const ticket = { matchId: "t1", room: "12345", side: 0, host: "h", expect: 2, rivals: ["표상대"], map: "해변" };
   const fromTicket = K.RandomMatchCodec.fromOutcome(ticket, { result: "lose", rank: 3, of: 4 });
   check("랜덤 매칭 승패: 표·결과에서 보고서 만들기(상대 없으면 표의 상대)", fromTicket.matchId === "t1" && fromTicket.rivals[0] === "표상대" && fromTicket.map === "해변" && fromTicket.rank === 3, fromTicket);

@@ -69,7 +69,7 @@ class CollectionRandomMatch implements MatchedResultInfo {
   static readonly PARTY_LIMIT = 1;
   static readonly STATS_KEY = "minigames";
   static readonly HOLD_FROM = 4;
-  static readonly HOLD_MS = 60000;
+  static readonly WAIT_MS_BY_COUNT: Readonly<Record<number, number>> = { 4: 75000, 5: 30000 };
 
   readonly flow: MkRandomFlow | null = null;
 
@@ -79,9 +79,9 @@ class CollectionRandomMatch implements MatchedResultInfo {
       gameRoot: "minigames",
       queue: "minigames",
       partyLimit: CollectionRandomMatch.PARTY_LIMIT,
-      matcher: new MkFreeForAllMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS, MkMatcher.TIMING, Infinity, CollectionRandomMatch.HOLD_FROM, CollectionRandomMatch.HOLD_MS),
+      matcher: new MkFillRoomMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS, CollectionRandomMatch.HOLD_FROM, CollectionRandomMatch.WAIT_MS_BY_COUNT),
       solo: true,
-      intro: "매칭 시작을 누르면 학생 " + CollectionRandomMatch.HOLD_FROM + "명 이상이 모여야 시작해요. 최대 " + CollectionRules.MAX_PLAYERS + "명까지 함께해요.",
+      intro: "매칭 시작을 누르면 학생 " + CollectionRandomMatch.HOLD_FROM + "명 이상이 모여야 시작해요. 5~" + CollectionRules.MAX_PLAYERS + "명이 모이도록 조금 더 기다려요.",
       showRank: true,
       stats: new RandomMatchAccount(CollectionRandomMatch.STATS_KEY, "미니게임 랜덤 매칭 통계", true)
     };

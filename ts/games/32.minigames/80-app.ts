@@ -62,6 +62,7 @@ class MiniGamesApp {
     const hub = new ActionHub(this.env, this.page, new ElementFactory());
     this.env.onBlur(() => hub.releaseAll());
     const screens = new CollectionScreens(this.page, this.env.touchDevice, messages, hub);
+    new CollectionFullscreen(document, () => screens.current === "game").watch();
     const host: HostGate = { isHost: () => this.flow.isHost() };
     const runtime = new GameRuntime(this.catalog, {
       libs: this.libs, page: this.page, env: this.env, clock: this.backend.clock, render: this.render,

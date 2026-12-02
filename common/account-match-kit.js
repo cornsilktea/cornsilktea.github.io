@@ -809,25 +809,30 @@ RandomMatchCodec.RIVALS_MAX = 10;
 RandomMatchCodec.NUMBER_MAX = 99;
 class RandomMatchMath {
     static empty() {
-        return { g: 0, w: 0, l: 0, t: 0, ids: {} };
+        return { g: 0, w: 0, l: 0, t: 0, rs: 0, rn: 0, ids: {} };
+    }
+    static averageRank(node) {
+        return node.rn > 0 ? node.rs / node.rn : null;
     }
     static normalize(raw) {
         const node = RandomMatchMath.empty();
         if (!raw || typeof raw !== "object")
             return node;
         const source = raw;
-        ["g", "w", "l", "t"].forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
+        ["g", "w", "l", "t", "rs", "rn"].forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
         const ids = AccountShape.slots(source.ids);
         Object.keys(ids).forEach((key) => { node.ids[key] = Number(ids[key]) || 0; });
         return node;
     }
-    static apply(raw, report, win, key, at) {
+    static apply(raw, report, win, key, at, tracksRank = false) {
         const before = RandomMatchMath.normalize(raw);
         if (before.ids[key] != null)
             return null;
         const top = report.rank > 0 && report.rank <= RandomMatchMath.TOP;
+        const ranked = tracksRank && report.rank > 0;
         const node = {
-            g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), t: before.t + (top ? 1 : 0), ids: Object.assign({}, before.ids)
+            g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), t: before.t + (top ? 1 : 0),
+            rs: before.rs + (ranked ? report.rank : 0), rn: before.rn + (ranked ? 1 : 0), ids: Object.assign({}, before.ids)
         };
         node.ids[key] = at;
         const evicted = AccountKeyLedger.overflowKeys(node.ids);
@@ -837,9 +842,10 @@ class RandomMatchMath {
 }
 RandomMatchMath.TOP = 3;
 class RandomMatchProfile extends AccountGameProfile {
-    constructor(gameKey) {
+    constructor(gameKey, tracksRank = false) {
         super();
         this.gameKey = gameKey;
+        this.tracksRank = tracksRank;
     }
     matchIdOf(report) { return report.matchId; }
     planOf(report) { return new RandomMatchPlan(report); }
@@ -847,16 +853,23 @@ class RandomMatchProfile extends AccountGameProfile {
     decodeRecent(raw) { return RandomMatchCodec.decode(raw); }
     normalizeStats(raw) { return RandomMatchMath.normalize(raw); }
     applyStats(raw, report, plan, key, at) {
-        const change = RandomMatchMath.apply(raw, report, plan.win, key, at);
+        const change = RandomMatchMath.apply(raw, report, plan.win, key, at, this.tracksRank);
         if (!change)
             return null;
         const patch = { g: change.node.g, w: change.node.w, l: change.node.l, t: change.node.t };
+        if (this.tracksRank) {
+            patch.rs = change.node.rs;
+            patch.rn = change.node.rn;
+        }
         patch["ids/" + key] = at;
         change.evicted.forEach((id) => { patch["ids/" + id] = null; });
         return { node: change.node, patch };
     }
     rankFields(node) {
-        return { g: node.g, w: node.w, x: node.t };
+        const fields = { g: node.g, w: node.w, x: node.t };
+        if (this.tracksRank)
+            fields.extra = { rs: node.rs, rn: node.rn };
+        return fields;
     }
 }
 class RandomMatchView {
@@ -868,9 +881,12 @@ class RandomMatchView {
     statsHtml(node) {
         if (!node || !node.g)
             return '<p class="asd-msg">아직 기록이 없어요. 사람과 함께한 랜덤 매칭 경기가 끝나면 쌓여요.</p>';
-        const cells = [["판 수", String(node.g)], ["승률", AccountHtml.percent(node.w, node.g)]];
-        if (this.ranked)
+        const cells = [["판 수", String(node.g)], [this.ranked ? "우승 확률" : "승률", AccountHtml.percent(node.w, node.g)]];
+        if (this.ranked) {
+            const average = RandomMatchMath.averageRank(node);
+            cells.push(["평균 등수", average === null ? "-" : average.toFixed(1) + "위"]);
             cells.push(["3위 안", node.t + "번"]);
+        }
         return AccountHtml.record(node.g, node.w, node.l) + AccountHtml.grid(cells)
             + '<p class="asd-msg">랜덤 매칭 경기만 셉니다. 경기 중에 나가면 패배, 상대가 나가서 이긴 판은 승리예요. 상대가 모두 AI였던 판은 최근 매치에만 남아요.</p>';
     }
@@ -918,7 +934,7 @@ class AccountTeacherReader {
 /* match-kit 의 MkStatsLink: 팀 대기실 "📊 내 통계" 버튼이 open, 판이 끝나면 MkRandomFlow 가 recordOutcome 을 부른다 */
 class RandomMatchAccount {
     constructor(gameKey, title, ranked) {
-        this.profile = new RandomMatchProfile(gameKey);
+        this.profile = new RandomMatchProfile(gameKey, ranked);
         this.dialog = new AccountStatsDialog(() => AccountMatchStore.forProfile(this.profile), new RandomMatchView(title, ranked));
         this.sender = new AccountMatchSender(() => AccountMatchStore.forProfile(this.profile));
         this.guard = new AccountPendingGuard(this.sender, (ticket) => RandomMatchCodec.fromOutcome(ticket, { result: "lose" }));

@@ -301,11 +301,9 @@ class TerritoryBoard {
             const trailOwner = this.grid.tail(this.grid.index(player.targetX, player.targetY));
             if (trailOwner < 0)
                 return;
-            if (trailOwner === player.index) {
-                if (!deaths.has(player.index))
-                    deaths.set(player.index, { index: player.index, cause: "self", by: player.index });
-            }
-            else if (this.players[trailOwner].alive && !deaths.has(trailOwner)) {
+            if (trailOwner === player.index)
+                return;
+            if (this.players[trailOwner].alive && !deaths.has(trailOwner)) {
                 deaths.set(trailOwner, { index: trailOwner, cause: "tail", by: player.index });
             }
         });

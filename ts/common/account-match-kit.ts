@@ -891,6 +891,7 @@ interface RandomMatchReport {
 
 interface RandomMatchStatsNode {
   g: number; w: number; l: number; t: number;
+  rs: number; rn: number;
   ids: Record<string, number>;
 }
 
@@ -950,25 +951,31 @@ class RandomMatchMath {
   static readonly TOP = 3;
 
   static empty(): RandomMatchStatsNode {
-    return { g: 0, w: 0, l: 0, t: 0, ids: {} };
+    return { g: 0, w: 0, l: 0, t: 0, rs: 0, rn: 0, ids: {} };
+  }
+
+  static averageRank(node: RandomMatchStatsNode): number | null {
+    return node.rn > 0 ? node.rs / node.rn : null;
   }
 
   static normalize(raw: unknown): RandomMatchStatsNode {
     const node = RandomMatchMath.empty();
     if (!raw || typeof raw !== "object") return node;
     const source = raw as Record<string, unknown>;
-    (["g", "w", "l", "t"] as const).forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
+    (["g", "w", "l", "t", "rs", "rn"] as const).forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
     const ids = AccountShape.slots(source.ids);
     Object.keys(ids).forEach((key) => { node.ids[key] = Number(ids[key]) || 0; });
     return node;
   }
 
-  static apply(raw: unknown, report: RandomMatchReport, win: boolean, key: string, at: number): { node: RandomMatchStatsNode; evicted: string[] } | null {
+  static apply(raw: unknown, report: RandomMatchReport, win: boolean, key: string, at: number, tracksRank: boolean = false): { node: RandomMatchStatsNode; evicted: string[] } | null {
     const before = RandomMatchMath.normalize(raw);
     if (before.ids[key] != null) return null;
     const top = report.rank > 0 && report.rank <= RandomMatchMath.TOP;
+    const ranked = tracksRank && report.rank > 0;
     const node: RandomMatchStatsNode = {
-      g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), t: before.t + (top ? 1 : 0), ids: Object.assign({}, before.ids)
+      g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), t: before.t + (top ? 1 : 0),
+      rs: before.rs + (ranked ? report.rank : 0), rn: before.rn + (ranked ? 1 : 0), ids: Object.assign({}, before.ids)
     };
     node.ids[key] = at;
     const evicted = AccountKeyLedger.overflowKeys(node.ids);
@@ -978,7 +985,7 @@ class RandomMatchMath {
 }
 
 class RandomMatchProfile extends AccountGameProfile<RandomMatchReport, RandomMatchPlan, RandomMatchStatsNode, RandomMatchEntry, null> {
-  constructor(readonly gameKey: string) {
+  constructor(readonly gameKey: string, private readonly tracksRank: boolean = false) {
     super();
   }
 
@@ -989,16 +996,22 @@ class RandomMatchProfile extends AccountGameProfile<RandomMatchReport, RandomMat
   normalizeStats(raw: unknown): RandomMatchStatsNode { return RandomMatchMath.normalize(raw); }
 
   applyStats(raw: unknown, report: RandomMatchReport, plan: RandomMatchPlan, key: string, at: number): AccountStatsChangeBase<RandomMatchStatsNode> | null {
-    const change = RandomMatchMath.apply(raw, report, plan.win, key, at);
+    const change = RandomMatchMath.apply(raw, report, plan.win, key, at, this.tracksRank);
     if (!change) return null;
     const patch: Record<string, unknown> = { g: change.node.g, w: change.node.w, l: change.node.l, t: change.node.t };
+    if (this.tracksRank) {
+      patch.rs = change.node.rs;
+      patch.rn = change.node.rn;
+    }
     patch["ids/" + key] = at;
     change.evicted.forEach((id) => { patch["ids/" + id] = null; });
     return { node: change.node, patch };
   }
 
   rankFields(node: RandomMatchStatsNode): AccountRankFields {
-    return { g: node.g, w: node.w, x: node.t };
+    const fields: AccountRankFields = { g: node.g, w: node.w, x: node.t };
+    if (this.tracksRank) fields.extra = { rs: node.rs, rn: node.rn };
+    return fields;
   }
 }
 
@@ -1009,8 +1022,12 @@ class RandomMatchView implements AccountDialogView<RandomMatchStatsNode, RandomM
 
   statsHtml(node: RandomMatchStatsNode | null): string {
     if (!node || !node.g) return '<p class="asd-msg">아직 기록이 없어요. 사람과 함께한 랜덤 매칭 경기가 끝나면 쌓여요.</p>';
-    const cells: Array<[string, string]> = [["판 수", String(node.g)], ["승률", AccountHtml.percent(node.w, node.g)]];
-    if (this.ranked) cells.push(["3위 안", node.t + "번"]);
+    const cells: Array<[string, string]> = [["판 수", String(node.g)], [this.ranked ? "우승 확률" : "승률", AccountHtml.percent(node.w, node.g)]];
+    if (this.ranked) {
+      const average = RandomMatchMath.averageRank(node);
+      cells.push(["평균 등수", average === null ? "-" : average.toFixed(1) + "위"]);
+      cells.push(["3위 안", node.t + "번"]);
+    }
     return AccountHtml.record(node.g, node.w, node.l) + AccountHtml.grid(cells)
       + '<p class="asd-msg">랜덤 매칭 경기만 셉니다. 경기 중에 나가면 패배, 상대가 나가서 이긴 판은 승리예요. 상대가 모두 AI였던 판은 최근 매치에만 남아요.</p>';
   }
@@ -1064,7 +1081,7 @@ class RandomMatchAccount implements MkStatsLink {
   readonly guard: MkMatchGuard;
 
   constructor(gameKey: string, title: string, ranked: boolean) {
-    this.profile = new RandomMatchProfile(gameKey);
+    this.profile = new RandomMatchProfile(gameKey, ranked);
     this.dialog = new AccountStatsDialog(() => AccountMatchStore.forProfile(this.profile), new RandomMatchView(title, ranked));
     this.sender = new AccountMatchSender(() => AccountMatchStore.forProfile(this.profile));
     this.guard = new AccountPendingGuard(this.sender, (ticket) => RandomMatchCodec.fromOutcome(ticket, { result: "lose" }));
