@@ -183,12 +183,14 @@ class PingReportMain {
     const positional = argv.filter((arg) => !arg.startsWith("--"));
     const file = positional[0];
     if (!file) {
-      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름]");
+      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름] [--places=게임중,대기방]");
       console.log("회색(화면 꺼짐) 표본은 늘 뺍니다. 노트북에서 접속한 교사 계정은 --exclude 로 뺍니다.");
       process.exit(1);
     }
     const all = new PingCsvReader(path.resolve(file)).rows();
-    const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name));
+    const onlyPlaces = (argv.find((arg) => arg.startsWith("--places=")) || "").replace("--places=", "").split(",").filter(Boolean);
+    const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name) && (!onlyPlaces.length || onlyPlaces.includes(row.place)));
+    if (onlyPlaces.length) console.log("있는 곳 필터: " + onlyPlaces.join(", ") + "만 계산");
     console.log("빼낸 표본: 회색(화면 꺼짐) " + all.filter((row) => row.level === "gray").length + "줄, 제외 이름 " + all.filter((row) => excluded.includes(row.name)).length + "줄\n");
     new PingReport(rows, Number(positional[1]) || 700).print();
   }
