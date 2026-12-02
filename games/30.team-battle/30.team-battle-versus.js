@@ -29,13 +29,15 @@ class TeamBattleVersusView {
         this.root = root;
         this.look = look;
         this.shownKey = "";
+        this.names = TeamNameSet.shared();
     }
     reset() {
         this.shownKey = "";
         this.root.textContent = "";
     }
-    render(mapName, blue, red) {
-        const key = JSON.stringify([mapName, blue, red]);
+    render(mapName, blue, red, names = TeamNameSet.shared()) {
+        const key = JSON.stringify([mapName, blue, red, names.of("blue"), names.of("red")]);
+        this.names = names;
         if (key === this.shownKey)
             return;
         const animate = !this.shownKey;
@@ -52,7 +54,7 @@ class TeamBattleVersusView {
         const rows = [];
         for (let i = 0; i < 3; i++)
             rows.push(this.rowHtml(seats[i] || null));
-        return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + (team === "blue" ? "블루 팀" : "레드 팀") + "</div>" + rows.join("") + "</div>";
+        return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + AccountHtml.esc(this.names.of(team)) + "</div>" + rows.join("") + "</div>";
     }
     rowHtml(seat) {
         if (seat === "empty")

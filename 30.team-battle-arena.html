@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120208">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120209">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -85,8 +85,8 @@
 
     <div id="teamCard" class="card">
       <div class="teams">
-        <div class="team blue"><h3>블루팀 <button id="btnJoinBlue" class="join" type="button">이동하기</button></h3><div id="listBlue"></div></div>
-        <div class="team red"><h3>레드팀 <button id="btnJoinRed" class="join" type="button">이동하기</button></h3><div id="listRed"></div></div>
+        <div class="team blue"><h3><span data-team-name="blue">블루팀</span><button class="tnToggle" data-team-pick="blue" type="button" aria-label="팀 이름 고르기" hidden>▼</button> <button id="btnJoinBlue" class="join" type="button">이동하기</button></h3><div class="tnMenu" data-team-menu="blue" hidden></div><div id="listBlue"></div></div>
+        <div class="team red"><h3><span data-team-name="red">레드팀</span><button class="tnToggle" data-team-pick="red" type="button" aria-label="팀 이름 고르기" hidden>▼</button> <button id="btnJoinRed" class="join" type="button">이동하기</button></h3><div class="tnMenu" data-team-menu="red" hidden></div><div id="listRed"></div></div>
       </div>
       <div class="specBox">
         <div class="specHead"><b>📺 관전자</b><span id="listSpec" class="specList"></span></div>
@@ -143,8 +143,8 @@
     </div>
     <div class="card dfTeamCard">
       <div class="teams">
-        <div class="team blue"><h3>블루팀<span id="dfBanB" class="dfBanBox"></span></h3><div id="dfBlue" class="dfSlots"></div></div>
-        <div class="team red"><h3>레드팀<span id="dfBanR" class="dfBanBox"></span></h3><div id="dfRed" class="dfSlots"></div></div>
+        <div class="team blue"><h3><span data-team-name="blue">블루팀</span><span id="dfBanB" class="dfBanBox"></span></h3><div id="dfBlue" class="dfSlots"></div></div>
+        <div class="team red"><h3><span data-team-name="red">레드팀</span><span id="dfBanR" class="dfBanBox"></span></h3><div id="dfRed" class="dfSlots"></div></div>
       </div>
     </div>
     <div id="dfTradeBox" class="dfTradeBox" hidden></div>
@@ -175,8 +175,8 @@
     </div>
     <div class="card dfTeamCard">
       <div class="teams">
-        <div class="team blue"><h3>블루팀<span id="mdBanB" class="dfBanBox"></span></h3><div id="mdBlue" class="dfSlots"></div></div>
-        <div class="team red"><h3>레드팀<span id="mdBanR" class="dfBanBox"></span></h3><div id="mdRed" class="dfSlots"></div></div>
+        <div class="team blue"><h3><span data-team-name="blue">블루팀</span><span id="mdBanB" class="dfBanBox"></span></h3><div id="mdBlue" class="dfSlots"></div></div>
+        <div class="team red"><h3><span data-team-name="red">레드팀</span><span id="mdBanR" class="dfBanBox"></span></h3><div id="mdRed" class="dfSlots"></div></div>
       </div>
     </div>
   </div>
@@ -192,9 +192,9 @@
 
 <div id="scrGame" hidden>
   <div id="hudTop">
-    <div class="hdSide b" aria-label="블루 킬"><b id="hudKillB">0</b></div>
+    <div class="hdSide b" data-team-aria="blue" aria-label="블루팀 킬"><b id="hudKillB">0</b></div>
     <div id="hudMid"><div id="hudTimer">1:30</div><div id="hudCount"></div></div>
-    <div class="hdSide r" aria-label="레드 킬" data-fps-beside><b id="hudKillR">0</b></div>
+    <div class="hdSide r" data-team-aria="red" aria-label="레드팀 킬" data-fps-beside><b id="hudKillR">0</b></div>
   </div>
  <div id="killFeed"></div>
   <div id="killBanner"></div>
@@ -218,7 +218,7 @@
       <div id="endReason" hidden></div>
       <div id="endStats" hidden></div>
       <div id="endStreak" class="mk-notice"></div>
-      <div class="scoreRow"><div class="sb">블루팀<b id="endBlue">0</b></div><div class="sr">레드팀<b id="endRed">0</b></div></div>
+      <div class="scoreRow"><div class="sb"><span data-team-name="blue">블루팀</span><b id="endBlue">0</b></div><div class="sr"><span data-team-name="red">레드팀</span><b id="endRed">0</b></div></div>
       <div class="boardWrap"><table class="board"><thead><tr><th>팀</th><th class="nm">닉네임</th><th class="nm">직업</th><th>처치</th><th>쓰러짐</th><th>어시스트</th><th>입힌 피해</th><th>회복</th><th>막은 피해</th><th>받은 피해</th><th>기절</th><th>둔화 점수</th><th>환산점수<button id="btnScoreHelp" class="scoreHelp" type="button" aria-label="환산점수 계산식">?</button></th></tr></thead><tbody id="boardBody"></tbody></table></div>
       <div id="endMvp" class="mvpBox"></div>
       <div class="endBtns"><button id="btnAgain" class="primary" type="button">다시하기</button><button id="btnLeaveEnd" type="button">방 나가기</button></div>
@@ -314,7 +314,8 @@
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261104a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261201merge"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script type="module">
@@ -1133,7 +1134,8 @@ SinglePassMaterials.enable(THREE);
       Dom.setText(Dom.$("dfRoomCode"), "방 코드 " + code);
       services.session.leaving = false;
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
-      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0 };
+      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null };
+      TeamNameSet.shared().reset();
       services.fxView.clear3d();
       services.session.players = {}; services.match.leave();
       ref.child("players/" + services.session.myId).onDisconnect().remove();
@@ -1153,7 +1155,8 @@ SinglePassMaterials.enable(THREE);
         services.session.checkHost(); services.lobby.playersChanged();
       });
       services.session.sub(services.backend.db.ref(".info/connected"), "value", function (s) { if (s.val() === true && services.session.room && services.session.room.ref === ref && !services.session.leaving) services.session.armDisconnect(ref); });
-      services.session.sub(ref.child("mode"), "value", function (s) { services.session.room.mode = s.val(); services.lobby.playersChanged(); });
+      services.session.sub(ref.child("mode"), "value", function (s) { services.session.room.mode = s.val(); services.teamNameHost.syncRoom(); services.lobby.playersChanged(); });
+      services.session.sub(ref.child(TeamNameSet.PATH), "value", function (s) { services.session.room.teamNames = s.val(); services.teamNameHost.syncRoom(); });
       services.session.sub(ref.child("map"), "value", function (s) { services.session.room.map = s.val() || "random"; services.arenaView.syncArena(); services.lobby.playersChanged(); });
       services.session.sub(ref.child("arena"), "value", function (s) { services.session.room.arena = s.val() || "snow"; services.arenaView.syncArena(); });
       services.session.sub(ref.child("hostPlayerId"), "value", function (s) { services.session.room.host = s.val(); services.session.room.hostLoaded = true; services.clock.hostChanged(services.session.room.host); services.session.checkHost(); services.lobby.playersChanged(); });
@@ -1249,7 +1252,7 @@ SinglePassMaterials.enable(THREE);
       if (services.session.room) { services.session.leaving = true; services.session.unsubAll(); try { services.session.room.ref.child("players/" + services.session.myId).onDisconnect().cancel(); } catch (e) {} }
       services.session.room = null; services.session.resetLocal(); services.randomMatch.roomClosed(msg || "");
     }
-    resetLocal() { var services = this.services; services.fxView.clear3d(); services.session.players = {}; services.match.leave(); services.input.reset(); services.flow.specHeld = false; Dom.setText(Dom.$("btnAgain"), "다시하기"); }
+    resetLocal() { var services = this.services; TeamNameSet.shared().reset(); services.fxView.clear3d(); services.session.players = {}; services.match.leave(); services.input.reset(); services.flow.specHeld = false; Dom.setText(Dom.$("btnAgain"), "다시하기"); }
     bindLifecycle() { var services = this.services;
       window.addEventListener("pagehide", function () { services.resume.saveResume(); if (services.session.room) { try { services.session.room.ref.child("players/" + services.session.myId).remove(); } catch (e) {} } });
       document.addEventListener("visibilitychange", function () { if (document.hidden) services.resume.saveResume(); });
@@ -1523,6 +1526,7 @@ SinglePassMaterials.enable(THREE);
       var cup = mode === "cup";
       Dom.show(Dom.$("charCardBox"), true);
       Dom.show(Dom.$("btnSwapTeams"), services.session.isHost() && services.session.room.status === "lobby");
+      services.teamNamePicker.refresh();
 
       Dom.setHtmlKeepScroll(Dom.$("chars"), services.cards.cardsHtml(me, cup || imSpec)); services.cards.fitCardHeight(); services.cards.fitCharCol(Dom.$("charCardBox"));
 
@@ -1530,7 +1534,7 @@ SinglePassMaterials.enable(THREE);
       if (!mode) hint = "게임 방식을 먼저 골라 주세요.";
       else if (practice) {
         ok = services.roster.isPlayingTeam(me.team);
-        hint = ok ? "연습 봇을 상대로 혼자 연습해요. 게임 시작을 누르면 연습장에 들어가요." : "블루팀이나 레드팀으로 이동해 주세요.";
+        hint = ok ? "연습 봇을 상대로 혼자 연습해요. 게임 시작을 누르면 연습장에 들어가요." : "연습할 팀을 골라 이동해 주세요.";
       } else {
         if (nb < 1 || nr < 1) hint = "양 팀에 1명 이상 있어야 시작할 수 있어요.";
         else ok = true;
@@ -1663,12 +1667,33 @@ SinglePassMaterials.enable(THREE);
     }
     swapTeams() { var services = this.services;
       if (!services.session.isHost() || services.session.room.status !== "lobby") return;
-      services.session.room.ref.child("players").transaction(function (ps) {
-        if (!ps) return ps;
-        Object.keys(ps || {}).forEach(function (id) { if (ps[id] && MatchRules.SWAPPED_TEAM[ps[id].team]) ps[id].team = MatchRules.SWAPPED_TEAM[ps[id].team]; });
-        return ps;
-      }).then(function (res) { if (res.committed) services.lobby.flashHint("블루팀과 레드팀을 바꿨어요."); });
+      services.session.room.ref.transaction(function (room) {
+        if (!room || !room.players) return room;
+        var ps = room.players;
+        Object.keys(ps).forEach(function (id) { if (ps[id] && MatchRules.SWAPPED_TEAM[ps[id].team]) ps[id].team = MatchRules.SWAPPED_TEAM[ps[id].team]; });
+        var names = TeamNameSet.swapped(TeamNameSet.parse(room[TeamNameSet.PATH]));
+        if (names) room[TeamNameSet.PATH] = names;
+        return room;
+      }).then(function (res) { if (res.committed) services.lobby.flashHint("두 팀의 자리를 바꿨어요."); });
     }
+  }
+
+  class TeamNameRoomHost {
+    constructor(services) { this.services = services; }
+    canEdit() { var services = this.services, room = services.session.room;
+      return !!room && room.mode === "cup" && room.status === "lobby" && services.session.isHost() && services.matchPause.isTeacher() && !services.versus.matched();
+    }
+    commit(choice) { return this.services.session.room.ref.child(TeamNameSet.PATH).set(choice); }
+    notify(message) { this.services.lobby.flashHint(message); }
+    bind() { var services = this.services, names = TeamNameSet.shared();
+      services.teamNamePicker = new TeamNamePicker(names, this);
+      services.teamNamePicker.bind();
+      names.onChange(function () {
+        TeamNameLabels.refresh(names);
+        if (services.session.room) { services.lobby.renderLobby(); services.draftView.renderDraft(); services.versus.refresh(); }
+      });
+    }
+    syncRoom() { var room = this.services.session.room; TeamNameSet.shared().sync(room ? room.teamNames : null, !!room && room.mode === "cup"); }
   }
 
   class GameModes {
@@ -2282,9 +2307,9 @@ SinglePassMaterials.enable(THREE);
   }
   class DraftView {
     constructor(services) { this.services = services; }
-    draftTeamName(team) { return team === "blue" ? "블루팀" : "레드팀"; }
+    draftTeamName(team) { return TeamNameSet.shared().of(team); }
     draftStepLabel(step) { var services = this.services;
-      var S = Draft.STEPS[step], side = services.draft.stepSide(step) === "b" ? "블루 " : "레드 ";
+      var S = Draft.STEPS[step], side = TeamNameSet.shared().shortOf(services.draft.stepSide(step) === "b" ? "blue" : "red") + " ";
       return side + (S.ban ? "밴" : S.keys.map(function (k) { return k.charAt(1); }).join("·"));
     }
     draftTradeBoxHtml(d) { var services = this.services;
@@ -2436,7 +2461,7 @@ SinglePassMaterials.enable(THREE);
     isOpen() { return !Dom.$("scrMockDraft").hidden; }
     open() { this.services.mockDraft.reset(); Dom.show(Dom.$("scrMockDraft"), true); this.render(); }
     close() { Dom.show(Dom.$("scrMockDraft"), false); }
-    seatLabel(k) { return (k.charAt(0) === "b" ? "블루 " : "레드 ") + k.charAt(1) + "번"; }
+    seatLabel(k) { return TeamNameSet.shared().shortOf(k.charAt(0) === "b" ? "blue" : "red") + " " + k.charAt(1) + "번"; }
     banBoxHtml(side) { var services = this.services, m = services.mockDraft, ban = m.bans[side], nowStep = m.isBanStep() && m.side() === side;
       if (ban && ban !== Draft.NO_BAN && services.charTypes.statsOf(ban)) return '<span class="dfBan"><span class="banX"><svg viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#FF4A3D" stroke-width="1.6" stroke-linecap="round"/></svg></span>' +
         '<span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(ban) + '\')"></span>' + services.charTypes.statsOf(ban).name + "</span>";
@@ -14501,11 +14526,11 @@ SinglePassMaterials.enable(THREE);
     showAll(currentId) { var services = this.services;
       this.open("맵 보기", false, MapCatalog.IDS.map(function (id) {
         return '<figure class="' + (id === currentId ? "on" : "") + '"><figcaption>' + Dom.esc(MapCatalog.of(id).name) + '</figcaption><img alt="" src="' + services.arenaMap.shotSrc(id) + '"></figure>';
-      }).join(""), "위쪽이 블루팀 진영, 아래쪽이 레드팀 진영이에요.");
+      }).join(""), "위쪽 진영: " + TeamNameSet.shared().of("blue") + " · 아래쪽 진영: " + TeamNameSet.shared().of("red"));
     }
     showOne(id) { var services = this.services, map = MapCatalog.of(id);
       if (!map) return;
-      this.open(map.name, true, '<figure><img alt="" src="' + services.arenaMap.shotSrc(id, true) + '"></figure>', "왼쪽이 블루팀 진영, 오른쪽이 레드팀 진영이에요.");
+      this.open(map.name, true, '<figure><img alt="" src="' + services.arenaMap.shotSrc(id, true) + '"></figure>', "왼쪽 진영: " + TeamNameSet.shared().of("blue") + " · 오른쪽 진영: " + TeamNameSet.shared().of("red"));
     }
   }
   class TourView {
@@ -14996,12 +15021,12 @@ SinglePassMaterials.enable(THREE);
   class ResultTitle {
     static WIN_COLOR = "#FFD66B";
     static LOSE_COLOR = "#9AA3A0";
-    static TEAM_TEXT = { blue: "블루팀 승리!", red: "레드팀 승리!" };
     static TEAM_COLOR = { blue: "#6FA8FF", red: "#FF7A70" };
+    static teamText(winner) { return TeamNameSet.shared().winText(winner); }
     static paint(el, winner, mine) {
       if (winner === "draw") { Dom.setText(el, "무승부"); el.style.color = "#EEF2EE"; return; }
-      if (!ResultTitle.TEAM_TEXT[winner]) { Dom.setText(el, "게임 종료"); el.style.color = "#EEF2EE"; return; }
-      if (!mine) { Dom.setText(el, ResultTitle.TEAM_TEXT[winner]); el.style.color = ResultTitle.TEAM_COLOR[winner]; return; }
+      if (!ResultTitle.TEAM_COLOR[winner]) { Dom.setText(el, "게임 종료"); el.style.color = "#EEF2EE"; return; }
+      if (!mine) { Dom.setText(el, ResultTitle.teamText(winner)); el.style.color = ResultTitle.TEAM_COLOR[winner]; return; }
       var won = winner === mine;
       Dom.setText(el, won ? "승리" : "패배");
       el.style.color = won ? ResultTitle.WIN_COLOR : ResultTitle.LOSE_COLOR;
@@ -15016,8 +15041,8 @@ SinglePassMaterials.enable(THREE);
     isOn(room) { return room.status === "ended" && !!room.endedAt && this.services.clock.now() - room.endedAt < MatchEndBanner.SHOW_MS; }
     wordsFor(winner, myTeam) {
       if (winner === "draw") return { text: "무승부!", color: MatchEndBanner.NEUTRAL_COLOR };
-      if (!ResultTitle.TEAM_TEXT[winner]) return { text: "게임 종료", color: MatchEndBanner.NEUTRAL_COLOR };
-      if (!myTeam) return { text: ResultTitle.TEAM_TEXT[winner], color: MatchEndBanner.NEUTRAL_COLOR, edge: ResultTitle.TEAM_COLOR[winner] };
+      if (!ResultTitle.TEAM_COLOR[winner]) return { text: "게임 종료", color: MatchEndBanner.NEUTRAL_COLOR };
+      if (!myTeam) return { text: ResultTitle.teamText(winner), color: MatchEndBanner.NEUTRAL_COLOR, edge: ResultTitle.TEAM_COLOR[winner] };
       var won = winner === myTeam;
       return { text: won ? "승리!" : "패배!", color: won ? MatchEndBanner.WIN_COLOR : MatchEndBanner.LOSE_COLOR };
     }
@@ -15255,7 +15280,7 @@ SinglePassMaterials.enable(THREE);
         ResultTitle.paint(Dom.$("endTitle"), w, services.match.me ? services.match.me.team : null);
         var quitWin = !!f.reason && f.reason.indexOf("나가서") >= 0;
         Dom.show(Dom.$("endReason"), quitWin);
-        if (quitWin) Dom.setText(Dom.$("endReason"), "상대팀이 모두 나가서 " + (w === "blue" ? "블루팀" : "레드팀") + "이 승리했어요.");
+        if (quitWin) Dom.setText(Dom.$("endReason"), "상대팀이 모두 나가서 " + ResultTitle.teamText(w));
         Dom.show(Dom.$("endStats"), !!services.session.room.statsNote);
         if (services.session.room.statsNote) Dom.setText(Dom.$("endStats"), services.session.room.statsNote);
         var holdForStats = services.stats.holdActive() && !!services.session.room.roster && !!services.session.room.roster[services.session.myId];
@@ -16687,7 +16712,7 @@ SinglePassMaterials.enable(THREE);
     }
     refresh() { var services = this.services, room = services.session.room;
       if (this.root.hidden || !room) return;
-      this.view.render(this.mapName(room), this.seatsOf("blue"), this.seatsOf("red"));
+      this.view.render(this.mapName(room), this.seatsOf("blue"), this.seatsOf("red"), TeamNameSet.shared());
       var oldBuild = services.builds.blockText();
       if (oldBuild) Dom.setText(this.root.querySelector(".tbv-head"), oldBuild); else this.writeHead();
     }
@@ -16745,6 +16770,8 @@ SinglePassMaterials.enable(THREE);
       services.streakBanner = new StreakBanner(services);
       services.overtime = new CupOvertime(services);
       services.matchPause = new MatchPause(services);
+      services.teamNameHost = new TeamNameRoomHost(services);
+      services.teamNameHost.bind();
       services.targets = new TargetQuery(services);
       services.minions = new MinionSystem(services);
       services.vision = new VisionRules(services);

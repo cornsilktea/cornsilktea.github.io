@@ -4265,7 +4265,7 @@ class ResultCollector {
       el("btnSwapTeams").click(); await sleep(15);
       var ps = playersIn(fake, code);
       if (ps[me()].team !== "red" || ps.r1.team !== "blue" || ps.s1.team !== "spec") bad.push("바꾼 결과 " + [ps[me()].team, ps.r1.team, ps.s1.team].join());
-      if (el("startHint").textContent.indexOf("블루팀과 레드팀을 바꿨어요") < 0) bad.push("안내 '" + el("startHint").textContent + "'");
+      if (el("startHint").textContent.indexOf("두 팀의 자리를 바꿨어요") < 0) bad.push("안내 '" + el("startHint").textContent + "'");
       fake.put(base + "hostPlayerId", "r1"); await sleep(5);
       el("btnSwapTeams").click(); await sleep(10);
       if (playersIn(fake, code)[me()].team !== "red") bad.push("방장이 아닌데 바뀜");
@@ -4358,7 +4358,7 @@ class ResultCollector {
       fake.put(base + "mode", "practice"); fake.put(base + "map", "practice"); await sleep(10); api.renderLobby();
       if (el("btnStart").disabled || el("startHint").textContent.indexOf("연습 봇을 상대로") < 0 || el("listSpec").textContent.indexOf("(0/0)") < 0 || !el("btnSpec").disabled) bad.push("연습모드 표시 '" + el("startHint").textContent + "' " + el("listSpec").textContent);
       fake.put(base + "players/" + me() + "/team", "spec"); await sleep(10); api.renderLobby();
-      if (!el("btnStart").disabled || el("startHint").textContent.indexOf("블루팀이나 레드팀으로") < 0) bad.push("연습모드에서 관전이면 안내 '" + el("startHint").textContent + "'");
+      if (!el("btnStart").disabled || el("startHint").textContent.indexOf("연습할 팀을 골라") < 0) bad.push("연습모드에서 관전이면 안내 '" + el("startHint").textContent + "'");
       fake.put(base + "mode", null); await sleep(10); api.renderLobby();
       if (!el("btnStart").disabled || el("startHint").textContent.indexOf("게임 방식을 먼저") < 0) bad.push("모드 없음 안내 '" + el("startHint").textContent + "'");
     });

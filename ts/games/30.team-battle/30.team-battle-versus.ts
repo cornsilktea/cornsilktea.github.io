@@ -56,6 +56,7 @@ class TeamBattleVersusCards {
 class TeamBattleVersusView {
   static readonly ENTER_MS = 1200;
   private shownKey = "";
+  private names: TeamNameSet = TeamNameSet.shared();
 
   constructor(private readonly root: HTMLElement, private readonly look: TeamBattleVersusLook) {}
 
@@ -64,8 +65,9 @@ class TeamBattleVersusView {
     this.root.textContent = "";
   }
 
-  render(mapName: string, blue: TeamBattleVersusSlot[], red: TeamBattleVersusSlot[]): void {
-    const key = JSON.stringify([mapName, blue, red]);
+  render(mapName: string, blue: TeamBattleVersusSlot[], red: TeamBattleVersusSlot[], names: TeamNameSet = TeamNameSet.shared()): void {
+    const key = JSON.stringify([mapName, blue, red, names.of("blue"), names.of("red")]);
+    this.names = names;
     if (key === this.shownKey) return;
     const animate = !this.shownKey;
     this.shownKey = key;
@@ -80,7 +82,7 @@ class TeamBattleVersusView {
   private sideHtml(team: "blue" | "red", seats: TeamBattleVersusSlot[]): string {
     const rows: string[] = [];
     for (let i = 0; i < 3; i++) rows.push(this.rowHtml(seats[i] || null));
-    return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + (team === "blue" ? "블루 팀" : "레드 팀") + "</div>" + rows.join("") + "</div>";
+    return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + AccountHtml.esc(this.names.of(team)) + "</div>" + rows.join("") + "</div>";
   }
 
   private rowHtml(seat: TeamBattleVersusSlot): string {
