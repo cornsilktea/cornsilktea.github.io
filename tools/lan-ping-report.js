@@ -1,0 +1,160 @@
+// 사용: node tools/lan-ping-report.js lan-results/20261201_2-5_ping.csv [비교용 핑ms(기본 700)]
+// 교실 서버가 5초마다 남기는 ping.csv(시각,이름,핑ms,신호,있는곳)를 읽어 지연 요약을 낸다.
+const fs = require("fs");
+const path = require("path");
+
+class PingCsvReader {
+  constructor(file) {
+    this.file = file;
+  }
+
+  rows() {
+    const text = fs.readFileSync(this.file, "utf8").replace(/^﻿/, "");
+    const lines = text.split(/\r?\n/).filter((line) => line.trim());
+    const header = this.cells(lines[0]);
+    const column = (names) => header.findIndex((cell) => names.some((name) => cell.includes(name)));
+    const index = { time: column(["시각", "time"]), name: column(["이름", "name"]), ping: column(["핑", "ping"]), level: column(["신호", "level"]), place: column(["있는", "place"]) };
+    if (index.time < 0 || index.name < 0 || index.ping < 0) throw new Error("머리줄을 못 알아봤습니다: " + header.join(" | "));
+    return lines.slice(1).map((line) => {
+      const cell = this.cells(line);
+      const ping = cell[index.ping] === "" ? null : Number(cell[index.ping]);
+      return { time: cell[index.time], name: cell[index.name], ping: Number.isFinite(ping) ? ping : null, level: index.level < 0 ? "" : cell[index.level], place: index.place < 0 ? "" : cell[index.place] };
+    });
+  }
+
+  cells(line) {
+    const result = [];
+    let current = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else current += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ",") { result.push(current); current = ""; }
+      else current += ch;
+    }
+    result.push(current);
+    return result;
+  }
+}
+
+class Spread {
+  constructor(values) {
+    this.sorted = [...values].sort((a, b) => a - b);
+  }
+
+  get count() { return this.sorted.length; }
+
+  at(fraction) {
+    if (!this.count) return NaN;
+    return this.sorted[Math.min(this.count - 1, Math.floor(fraction * this.count))];
+  }
+
+  mean() { return this.count ? this.sorted.reduce((a, b) => a + b, 0) / this.count : NaN; }
+
+  share(test) { return this.count ? this.sorted.filter(test).length / this.count : NaN; }
+}
+
+class PingReport {
+  constructor(rows, internetPing) {
+    this.rows = rows;
+    this.internetPing = internetPing;
+    this.measured = rows.filter((row) => row.ping !== null);
+  }
+
+  static ms(value) { return Number.isFinite(value) ? Math.round(value) + "ms" : "-"; }
+
+  static percent(value) { return Number.isFinite(value) ? (value * 100).toFixed(1) + "%" : "-"; }
+
+  summaryLine(label, rows) {
+    const spread = new Spread(rows.map((row) => row.ping));
+    return [label.padEnd(14), String(spread.count).padStart(5), PingReport.ms(spread.at(0.5)).padStart(7), PingReport.ms(spread.mean()).padStart(7), PingReport.ms(spread.at(0.95)).padStart(7), PingReport.ms(spread.at(0.99)).padStart(7), PingReport.ms(spread.at(1)).padStart(7), PingReport.percent(spread.share((ms) => ms <= 40)).padStart(7), PingReport.percent(spread.share((ms) => ms > 100)).padStart(7)].join(" ");
+  }
+
+  header(first) {
+    return [first.padEnd(14), "표본".padStart(5), "중앙".padStart(7), "평균".padStart(7), "95%".padStart(7), "99%".padStart(7), "최대".padStart(7), "≤40".padStart(7), ">100".padStart(7)].join(" ");
+  }
+
+  group(keyOf) {
+    const groups = new Map();
+    this.measured.forEach((row) => {
+      const key = keyOf(row);
+      groups.set(key, [...(groups.get(key) || []), row]);
+    });
+    return [...groups.entries()];
+  }
+
+  print() {
+    const all = new Spread(this.measured.map((row) => row.ping));
+    const noAnswer = this.rows.length - this.measured.length;
+    const names = new Set(this.rows.map((row) => row.name));
+    console.log("== 전체 ==");
+    console.log("기록 " + this.rows.length + "줄, 핑 있는 표본 " + this.measured.length + ", 응답 없음 " + noAnswer + ", 학생 " + names.size + "명");
+    console.log(this.header("구분"));
+    console.log(this.summaryLine("전체", this.measured));
+    console.log("");
+    this.printLevels();
+    this.printPlaces();
+    this.printStudents();
+    this.printBursts();
+    this.printVerdict(all);
+  }
+
+  printLevels() {
+    console.log("== 신호 색 비율(표본 기준) ==");
+    this.group((row) => row.level || "(없음)").sort((a, b) => b[1].length - a[1].length).forEach(([level, rows]) => {
+      console.log(level.padEnd(8) + String(rows.length).padStart(6) + "  " + PingReport.percent(rows.length / this.measured.length));
+    });
+    console.log("");
+  }
+
+  printPlaces() {
+    console.log("== 있는 곳별 ==");
+    console.log(this.header("있는 곳"));
+    this.group((row) => row.place || "(없음)").sort((a, b) => b[1].length - a[1].length).forEach(([place, rows]) => console.log(this.summaryLine(place.slice(0, 12), rows)));
+    console.log("");
+  }
+
+  printStudents() {
+    const students = this.group((row) => row.name).filter(([, rows]) => rows.length >= 5);
+    console.log("== 학생별(95% 나쁜 순 10명) ==");
+    console.log(this.header("이름"));
+    students.sort((a, b) => new Spread(b[1].map((row) => row.ping)).at(0.95) - new Spread(a[1].map((row) => row.ping)).at(0.95)).slice(0, 10).forEach(([name, rows]) => console.log(this.summaryLine(name.slice(0, 8), rows)));
+    console.log("");
+  }
+
+  printBursts() {
+    const bySecond = this.group((row) => row.time);
+    const slow = bySecond.map(([time, rows]) => ({ time, count: rows.length, slow: rows.filter((row) => row.ping > 100).length, worst: Math.max(...rows.map((row) => row.ping)) })).filter((tick) => tick.slow >= 3).sort((a, b) => b.slow - a.slow).slice(0, 10);
+    console.log("== 같은 순간 여러 명이 100ms 넘은 때(3명 이상, 교실 와이파이·노트북 의심) ==");
+    if (!slow.length) console.log("없음");
+    slow.forEach((tick) => console.log(tick.time + "  " + tick.slow + "/" + tick.count + "명 느림, 최악 " + PingReport.ms(tick.worst)));
+    console.log("");
+  }
+
+  printVerdict(all) {
+    const median = all.at(0.5);
+    const p95 = all.at(0.95);
+    console.log("== 비교 ==");
+    console.log("인터넷 핑 " + this.internetPing + "ms  →  교실 서버 중앙 " + PingReport.ms(median) + " (약 " + (this.internetPing / median).toFixed(0) + "배 빠름), 95% " + PingReport.ms(p95));
+    console.log("통과 기준(docs/common/lan-relay-notes.md): 95% 100ms 이하 → " + (p95 <= 100 ? "통과" : "미달"));
+    console.log("같은 반 Firebase 실제 경기 핑 중앙값 기록: 202ms");
+  }
+}
+
+class PingReportMain {
+  static run(argv) {
+    const file = argv[0];
+    if (!file) {
+      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms]");
+      process.exit(1);
+    }
+    const rows = new PingCsvReader(path.resolve(file)).rows();
+    new PingReport(rows, Number(argv[1]) || 700).print();
+  }
+}
+
+PingReportMain.run(process.argv.slice(2));
