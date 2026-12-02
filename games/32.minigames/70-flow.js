@@ -257,6 +257,7 @@ ResultScreenPhase.STALL_MS = 8000;
 class CollectionFlow {
     constructor(services) {
         this.services = services;
+        this.departing = new Set();
         this.current = null;
         this.director = null;
         this.resume = new RoomResumeStore("minigames");
@@ -301,14 +302,20 @@ class CollectionFlow {
         services.resultView.onLeave(() => this.leaveRoom());
         services.resultView.onToLobby(() => { if (this.director)
             this.director.backToLobby(); });
-        services.env.onPageHide(() => { this.saveResume(); if (this.current)
+        services.env.onPageHide(() => { this.saveResume(true); if (this.current)
             this.current.removeMineOnUnload(); });
     }
-    saveResume() {
+    saveResume(closed = false) {
         const session = this.current;
         if (!session || session.practice || !session.hasPlayer(session.myId))
             return;
-        this.resume.save(session.code, session.myId, session.player(session.myId));
+        const record = session.player(session.myId);
+        this.resume.save(session.code, session.myId, record);
+        CollectionSeatMemory.save(session.code, session.myId, record, closed);
+    }
+    forgetSeat() {
+        this.resume.clear();
+        CollectionSeatMemory.clear();
     }
     async resumeAfterReload() {
         const database = this.services.backend.database;
@@ -321,11 +328,11 @@ class CollectionFlow {
             if (code)
                 this.enterRoom(code, false);
             else
-                this.resume.clear();
+                this.forgetSeat();
         }
         catch (error) {
             this.services.startView.showMessage("");
-            this.resume.clear();
+            this.forgetSeat();
         }
     }
     session() {
@@ -382,7 +389,7 @@ class CollectionFlow {
     roundChanged() { this.syncPhase(); }
     closed(message) { this.exitToStart(message); }
     playerLeft(id) {
-        this.services.runtime.playerDeparted(id);
+        this.scheduleDeparture(id);
     }
     resultsChanged() {
         const session = this.current;
@@ -395,7 +402,18 @@ class CollectionFlow {
         const round = this.services.runtime.round;
         if (!session || !round || !session.isHost() || session.status !== "play")
             return;
-        round.roster.filter((id) => !session.hasPlayer(id)).forEach((id) => this.services.runtime.playerDeparted(id));
+        round.roster.filter((id) => !session.hasPlayer(id)).forEach((id) => this.scheduleDeparture(id));
+    }
+    scheduleDeparture(id) {
+        if (this.departing.has(id))
+            return;
+        this.departing.add(id);
+        this.services.env.afterMs(CollectionFlow.DEPARTURE_GRACE_MS, () => {
+            this.departing.delete(id);
+            if (this.current && this.current.hasPlayer(id))
+                return;
+            this.services.runtime.playerDeparted(id);
+        });
     }
     myRecord(slot, spectator) {
         const profile = this.services.profile;
@@ -435,7 +453,7 @@ class CollectionFlow {
         return true;
     }
     leaveRoomQuietly() {
-        this.resume.clear();
+        this.forgetSeat();
         if (this.current)
             this.current.leave();
         this.current = null;
@@ -513,13 +531,15 @@ class CollectionFlow {
             this.random.flow.backToParty("");
             return;
         }
-        this.resume.clear();
+        this.forgetSeat();
         if (this.current)
             this.current.leave();
         this.returnToStart("");
     }
     exitToStart(message) {
         this.resume.clear();
+        if (message !== CollectionSession.DROPPED_MESSAGE)
+            CollectionSeatMemory.clear();
         if (this.current)
             this.current.silentClose();
         if (this.random.inParty() && this.random.flow) {
@@ -566,3 +586,4 @@ class CollectionFlow {
             this.services.phases.goTo(this.services.playPhase);
     }
 }
+CollectionFlow.DEPARTURE_GRACE_MS = 15000;

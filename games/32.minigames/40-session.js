@@ -296,7 +296,7 @@ class CollectionSession {
     rejoinAfterDrop(last, tries) {
         if (!last || tries >= CollectionSession.REJOIN_TRIES) {
             if (!this.leaving)
-                this.listener.closed("연결이 끊겨 방에서 나왔어요.");
+                this.listener.closed(CollectionSession.DROPPED_MESSAGE);
             return;
         }
         this.ref.child("status").once("value").then((snapshot) => {
@@ -324,6 +324,7 @@ class CollectionSession {
         }
     }
 }
+CollectionSession.DROPPED_MESSAGE = "연결이 끊겨 방에서 나왔어요.";
 CollectionSession.REJOIN_TRIES = 3;
 CollectionSession.REJOIN_DELAY_MS = 1000;
 class CollectionDirectory {

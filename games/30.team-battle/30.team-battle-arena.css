@@ -209,6 +209,16 @@
     .dfCharCol #dfPickBar .big, .dfCharCol #mdPickBar .big, .dfCharCol .dfReadyBtn { height: 54px; font-size: 20px; }
   }
   @media (min-width: 1400px) { .lobbyCols, .draftCols { margin-left: 3vw; } }
+  @media (min-width: 1000px) and (min-height: 860px) {
+    #scrDraft .draftCols { min-height: calc(100vh - 78px); }
+    #scrDraft .dfTeamCard { flex: 1 1 auto; display: flex; flex-direction: column; }
+    #scrDraft .dfTeamCard .teams { flex: 1 1 auto; }
+    #scrDraft .dfTeamCard .team { display: flex; flex-direction: column; }
+    #scrDraft .dfTeamCard .dfSlots { flex: 1 1 auto; --slot-h: clamp(84px, 13vh, 170px); --face: calc(var(--slot-h) - 8px); --nick-size: clamp(20px, 2.4vh, 30px); --label-size: clamp(17px, 2vh, 25px); --line: clamp(24px, 2.8vh, 34px); }
+    #scrDraft .dfTeamCard .dfSlots .slot { flex: 1 1 var(--slot-h); height: auto; min-height: var(--slot-h); }
+    #scrDraft .dfCharCol .dfCard { flex-basis: clamp(96px, 11vh, 150px); }
+    #scrDraft .dfCharCol .dfCard img { height: clamp(48px, 7vh, 110px); }
+  }
 
   #scrGame { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none; }
   #btnLeaveGame, .actBtn, #endOv { pointer-events: auto; }

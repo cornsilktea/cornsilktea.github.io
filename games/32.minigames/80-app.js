@@ -9,7 +9,7 @@ class MiniGamesApp {
         this.backend = new RoomBackend(this.env);
         this.randomSource = new MathRandomSource();
         this.tokens = new TokenSource(new RandomRange(this.randomSource));
-        this.localId = new RoomResumeStore("minigames").identity();
+        this.localId = CollectionSeatMemory.adopt(new RoomResumeStore("minigames"));
         this.startView = new StartView(this.page);
         this.practiceEntry = new PracticeEntryView(this.page);
         this.randomEntry = new RandomEntryView(this.page);

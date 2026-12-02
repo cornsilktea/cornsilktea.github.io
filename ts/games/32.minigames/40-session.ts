@@ -129,6 +129,7 @@ class SessionWire implements GameWire {
 }
 
 class CollectionSession {
+  static readonly DROPPED_MESSAGE = "연결이 끊겨 방에서 나왔어요.";
   private static readonly REJOIN_TRIES = 3;
   private static readonly REJOIN_DELAY_MS = 1000;
 
@@ -357,7 +358,7 @@ class CollectionSession {
 
   private rejoinAfterDrop(last: CollectionPlayerRecord | null, tries: number): void {
     if (!last || tries >= CollectionSession.REJOIN_TRIES) {
-      if (!this.leaving) this.listener.closed("연결이 끊겨 방에서 나왔어요.");
+      if (!this.leaving) this.listener.closed(CollectionSession.DROPPED_MESSAGE);
       return;
     }
     this.ref.child("status").once("value").then((snapshot) => {

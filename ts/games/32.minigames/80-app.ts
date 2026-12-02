@@ -11,7 +11,7 @@ class MiniGamesApp {
   private readonly backend = new RoomBackend(this.env);
   private readonly randomSource = new MathRandomSource();
   private readonly tokens = new TokenSource(new RandomRange(this.randomSource));
-  private readonly localId = new RoomResumeStore("minigames").identity();
+  private readonly localId = CollectionSeatMemory.adopt(new RoomResumeStore("minigames"));
   private readonly assets: CharacterAssets;
   private readonly factory: CharacterModelFactory;
   private readonly catalog: GameCatalog;

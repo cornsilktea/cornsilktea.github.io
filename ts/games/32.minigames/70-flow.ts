@@ -326,6 +326,8 @@ interface CollectionFlowServices {
 }
 
 class CollectionFlow implements CollectionListener, HostGate, CollectionSessionAccess, ParticipantDirectory {
+  private static readonly DEPARTURE_GRACE_MS = 15000;
+  private readonly departing = new Set<string>();
   private current: CollectionSession | null = null;
   private director: CollectionDirector | null = null;
   private readonly resume = new RoomResumeStore("minigames");
@@ -371,13 +373,20 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
     services.lobbyView.onLeave(() => this.leaveRoom());
     services.resultView.onLeave(() => this.leaveRoom());
     services.resultView.onToLobby(() => { if (this.director) this.director.backToLobby(); });
-    services.env.onPageHide(() => { this.saveResume(); if (this.current) this.current.removeMineOnUnload(); });
+    services.env.onPageHide(() => { this.saveResume(true); if (this.current) this.current.removeMineOnUnload(); });
   }
 
-  private saveResume(): void {
+  private saveResume(closed: boolean = false): void {
     const session = this.current;
     if (!session || session.practice || !session.hasPlayer(session.myId)) return;
-    this.resume.save(session.code, session.myId, session.player(session.myId) as unknown as Record<string, unknown>);
+    const record = session.player(session.myId) as unknown as Record<string, unknown>;
+    this.resume.save(session.code, session.myId, record);
+    CollectionSeatMemory.save(session.code, session.myId, record, closed);
+  }
+
+  private forgetSeat(): void {
+    this.resume.clear();
+    CollectionSeatMemory.clear();
   }
 
   async resumeAfterReload(): Promise<void> {
@@ -388,10 +397,10 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
       const code = await this.resume.rejoin(database, CollectionRules.ROOM_ROOT);
       this.services.startView.showMessage("");
       if (code) this.enterRoom(code, false);
-      else this.resume.clear();
+      else this.forgetSeat();
     } catch (error) {
       this.services.startView.showMessage("");
-      this.resume.clear();
+      this.forgetSeat();
     }
   }
 
@@ -450,7 +459,7 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
   closed(message: string): void { this.exitToStart(message); }
 
   playerLeft(id: string): void {
-    this.services.runtime.playerDeparted(id);
+    this.scheduleDeparture(id);
   }
 
   resultsChanged(): void {
@@ -463,7 +472,17 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
     const session = this.current;
     const round = this.services.runtime.round;
     if (!session || !round || !session.isHost() || session.status !== "play") return;
-    round.roster.filter((id) => !session.hasPlayer(id)).forEach((id) => this.services.runtime.playerDeparted(id));
+    round.roster.filter((id) => !session.hasPlayer(id)).forEach((id) => this.scheduleDeparture(id));
+  }
+
+  private scheduleDeparture(id: string): void {
+    if (this.departing.has(id)) return;
+    this.departing.add(id);
+    this.services.env.afterMs(CollectionFlow.DEPARTURE_GRACE_MS, () => {
+      this.departing.delete(id);
+      if (this.current && this.current.hasPlayer(id)) return;
+      this.services.runtime.playerDeparted(id);
+    });
   }
 
   private myRecord(slot: number, spectator: boolean): CollectionPlayerRecord {
@@ -504,7 +523,7 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
   }
 
   private leaveRoomQuietly(): void {
-    this.resume.clear();
+    this.forgetSeat();
     if (this.current) this.current.leave();
     this.current = null;
     this.director = null;
@@ -575,13 +594,14 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
       this.random.flow.backToParty("");
       return;
     }
-    this.resume.clear();
+    this.forgetSeat();
     if (this.current) this.current.leave();
     this.returnToStart("");
   }
 
   private exitToStart(message: string): void {
     this.resume.clear();
+    if (message !== CollectionSession.DROPPED_MESSAGE) CollectionSeatMemory.clear();
     if (this.current) this.current.silentClose();
     if (this.random.inParty() && this.random.flow) {
       this.current = null;
