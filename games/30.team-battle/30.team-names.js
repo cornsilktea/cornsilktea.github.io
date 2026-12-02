@@ -21,9 +21,18 @@ class TeamNameSet {
         const red = source.red;
         if (typeof blue !== "string" || typeof red !== "string")
             return null;
-        if (TeamNameSet.CLASS_CHOICES.indexOf(blue) < 0 || TeamNameSet.CLASS_CHOICES.indexOf(red) < 0 || blue === red)
+        if (!TeamNameSet.isChoice(blue) || !TeamNameSet.isChoice(red))
+            return null;
+        if (blue === red)
             return null;
         return { blue, red };
+    }
+    static isChoice(label) {
+        return label === TeamNameSet.DEFAULT_CHOICE || TeamNameSet.CLASS_CHOICES.indexOf(label) >= 0;
+    }
+    customLabel(side) {
+        const label = this.cupMode && this.custom ? this.custom[side] : TeamNameSet.DEFAULT_CHOICE;
+        return label === TeamNameSet.DEFAULT_CHOICE ? null : label;
     }
     onChange(listener) {
         this.listeners.push(listener);
@@ -40,10 +49,10 @@ class TeamNameSet {
         this.sync(null, false);
     }
     of(side) {
-        return this.cupMode && this.custom ? this.custom[side] : TeamNameSet.DEFAULTS[side];
+        return this.customLabel(side) || TeamNameSet.DEFAULTS[side];
     }
     shortOf(side) {
-        return this.cupMode && this.custom ? this.custom[side] : TeamNameSet.SHORT_DEFAULTS[side];
+        return this.customLabel(side) || TeamNameSet.SHORT_DEFAULTS[side];
     }
     storedChoice() {
         return this.custom ? { blue: this.custom.blue, red: this.custom.red } : null;
@@ -66,7 +75,6 @@ class TeamNamePicker {
     constructor(names, host) {
         this.names = names;
         this.host = host;
-        this.pending = {};
         this.opened = null;
     }
     bind() {
@@ -111,38 +119,29 @@ class TeamNamePicker {
     choose(side, label) {
         if (!this.host.canEdit() || (TeamNameSet.SIDES.indexOf(side) < 0))
             return;
-        if (label === TeamNameSet.DEFAULT_CHOICE) {
-            this.commit(null);
+        if (!TeamNameSet.isChoice(label))
             return;
-        }
-        if (TeamNameSet.CLASS_CHOICES.indexOf(label) < 0 || this.takenByOther(side) === label)
+        const other = this.labelOf(TeamNameSet.opposite(side));
+        if (label !== TeamNameSet.DEFAULT_CHOICE && label === other)
             return;
-        const other = TeamNameSet.opposite(side);
-        const stored = this.names.storedChoice();
-        const otherLabel = stored ? stored[other] : this.pending[other];
-        if (!otherLabel) {
-            this.pending[side] = label;
-            this.host.notify(TeamNamePicker.NEED_OTHER);
-            this.refresh();
-            return;
-        }
-        this.commit(side === "blue" ? { blue: label, red: otherLabel } : { blue: otherLabel, red: label });
+        const choice = side === "blue" ? { blue: label, red: other } : { blue: other, red: label };
+        this.commit(choice.blue === TeamNameSet.DEFAULT_CHOICE && choice.red === TeamNameSet.DEFAULT_CHOICE ? null : choice);
     }
     commit(choice) {
         this.opened = null;
-        delete this.pending.blue;
-        delete this.pending.red;
         this.host.commit(choice).catch(() => this.host.notify(TeamNamePicker.FAIL));
         this.refresh();
     }
-    takenByOther(side) {
-        const other = TeamNameSet.opposite(side);
+    labelOf(side) {
         const stored = this.names.storedChoice();
-        return (stored ? stored[other] : this.pending[other]) || "";
+        return stored ? stored[side] : TeamNameSet.DEFAULT_CHOICE;
+    }
+    takenByOther(side) {
+        const taken = this.labelOf(TeamNameSet.opposite(side));
+        return taken === TeamNameSet.DEFAULT_CHOICE ? "" : taken;
     }
     selectedLabel(side) {
-        const stored = this.names.storedChoice();
-        return (stored ? stored[side] : this.pending[side]) || TeamNameSet.DEFAULT_CHOICE;
+        return this.labelOf(side);
     }
     menuHtml(side) {
         const taken = this.takenByOther(side);
@@ -151,8 +150,6 @@ class TeamNamePicker {
     }
     closeAndForget() {
         this.opened = null;
-        delete this.pending.blue;
-        delete this.pending.red;
     }
     toggleOf(side) {
         return document.querySelector('[data-team-pick="' + side + '"]');
@@ -161,7 +158,6 @@ class TeamNamePicker {
         return document.querySelector('[data-team-menu="' + side + '"]');
     }
 }
-TeamNamePicker.NEED_OTHER = "상대 팀 반도 골라 주세요.";
 TeamNamePicker.FAIL = "팀 이름을 바꾸지 못했어요.";
 class TeamNameLabels {
     static refresh(names) {

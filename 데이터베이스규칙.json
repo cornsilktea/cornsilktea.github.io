@@ -158,8 +158,8 @@
           ".write": "$room.matches(/^[0-9]{5}$/)",
           "teamNames": {
             ".validate": "newData.hasChildren(['blue', 'red']) && newData.child('blue').val() !== newData.child('red').val()",
-            "blue": { ".validate": "newData.isString() && newData.val().matches(/^[1-5]반$/)" },
-            "red": { ".validate": "newData.isString() && newData.val().matches(/^[1-5]반$/)" },
+            "blue": { ".validate": "newData.isString() && newData.val().matches(/^([1-5]반|기본)$/)" },
+            "red": { ".validate": "newData.isString() && newData.val().matches(/^([1-5]반|기본)$/)" },
             "$other": { ".validate": false }
           },
           "pauseAt": { ".validate": "newData.isNumber() && auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },

@@ -33,8 +33,18 @@ class TeamNameSet {
     const blue = source.blue;
     const red = source.red;
     if (typeof blue !== "string" || typeof red !== "string") return null;
-    if (TeamNameSet.CLASS_CHOICES.indexOf(blue) < 0 || TeamNameSet.CLASS_CHOICES.indexOf(red) < 0 || blue === red) return null;
+    if (!TeamNameSet.isChoice(blue) || !TeamNameSet.isChoice(red)) return null;
+    if (blue === red) return null;
     return { blue, red };
+  }
+
+  static isChoice(label: string): boolean {
+    return label === TeamNameSet.DEFAULT_CHOICE || TeamNameSet.CLASS_CHOICES.indexOf(label) >= 0;
+  }
+
+  private customLabel(side: TeamSide): string | null {
+    const label = this.cupMode && this.custom ? this.custom[side] : TeamNameSet.DEFAULT_CHOICE;
+    return label === TeamNameSet.DEFAULT_CHOICE ? null : label;
   }
 
   onChange(listener: () => void): void {
@@ -54,11 +64,11 @@ class TeamNameSet {
   }
 
   of(side: TeamSide): string {
-    return this.cupMode && this.custom ? this.custom[side] : TeamNameSet.DEFAULTS[side];
+    return this.customLabel(side) || TeamNameSet.DEFAULTS[side];
   }
 
   shortOf(side: TeamSide): string {
-    return this.cupMode && this.custom ? this.custom[side] : TeamNameSet.SHORT_DEFAULTS[side];
+    return this.customLabel(side) || TeamNameSet.SHORT_DEFAULTS[side];
   }
 
   storedChoice():TeamNameChoice | null {
@@ -81,9 +91,7 @@ interface TeamNameHost {
 }
 
 class TeamNamePicker {
-  static readonly NEED_OTHER = "상대 팀 반도 골라 주세요.";
   static readonly FAIL = "팀 이름을 바꾸지 못했어요.";
-  private readonly pending: Partial<Record<TeamSide, string>> = {};
   private opened: TeamSide | null = null;
 
   constructor(private readonly names: TeamNameSet, private readonly host: TeamNameHost) {}
@@ -127,37 +135,31 @@ class TeamNamePicker {
 
   private choose(side: TeamSide, label: string): void {
     if (!this.host.canEdit() || (TeamNameSet.SIDES.indexOf(side) < 0)) return;
-    if (label === TeamNameSet.DEFAULT_CHOICE) { this.commit(null); return; }
-    if (TeamNameSet.CLASS_CHOICES.indexOf(label) < 0 || this.takenByOther(side) === label) return;
-    const other = TeamNameSet.opposite(side);
-    const stored = this.names.storedChoice();
-    const otherLabel = stored ? stored[other] : this.pending[other];
-    if (!otherLabel) {
-      this.pending[side] = label;
-      this.host.notify(TeamNamePicker.NEED_OTHER);
-      this.refresh();
-      return;
-    }
-    this.commit(side === "blue" ? { blue: label, red: otherLabel } : { blue: otherLabel, red: label });
+    if (!TeamNameSet.isChoice(label)) return;
+    const other = this.labelOf(TeamNameSet.opposite(side));
+    if (label !== TeamNameSet.DEFAULT_CHOICE && label === other) return;
+    const choice = side === "blue" ? { blue: label, red: other } : { blue: other, red: label };
+    this.commit(choice.blue === TeamNameSet.DEFAULT_CHOICE && choice.red === TeamNameSet.DEFAULT_CHOICE ? null : choice);
   }
 
   private commit(choice: TeamNameChoice | null): void {
     this.opened = null;
-    delete this.pending.blue;
-    delete this.pending.red;
     this.host.commit(choice).catch(() => this.host.notify(TeamNamePicker.FAIL));
     this.refresh();
   }
 
-  private takenByOther(side: TeamSide): string {
-    const other = TeamNameSet.opposite(side);
+  private labelOf(side: TeamSide): string {
     const stored = this.names.storedChoice();
-    return (stored ? stored[other] : this.pending[other]) || "";
+    return stored ? stored[side] : TeamNameSet.DEFAULT_CHOICE;
+  }
+
+  private takenByOther(side: TeamSide): string {
+    const taken = this.labelOf(TeamNameSet.opposite(side));
+    return taken === TeamNameSet.DEFAULT_CHOICE ? "" : taken;
   }
 
   private selectedLabel(side: TeamSide): string {
-    const stored = this.names.storedChoice();
-    return (stored ? stored[side] : this.pending[side]) || TeamNameSet.DEFAULT_CHOICE;
+    return this.labelOf(side);
   }
 
   private menuHtml(side: TeamSide): string {
@@ -169,8 +171,6 @@ class TeamNamePicker {
 
   private closeAndForget(): void {
     this.opened = null;
-    delete this.pending.blue;
-    delete this.pending.red;
   }
 
   private toggleOf(side: TeamSide): HTMLElement | null {

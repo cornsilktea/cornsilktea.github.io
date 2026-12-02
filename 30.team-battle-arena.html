@@ -314,7 +314,7 @@
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202c"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-fx.js?v=20261201merge"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1667,14 +1667,10 @@ SinglePassMaterials.enable(THREE);
     }
     swapTeams() { var services = this.services;
       if (!services.session.isHost() || services.session.room.status !== "lobby") return;
-      services.session.room.ref.transaction(function (room) {
-        if (!room || !room.players) return room;
-        var ps = room.players;
-        Object.keys(ps).forEach(function (id) { if (ps[id] && MatchRules.SWAPPED_TEAM[ps[id].team]) ps[id].team = MatchRules.SWAPPED_TEAM[ps[id].team]; });
-        var names = TeamNameSet.swapped(TeamNameSet.parse(room[TeamNameSet.PATH]));
-        if (names) room[TeamNameSet.PATH] = names;
-        return room;
-      }).then(function (res) { if (res.committed) services.lobby.flashHint("두 팀의 자리를 바꿨어요."); });
+      var ps = services.session.players, changes = {}, names = TeamNameSet.swapped(TeamNameSet.shared().storedChoice());
+      Object.keys(ps || {}).forEach(function (id) { if (ps[id] && MatchRules.SWAPPED_TEAM[ps[id].team]) changes["players/" + id + "/team"] = MatchRules.SWAPPED_TEAM[ps[id].team]; });
+      if (names) changes[TeamNameSet.PATH] = names;
+      services.session.room.ref.update(changes).then(function () { services.lobby.flashHint("두 팀의 자리를 바꿨어요."); });
     }
   }
 
