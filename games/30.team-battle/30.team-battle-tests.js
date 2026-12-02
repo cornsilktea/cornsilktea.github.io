@@ -668,6 +668,22 @@ class ResultCollector {
     done(g === ticks ? "pass" : "fail", ticks + "틱 적중 → 게이지 +" + g + " (여러 명이 같은 틱에 맞아도 +1)");
   });
 
+  run(GAUGE, "최대 체력 비례 피해가 붙은 공격에 맞아도 전사의 피격 게이지는 +1 만 오르는가", function (done) {
+    var W = world("testfield", [
+      { id: "fr", team: "red", char: "frost", x: 450, y: OPEN_Y.testfield },
+      { id: "kn", team: "blue", char: "knight", x: 250, y: OPEN_Y.testfield }
+    ]);
+    var kn = W.ent("kn");
+    kn.hp = kn.maxHp = 1e9;
+    kn.gauge = 0;
+    api.damage(kn, 10, "fr", true, null, { maxHpRate: 0.01 });
+    var plain = W.ent("kn").gauge;
+    kn.gauge = 0;
+    api.damage(kn, 10, "fr", true, null, null);
+    var base = kn.gauge;
+    done(plain === base && base === 1 ? "pass" : "fail", "최대 체력 비례 피해 포함 +" + plain + " · 일반 피격 +" + base);
+  });
+
   run(GAUGE, "게이지가 0~" + api.GAUGE_MAX + " 범위를 벗어나지 않는가 (피격 200번)", function (done) {
     var W = world("testfield", [
       { id: "kn", team: "red", char: "knight", x: 450, y: OPEN_Y.testfield },
@@ -2404,6 +2420,21 @@ class ResultCollector {
       window.PORTAL_USER = user;
     }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "로그인한 같은 이름이면 남은 밴픽·경기 자리로, 로그인 전·다른 이름은 그대로 관전");
+  });
+
+  run(DRAFTG, "밴픽 시작 직전에 끊겨 명단에 없던 선수가 돌아오면 원래 팀의 빈 밴픽 자리로 들어가고, 자리가 없거나 관전자였거나 이미 있으면 들어가지 않는가", function (done) {
+    var SE = api.SEATS, bad = [];
+    var info = { status: "draft", mode: "cup", players: { a: { nickname: "가" } }, roster: null, draft: { seq: { b1: "a", r1: "x", r2: "y", r3: "z" }, names: { a: "가", x: "나", y: "다", z: "라" } } };
+    var late = SE.lateDraftSeat(info, { code: "12345", id: "me", team: "blue", at: 1 });
+    if (!late || late.id !== "me" || late.team !== "blue") bad.push("원래 팀(블루) 빈 자리로 못 들어감: " + JSON.stringify(late));
+    var full = { status: "draft", mode: "cup", players: {}, roster: null, draft: { seq: { b1: "a", b2: "b", b3: "c" }, names: {} } };
+    if (SE.lateDraftSeat(full, { code: "12345", id: "me", team: "blue", at: 1 })) bad.push("3명 다 찬 팀에 들어감");
+    if (SE.lateDraftSeat(info, { code: "12345", id: "me", at: 1 })) bad.push("팀 기록이 없는데(관전자였던 사람) 들어감");
+    if (SE.lateDraftSeat(info, { code: "12345", id: "a", team: "blue", at: 1 })) bad.push("이미 명단에 있는 사람이 또 들어감");
+    if (SE.lateDraftSeat({ status: "playing", mode: "cup", players: {}, draft: info.draft }, { code: "12345", id: "me", team: "blue", at: 1 })) bad.push("밴픽이 아닌데 들어감");
+    var key = api.DRAFT.lateSeatKey(info.draft, "blue"), keyRed = api.DRAFT.lateSeatKey(full.draft, "red");
+    if (key !== "b2" || keyRed !== "r1") bad.push("빈 자리 키 " + key + "·" + keyRed + " (기대 b2·r1)");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "블루 b2 빈 자리로 입장, 3명 찬 팀·관전자였던 사람·이미 있는 사람·밴픽 아님은 거절");
   });
 
   var STATS = api.STATS;

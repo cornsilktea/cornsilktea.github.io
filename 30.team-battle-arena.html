@@ -26,7 +26,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120207">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120208">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1305,8 +1305,34 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; }
     remember() { var services = this.services, r = services.session.room;
       var inDraft = !!r && r.status === "draft" && !!r.draft && !!services.draft.draftSideOf(r.draft, services.session.myId);
-      if (!r || !SeatReclaim.SEAT_MODES[r.mode] || !(inDraft || (r.roster && r.roster[services.session.myId]))) return;
-      try { localStorage.setItem(SeatReclaim.SEAT_KEY, JSON.stringify({ code: r.code, id: services.session.myId, at: Date.now() })); } catch (e) {}
+      var me = r && services.session.players[services.session.myId];
+      if (r && r.status === "lobby" && me && me.team === "spec") { services.seats.forget(); return; }
+      var lobbyTeam = r && r.status === "lobby" && r.mode === "cup" && me && (me.team === "blue" || me.team === "red") ? me.team : null;
+      if (!r || !SeatReclaim.SEAT_MODES[r.mode] || !(inDraft || lobbyTeam || (r.roster && r.roster[services.session.myId]))) return;
+      var seat = { code: r.code, id: services.session.myId, at: Date.now() };
+      if (lobbyTeam) seat.team = lobbyTeam;
+      try { localStorage.setItem(SeatReclaim.SEAT_KEY, JSON.stringify(seat)); } catch (e) {}
+    }
+    lateDraftSeat(info, saved) { var services = this.services;
+      if (!saved || !info.draft || info.status !== "draft" || !SeatReclaim.SEAT_MODES[info.mode] || (saved.team !== "blue" && saved.team !== "red")) return null;
+      if (services.draft.draftSideOf(info.draft, saved.id) || (info.players || {})[saved.id]) return null;
+      var key = services.draft.lateSeatKey(info.draft, saved.team);
+      return key ? { id: saved.id, team: saved.team } : null;
+    }
+    claimLate(ref, code, late, info) { var services = this.services, nick = services.nick.name || "";
+      services.session.myId = late.id;
+      return ref.child("draft").transaction(function (cur) {
+        cur = cur || JSON.parse(JSON.stringify(info.draft));
+        var key = services.draft.lateSeatKey(cur, late.team);
+        if (services.draft.draftSideOf(cur, late.id) || !key) return;
+        cur.seq = cur.seq || {}; cur.seq[key] = late.id;
+        cur.names = cur.names || {}; cur.names[late.id] = nick;
+        if (cur.gone) delete cur.gone[late.id];
+        return cur;
+      }).then(function (res) {
+        if (!res.committed) throw new Error("late seat taken");
+        return ref.child("players/" + late.id).set({ nickname: nick, isAI: false, team: late.team, joinedAt: services.clock.now() });
+      }).then(function () { services.lobby.startMsg(""); services.session.enterRoom(code); });
     }
     forget() { try { localStorage.removeItem(SeatReclaim.SEAT_KEY); } catch (e) {} }
     saved() {
@@ -1364,7 +1390,13 @@ SinglePassMaterials.enable(THREE);
     }
     claimIfOpen(ref, code, info) { var services = this.services;
       var id = services.seats.seatFor(code, info, services.nick.name);
-      if (!id) return false;
+      if (!id) {
+        var saved = services.seats.saved(), late = saved && saved.code === code ? services.seats.lateDraftSeat(info, saved) : null;
+        if (!late) return false;
+        services.lobby.startMsg("밴픽 자리로 다시 들어가는 중…");
+        services.seats.claimLate(ref, code, late, info).catch(function () { services.lobby.startMsg("입장하지 못했어요."); });
+        return true;
+      }
       services.lobby.startMsg(info.status === "draft" ? "나갔던 밴픽 자리로 다시 들어가는 중…" : "나갔던 경기 자리로 다시 들어가는 중…");
       services.seats.claim(ref, code, id, info).catch(function () { services.lobby.startMsg("입장하지 못했어요."); });
       return true;
@@ -1375,7 +1407,13 @@ SinglePassMaterials.enable(THREE);
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + s.code);
       services.seats.readRoom(ref).then(function (info) {
         if (services.session.room) return;
-        if (!services.seats.isLive(info) || !services.seats.isOpen(info, s.id, false)) { services.seats.forget(); return; }
+        if (!services.seats.isLive(info)) { services.seats.forget(); return; }
+        if (!services.seats.isOpen(info, s.id, true)) {
+          var late = services.seats.lateDraftSeat(info, s);
+          if (!late) { services.seats.forget(); return; }
+          services.lobby.startMsg("밴픽 자리로 다시 들어가는 중…");
+          return services.seats.claimLate(ref, s.code, late, info);
+        }
         services.lobby.startMsg("이전 경기(" + s.code + ")로 다시 들어가는 중…");
         return services.seats.claim(ref, s.code, s.id, info);
       }).catch(function () { services.lobby.startMsg(""); });
@@ -2085,6 +2123,10 @@ SinglePassMaterials.enable(THREE);
       if (S.ban) return d.bans && d.bans[services.draft.stepSide(step)] ? [] : services.draft.draftStepIds(d, step).filter(function (id) { return services.draft.inSeat(d, id); });
       var picks = d.picks || {};
       return services.draft.draftStepIds(d, step).filter(function (id) { return services.draft.inSeat(d, id) && !picks[id]; });
+    }
+    lateSeatKey(d, team) {
+      var side = team === "blue" ? "b" : "r", used = d.seq || {};
+      return [1, 2, 3].map(function (n) { return side + n; }).filter(function (k) { return !used[k]; })[0] || null;
     }
     draftBanned(d) {
       var bans = d.bans || {};
@@ -7977,7 +8019,7 @@ SinglePassMaterials.enable(THREE);
       else {
         if (T === services.match.me) services.sound.sfx("hit");
         services.status.afflict(T, fx, owner);
-        if (fx && fx.maxHpRate) services.damage.damage(T, Math.round(T.maxHp * fx.maxHpRate), owner, false, ultKey, undefined, undefined, undefined, undefined, !ultKey);
+        if (fx && fx.maxHpRate) services.damage.damage(T, Math.round(T.maxHp * fx.maxHpRate), owner, false, ultKey, undefined, undefined, true, undefined, !ultKey);
         if (services.session.players[owner]) services.charTypes.of(services.session.players[owner].characterType).afterDealtDamage(T, owner, ultKey, t);
         if (C.rally && !T.rallyUsed && T.hp < T.maxHp * C.rally.hpRate) { T.rallyUsed = true; T.regenUntil = t + C.rally.ms; T.regenNext = t + services.timescale.regenTickMs; }
       }

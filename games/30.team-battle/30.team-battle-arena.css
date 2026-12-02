@@ -209,7 +209,7 @@
     .dfCharCol #dfPickBar .big, .dfCharCol #mdPickBar .big, .dfCharCol .dfReadyBtn { height: 54px; font-size: 20px; }
   }
   @media (min-width: 1400px) { .lobbyCols, .draftCols { margin-left: 3vw; } }
-  @media (min-width: 1000px) and (min-height: 860px) {
+  @media (min-width: 1000px) and (min-height: 560px) and (hover: hover) and (pointer: fine) {
     #scrDraft .draftCols { min-height: calc(100vh - 78px); }
     #scrDraft .dfTeamCard { flex: 1 1 auto; display: flex; flex-direction: column; }
     #scrDraft .dfTeamCard .teams { flex: 1 1 auto; }
