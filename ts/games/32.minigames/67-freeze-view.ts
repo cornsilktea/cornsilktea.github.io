@@ -1,17 +1,18 @@
 class FreezeLook {
   static readonly SKY = 0xA9D8F2;
   static readonly GRASS = 0x78B455;
-  static readonly LANE_COLORS: readonly number[] = [0xC79A66, 0xD1AC7B];
+  static readonly STRIPE_COLORS: readonly number[] = [0xC79A66, 0xD1AC7B];
+  static readonly STRIPE_LENGTH = 6;
   static readonly LINE = 0xF4F1E8;
   static readonly POST = 0x6B4A36;
   static readonly EYE = 0xFF2A1A;
   static readonly WARN_FAN = 0xFFB020;
   static readonly LOOK_FAN = 0xFF2A1A;
-  static readonly WATCHER_Z = -(FreezeRules.TRACK_LENGTH + 5);
+  static readonly WATCHER_Z = FreezeRules.WATCHER_Z;
   static readonly WATCHER_SCALE = 2.5;
   static readonly WATCHER_EYE_HEIGHT = 3.3;
   static readonly RUNNER_HEAD_HEIGHT = 1.5;
-  static readonly TRACK_WIDTH = FreezeRules.LANE_COUNT * FreezeRules.LANE_WIDTH;
+  static readonly TRACK_WIDTH = FreezeRules.FIELD_WIDTH;
   static readonly TREE_ZONE_LENGTH = 24;
   static readonly TREE_COUNT = 96;
   static readonly TREE_NEAR_EDGE = 13;
@@ -217,7 +218,7 @@ class FreezeScene {
     this.world = new THREE.Group();
     this.scene.add(this.world);
     this.buildGround(THREE);
-    this.buildLanes(THREE);
+    this.buildField(THREE);
     this.buildFinishLine(THREE, page);
     this.gate = new FreezeFinishGate(libs, page, assets, this.world);
     this.trees = new FreezeTrees(libs, this.world, assets.trees());
@@ -240,25 +241,27 @@ class FreezeScene {
     this.world.add(ground);
   }
 
-  private buildLanes(THREE: ThreeModule): void {
+  private buildField(THREE: ThreeModule): void {
     const length = FreezeRules.TRACK_LENGTH + 10;
-    const centerZ = -FreezeRules.TRACK_LENGTH / 2 + 3;
-    const laneGeometry = new THREE.PlaneGeometry(FreezeRules.LANE_WIDTH, length);
-    const materials = FreezeLook.LANE_COLORS.map((color) => new THREE.MeshLambertMaterial({ color }));
-    for (let lane = 0; lane < FreezeRules.LANE_COUNT; lane++) {
-      const mesh = new THREE.Mesh(laneGeometry, materials[lane % materials.length]);
+    const top = 3;
+    const stripeCount = Math.ceil(length / FreezeLook.STRIPE_LENGTH);
+    const stripeGeometry = new THREE.PlaneGeometry(FreezeLook.TRACK_WIDTH, FreezeLook.STRIPE_LENGTH);
+    const materials = FreezeLook.STRIPE_COLORS.map((color) => new THREE.MeshLambertMaterial({ color }));
+    for (let stripe = 0; stripe < stripeCount; stripe++) {
+      const mesh = new THREE.Mesh(stripeGeometry, materials[stripe % materials.length]);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(FreezeLanes.xOf(lane), 0.02, centerZ);
+      mesh.position.set(0, 0.02, top - (stripe + 0.5) * FreezeLook.STRIPE_LENGTH);
       this.world.add(mesh);
     }
     const lineMaterial = new THREE.MeshBasicMaterial({ color: FreezeLook.LINE });
-    const lineGeometry = new THREE.PlaneGeometry(0.12, length);
-    for (let edge = 0; edge <= FreezeRules.LANE_COUNT; edge++) {
+    const centerZ = top - stripeCount * FreezeLook.STRIPE_LENGTH / 2;
+    const lineGeometry = new THREE.PlaneGeometry(0.12, stripeCount * FreezeLook.STRIPE_LENGTH);
+    [-1, 1].forEach((side) => {
       const line = new THREE.Mesh(lineGeometry, lineMaterial);
       line.rotation.x = -Math.PI / 2;
-      line.position.set((edge - FreezeRules.LANE_COUNT / 2) * FreezeRules.LANE_WIDTH, 0.03, centerZ);
+      line.position.set(side * FreezeLook.TRACK_WIDTH / 2, 0.03, centerZ);
       this.world.add(line);
-    }
+    });
     const start = new THREE.Mesh(new THREE.PlaneGeometry(FreezeLook.TRACK_WIDTH, 0.5), lineMaterial);
     start.rotation.x = -Math.PI / 2;
     start.position.set(0, 0.035, 0);
@@ -292,7 +295,7 @@ class FreezeCamera {
   private static readonly OVERVIEW_Z = 40;
   private static readonly OVERVIEW_HEIGHT = 20;
   private static readonly OVERVIEW_LOOK_Z = -30;
-  private static readonly SIDE_FOLLOW = 0.35;
+  private static readonly SIDE_FOLLOW = 0.85;
   private static readonly SMOOTHING = 5;
   private static readonly SHOWCASE_SWAY = 0.9;
   private static readonly SHOWCASE_SPEED = 0.12;
@@ -307,9 +310,9 @@ class FreezeCamera {
 
   constructor(private readonly camera: Three<"PerspectiveCamera">, private readonly env: BrowserEnv) {}
 
-  follow(dt: number, dist: number, laneX: number): void {
+  follow(dt: number, dist: number, fieldX: number): void {
     const zoom = this.zoom();
-    const x = laneX * FreezeCamera.SIDE_FOLLOW;
+    const x = fieldX * FreezeCamera.SIDE_FOLLOW;
     this.approach(dt, x, FreezeCamera.HEIGHT * zoom, -dist + FreezeCamera.BEHIND * zoom, x, -dist - FreezeCamera.LOOK_AHEAD * zoom);
   }
 
@@ -445,13 +448,24 @@ class FreezeWatcherView {
 }
 
 class FreezeVisionCone {
+  private static readonly PIXELS_PER_METER = 5;
+  private static readonly FAR = 100;
+
   private readonly mesh: Three<"Mesh">;
   private readonly material: Three<"MeshBasicMaterial">;
+  private readonly texture: Three<"CanvasTexture">;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly brush: CanvasRenderingContext2D;
+  private signature = "";
 
-  constructor(libs: ThreeLibs, private readonly world: Three<"Group">) {
+  constructor(libs: ThreeLibs, page: Page, private readonly world: Three<"Group">) {
     const THREE = libs.THREE;
-    this.material = new THREE.MeshBasicMaterial({ color: FreezeLook.LOOK_FAN, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+    const ppm = FreezeVisionCone.PIXELS_PER_METER;
     const length = FreezeLook.SIGHT_BEHIND_START - FreezeLook.WATCHER_Z;
+    this.canvas = page.createCanvas(Math.round(FreezeLook.SIGHT_WIDTH * ppm), Math.round(length * ppm));
+    this.brush = this.canvas.getContext("2d") as CanvasRenderingContext2D;
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.material = new THREE.MeshBasicMaterial({ color: FreezeLook.LOOK_FAN, map: this.texture, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     const geometry = new THREE.PlaneGeometry(FreezeLook.SIGHT_WIDTH, length);
     this.mesh = new THREE.Mesh(geometry, this.material);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -460,24 +474,58 @@ class FreezeVisionCone {
     world.add(this.mesh);
   }
 
-  update(phase: FreezePhase, now: number): void {
+  update(phase: FreezePhase, now: number, shadows: readonly FreezeShadow[]): void {
     const looking = phase.kind === "look";
     this.mesh.visible = looking || phase.kind === "warning";
     if (!this.mesh.visible) return;
     this.material.color.setHex(looking ? FreezeLook.LOOK_FAN : FreezeLook.WARN_FAN);
     this.material.opacity = looking ? 0.36 + Math.sin(now / 120) * 0.08 : 0.16;
+    this.paintShadows(shadows);
   }
 
   dispose(): void {
     this.world.remove(this.mesh);
     this.mesh.geometry.dispose();
+    this.texture.dispose();
     this.material.dispose();
+  }
+
+  private paintShadows(shadows: readonly FreezeShadow[]): void {
+    const signature = shadows.map((shadow) => Math.round(shadow.theta * 400) + ":" + Math.round(shadow.alpha * 400) + ":" + Math.round(shadow.distance * 4)).join("|");
+    if (signature === this.signature) return;
+    this.signature = signature;
+    const brush = this.brush;
+    brush.globalCompositeOperation = "source-over";
+    brush.fillStyle = "#FFFFFF";
+    brush.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    brush.globalCompositeOperation = "destination-out";
+    brush.fillStyle = "#000000";
+    shadows.forEach((shadow) => this.cutWedge(shadow));
+    this.texture.needsUpdate = true;
+  }
+
+  private cutWedge(shadow: FreezeShadow): void {
+    const half = shadow.alpha * FreezeRules.COVER_WEDGE_SCALE;
+    const brush = this.brush;
+    brush.beginPath();
+    [[shadow.distance, -1], [FreezeVisionCone.FAR, -1], [FreezeVisionCone.FAR, 1], [shadow.distance, 1]].forEach((corner, index) => {
+      const angle = shadow.theta + corner[1] * half;
+      const column = (corner[0] * Math.sin(angle) + FreezeLook.SIGHT_WIDTH / 2) * FreezeVisionCone.PIXELS_PER_METER;
+      const row = corner[0] * Math.cos(angle) * FreezeVisionCone.PIXELS_PER_METER;
+      if (index === 0) brush.moveTo(column, row);
+      else brush.lineTo(column, row);
+    });
+    brush.closePath();
+    brush.fill();
   }
 }
 
 interface FreezeRunnerFrame {
   readonly x: number;
   readonly z: number;
+  readonly facingX: number;
+  readonly facingD: number;
+  readonly covered: boolean;
   readonly pose: FreezePose;
   readonly runSpeed: number;
   readonly sinceCatchMs: number;
@@ -493,7 +541,9 @@ class FreezePoseClips {
     idle: { clip: FighterClips.IDLE, once: false },
     run: { clip: FighterClips.RUN, once: false },
     hit: { clip: FighterClips.HIT, once: true },
-    cheer: { clip: FreezeAssets.CHEER_CLIP, once: false }
+    cheer: { clip: FreezeAssets.CHEER_CLIP, once: false },
+    push: { clip: FighterClips.PUSH, once: true },
+    stagger: { clip: FighterClips.HIT, once: true }
   };
 
   static of(pose: FreezePose): FreezePoseClip {
@@ -505,6 +555,8 @@ class FreezeRunnerView {
   private static readonly ALERT_HEIGHT = 3.3;
   private static readonly LABEL_HEIGHT = 2.75;
   private static readonly LOCAL_RING_SCALE = 1.5;
+  private static readonly TURN_RATE = 12;
+  private static readonly COVERED_COLOR = 0xFFFFFF;
 
   private readonly group: Three<"Group">;
   private readonly model: Three<"Object3D">;
@@ -515,6 +567,8 @@ class FreezeRunnerView {
   private readonly alert: Three<"Sprite">;
   private readonly laser: Three<"Mesh">;
   private readonly animator: CharacterAnimator;
+  private readonly baseColor: ReturnType<typeof Palette.slotColor>;
+  private heading = 0;
 
   constructor(
     private readonly kit: FighterViewKit,
@@ -529,6 +583,7 @@ class FreezeRunnerView {
   ) {
     const THREE = kit.libs.THREE;
     const color = Palette.slotColor(participant.slot);
+    this.baseColor = color;
     this.group = new THREE.Group();
     this.model = factory.build(look);
     this.model.rotation.y = Math.PI;
@@ -559,10 +614,12 @@ class FreezeRunnerView {
   update(frame: FreezeRunnerFrame, dt: number): void {
     this.group.position.set(frame.x, 0, frame.z);
     this.blob.position.set(frame.x, 0.03, frame.z);
+    this.turnToward(frame, dt);
+    this.ringMaterial.color.set(frame.covered ? FreezeRunnerView.COVERED_COLOR : this.baseColor);
     this.showAlert(frame.sinceCatchMs);
     this.showLaser(frame);
     const plan = FreezePoseClips.of(frame.pose);
-    const speed = frame.pose === "run" ? MathUtil.clamp(frame.runSpeed / 3.6, 0.7, 1.3) : 1;
+    const speed = frame.pose === "run" ? MathUtil.clamp(frame.runSpeed / 3.6, 0.7, 1.3) : frame.pose === "push" ? 1.6 : 1;
     this.animator.play(plan.clip, { once: plan.once, speed });
     this.animator.update(dt);
   }
@@ -578,6 +635,12 @@ class FreezeRunnerView {
       if (labelMaterial.map) labelMaterial.map.dispose();
       labelMaterial.dispose();
     }
+  }
+
+  private turnToward(frame: FreezeRunnerFrame, dt: number): void {
+    const target = Math.atan2(-frame.facingX, frame.facingD);
+    this.heading += MathUtil.angleDifference(target, this.heading) * Math.min(1, dt * FreezeRunnerView.TURN_RATE);
+    this.group.rotation.y = this.heading;
   }
 
   private showAlert(sinceCatchMs: number): void {
@@ -624,8 +687,11 @@ class FreezeRunnerViews {
       const view = this.views.get(runner.id);
       if (!view) return;
       view.update({
-        x: FreezeLanes.xOf(runner.lane),
+        x: runner.x,
         z: -runner.dist,
+        facingX: runner.facingX,
+        facingD: runner.facingD,
+        covered: runner.covered,
         pose: runner.pose(now),
         runSpeed: runner.speed || FreezeRules.RUN_SPEED,
         sinceCatchMs: runner.caughtAt > 0 ? now - runner.caughtAt : Infinity

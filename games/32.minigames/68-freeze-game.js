@@ -32,7 +32,9 @@ class FreezeHudBuilder {
             return FreezeHudBuilder.SPECTATOR_NOTE;
         if (mine.runner.isFinished())
             return FreezeHudBuilder.FINISHED_NOTE;
-        return mine.runner.isLocked(now) ? FreezeHudBuilder.CAUGHT_NOTE : "";
+        if (mine.runner.isLocked(now))
+            return FreezeHudBuilder.CAUGHT_NOTE;
+        return mine.runner.covered ? FreezeHudBuilder.COVERED_NOTE : "";
     }
     rowOf(runner) {
         const participant = runner.participant;
@@ -61,21 +63,23 @@ class FreezeHudBuilder {
 FreezeHudBuilder.SPECTATOR_NOTE = "관전 중 · 다음 종목부터 함께해요";
 FreezeHudBuilder.FINISHED_NOTE = "완주! 다른 사람을 기다려요";
 FreezeHudBuilder.CAUGHT_NOTE = "걸렸어요! 출발선에서 다시 달려요";
+FreezeHudBuilder.COVERED_NOTE = "친구 뒤에 숨었어요";
 class FreezeGame extends MiniGame {
     constructor(context, assets) {
         super(context);
-        this.input = new FreezeRunInput();
+        this.pushInput = new FreezePushInput();
+        this.pushLedger = new FreezePushLedger();
         this.log = new FreezeCycleLog();
         this.lastPositionAt = 0;
         this.concluded = false;
         this.cursor = new SpectatorCursor(context.localId);
         this.endAt = context.startAt + FreezeRules.GAME_MS;
-        this.arena = new FreezeArena(context.participants, context.seed, new FreezeDriverFactory(context.localId, this.input, context.host, new MathRandomSource()));
+        this.arena = new FreezeArena(context.participants, context.seed, new FreezeDriverFactory(context.localId, context.movement, this.pushInput, context.host, new MathRandomSource()));
         this.standings = new FreezeStandings(this.arena.runners());
         this.stage = new FreezeScene(context.libs, context.page, assets);
         this.camera = new FreezeCamera(this.stage.camera, context.env);
         this.watcher = new FreezeWatcherView(context.libs, assets, context.characters.assets.clips, this.stage.world);
-        this.cone = new FreezeVisionCone(context.libs, this.stage.world);
+        this.cone = new FreezeVisionCone(context.libs, context.page, this.stage.world);
         this.effects = new FreezeEffectsKit(context.libs, context.page);
         const kit = new FighterViewKit(context.libs, context.page, new NameTagFactory(context.libs, context.page));
         this.views = new FreezeRunnerViews(kit, this.effects, context.characters.factory, context.characters.assets, this.stage.world);
@@ -92,8 +96,8 @@ class FreezeGame extends MiniGame {
     }
     controls() {
         return {
-            stick: false,
-            buttons: [{ action: FreezeRunButton.ACTION, label: "달리기", codes: ["Space", "KeyW", "ArrowUp"], color: "rgba(217, 123, 79, .78)", rightPx: 0, bottomPx: 28, hold: true, wide: true }]
+            stick: true,
+            buttons: [{ action: FreezePushButton.ACTION, label: "밀기", codes: ["KeyK", "Space"], color: "rgba(217, 123, 79, .8)", rightPx: 28, bottomPx: 40 }]
         };
     }
     startAt() {
@@ -103,11 +107,7 @@ class FreezeGame extends MiniGame {
         const now = this.context.clock.now();
         if (now >= this.context.startAt) {
             const situation = { now, log: this.log };
-            this.arena.all().forEach((contestant) => {
-                const result = contestant.driver.advance(contestant.runner, dt, situation, this.endAt);
-                if (result.caught)
-                    this.reportHit(contestant.runner, now);
-            });
+            this.arena.all().forEach((contestant) => this.advanceContestant(contestant, dt, situation, now));
             this.publishPositions(now);
         }
         this.referee.step(now);
@@ -115,7 +115,7 @@ class FreezeGame extends MiniGame {
             this.draw(now, dt);
     }
     perform(action) {
-        this.input.handle(action);
+        this.pushInput.handle(action);
     }
     spectateNext() {
         this.cursor.cycle(this.runningIds());
@@ -133,6 +133,25 @@ class FreezeGame extends MiniGame {
         const snapshot = FreezePositionCodec.decode(value);
         if (contestant && snapshot && !contestant.driver.simulatesHere())
             contestant.runner.observe(snapshot);
+    }
+    receivePush(key, value) {
+        const record = FreezeRecords.push(value);
+        const now = this.context.clock.now();
+        const pusher = record ? this.arena.get(record.by) : null;
+        const victim = record ? this.arena.get(record.to) : null;
+        if (!record || !pusher || !victim || now < this.context.startAt || !this.pushLedger.accept(record, now))
+            return;
+        pusher.runner.markPushed(record.at);
+        if (victim.runner.isFinished() || victim.runner.isLocked(now))
+            return;
+        victim.runner.markStagger(record.at);
+        if (!victim.driver.simulatesHere())
+            return;
+        const reach = Math.hypot(victim.runner.x - pusher.runner.x, victim.runner.dist - pusher.runner.dist);
+        if (reach > FreezeRules.PUSH_RANGE + FreezeRules.PUSH_REACH_SLACK)
+            return;
+        const shove = FreezePushRules.shove(record.dx, record.dd);
+        victim.runner.applyPush(shove.dx, shove.dd, now);
     }
     receiveCycle(value) {
         this.log.accept(value);
@@ -200,6 +219,30 @@ class FreezeGame extends MiniGame {
         this.effects.dispose();
         this.stage.releaseMaterials();
     }
+    advanceContestant(contestant, dt, situation, now) {
+        const runner = contestant.runner;
+        const simulated = contestant.driver.simulatesHere();
+        const result = contestant.driver.advance(runner, dt, situation, this.endAt, simulated && this.arena.isCovered(runner));
+        if (result.caught)
+            this.reportHit(runner, now);
+        if (!simulated)
+            return;
+        this.arena.separate(runner, now);
+        if (contestant.driver.pushRequested(runner, situation))
+            this.tryPush(runner, now);
+    }
+    tryPush(pusher, now) {
+        if (!pusher.canPush(now) || now >= this.endAt)
+            return;
+        const target = FreezePushRules.find(pusher, this.arena.runners(), now);
+        if (!target)
+            return;
+        pusher.pushCount++;
+        const shove = FreezePushRules.shove(pusher.facingX, pusher.facingD);
+        const record = { by: pusher.id, to: target.id, n: pusher.pushCount, at: now, dx: MathUtil.round2(shove.dx), dd: MathUtil.round2(shove.dd) };
+        this.wire.publishPush(record);
+        this.receivePush(record.by + "_" + record.n, record);
+    }
     reportHit(runner, now) {
         this.wire.publishHit({ id: runner.id, n: runner.hits, t: now, d: runner.dist });
     }
@@ -222,11 +265,11 @@ class FreezeGame extends MiniGame {
         const phase = this.log.phaseAt(now);
         const mine = this.arena.get(this.context.localId);
         this.watcher.update(phase, now, dt);
-        this.cone.update(phase, now);
+        this.cone.update(phase, now, this.arena.shadows());
         this.views.update(this.arena.runners(), now, dt);
         const watched = mine && !mine.runner.isFinished() ? mine : this.arena.get(this.watchedId() || "");
         if (watched)
-            this.camera.follow(dt, watched.runner.dist - (watched === mine ? 0 : FreezeGame.SPECTATE_PULL_BACK), FreezeLanes.xOf(watched.runner.lane));
+            this.camera.follow(dt, watched.runner.dist - (watched === mine ? 0 : FreezeGame.SPECTATE_PULL_BACK), watched.runner.x);
         else
             this.camera.overview(dt);
         this.signal.update(now >= this.context.startAt, phase, now, this.hudBuilder.noteFor(now));
@@ -248,10 +291,10 @@ class FreezeBackdrop extends GameBackdrop {
         this.stage = new FreezeScene(context.libs, page, assets);
         this.camera = new FreezeCamera(this.stage.camera, context.env);
         this.watcher = new FreezeWatcherView(context.libs, assets, characters.assets.clips, this.stage.world);
-        this.cone = new FreezeVisionCone(context.libs, this.stage.world);
+        this.cone = new FreezeVisionCone(context.libs, page, this.stage.world);
         this.effects = new FreezeEffectsKit(context.libs, page);
         const kit = new FighterViewKit(context.libs, page, new NameTagFactory(context.libs, page));
-        this.arena = new FreezeArena(participants, context.clock.now() % 1000003, new FreezeDriverFactory("", new FreezeRunInput(), { isHost: () => true }, new MathRandomSource()));
+        this.arena = new FreezeArena(participants, context.clock.now() % 1000003, new FreezeDriverFactory("", { axis: () => ({ x: 0, z: 0 }) }, new FreezePushInput(), { isHost: () => true }, new MathRandomSource()));
         this.standings = new FreezeStandings(this.arena.runners());
         this.views = new FreezeRunnerViews(kit, this.effects, characters.factory, characters.assets, this.stage.world);
         this.views.build(this.arena.runners(), looks, "", false);
@@ -262,11 +305,11 @@ class FreezeBackdrop extends GameBackdrop {
         const now = this.context.clock.now();
         this.keepCycles(now);
         const situation = { now, log: this.log };
-        this.arena.all().forEach((contestant) => contestant.driver.advance(contestant.runner, dt, situation, Infinity));
+        this.arena.all().forEach((contestant) => this.advanceDemo(contestant, dt, situation, now));
         this.restartWhenDone(now);
         const phase = this.log.phaseAt(now);
         this.watcher.update(phase, now, dt);
-        this.cone.update(phase, now);
+        this.cone.update(phase, now, this.arena.shadows());
         this.views.update(this.arena.runners(), now, dt);
         this.camera.showcase(dt);
         this.context.render.render(this.stage.scene, this.stage.camera);
@@ -277,6 +320,11 @@ class FreezeBackdrop extends GameBackdrop {
         this.cone.dispose();
         this.effects.dispose();
         this.stage.releaseMaterials();
+    }
+    advanceDemo(contestant, dt, situation, now) {
+        const runner = contestant.runner;
+        contestant.driver.advance(runner, dt, situation, Infinity, this.arena.isCovered(runner));
+        this.arena.separate(runner, now);
     }
     keepCycles(now) {
         const latest = this.log.latest();
@@ -303,15 +351,17 @@ class FreezeDefinition extends GameDefinition {
         this.factory = factory;
         this.id = "freeze";
         this.title = "무궁화꽃이 피었습니다";
-        this.summary = "구호가 끝나기 전에 멈춰야 하는 60초 달리기 경주";
+        this.summary = "구호가 끝나기 전에 멈추고, 친구 뒤에 숨고, 밀어내는 60초 경주";
         this.keyHelp = [
-            { keys: ["스페이스", "W", "↑"], text: "누르고 있는 동안 달리기 (떼면 바로 멈춰요)" },
-            { keys: ["태블릿"], text: "화면 아래 큰 달리기 버튼을 누르고 있기" }
+            { keys: ["W", "A", "S", "D", "방향키"], text: "들판 어디로든 움직이기 (떼면 바로 멈춰요)" },
+            { keys: ["K", "스페이스"], text: "바로 앞 친구를 살짝 밀기" },
+            { keys: ["태블릿"], text: "왼쪽 조이스틱으로 움직이고, 오른쪽 밀기 버튼으로 밀기" }
         ];
         this.rules = [
-            "6명이 나란히 서서 <b>결승선</b>까지 달려요. 결승선 쪽에 선 <b>해골 술래</b>가 구호를 외치는 동안은 마음껏 달릴 수 있어요.",
-            "구호가 끝나는 순간 술래의 <b>눈이 붉게 번쩍</b>하고 곧 이쪽을 돌아봐요. 돌아보는 동안 <b>달리기 버튼을 누르고 있으면</b> 걸려서 출발선으로 끌려가요.",
-            "구호 속도는 매번 달라요. <b>구호 끝을 잘 읽고</b> 멈추세요. 돌아보는 시간도 매번 달라요.",
+            "넓은 들판에서 <b>결승선</b>까지 달려요. 결승선 쪽에 선 <b>해골 술래</b>가 구호를 외치는 동안은 마음껏 움직일 수 있어요.",
+            "구호가 끝나면 술래의 <b>눈이 붉게 번쩍</b>하고 곧 이쪽을 돌아봐요. 돌아보는 동안 <b>조금이라도 움직이면</b> 걸려서 출발선으로 끌려가요.",
+            "붉은 땅 가운데 <b>붉지 않은 땅</b>은 친구 뒤라서 술래 눈에 몸이 반 넘게 가려지는 자리예요. 그곳에서는 움직여도 걸리지 않아요.",
+            "<b>밀기</b>는 바로 앞 친구를 반 걸음쯤 밀어요. 술래가 돌아보는 중에 밀려난 친구는 <b>움직인 것</b>으로 쳐서 걸려요. 밀기는 1.2초마다 쓸 수 있어요.",
             "60초 안에 결승선에 먼저 닿은 순서대로 순위가 정해져요. 못 닿았으면 결승선에 가까운 순서예요."
         ];
         this.assets = new FreezeAssets(libs, characters);

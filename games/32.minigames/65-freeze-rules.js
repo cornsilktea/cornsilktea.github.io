@@ -2,8 +2,23 @@
 class FreezeRules {
 }
 FreezeRules.TRACK_LENGTH = 72;
-FreezeRules.LANE_COUNT = 6;
-FreezeRules.LANE_WIDTH = 2.5;
+FreezeRules.FIELD_WIDTH = 16;
+FreezeRules.WATCHER_Z = -(FreezeRules.TRACK_LENGTH + 5);
+FreezeRules.BODY_RADIUS = 0.6;
+FreezeRules.MIN_DIST = -2;
+FreezeRules.MOVE_EPS = 0.05;
+FreezeRules.START_SPOTS = 6;
+FreezeRules.START_SPACING = 2.6;
+FreezeRules.COVER_RATIO = 0.45;
+FreezeRules.COVER_WEDGE_SCALE = 1.05;
+FreezeRules.PUSH_RANGE = 1.4;
+FreezeRules.PUSH_HALF_ANGLE = Math.PI / 4;
+FreezeRules.PUSH_DISTANCE = 0.6;
+FreezeRules.PUSH_MS = 150;
+FreezeRules.PUSH_COOLDOWN_MS = 1200;
+FreezeRules.PUSH_MAX_AGE_MS = 1500;
+FreezeRules.PUSH_REACH_SLACK = 1;
+FreezeRules.PUSH_ANIM_MS = 450;
 FreezeRules.RUN_SPEED = 2.9;
 FreezeRules.ACCEL_S = 0.12;
 FreezeRules.GAME_MS = 60000;
@@ -45,6 +60,15 @@ class FreezeRecords {
             return null;
         return { id: raw.id, n: raw.n, t: raw.t, d: raw.d };
     }
+    static push(value) {
+        const raw = value;
+        if (!raw || typeof raw !== "object" || typeof raw.by !== "string" || typeof raw.to !== "string")
+            return null;
+        const numbers = [raw.n, raw.at, raw.dx, raw.dd];
+        if (numbers.some((entry) => typeof entry !== "number" || !isFinite(entry)))
+            return null;
+        return { by: raw.by, to: raw.to, n: raw.n, at: raw.at, dx: raw.dx, dd: raw.dd };
+    }
     static finish(value) {
         const raw = value;
         if (!raw || typeof raw !== "object" || typeof raw.t !== "number" || !isFinite(raw.t))
@@ -54,16 +78,16 @@ class FreezeRecords {
 }
 class FreezePositionCodec {
     static encode(runner, sentAt) {
-        return [MathUtil.round2(runner.dist), runner.moving ? 1 : 0, runner.hits, Math.round(Math.max(runner.finishedAt, runner.reportedFinishAt)), Math.round(sentAt)].join(",");
+        return [MathUtil.round2(runner.x), MathUtil.round2(runner.dist), MathUtil.round2(runner.vx), MathUtil.round2(runner.vd), runner.hits, Math.round(Math.max(runner.finishedAt, runner.reportedFinishAt)), Math.round(sentAt)].join(",");
     }
     static decode(raw) {
         const parts = String(raw).split(",").map((part) => +part);
         if (parts.length < FreezePositionCodec.FIELD_COUNT || parts.some((part) => !isFinite(part)))
             return null;
-        return { d: parts[0], run: parts[1] === 1, hits: parts[2], fin: parts[3], sentAt: parts[4] };
+        return { x: parts[0], d: parts[1], vx: parts[2], vd: parts[3], hits: parts[4], fin: parts[5], sentAt: parts[6] };
     }
 }
-FreezePositionCodec.FIELD_COUNT = 5;
+FreezePositionCodec.FIELD_COUNT = 7;
 class FreezeCheer {
     static starts(safeMs, trend, tail) {
         const count = FreezeCheer.SYLLABLES;
@@ -182,23 +206,20 @@ class FreezeCycleDraft {
         return Math.round(value / 10) * 10;
     }
 }
-class FreezeLanes {
-    static xOf(lane) {
-        return (lane - (FreezeRules.LANE_COUNT - 1) / 2) * FreezeRules.LANE_WIDTH;
-    }
+class FreezeStartSpots {
     static assign(ids, seed) {
-        const lanes = [];
-        for (let lane = 0; lane < FreezeRules.LANE_COUNT; lane++)
-            lanes.push(lane);
+        const spots = [];
+        for (let spot = 0; spot < FreezeRules.START_SPOTS; spot++)
+            spots.push((spot - (FreezeRules.START_SPOTS - 1) / 2) * FreezeRules.START_SPACING);
         const random = new SeededRandom(seed ^ 0x2f6b9c15);
-        for (let index = lanes.length - 1; index > 0; index--) {
+        for (let index = spots.length - 1; index > 0; index--) {
             const swap = Math.floor(random.next() * (index + 1));
-            const keep = lanes[index];
-            lanes[index] = lanes[swap];
-            lanes[swap] = keep;
+            const keep = spots[index];
+            spots[index] = spots[swap];
+            spots[swap] = keep;
         }
         const assigned = new Map();
-        ids.forEach((id, index) => assigned.set(id, lanes[index % lanes.length]));
+        ids.forEach((id, index) => assigned.set(id, spots[index % spots.length]));
         return assigned;
     }
 }
@@ -212,30 +233,47 @@ FreezeStepResult.NONE = new FreezeStepResult(false, false);
 FreezeStepResult.CAUGHT = new FreezeStepResult(true, false);
 FreezeStepResult.FINISHED = new FreezeStepResult(false, true);
 class FreezeRunnerState {
-    constructor(participant, lane) {
+    constructor(participant, startX) {
         this.participant = participant;
-        this.lane = lane;
+        this.startX = startX;
         this.dist = 0;
-        this.speed = 0;
+        this.vx = 0;
+        this.vd = 0;
+        this.facingX = 0;
+        this.facingD = 1;
         this.hits = 0;
         this.caughtAt = 0;
         this.finishedAt = 0;
         this.reportedFinishAt = 0;
         this.finishConfirmed = false;
         this.moving = false;
+        this.covered = false;
+        this.pushCount = 0;
+        this.lastPushAt = 0;
+        this.pushAnimAt = 0;
+        this.staggerAt = 0;
         this.pullFrom = 0;
-        this.goal = { d: 0, run: false, hits: 0, fin: 0, sentAt: 0 };
+        this.shove = null;
+        this.goal = { x: 0, d: 0, vx: 0, vd: 0, hits: 0, fin: 0, sentAt: 0 };
+        this.x = startX;
+        this.goal = { x: startX, d: 0, vx: 0, vd: 0, hits: 0, fin: 0, sentAt: 0 };
     }
     get id() { return this.participant.id; }
+    get speed() { return Math.hypot(this.vx, this.vd); }
     isFinished() { return this.finishedAt > 0; }
     isPulling(now) { return this.caughtAt > 0 && now < this.caughtAt + FreezeRules.PULL_MS; }
     isLocked(now) { return this.caughtAt > 0 && now < this.caughtAt + FreezeRules.PULL_MS + FreezeRules.RESUME_MS; }
     progress() { return MathUtil.clamp(this.dist / FreezeRules.TRACK_LENGTH, 0, 1); }
+    canPush(now) { return !this.isFinished() && !this.isLocked(now) && now - this.lastPushAt >= FreezeRules.PUSH_COOLDOWN_MS; }
     pose(now) {
         if (this.isFinished())
             return "cheer";
         if (this.caughtAt > 0 && now < this.caughtAt + FreezeRules.PULL_MS)
             return "hit";
+        if (now - this.staggerAt < FreezeRules.PUSH_ANIM_MS)
+            return "stagger";
+        if (now - this.pushAnimAt < FreezeRules.PUSH_ANIM_MS)
+            return "push";
         return this.moving ? "run" : "idle";
     }
     applyCatch(n, at, from) {
@@ -244,20 +282,44 @@ class FreezeRunnerState {
         this.hits = n;
         this.caughtAt = at;
         this.pullFrom = from;
-        this.speed = 0;
+        this.vx = 0;
+        this.vd = 0;
         this.moving = false;
+        this.shove = null;
         return true;
     }
+    applyPush(dx, dd, now) {
+        this.shove = { dx, dd, startAt: now, done: 0 };
+        this.vx = 0;
+        this.vd = 0;
+    }
+    markPushed(at) {
+        this.lastPushAt = Math.max(this.lastPushAt, at);
+        this.pushAnimAt = at;
+    }
+    markStagger(at) {
+        this.staggerAt = at;
+    }
     reset() {
+        this.x = this.startX;
         this.dist = 0;
-        this.speed = 0;
+        this.vx = 0;
+        this.vd = 0;
+        this.facingX = 0;
+        this.facingD = 1;
         this.hits = 0;
         this.caughtAt = 0;
         this.finishedAt = 0;
         this.reportedFinishAt = 0;
         this.finishConfirmed = false;
         this.moving = false;
+        this.covered = false;
+        this.pushCount = 0;
+        this.lastPushAt = 0;
+        this.pushAnimAt = 0;
+        this.staggerAt = 0;
         this.pullFrom = 0;
+        this.shove = null;
     }
     nextHitNumber() {
         return this.hits + 1;
@@ -267,40 +329,47 @@ class FreezeRunnerState {
         this.finishedAt = t;
         this.reportedFinishAt = t;
         this.dist = FreezeRules.TRACK_LENGTH;
-        this.speed = 0;
+        this.vx = 0;
+        this.vd = 0;
         this.moving = false;
+        this.shove = null;
     }
-    advance(dt, now, wantsRun, dangerous, endAt) {
+    advance(dt, now, steer, covered, dangerous, endAt) {
         if (this.isFinished() || now >= endAt) {
-            this.moving = false;
-            this.speed = 0;
+            this.stop();
             return FreezeStepResult.NONE;
         }
         if (this.isLocked(now)) {
             this.followPull(now);
             return FreezeStepResult.NONE;
         }
-        if (dangerous && wantsRun) {
+        const wants = steer.x !== 0 || steer.d !== 0;
+        const shoved = this.stepShove(now);
+        if (dangerous && (shoved || (wants && !covered))) {
             this.applyCatch(this.nextHitNumber(), now, this.dist);
             return FreezeStepResult.CAUGHT;
         }
-        if (!wantsRun) {
-            this.speed = 0;
-            this.moving = false;
-            return FreezeStepResult.NONE;
-        }
-        this.moving = true;
-        this.speed = Math.min(FreezeRules.RUN_SPEED, this.speed + FreezeRules.RUN_SPEED / FreezeRules.ACCEL_S * dt);
-        this.dist += this.speed * dt;
+        this.steerBody(dt, steer, wants);
+        this.keepInsideField();
         if (this.dist < FreezeRules.TRACK_LENGTH)
             return FreezeStepResult.NONE;
-        const overshootMs = this.speed > 0 ? (this.dist - FreezeRules.TRACK_LENGTH) / this.speed * 1000 : 0;
+        const overshootMs = this.vd > 0 ? (this.dist - FreezeRules.TRACK_LENGTH) / this.vd * 1000 : 0;
         this.reportedFinishAt = Math.max(1, Math.round(now - overshootMs));
         this.finishedAt = this.reportedFinishAt;
         this.dist = FreezeRules.TRACK_LENGTH;
-        this.speed = 0;
-        this.moving = false;
+        this.stop();
         return FreezeStepResult.FINISHED;
+    }
+    keepInsideField() {
+        const limit = FreezeRules.FIELD_WIDTH / 2 - FreezeRules.BODY_RADIUS;
+        if (this.x < -limit || this.x > limit) {
+            this.x = MathUtil.clamp(this.x, -limit, limit);
+            this.vx = 0;
+        }
+        if (this.dist < FreezeRules.MIN_DIST) {
+            this.dist = FreezeRules.MIN_DIST;
+            this.vd = 0;
+        }
     }
     observe(snapshot) {
         if (snapshot.sentAt < this.goal.sentAt)
@@ -317,20 +386,157 @@ class FreezeRunnerState {
             return;
         }
         const goal = this.goal;
-        this.moving = goal.run;
+        this.vx = goal.vx;
+        this.vd = goal.vd;
+        this.moving = Math.hypot(goal.vx, goal.vd) > FreezeRules.MOVE_EPS;
+        if (this.moving)
+            this.faceToward(goal.vx, goal.vd);
         const age = MathUtil.clamp((now - goal.sentAt) / 1000, 0, FreezeRules.OBSERVE_EXTRAPOLATE_S);
-        const target = Math.min(FreezeRules.TRACK_LENGTH, goal.d + (goal.run ? FreezeRules.RUN_SPEED * age : 0));
-        if (Math.abs(target - this.dist) > FreezeRules.OBSERVE_SNAP_DISTANCE)
-            this.dist = target;
-        else
-            this.dist += (target - this.dist) * Math.min(1, dt * FreezeRules.OBSERVE_SMOOTHING);
+        const targetX = goal.x + goal.vx * age;
+        const targetD = Math.min(FreezeRules.TRACK_LENGTH, goal.d + goal.vd * age);
+        if (Math.hypot(targetX - this.x, targetD - this.dist) > FreezeRules.OBSERVE_SNAP_DISTANCE) {
+            this.x = targetX;
+            this.dist = targetD;
+            return;
+        }
+        const blend = Math.min(1, dt * FreezeRules.OBSERVE_SMOOTHING);
+        this.x += (targetX - this.x) * blend;
+        this.dist += (targetD - this.dist) * blend;
+    }
+    stop() {
+        this.vx = 0;
+        this.vd = 0;
+        this.moving = false;
+    }
+    faceToward(x, d) {
+        const length = Math.hypot(x, d);
+        if (length < FreezeRules.MOVE_EPS)
+            return;
+        this.facingX = x / length;
+        this.facingD = d / length;
+    }
+    steerBody(dt, steer, wants) {
+        this.moving = wants;
+        if (!wants) {
+            this.vx = 0;
+            this.vd = 0;
+            return;
+        }
+        this.faceToward(steer.x, steer.d);
+        const length = Math.hypot(steer.x, steer.d) || 1;
+        const goalX = steer.x / length * FreezeRules.RUN_SPEED, goalD = steer.d / length * FreezeRules.RUN_SPEED;
+        const gapX = goalX - this.vx, gapD = goalD - this.vd;
+        const gap = Math.hypot(gapX, gapD);
+        const step = FreezeRules.RUN_SPEED / FreezeRules.ACCEL_S * dt;
+        if (gap <= step) {
+            this.vx = goalX;
+            this.vd = goalD;
+        }
+        else {
+            this.vx += gapX / gap * step;
+            this.vd += gapD / gap * step;
+        }
+        this.x += this.vx * dt;
+        this.dist += this.vd * dt;
+    }
+    stepShove(now) {
+        const shove = this.shove;
+        if (!shove)
+            return false;
+        const progress = MathUtil.clamp((now - shove.startAt) / FreezeRules.PUSH_MS, 0, 1);
+        const part = progress - shove.done;
+        shove.done = progress;
+        this.x += shove.dx * part;
+        this.dist += shove.dd * part;
+        this.keepInsideField();
+        if (progress >= 1)
+            this.shove = null;
+        return true;
     }
     followPull(now) {
-        this.speed = 0;
-        this.moving = false;
+        this.stop();
         const progress = MathUtil.clamp((now - this.caughtAt) / FreezeRules.PULL_MS, 0, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
         this.dist = this.pullFrom * (1 - eased);
+    }
+}
+class FreezeCover {
+    static shadowOf(runner) {
+        const forward = FreezeRules.TRACK_LENGTH + 5 - runner.dist;
+        const distance = Math.max(0.5, Math.hypot(runner.x, forward));
+        return { theta: Math.atan2(runner.x, forward), alpha: Math.asin(Math.min(0.99, FreezeRules.BODY_RADIUS / distance)), distance };
+    }
+    static shadows(runners) {
+        return runners.map((runner) => FreezeCover.shadowOf(runner));
+    }
+    static coveredShare(target, others) {
+        const mine = FreezeCover.shadowOf(target);
+        const low = mine.theta - mine.alpha, high = mine.theta + mine.alpha;
+        const blockers = others.filter((other) => other !== target).map((other) => FreezeCover.shadowOf(other)).filter((shadow) => shadow.distance < mine.distance - 0.01)
+            .map((shadow) => [shadow.theta - shadow.alpha, shadow.theta + shadow.alpha]).sort((a, b) => a[0] - b[0]);
+        let covered = 0;
+        let reached = low;
+        blockers.forEach((range) => {
+            const from = Math.max(range[0], reached), to = Math.min(range[1], high);
+            if (to <= from)
+                return;
+            covered += to - from;
+            reached = to;
+        });
+        return covered / (high - low);
+    }
+    static isCovered(target, others) {
+        return FreezeCover.coveredShare(target, others) >= FreezeRules.COVER_RATIO;
+    }
+}
+class FreezePushRules {
+    static find(pusher, runners, now, reach = FreezeRules.PUSH_RANGE) {
+        let best = null;
+        let bestDistance = Infinity;
+        runners.forEach((other) => {
+            if (other === pusher || other.isFinished() || other.isLocked(now))
+                return;
+            const dx = other.x - pusher.x, dd = other.dist - pusher.dist;
+            const distance = Math.hypot(dx, dd);
+            if (distance > reach || distance >= bestDistance)
+                return;
+            if (distance > 0.01) {
+                const across = (dx * pusher.facingX + dd * pusher.facingD) / distance;
+                if (Math.acos(MathUtil.clamp(across, -1, 1)) > FreezeRules.PUSH_HALF_ANGLE)
+                    return;
+            }
+            best = other;
+            bestDistance = distance;
+        });
+        return best;
+    }
+    static shove(dx, dd) {
+        const length = Math.hypot(dx, dd);
+        if (length < 0.0001)
+            return { dx: 0, dd: FreezeRules.PUSH_DISTANCE };
+        return { dx: dx / length * FreezeRules.PUSH_DISTANCE, dd: dd / length * FreezeRules.PUSH_DISTANCE };
+    }
+}
+class FreezeSeparation {
+    static resolve(runner, others, now) {
+        const minimum = FreezeRules.BODY_RADIUS * 2;
+        others.forEach((other) => {
+            if (other === runner || other.isFinished() || other.isLocked(now))
+                return;
+            let dx = runner.x - other.x, dd = runner.dist - other.dist;
+            let distance = Math.hypot(dx, dd);
+            if (distance >= minimum)
+                return;
+            if (distance < 0.0001) {
+                dx = runner.startX >= other.startX ? 1 : -1;
+                dd = 0;
+                distance = 1;
+            }
+            const move = (minimum - Math.hypot(runner.x - other.x, runner.dist - other.dist)) * 0.5;
+            runner.x += dx / distance * move;
+            runner.dist += dd / distance * move;
+        });
+        runner.keepInsideField();
     }
 }
 class FreezeStandings {
