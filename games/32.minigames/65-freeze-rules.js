@@ -19,6 +19,7 @@ FreezeRules.PUSH_COOLDOWN_MS = 1200;
 FreezeRules.PUSH_MAX_AGE_MS = 1500;
 FreezeRules.PUSH_REACH_SLACK = 1;
 FreezeRules.PUSH_ANIM_MS = 450;
+FreezeRules.PUSH_LOCK_MS = 500;
 FreezeRules.RUN_SPEED = 2.9;
 FreezeRules.ACCEL_S = 0.12;
 FreezeRules.GAME_MS = 60000;
@@ -252,6 +253,7 @@ class FreezeRunnerState {
         this.lastPushAt = 0;
         this.pushAnimAt = 0;
         this.staggerAt = 0;
+        this.pushLockUntil = 0;
         this.pullFrom = 0;
         this.shove = null;
         this.goal = { x: 0, d: 0, vx: 0, vd: 0, hits: 0, fin: 0, sentAt: 0 };
@@ -296,6 +298,7 @@ class FreezeRunnerState {
     markPushed(at) {
         this.lastPushAt = Math.max(this.lastPushAt, at);
         this.pushAnimAt = at;
+        this.pushLockUntil = Math.max(this.pushLockUntil, at + FreezeRules.PUSH_LOCK_MS);
     }
     markStagger(at) {
         this.staggerAt = at;
@@ -318,6 +321,7 @@ class FreezeRunnerState {
         this.lastPushAt = 0;
         this.pushAnimAt = 0;
         this.staggerAt = 0;
+        this.pushLockUntil = 0;
         this.pullFrom = 0;
         this.shove = null;
     }
@@ -334,7 +338,7 @@ class FreezeRunnerState {
         this.moving = false;
         this.shove = null;
     }
-    advance(dt, now, steer, covered, dangerous, endAt) {
+    advance(dt, now, wanted, covered, dangerous, endAt) {
         if (this.isFinished() || now >= endAt) {
             this.stop();
             return FreezeStepResult.NONE;
@@ -343,6 +347,7 @@ class FreezeRunnerState {
             this.followPull(now);
             return FreezeStepResult.NONE;
         }
+        const steer = now < this.pushLockUntil ? FreezeRunnerState.NO_STEER : wanted;
         const wants = steer.x !== 0 || steer.d !== 0;
         const shoved = this.stepShove(now);
         if (dangerous && (shoved || (wants && !covered))) {
@@ -460,6 +465,7 @@ class FreezeRunnerState {
         this.dist = this.pullFrom * (1 - eased);
     }
 }
+FreezeRunnerState.NO_STEER = { x: 0, d: 0 };
 class FreezeCover {
     static shadowOf(runner) {
         const forward = FreezeRules.TRACK_LENGTH + 5 - runner.dist;

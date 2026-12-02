@@ -448,8 +448,11 @@ class FreezeWatcherView {
 }
 
 class FreezeVisionCone {
-  private static readonly PIXELS_PER_METER = 5;
+  private static readonly PIXELS_PER_METER = 12;
   private static readonly FAR = 100;
+  private static readonly FILL = "rgba(255, 255, 255, 0.72)";
+  private static readonly EDGE = "#FFFFFF";
+  private static readonly EDGE_WIDTH = 4;
 
   private readonly mesh: Three<"Mesh">;
   private readonly material: Three<"MeshBasicMaterial">;
@@ -465,6 +468,8 @@ class FreezeVisionCone {
     this.canvas = page.createCanvas(Math.round(FreezeLook.SIGHT_WIDTH * ppm), Math.round(length * ppm));
     this.brush = this.canvas.getContext("2d") as CanvasRenderingContext2D;
     this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.generateMipmaps = false;
+    this.texture.minFilter = THREE.LinearFilter;
     this.material = new THREE.MeshBasicMaterial({ color: FreezeLook.LOOK_FAN, map: this.texture, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     const geometry = new THREE.PlaneGeometry(FreezeLook.SIGHT_WIDTH, length);
     this.mesh = new THREE.Mesh(geometry, this.material);
@@ -479,7 +484,7 @@ class FreezeVisionCone {
     this.mesh.visible = looking || phase.kind === "warning";
     if (!this.mesh.visible) return;
     this.material.color.setHex(looking ? FreezeLook.LOOK_FAN : FreezeLook.WARN_FAN);
-    this.material.opacity = looking ? 0.36 + Math.sin(now / 120) * 0.08 : 0.16;
+    this.material.opacity = looking ? 0.6 + Math.sin(now / 120) * 0.08 : 0.26;
     this.paintShadows(shadows);
   }
 
@@ -496,15 +501,27 @@ class FreezeVisionCone {
     this.signature = signature;
     const brush = this.brush;
     brush.globalCompositeOperation = "source-over";
-    brush.fillStyle = "#FFFFFF";
+    brush.fillStyle = FreezeVisionCone.FILL;
     brush.fillRect(0, 0, this.canvas.width, this.canvas.height);
     brush.globalCompositeOperation = "destination-out";
     brush.fillStyle = "#000000";
-    shadows.forEach((shadow) => this.cutWedge(shadow));
+    shadows.forEach((shadow) => {
+      this.traceWedge(shadow);
+      brush.fill();
+    });
+    brush.globalCompositeOperation = "source-over";
+    brush.strokeStyle = FreezeVisionCone.EDGE;
+    brush.lineWidth = FreezeVisionCone.EDGE_WIDTH;
+    shadows.forEach((shadow) => {
+      this.traceWedge(shadow);
+      brush.stroke();
+    });
+    const left = (FreezeLook.SIGHT_WIDTH / 2 - FreezeRules.FIELD_WIDTH / 2) * FreezeVisionCone.PIXELS_PER_METER;
+    brush.strokeRect(left, -FreezeVisionCone.EDGE_WIDTH, FreezeRules.FIELD_WIDTH * FreezeVisionCone.PIXELS_PER_METER, this.canvas.height + FreezeVisionCone.EDGE_WIDTH * 2);
     this.texture.needsUpdate = true;
   }
 
-  private cutWedge(shadow: FreezeShadow): void {
+  private traceWedge(shadow: FreezeShadow): void {
     const half = shadow.alpha * FreezeRules.COVER_WEDGE_SCALE;
     const brush = this.brush;
     brush.beginPath();
@@ -516,7 +533,6 @@ class FreezeVisionCone {
       else brush.lineTo(column, row);
     });
     brush.closePath();
-    brush.fill();
   }
 }
 

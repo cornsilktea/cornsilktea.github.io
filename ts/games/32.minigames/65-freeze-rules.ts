@@ -20,6 +20,7 @@ class FreezeRules {
   static readonly PUSH_MAX_AGE_MS = 1500;
   static readonly PUSH_REACH_SLACK = 1;
   static readonly PUSH_ANIM_MS = 450;
+  static readonly PUSH_LOCK_MS = 500;
   static readonly RUN_SPEED = 2.9;
   static readonly ACCEL_S = 0.12;
   static readonly GAME_MS = 60000;
@@ -318,6 +319,8 @@ class FreezeRunnerState {
   lastPushAt = 0;
   pushAnimAt = 0;
   staggerAt = 0;
+  pushLockUntil = 0;
+  private static readonly NO_STEER: FreezeSteer = { x: 0, d: 0 };
   private pullFrom = 0;
   private shove: FreezeShove | null = null;
   private goal: FreezePositionSnapshot = { x: 0, d: 0, vx: 0, vd: 0, hits: 0, fin: 0, sentAt: 0 };
@@ -365,6 +368,7 @@ class FreezeRunnerState {
   markPushed(at: number): void {
     this.lastPushAt = Math.max(this.lastPushAt, at);
     this.pushAnimAt = at;
+    this.pushLockUntil = Math.max(this.pushLockUntil, at + FreezeRules.PUSH_LOCK_MS);
   }
 
   markStagger(at: number): void {
@@ -389,6 +393,7 @@ class FreezeRunnerState {
     this.lastPushAt = 0;
     this.pushAnimAt = 0;
     this.staggerAt = 0;
+    this.pushLockUntil = 0;
     this.pullFrom = 0;
     this.shove = null;
   }
@@ -408,7 +413,7 @@ class FreezeRunnerState {
     this.shove = null;
   }
 
-  advance(dt: number, now: number, steer: FreezeSteer, covered: boolean, dangerous: boolean, endAt: number): FreezeStepResult {
+  advance(dt: number, now: number, wanted: FreezeSteer, covered: boolean, dangerous: boolean, endAt: number): FreezeStepResult {
     if (this.isFinished() || now >= endAt) {
       this.stop();
       return FreezeStepResult.NONE;
@@ -417,6 +422,7 @@ class FreezeRunnerState {
       this.followPull(now);
       return FreezeStepResult.NONE;
     }
+    const steer = now < this.pushLockUntil ? FreezeRunnerState.NO_STEER : wanted;
     const wants = steer.x !== 0 || steer.d !== 0;
     const shoved = this.stepShove(now);
     if (dangerous && (shoved || (wants && !covered))) {
