@@ -9947,7 +9947,7 @@ SinglePassMaterials.enable(THREE);
       dgWall: "dungeon/wall.gltf", dgTorch: "dungeon/torch_mounted.gltf", dgRubble: "dungeon/rubble_half.gltf",
       dgBannerBlue: "dungeon/banner_shield_blue.gltf", dgBannerRed: "dungeon/banner_shield_red.gltf",
       turret: "props/turret_base.gltf", shellBomb: "props/smokebomb.gltf",
-      snowman: "snow/snowman_A.gltf",
+      snowman: "snow/snowman_A.gltf", christmasTree: "holiday/christmas_tree.gltf",
       snowRockA: "snow/Rock_1_E_Color1.gltf", snowRockB: "snow/Rock_1_G_Color1.gltf",
       giftRed: "holiday/present_B_red.gltf", giftGreen: "holiday/present_D_green.gltf", giftBlue: "holiday/present_D_blue.gltf",
       giftYellow: "snow/present_A_yellow.gltf", giftWhite: "snow/present_A_white.gltf" };
@@ -10589,23 +10589,18 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class SnowPlazaProps {
-    static PINE_GREEN = 0x2F6B4F;
-    static PINE_DEEP = 0x265A47;
     static SNOW = 0xF4F9FF;
     static BANK = [0xDCE7F6, 0xCFDDF0, 0xE6EEF9];
     static BIG_SNOWMAN_H = 124;
     static BIG_SNOWMAN_SPAN = { w: 4.1, d: 2.4 };
-    static TREE_H = 150;
-    static ORNAMENTS = [0xE0524A, 0xF2C14E, 0x4F8FE0, 0xFFFFFF];
+    static TREE_H = 120;
     static GIFTS = ["giftRed", "giftGreen", "giftBlue", "giftYellow", "giftWhite"];
     constructor(services) { this.services = services; this.shapes = null; }
     templates() {
       if (!this.shapes) {
-        var cone = new THREE.ConeGeometry(0.5, 1, 10), ball = new THREE.SphereGeometry(0.5, 10, 8);
-        var disc = new THREE.CylinderGeometry(0.5, 0.56, 1, 24), star = new THREE.OctahedronGeometry(0.5);
+        var disc = new THREE.CylinderGeometry(0.5, 0.56, 1, 24);
         var matte = new THREE.MeshLambertMaterial({ color: 0xffffff });
-        this.shapes = { cone: new THREE.Mesh(cone, matte), ball: new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff })),
-                        disc: new THREE.Mesh(disc, matte), star: new THREE.Mesh(star, new THREE.MeshBasicMaterial({ color: 0xFFE27A })), drift: matte };
+        this.shapes = { disc: new THREE.Mesh(disc, matte), drift: matte };
       }
       return this.shapes;
     }
@@ -10624,34 +10619,17 @@ SinglePassMaterials.enable(THREE);
         group.add(services.props.fitProp(this.prop("snowman"), ArenaSize.TILE * span.w, SnowPlazaProps.BIG_SNOWMAN_H, ArenaSize.TILE * span.d, rect.x, rect.y, this.facingCenter(rect.y)));
       });
     }
-    pineParts(parts, x, z, width, depth, height, lift) {
-      var tones = [SnowPlazaProps.PINE_GREEN, SnowPlazaProps.PINE_DEEP];
-      for (var tier = 0; tier < 3; tier++) {
-        var k = 1 - tier * 0.24, tall = height * 0.42, base = lift + height * (0.1 + 0.24 * tier);
-        parts.push({ w: width * k, h: tall, d: depth * k, x: x, y: base, z: z, color: tones[tier % 2] });
-        var snow = tier === 2 ? 0.52 : 0.64;
-        parts.push({ w: width * k * snow * 1.08, h: tall * snow * 1.03, d: depth * k * snow * 1.08, x: x, y: base + tall * (1 - snow), z: z, color: SnowPlazaProps.SNOW });
-      }
-    }
     addCenterTree(group) {
       var services = this.services, rect = services.arenaMap.tileRects("t");
       if (!rect.length) return;
       var left = Math.min(...rect.map((r) => r.x - r.w / 2)), right = Math.max(...rect.map((r) => r.x + r.w / 2));
       var top = Math.min(...rect.map((r) => r.y - r.h / 2)), bottom = Math.max(...rect.map((r) => r.y + r.h / 2));
       var x = (left + right) / 2, z = (top + bottom) / 2, width = right - left, depth = bottom - top;
-      var shapes = this.templates(), props = services.props, parts = [], balls = [], height = SnowPlazaProps.TREE_H;
-      group.add(props.instancedProp(shapes.disc, [{ w: width, h: 12, d: depth, x: x, z: z, color: SnowPlazaProps.SNOW }]));
-      this.pineParts(parts, x, z, width * 0.86, depth * 0.96, height, 8);
-      group.add(props.instancedProp(shapes.cone, parts));
-      [[0.17, 0.4, 11], [0.41, 0.29, 8], [0.65, 0.19, 5]].forEach((ring, row) => {
-        for (var i = 0; i < ring[2]; i++) {
-          var angle = i / ring[2] * Math.PI * 2 + row * 0.4;
-          balls.push({ w: 11, h: 11, d: 11, x: x + Math.cos(angle) * width * ring[1] * 0.9, y: 8 + height * ring[0], z: z + Math.sin(angle) * depth * ring[1],
-                       color: SnowPlazaProps.ORNAMENTS[(i + row) % SnowPlazaProps.ORNAMENTS.length] });
-        }
-      });
-      group.add(props.instancedProp(shapes.ball, balls));
-      group.add(props.instancedProp(shapes.star, [{ w: 22, h: 28, d: 22, x: x, y: height + 4, z: z }]));
+      var shapes = this.templates(), props = services.props, snowBaseHeight = 12;
+      group.add(props.instancedProp(shapes.disc, [{ w: width, h: snowBaseHeight, d: depth, x: x, z: z, color: SnowPlazaProps.SNOW }]));
+      var tree = this.uniform("christmasTree", SnowPlazaProps.TREE_H, x, z, 0);
+      tree.position.y += snowBaseHeight - 4;
+      group.add(tree);
       var half = ArenaSize.TILE / 2, index = 0;
       [[left + half, top + half], [right - half, top + half], [left + half, bottom - half], [right - half, bottom - half]].forEach((corner) => {
         [[-6, -4, 30], [12, 10, 21]].forEach((gift) => {
