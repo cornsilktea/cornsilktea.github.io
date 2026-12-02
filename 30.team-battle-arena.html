@@ -786,6 +786,14 @@ SinglePassMaterials.enable(THREE);
     resolveArena(choice) {
       return MapCatalog.of(choice) ? choice : MapCatalog.IDS[Math.floor(Math.random() * MapCatalog.IDS.length)];
     }
+    static PREVIEW_VALID_MS = 20000;
+    previewedArena(room) { var services = this.services;
+      var fresh = room.vsAt && services.clock.now() - room.vsAt < ArenaMap.PREVIEW_VALID_MS;
+      return fresh && MapCatalog.IDS.indexOf(room.arena) >= 0 ? room.arena : "";
+    }
+    arenaForStart(room) {
+      return MapCatalog.of(room.map) ? room.map : (this.previewedArena(room) || this.resolveArena(room.map));
+    }
     spawnOf(team, slot, arena) { var services = this.services;
       var x = ArenaMap.SPAWN_X[slot - 1], map = MapCatalog.of(arena || services.arenaMap.id), sy = (map && map.spawnY) || ArenaMap.SPAWN_Y;
       return { x: team === "blue" ? ArenaSize.MW - x : x, y: sy[team], angle: team === "blue" ? Math.PI / 2 : -Math.PI / 2 };
@@ -1161,7 +1169,7 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(ref.child("mode"), "value", function (s) { services.session.room.mode = s.val(); services.teamNameHost.syncRoom(); services.lobby.playersChanged(); });
       services.session.sub(ref.child(TeamNameSet.PATH), "value", function (s) { services.session.room.teamNames = s.val(); services.teamNameHost.syncRoom(); });
       services.session.sub(ref.child("map"), "value", function (s) { services.session.room.map = s.val() || "random"; services.arenaView.syncArena(); services.lobby.playersChanged(); services.versus.refresh(); });
-      services.session.sub(ref.child("arena"), "value", function (s) { services.session.room.arena = s.val() || "snow"; services.arenaView.syncArena(); });
+      services.session.sub(ref.child("arena"), "value", function (s) { services.session.room.arena = s.val() || "snow"; services.arenaView.syncArena(); services.versus.refresh(); });
       services.session.sub(ref.child("hostPlayerId"), "value", function (s) { services.session.room.host = s.val(); services.session.room.hostLoaded = true; services.clock.hostChanged(services.session.room.host); services.session.checkHost(); services.lobby.playersChanged(); });
       services.session.sub(ref.child("startAt"), "value", function (s) { services.session.room.startAt = s.val() || 0; });
       services.session.sub(ref.child("pauseAt"), "value", function (s) { services.session.room.pauseAt = s.val() || null; });
@@ -2031,7 +2039,7 @@ SinglePassMaterials.enable(THREE);
       if (!services.session.isHost() || services.session.room.status !== "lobby" || services.builds.blockText()) return;
       services.sound.audio();
       if (services.session.room.mode === "cup") { services.draft.startDraft(); return; }
-      services.launcher.launchMatch(function (id) { return services.session.players[id].characterType; }, MatchRules.COUNT_MS, services.arenaMap.resolveArena(services.session.room.map));
+      services.launcher.launchMatch(function (id) { return services.session.players[id].characterType; }, MatchRules.COUNT_MS, services.arenaMap.arenaForStart(services.session.room));
     }
     launchMatch(charOf, countMs, arena, bans, away) { var services = this.services;
       var u = {}, roster = {}, st = {};
@@ -2196,7 +2204,7 @@ SinglePassMaterials.enable(THREE);
       var names = {};
       Object.keys(seq).forEach(function (k) { names[seq[k]] = String(services.session.players[seq[k]].nickname || ""); });
       var d = services.draft.draftSettle({ seq: seq, names: names, step: 0, stepAt: t }, t);
-      services.session.room.ref.update({ draft: d, arena: services.arenaMap.resolveArena(services.session.room.map), status: "draft", roster: null, st: null, winner: null, overtimeAt: null, final: null, statsNote: null, endedAt: null, startAt: null, pauseAt: null, resumeAt: null, pausedMs: null,
+      services.session.room.ref.update({ draft: d, arena: services.arenaMap.arenaForStart(services.session.room), status: "draft", roster: null, st: null, winner: null, overtimeAt: null, final: null, statsNote: null, endedAt: null, startAt: null, pauseAt: null, resumeAt: null, pausedMs: null,
                         shots: null, meleeHits: null, hits: null, effects: null, kills: null, projectiles: null });
     }
     applyDraftChoice(cur, id, c) { var services = this.services;
@@ -16715,7 +16723,8 @@ SinglePassMaterials.enable(THREE);
       var oldBuild = services.builds.blockText();
       if (oldBuild) Dom.setText(this.root.querySelector(".tbv-head"), oldBuild); else this.writeHead();
     }
-    mapName(room) { var ticket = this.services.randomMatch.ticket(), map = MapCatalog.of(room.map);
+    mapName(room) { var ticket = this.services.randomMatch.ticket(), previewed = this.services.arenaMap.previewedArena(room);
+      var map = MapCatalog.of(room.map) || MapCatalog.of(previewed);
       return (ticket && ticket.map) || (map ? map.name : ArenaVersusCurtain.UNDECIDED_MAP);
     }
     writeHead() { var matched = this.matched();
@@ -16724,7 +16733,9 @@ SinglePassMaterials.enable(THREE);
     hostStart(start) { var services = this.services, room = services.session.room, self = this;
       if (!room || room.mode === "practice" || this.matched()) { start(); return; }
       if (this.roomLeftMs() > 0) return;
-      room.ref.update({ vsAt: services.clock.now() });
+      var announce = { vsAt: services.clock.now() };
+      if (!MapCatalog.of(room.map)) announce.arena = services.arenaMap.resolveArena(room.map);
+      room.ref.update(announce);
       clearTimeout(this.hostTimer);
       this.hostTimer = setTimeout(function () { var now = services.session.room; if (now === room && room.status === "lobby") start(); }, ArenaVersusCurtain.SHOW_MS);
     }
