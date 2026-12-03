@@ -5,6 +5,31 @@ interface TurboLapRoomView {
   connectionLost(): void;
 }
 
+class TurboLapNetPace {
+  static readonly FIREBASE_SEND_MS = 100;
+  static readonly CLASSROOM_SEND_MS = 50;
+  static readonly FIREBASE_MIN_DELAY_MS = 150;
+  static readonly CLASSROOM_MIN_DELAY_MS = 75;
+  static readonly FIREBASE_MARGIN_MS = 60;
+  static readonly CLASSROOM_MARGIN_MS = 25;
+
+  private static classroom(): boolean {
+    return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+  }
+
+  static sendMs(): number {
+    return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_SEND_MS : TurboLapNetPace.FIREBASE_SEND_MS;
+  }
+
+  static minDelayMs(): number {
+    return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_MIN_DELAY_MS : TurboLapNetPace.FIREBASE_MIN_DELAY_MS;
+  }
+
+  static marginMs(): number {
+    return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_MARGIN_MS : TurboLapNetPace.FIREBASE_MARGIN_MS;
+  }
+}
+
 class TurboLapClassroomRoute {
   static readonly ROUTES = "games/24.turbo-lap/lan-routes.json";
   static readonly LOBBY = "로비";

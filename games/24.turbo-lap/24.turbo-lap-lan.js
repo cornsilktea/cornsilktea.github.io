@@ -1,4 +1,24 @@
 "use strict";
+class TurboLapNetPace {
+    static classroom() {
+        return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+    }
+    static sendMs() {
+        return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_SEND_MS : TurboLapNetPace.FIREBASE_SEND_MS;
+    }
+    static minDelayMs() {
+        return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_MIN_DELAY_MS : TurboLapNetPace.FIREBASE_MIN_DELAY_MS;
+    }
+    static marginMs() {
+        return TurboLapNetPace.classroom() ? TurboLapNetPace.CLASSROOM_MARGIN_MS : TurboLapNetPace.FIREBASE_MARGIN_MS;
+    }
+}
+TurboLapNetPace.FIREBASE_SEND_MS = 100;
+TurboLapNetPace.CLASSROOM_SEND_MS = 50;
+TurboLapNetPace.FIREBASE_MIN_DELAY_MS = 150;
+TurboLapNetPace.CLASSROOM_MIN_DELAY_MS = 75;
+TurboLapNetPace.FIREBASE_MARGIN_MS = 60;
+TurboLapNetPace.CLASSROOM_MARGIN_MS = 25;
 class TurboLapClassroomRoute {
     constructor(view) {
         this.view = view;

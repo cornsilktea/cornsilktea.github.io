@@ -558,7 +558,7 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lan.js?v=20261203a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lan.js?v=20261203b"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
@@ -4581,7 +4581,7 @@ const HIT_NOTICE = { minGapMs: 250, dedupeMs: 300, staleMs: 1000 };
 const CHASE = { gapSteps: [{ overM: 30, kmh: 25 }, { overM: 20, kmh: 15 }, { overM: 10, kmh: 10 }, { overM: 0, kmh: 5 }], tailM: 25, tailSideM: 2.5 * 2 * CAR_HIT.radius, tailSec: 3, boostKmh: 40, rampSec: 0.5, holdSec: 1, fadeSec: 1.5, cooldownSec: 6, startLockSec: 5, stickyM: 3, stickySideM: 0.4, tailGraceSec: 0.5, tagHoldSec: 0.6, surgeFromRatio: 0.85, surgeFullKmh: 20 };
 const TAG_HOLD = { chase: { text: "", t: 0 }, follow: { text: "", t: 0 } };
 const BATTLE = {
-  root: "turbolap/rooms", specMax: 1, netMs: 100, countMs: 3600, dnfMs: 10000, rankRowH: 48,
+  root: "turbolap/rooms", specMax: 1, countMs: 3600, dnfMs: 10000, rankRowH: 48,
   sdk: ["https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js", "https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"]
 };
 
@@ -5175,7 +5175,7 @@ function onRemoteState(id, str) {
     if (BT.spec && id === BT.viewId) snapCamera();
   }
 }
-const SPEC_PLAY = { marginMs: 60, minDelayMs: 150, maxDelayMs: 1500, lagEase: 0.05, delayRate: 0.15, maxExtrapSec: 0.3, keepMs: 2000 };
+const SPEC_PLAY = { maxDelayMs: 1500, lagEase: 0.05, delayRate: 0.15, maxExtrapSec: 0.3, keepMs: 2000 };
 function pushSnap(e, sentAt) {
   const snaps = e.snaps, last = snaps[snaps.length - 1];
   if (last && sentAt <= last.t) return;
@@ -5185,7 +5185,7 @@ function pushSnap(e, sentAt) {
   snaps.push({ t: sentAt, x: e.rx, z: e.rz, h: e.rh, v: e.rv, kx: e.rkx, kz: e.rkz, w: e.rw });
   while (snaps.length > 2 && snaps[1].t < sentAt - SPEC_PLAY.keepMs) snaps.shift();
 }
-function specDelayTarget(e) { return Math.max(SPEC_PLAY.minDelayMs, Math.min(SPEC_PLAY.maxDelayMs, e.lagHi + BATTLE.netMs + SPEC_PLAY.marginMs)); }
+function specDelayTarget(e) { return Math.max(TurboLapNetPace.minDelayMs(), Math.min(SPEC_PLAY.maxDelayMs, e.lagHi + TurboLapNetPace.sendMs() + TurboLapNetPace.marginMs())); }
 function snapVel(s) { return [-Math.sin(s.h) * s.v + s.kx, -Math.cos(s.h) * s.v + s.kz]; }
 function specPose(e, playT) {
   const snaps = e.snaps, last = snaps[snaps.length - 1];
@@ -5438,7 +5438,7 @@ function botsTick(dt) {
     const b = BOTS[id] || (BOTS[id] = newBot(id));
     botStep(b, dt);
     const nowMs = Date.now();
-    if (nowMs - b.sentAt < BATTLE.netMs && b.sentFin === b.fin) return;
+    if (nowMs - b.sentAt < TurboLapNetPace.sendMs() && b.sentFin === b.fin) return;
     b.sentAt = nowMs; b.sentFin = b.fin;
     BT.ref.child("st/" + id).set(botString(b));
   });
@@ -5456,7 +5456,7 @@ function onBotHit(id, str) {
 function netTick() {
   if (!BT.ref || !BT.match || BT.spec || BT.status === "ended") return;
   const nowMs = Date.now();
-  if (!BT.forceNet && nowMs - BT.lastNet < BATTLE.netMs) return;
+  if (!BT.forceNet && nowMs - BT.lastNet < TurboLapNetPace.sendMs()) return;
   BT.lastNet = nowMs; BT.forceNet = false;
   const s = stateString(), slide = slideString();
   if (s + "|" + slide === BT.sent) return;
