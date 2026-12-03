@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="snowroyale"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="snowroyale" data-lan></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -321,17 +321,23 @@
 <script charset="utf-8" src="common/fold-card.js"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261103a"></script>
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106c"></script>
-<script charset="utf-8" src="common/room-kit.js?v=20261111b"></script>
+<script charset="utf-8" src="common/room-kit.js?v=20261203a"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-map.js?v=20261111b"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-rules.js?v=20261111b"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-bot.js?v=20261111b"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-views.js?v=20261118a"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-hud.js?v=20261111b"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script charset="utf-8" src="games/38.snow-royale/38.snow-lan.js?v=20261203a"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-net.js?v=20261111b"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-account.js?v=20261111b"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-versus.js?v=20261111b"></script>
-<script charset="utf-8" src="games/38.snow-royale/38.snow-royale.js?v=20261118a"></script>
+<script charset="utf-8" src="games/38.snow-royale/38.snow-royale.js?v=20261203a"></script>
 <script type="module">
 new SnBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

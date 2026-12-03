@@ -596,6 +596,12 @@ class SnGame {
   private readonly randoms = new Map<SnMode, MkRandomFlow>();
   private lastMs = 0;
   private seed: number;
+  private readonly classroom = new SnClassroomRoute({
+    inRoom: () => !!this.session,
+    racing: () => !!this.session && this.session.status !== "lobby" && this.session.status !== "ended",
+    code: () => (this.session ? this.session.code : ""),
+    connectionLost: () => { if (this.session) this.leaveRoom("연결이 끊겼어요"); }
+  });
 
   constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<SnLoadStep>) {
     this.seed = this.options.seed;
@@ -628,6 +634,7 @@ class SnGame {
     this.bindMenus();
     this.gauge.finish();
     window.addEventListener("pagehide", () => { if (this.session) this.session.removeMineOnUnload(); });
+    if (!this.options.offline) await this.classroom.open(this.backend);
     if (this.options.offline) this.startOffline();
     else {
       this.showScreen("start"); this.updateStartButtons();

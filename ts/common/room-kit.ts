@@ -37,7 +37,8 @@ class RkDom {
 }
 
 class RkBackend {
-  readonly database: FirebaseDatabase | null = null;
+  private current: FirebaseDatabase | null = null;
+  private localKeys: ((root: string) => Promise<string[]> | null) | null = null;
   private serverOffset = 0;
 
   constructor() {
@@ -45,16 +46,30 @@ class RkBackend {
     try {
       if (window.firebase && config && config.isReady()) {
         window.firebase.initializeApp({ apiKey: config.API_KEY, authDomain: config.AUTH_DOMAIN, databaseURL: config.DB_URL.replace(/\/+$/, "") });
-        this.database = window.firebase.database();
+        this.current = window.firebase.database();
       }
     } catch (error) {
-      this.database = null;
+      this.current = null;
     }
-    if (this.database) {
-      this.database.ref(".info/serverTimeOffset").on("value", (snapshot) => {
+    if (this.current) {
+      this.current.ref(".info/serverTimeOffset").on("value", (snapshot) => {
         this.serverOffset = snapshot.val<number>() || 0;
       });
     }
+  }
+
+  get database(): FirebaseDatabase | null {
+    return this.current;
+  }
+
+  /* 교실 서버(노트북)에 연결한 게임이 경로 나누기 데이터베이스로 바꿔 끼운다. 쓰지 않는 게임은 그대로다. */
+  useDatabase(database: FirebaseDatabase | null, localKeys?: (root: string) => Promise<string[]> | null): void {
+    this.current = database;
+    this.localKeys = localKeys || null;
+  }
+
+  roomKeys(root: string): Promise<string[]> | null {
+    return this.localKeys ? this.localKeys(root) : null;
   }
 
   now(): number {
@@ -506,9 +521,14 @@ class RkDirectory<P extends RkPlayerRecord> {
 
   private async sweep(): Promise<void> {
     try {
-      const base = this.backend.databaseUrl();
-      const response = await fetch(base + "/" + this.rules.root + ".json?shallow=true");
-      const codes = response.ok ? Object.keys((await response.json()) || {}) : [];
+      const local = this.backend.roomKeys(this.rules.root);
+      let codes: string[];
+      if (local) codes = await local;
+      else {
+        const base = this.backend.databaseUrl();
+        const response = await fetch(base + "/" + this.rules.root + ".json?shallow=true");
+        codes = response.ok ? Object.keys((await response.json()) || {}) : [];
+      }
       const now = this.backend.now();
       const database = this.backend.database as FirebaseDatabase;
       const updates: Record<string, null> = {};

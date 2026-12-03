@@ -658,6 +658,13 @@ class SnGame {
         this.randomMode = "duos";
         this.randoms = new Map();
         this.lastMs = 0;
+        this.classroom = new SnClassroomRoute({
+            inRoom: () => !!this.session,
+            racing: () => !!this.session && this.session.status !== "lobby" && this.session.status !== "ended",
+            code: () => (this.session ? this.session.code : ""),
+            connectionLost: () => { if (this.session)
+                this.leaveRoom("연결이 끊겼어요"); }
+        });
         this.leaveAskedAt = -1;
         this.seed = this.options.seed;
         this.start().catch((error) => this.gauge.fail("불러오지 못했어요: " + LoadGauge.describe(error)));
@@ -695,6 +702,8 @@ class SnGame {
         this.gauge.finish();
         window.addEventListener("pagehide", () => { if (this.session)
             this.session.removeMineOnUnload(); });
+        if (!this.options.offline)
+            await this.classroom.open(this.backend);
         if (this.options.offline)
             this.startOffline();
         else {
