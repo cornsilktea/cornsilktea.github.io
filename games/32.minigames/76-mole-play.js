@@ -45,7 +45,7 @@ class MoleOutbox {
         this.dirty = true;
     }
     flush(nowMs, entries) {
-        if (!this.dirty || nowMs - this.lastSentAt < MoleRules.SEND_MS)
+        if (!this.dirty || nowMs - this.lastSentAt < CollectionNetPace.batchMs())
             return;
         this.dirty = false;
         this.lastSentAt = nowMs;

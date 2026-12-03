@@ -26,7 +26,6 @@ class MoleRules {
   static readonly PUMPKIN_LOCK_MS = 800;
   static readonly MISS_LOCK_MS = 300;
   static readonly HIT_TOLERANCE_MS = 50;
-  static readonly SEND_MS = 150;
   static readonly END_GRACE_MS = 1200;
   static readonly MAX_ENTRIES = 400;
   static readonly SEED_SALT = 0x6D6F6C65;

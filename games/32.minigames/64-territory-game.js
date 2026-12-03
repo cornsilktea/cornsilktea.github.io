@@ -176,7 +176,7 @@ class TerritoryGame extends MiniGame {
         this.stage.releaseMaterials();
     }
     flushIfDue(now) {
-        if (!this.context.host.isHost() || this.concluded || now - this.lastFlushAt < TerritoryRules.NET_MS)
+        if (!this.context.host.isHost() || this.concluded || now - this.lastFlushAt < CollectionNetPace.batchMs())
             return;
         if (!this.outbox.hasNews(this.board.tick))
             return;

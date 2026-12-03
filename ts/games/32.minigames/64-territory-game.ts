@@ -199,7 +199,7 @@ class TerritoryGame extends MiniGame implements TerritoryWireTarget, TerritoryRe
   }
 
   private flushIfDue(now: number): void {
-    if (!this.context.host.isHost() || this.concluded || now - this.lastFlushAt < TerritoryRules.NET_MS) return;
+    if (!this.context.host.isHost() || this.concluded || now - this.lastFlushAt < CollectionNetPace.batchMs()) return;
     if (!this.outbox.hasNews(this.board.tick)) return;
     this.lastFlushAt = now;
     this.wire.publishDelta(this.outbox.flush(this.board));

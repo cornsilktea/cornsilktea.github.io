@@ -50,7 +50,7 @@ class MoleOutbox {
   }
 
   flush(nowMs: number, entries: readonly MoleHitEntry[]): void {
-    if (!this.dirty || nowMs - this.lastSentAt < MoleRules.SEND_MS) return;
+    if (!this.dirty || nowMs - this.lastSentAt < CollectionNetPace.batchMs()) return;
     this.dirty = false;
     this.lastSentAt = nowMs;
     this.wire.publishHits(this.localId, entries);

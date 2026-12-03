@@ -28,7 +28,6 @@ MoleRules.COMBO_TRIPLE = 15;
 MoleRules.PUMPKIN_LOCK_MS = 800;
 MoleRules.MISS_LOCK_MS = 300;
 MoleRules.HIT_TOLERANCE_MS = 50;
-MoleRules.SEND_MS = 150;
 MoleRules.END_GRACE_MS = 1200;
 MoleRules.MAX_ENTRIES = 400;
 MoleRules.SEED_SALT = 0x6D6F6C65;

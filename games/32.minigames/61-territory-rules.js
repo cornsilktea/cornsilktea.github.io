@@ -11,7 +11,6 @@ TerritoryRules.TOTAL_TICKS = Math.floor(TerritoryRules.GAME_MS / TerritoryRules.
 TerritoryRules.RESPAWN_MS = 3000;
 TerritoryRules.RESPAWN_TICKS = Math.ceil(TerritoryRules.RESPAWN_MS / TerritoryRules.STEP_MS);
 TerritoryRules.MAX_PENDING_TURNS = 2;
-TerritoryRules.NET_MS = 150;
 TerritoryRules.END_GRACE_MS = 500;
 TerritoryRules.MAX_CATCH_UP_TICKS = 40;
 TerritoryRules.NO_OWNER = -1;

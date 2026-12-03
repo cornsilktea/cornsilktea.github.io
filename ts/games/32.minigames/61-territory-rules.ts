@@ -11,7 +11,6 @@ class TerritoryRules {
   static readonly RESPAWN_MS = 3000;
   static readonly RESPAWN_TICKS = Math.ceil(TerritoryRules.RESPAWN_MS / TerritoryRules.STEP_MS);
   static readonly MAX_PENDING_TURNS = 2;
-  static readonly NET_MS = 150;
   static readonly END_GRACE_MS = 500;
   static readonly MAX_CATCH_UP_TICKS = 40;
   static readonly NO_OWNER = -1;

@@ -22,9 +22,15 @@ class CollectionNetPace {
         const classroom = typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
         return classroom ? CollectionNetPace.CLASSROOM_POSITION_MS : CollectionNetPace.FIREBASE_POSITION_MS;
     }
+    static batchMs() {
+        const classroom = typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+        return classroom ? CollectionNetPace.CLASSROOM_BATCH_MS : CollectionNetPace.FIREBASE_BATCH_MS;
+    }
 }
 CollectionNetPace.FIREBASE_POSITION_MS = 143;
 CollectionNetPace.CLASSROOM_POSITION_MS = 50;
+CollectionNetPace.FIREBASE_BATCH_MS = 150;
+CollectionNetPace.CLASSROOM_BATCH_MS = 50;
 class CollectionClassroomRoute {
     constructor(backend, env, presence) {
         this.backend = backend;
