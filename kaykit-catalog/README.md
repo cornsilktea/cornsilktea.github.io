@@ -1,6 +1,6 @@
 # KayKit 에셋 도감 (새 게임 만들 때 어느 에셋을 쓸지 찾는 곳)
 
-에셋 보관 폴더: `C:\Users\user\Downloads\3d-assets\organized` (KayKit 의 glTF 만 용도별로 정리. FBX·OBJ·원본 폴더는 지움 — 필요하면 다시 받는다). 저장소에는 게임에 쓰는 것만 `assets/kaykit/` 에 둔다.
+에셋 보관 폴더: 구글 드라이브 `내 드라이브\3d-assets\organized` (2026-12-02 부터 모든 컴퓨터가 구글 드라이브 "파일 미러링"으로 같은 내용을 갖는다. 이 PC 경로는 `C:\Users\USER\내 드라이브\3d-assets\organized`, 컴퓨터마다 사용자 이름 부분만 다르다. KayKit 의 glTF 만 용도별로 정리. FBX·OBJ·원본 폴더는 지움 — 필요하면 다시 받는다). 저장소에는 게임에 쓰는 것만 `assets/kaykit/` 에 둔다.
 **2026-12-01 에 KayKit Complete Collection v8(24팩, 유료 전체판) + Santa·Prototype Pete 1.1·Character(마네킹)으로 새로 정리했다.** 옛 무료판에만 있던 것(Medieval Builder 1.0, 옛 Prototype Pete 와 동작 30개, 팀 배틀 합친 동작)은 그대로 이어받았다.
 캐릭터 전체 목록은 [characters.md](characters.md).
 
@@ -8,7 +8,7 @@
 
 ```bash
 node tools/kaykit-organize.js "C:\Users\user\Downloads" "새 정리 폴더" "옛 organized(이어받을 때만)"
-node tools/kaykit-catalog.js "C:\Users\user\Downloads\3d-assets\organized" assets\kaykit kaykit-catalog
+node tools/kaykit-catalog.js "C:\Users\USER\내 드라이브\3d-assets\organized" assets\kaykit kaykit-catalog
 ```
 
 ## 찾는 법 (3단계)

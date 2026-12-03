@@ -1,6 +1,6 @@
 # 캐릭터 도감 (2026-12-01, KayKit Complete Collection v8 + Santa·Prototype Pete·Character 마네킹)
 
-파일 위치는 `C:\Users\user\Downloads\3d-assets\organized\` 기준. 사진: [characters-base.jpg](characters-base.jpg)(모험가·해골), [characters-mystery.jpg](characters-mystery.jpg)(미스터리 36테마, 폴더 이름 표시).
+파일 위치는 구글 드라이브 `내 드라이브\3d-assets\organized\` 기준(이 PC는 `C:\Users\USER\내 드라이브\3d-assets\organized\`). 사진: [characters-base.jpg](characters-base.jpg)(모험가·해골), [characters-mystery.jpg](characters-mystery.jpg)(미스터리 36테마, 폴더 이름 표시).
 
 **공통**: 사람형 캐릭터는 모두 뼈 23개·같은 뼈 이름이라 동작 파일을 이름으로 연결한다. 텍스처는 glb 에 내장. 몸 크기는 두 종류 — **M**(키 2~3.5, `animations/rig-medium/`), **L**(키 4 안팎, `animations/rig-large/`). 뼈 길이로 확인했고, 동작을 입혀 화면으로 본 것은 아니다.
 L 은 원거리·시전·도구 동작이 없다(대기·이동·구르기·근접·피격·죽음만).
