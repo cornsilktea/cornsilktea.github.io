@@ -1,0 +1,4 @@
+{
+  "localRoots": ["zombieoutbreak/rooms", "zombieoutbreak/parties", "matchQueue/zombieoutbreak"],
+  "teacherOnly": []
+}

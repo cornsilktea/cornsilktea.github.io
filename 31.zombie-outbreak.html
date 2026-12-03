@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="zombieoutbreak"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="zombieoutbreak" data-lan></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -452,6 +452,12 @@
 <script charset="utf-8" src="games/40.dongma-forest/40.forest-minigame.js?v=13"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-missions.js?v=20261106b"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-hud.js?v=20261106a"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-lan.js?v=20261203a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 
 <script>
@@ -3154,14 +3160,28 @@ class Avatar {
 
 const CONF = window.PORTAL_CONFIG || {};
 let db = null;
-try {
-  if (window.firebase && CONF.isReady && CONF.isReady()) {
-    firebase.initializeApp({ apiKey: CONF.API_KEY, authDomain: CONF.AUTH_DOMAIN, databaseURL: CONF.DB_URL.replace(/\/+$/, "") });
-    db = firebase.database();
-  }
-} catch (e) { db = null; }
 let serverOffset = 0;
-if (db) db.ref(".info/serverTimeOffset").on("value", s => { serverOffset = s.val() || 0; });
+const classroomRoute = new ZombieClassroomRoute({
+  inRoom: () => !!room.ref,
+  racing: () => room.status === "playing" || room.status === "countdown",
+  code: () => room.code,
+  connectionLost: () => { if (room.ref) exitToStart("연결이 끊겼어요"); }
+});
+const dbReady = new Promise(ready => {
+  const useDatabase = database => {
+    db = database;
+    db.ref(".info/serverTimeOffset").on("value", s => { serverOffset = s.val() || 0; });
+    ready();
+  };
+  try {
+    if (window.firebase && CONF.isReady && CONF.isReady()) {
+      firebase.initializeApp({ apiKey: CONF.API_KEY, authDomain: CONF.AUTH_DOMAIN, databaseURL: CONF.DB_URL.replace(/\/+$/, "") });
+      classroomRoute.open(firebase.database(), useDatabase);
+      return;
+    }
+  } catch (e) { db = null; }
+  ready();
+});
 function serverNow() { return Date.now() + serverOffset; }
 const resumeStore = new RoomResumeStore("zombie");
 const myId = resumeStore.identity();
@@ -3210,6 +3230,8 @@ function newPlayer(t, spec) { return Object.assign({ nickname: PlayerProfile.sto
 function startMsg(t) { setText($("startMsg"), t || ""); }
 
 function roomCodes() {
+  const local = db && ZombieClassroomRoute.roomKeys(db, ROOM_ROOT);
+  if (local) return local;
   const base = String((window.PORTAL_CONFIG || {}).DB_URL || "").replace(/\/+$/, "");
   if (!base) return Promise.resolve([]);
   return fetch(base + "/" + ROOM_ROOT + ".json?shallow=true", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(okeys);
@@ -3599,9 +3621,9 @@ class ZombieMissionController {
     const index = this.done;
     this.stopRun();
     const ref = room.ref, myMissions = "players/" + myId + "/missions";
-    ref.child("missionDone").transaction(cur => (cur || 0) === index ? index + 1 : undefined, (error, committed) => {
-      if (!error && committed) ref.child(myMissions).transaction(count => (count || 0) + 1);
-    });
+    ref.child("missionDone").transaction(cur => (cur || 0) === index ? index + 1 : undefined).then(result => {
+      if (result.committed) ref.child(myMissions).transaction(count => (count || 0) + 1);
+    }).catch(() => {});
   }
   tick(dt, t) {
     const cur = this.opened() ? this.current() : null;
@@ -5329,7 +5351,7 @@ $("btnLobbyLeave").onclick = blurAfter(leaveRoom);
 $("btnAgain").onclick = blurAfter(playAgain);
 $("btnResultLeave").onclick = blurAfter(leaveRoom);
 $("btnGameLeave").onclick = blurAfter(() => { if (confirm(zombieRandom.forfeitApplies() || zombieReporter.forfeitApplies() ? MkForfeit.QUESTION : "방을 나가시겠습니까?")) { zombieRandom.forfeitIfLate(); zombieReporter.leaving(); leaveRoom(); } });
-if (!db) startMsg("온라인 연결 설정을 불러오지 못했습니다. (common/firebase-config.js·인터넷 연결 확인)");
+dbReady.then(() => { if (!db) startMsg("온라인 연결 설정을 불러오지 못했습니다. (common/firebase-config.js·인터넷 연결 확인)"); });
 
 class ZombieResumeStarter {
   static run() {
@@ -5340,7 +5362,7 @@ class ZombieResumeStarter {
       .catch(() => { resumeStore.clear(); startMsg(""); });
   }
 }
-ZombieResumeStarter.run();
+dbReady.then(() => ZombieResumeStarter.run());
 })();
 </script>
 </body>
