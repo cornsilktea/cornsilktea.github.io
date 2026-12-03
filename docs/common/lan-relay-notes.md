@@ -99,6 +99,7 @@ node tools/lan-play-lab.js contest
 
 ### 다른 게임에 붙일 때
 `games/<게임>/lan-routes.json`(노트북 경로·교사 전용) → 게임 HTML 에 lan 스크립트 다섯 개와 `data-lan` → db 를 만든 곳에서 `LanClassroom.shared().open(...)`. 그 게임의 REST 요청 중 방 자료를 읽고 쓰는 것은 어댑터로 바꾼다. `snapshot`·`ref` 에서 흉내에 없는 멤버를 쓰는지 먼저 확인한다(30번의 `snapshot.ref.parent` 를 1단계 조사에서 놓쳤었다).
+24·25·31·38번 사례(2026-12-03, 지시문 `lan-relay-games-prompt.md`): 게임마다 `games/<게임>/lan-routes.json` 과 `<번호>.<게임>-lan.ts`(`…ClassroomRoute` 연결·위치 알림, `…NetPace` 전송 간격 한 곳). 교실 서버일 때 위치 전송 50ms, 보간은 24번 75ms(여유 25ms)·25번 100ms·31번 75ms(봇 50ms), 38번은 방장 스냅샷까지 50ms(보간 그대로). 24·25번은 `connectDb()` 안에서, 31번은 DB 대입을 연결 뒤(`dbReady`)로 미루고, 38번은 공용 `RkBackend.useDatabase`/`roomKeys` 로 끼운다(room-kit 쓰는 게임은 `?v=` 올림). 콜백 형태 `transaction(fn, callback)` 은 어댑터가 받지 않으므로 `.then` 형태로 쓴다(31번 미션). 검사용 `tools/lan-play-lab.js <반> <게임.html>`. 아직 못 한 것: 태블릿 실측, 결과·통계 저장, 재접속·서버 중단(24번만 함), 랜덤 매칭 방.
 32번 사례(2026-12-03): 경로 설정 `games/32.minigames/lan-routes.json`, 앱 시작 전에 `LanClassroom.open` 으로 db 를 정한다. 숫자 키 자료(`results/1`)는 어댑터가 `null` 칸 배열로 주므로 읽는 쪽이 `null` 을 건너뛴다. 자세한 내용은 `docs/32.minigames/32.minigames-notes.md`.
 
 ## 2단계 — 교사 화면과 로그인 확인
