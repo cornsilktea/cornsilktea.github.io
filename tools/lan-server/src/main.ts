@@ -11,6 +11,7 @@ import { LanPeerHub } from "./peer-hub";
 import { LanPingLog } from "./ping-log";
 import { LanResultBook } from "./result-book";
 import { LanRoster } from "./roster";
+import { LanServerLoad } from "./server-load";
 import { LanSharedTree } from "./shared-tree";
 import { LanTeacherCredential } from "./teacher-credential";
 
@@ -48,7 +49,7 @@ class LanServerApp {
     await this.http.listen();
     await this.network.refreshNames();
     setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
-    const pingLog = new LanPingLog(this.config.resultDirectory, this.roster);
+    const pingLog = new LanPingLog(this.config.resultDirectory, this.roster, new LanServerLoad());
     setInterval(() => pingLog.write(this.room.activeClass()), LanPingLog.EVERY_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";
     console.log("교실 서버 화면이 열렸습니다: " + url);

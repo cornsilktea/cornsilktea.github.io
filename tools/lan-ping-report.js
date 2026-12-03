@@ -15,13 +15,15 @@ class PingCsvReader {
     const hasHeader = !Number.isFinite(Number(first[2])) || first[2] === "";
     const header = hasHeader ? first : ["시각", "이름", "핑", "신호", "있는곳"];
     const column = (names) => header.findIndex((cell) => names.some((name) => cell.includes(name)));
-    const index = { time: column(["시각", "time"]), name: column(["이름", "name"]), ping: column(["핑", "ping"]), level: column(["신호", "level"]), place: column(["있는", "place"]) };
+    const index = { time: column(["시각", "time"]), name: column(["이름", "name"]), ping: column(["핑", "ping"]), level: column(["신호", "level"]), place: column(["있는", "place"]), raw: column(["원값", "raw"]) };
     if (index.time < 0 || index.name < 0 || index.ping < 0) throw new Error("머리줄을 못 알아봤습니다: " + header.join(" | "));
     return lines.slice(hasHeader ? 1 : 0).map((line) => {
       const cell = this.cells(line);
       const ping = cell[index.ping] === "" ? null : Number(cell[index.ping]);
       const place = index.place < 0 ? "" : cell[index.place].replace(/\(.*\)/, "");
-      return { time: cell[index.time], name: cell[index.name], ping: Number.isFinite(ping) ? ping : null, level: index.level < 0 ? "" : cell[index.level], place };
+      const rawText = index.raw < 0 ? "" : cell[index.raw];
+      const raw = rawText === "" || rawText === undefined ? null : Number(rawText);
+      return { time: cell[index.time], name: cell[index.name], ping: Number.isFinite(ping) ? ping : null, raw: Number.isFinite(raw) ? raw : null, level: index.level < 0 ? "" : cell[index.level], place };
     });
   }
 
@@ -61,10 +63,53 @@ class Spread {
   share(test) { return this.count ? this.sorted.filter(test).length / this.count : NaN; }
 }
 
+class ServerLoadLog {
+  constructor(file) {
+    this.file = file;
+    this.entries = this.read();
+  }
+
+  read() {
+    if (!fs.existsSync(this.file)) return [];
+    const cells = new PingCsvReader(this.file);
+    const lines = fs.readFileSync(this.file, "utf8").replace(/^﻿/, "").split(/\r?\n/).filter((line) => line.trim()).slice(1);
+    return lines.map((line) => {
+      const cell = cells.cells(line);
+      return { time: cell[0], lagP99: Number(cell[1]), lagMax: Number(cell[2]), cpu: Number(cell[3]), connected: Number(cell[4]) };
+    });
+  }
+
+  at(time) {
+    return this.entries.find((entry) => entry.time === time) || null;
+  }
+
+  describe(time) {
+    const entry = this.at(time);
+    return entry ? "서버 지연 99% " + entry.lagP99.toFixed(0) + "ms·최대 " + entry.lagMax.toFixed(0) + "ms, CPU " + entry.cpu.toFixed(0) + "%" : "서버 기록 없음";
+  }
+
+  print() {
+    console.log("== 서버(노트북) 부하 — 서버 지연은 노트북 프로그램이 늦게 반응한 시간 ==");
+    if (!this.entries.length) {
+      console.log("서버 기록 파일이 없습니다(예전 기록이거나 파일이 없음): " + path.basename(this.file));
+      console.log("");
+      return;
+    }
+    const lag = new Spread(this.entries.map((entry) => entry.lagMax));
+    const cpu = new Spread(this.entries.map((entry) => entry.cpu));
+    console.log("기록 " + this.entries.length + "번(5초마다)  서버 지연 최대값: 중앙 " + PingReport.ms(lag.at(0.5)) + ", 95% " + PingReport.ms(lag.at(0.95)) + ", 최대 " + PingReport.ms(lag.at(1)) + "  CPU: 중앙 " + PingReport.ms(cpu.at(0.5)).replace("ms", "%") + ", 최대 " + PingReport.ms(cpu.at(1)).replace("ms", "%"));
+    const worst = [...this.entries].sort((a, b) => b.lagMax - a.lagMax).slice(0, 5);
+    worst.forEach((entry) => console.log(entry.time + "  서버 지연 최대 " + entry.lagMax.toFixed(0) + "ms, 99% " + entry.lagP99.toFixed(0) + "ms, CPU " + entry.cpu.toFixed(0) + "%, 접속 " + entry.connected + "명"));
+    console.log("서버 지연이 100ms 안팎 이상이면 노트북 쪽 원인, 거의 0이면 와이파이 쪽 원인으로 봅니다.");
+    console.log("");
+  }
+}
+
 class PingReport {
-  constructor(rows, internetPing) {
+  constructor(rows, internetPing, serverLoad) {
     this.rows = rows;
     this.internetPing = internetPing;
+    this.serverLoad = serverLoad;
     this.measured = rows.filter((row) => row.ping !== null);
   }
 
@@ -103,6 +148,7 @@ class PingReport {
     this.printPlaces();
     this.printStudents();
     this.printBursts();
+    this.serverLoad.print();
     this.printVerdict(all);
   }
 
@@ -134,7 +180,7 @@ class PingReport {
     const slow = bySecond.map(([time, rows]) => ({ time, count: rows.length, slow: rows.filter((row) => row.ping > 100).length, worst: Math.max(...rows.map((row) => row.ping)) })).filter((tick) => tick.slow >= 3).sort((a, b) => b.slow - a.slow).slice(0, 10);
     console.log("== 같은 순간 여러 명이 100ms 넘은 때(3명 이상, 교실 와이파이·노트북 의심) ==");
     if (!slow.length) console.log("없음");
-    slow.forEach((tick) => console.log(tick.time + "  " + tick.slow + "/" + tick.count + "명 느림, 최악 " + PingReport.ms(tick.worst)));
+    slow.forEach((tick) => console.log(tick.time + "  " + tick.slow + "/" + tick.count + "명 느림, 최악 " + PingReport.ms(tick.worst) + "  (" + this.serverLoad.describe(tick.time) + ")"));
     console.log("");
   }
 
@@ -183,16 +229,18 @@ class PingReportMain {
     const positional = argv.filter((arg) => !arg.startsWith("--"));
     const file = positional[0];
     if (!file) {
-      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름] [--places=게임중,대기방]");
+      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름] [--places=게임중,대기방] [--raw]");
       console.log("회색(화면 꺼짐) 표본은 늘 뺍니다. 노트북에서 접속한 교사 계정은 --exclude 로 뺍니다.");
       process.exit(1);
     }
-    const all = new PingCsvReader(path.resolve(file)).rows();
+    const useRaw = argv.includes("--raw");
+    const all = new PingCsvReader(path.resolve(file)).rows().map((row) => (useRaw ? { ...row, ping: row.raw } : row));
+    if (useRaw) console.log("원값 모드: 5개 중간값이 아니라 잰 값 그대로 계산(원값 열이 없는 예전 기록은 표본이 0)");
     const onlyPlaces = (argv.find((arg) => arg.startsWith("--places=")) || "").replace("--places=", "").split(",").filter(Boolean);
     const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name) && (!onlyPlaces.length || onlyPlaces.includes(row.place)));
     if (onlyPlaces.length) console.log("있는 곳 필터: " + onlyPlaces.join(", ") + "만 계산");
     console.log("빼낸 표본: 회색(화면 꺼짐) " + all.filter((row) => row.level === "gray").length + "줄, 제외 이름 " + all.filter((row) => excluded.includes(row.name)).length + "줄\n");
-    new PingReport(rows, Number(positional[1]) || 700).print();
+    new PingReport(rows, Number(positional[1]) || 700, new ServerLoadLog(path.resolve(file).replace(/_ping\.csv$/, "_server.csv"))).print();
   }
 }
 

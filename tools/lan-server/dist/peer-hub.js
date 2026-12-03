@@ -145,7 +145,7 @@ class LanPeerHub {
         else if (message.t === "auth")
             void this.authenticate(peer, String(message.token));
         else if (message.t === "pong" && peer.identity)
-            this.services.roster.pong(peer.key, Date.now() - Number(message.at));
+            this.services.roster.pong(peer.key, Date.now() - Number(message.at), Number(message.at));
         else if (message.t === "where" && peer.identity)
             this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true);
     }

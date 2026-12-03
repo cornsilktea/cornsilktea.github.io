@@ -13,6 +13,7 @@ const peer_hub_1 = require("./peer-hub");
 const ping_log_1 = require("./ping-log");
 const result_book_1 = require("./result-book");
 const roster_1 = require("./roster");
+const server_load_1 = require("./server-load");
 const shared_tree_1 = require("./shared-tree");
 const teacher_credential_1 = require("./teacher-credential");
 class LanServerApp {
@@ -39,7 +40,7 @@ class LanServerApp {
         await this.http.listen();
         await this.network.refreshNames();
         setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
-        const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster);
+        const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster, new server_load_1.LanServerLoad());
         setInterval(() => pingLog.write(this.room.activeClass()), ping_log_1.LanPingLog.EVERY_MS);
         const url = "http://localhost:" + this.config.httpPort + "/";
         console.log("교실 서버 화면이 열렸습니다: " + url);

@@ -13,19 +13,26 @@ class LanRoster {
     students = new Map();
     join(connection, uid, name, address) {
         const now = Date.now();
-        this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], heardAt: now, hidden: false, place: "", goneAt: 0 });
+        this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], rawPing: null, heardAt: now, hidden: false, resumedAt: 0, place: "", goneAt: 0 });
     }
-    pong(uid, ms) {
+    pong(uid, ms, sentAt) {
         const student = this.students.get(uid);
         if (!student || !(ms >= 0))
             return;
         student.heardAt = Date.now();
+        if (student.hidden || sentAt < student.resumedAt)
+            return;
+        student.rawPing = ms;
         student.samples = [...student.samples, ms].slice(-LanSignalLevel.SAMPLES);
     }
     where(uid, place, hidden) {
         const student = this.students.get(uid);
         if (!student)
             return;
+        if (hidden && !student.hidden)
+            this.forgetSamples(student);
+        if (!hidden && student.hidden)
+            student.resumedAt = Date.now();
         student.place = place.replace(/[\u0000-\u001f<>]/g, "").slice(0, 30);
         student.hidden = hidden;
     }
@@ -59,10 +66,24 @@ class LanRoster {
         return Array.from(chosen.values())
             .map(([connection, student]) => {
             const level = this.level(connection, student, now);
-            const ping = level === "gone" ? null : this.ping(connection);
-            return { uid: student.uid, name: student.name, address: student.address, level, ping, place: student.place, connectedAt: student.connectedAt };
+            const measurable = level !== "gone" && level !== "gray";
+            return {
+                uid: student.uid,
+                name: student.name,
+                address: student.address,
+                level,
+                ping: measurable ? this.ping(connection) : null,
+                rawPing: measurable ? student.rawPing : null,
+                silentMs: Math.max(0, now - student.heardAt),
+                place: student.place,
+                connectedAt: student.connectedAt
+            };
         })
             .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    }
+    forgetSamples(student) {
+        student.samples = [];
+        student.rawPing = null;
     }
     rank(student) {
         return (student.goneAt ? 0 : 4e15) + (student.hidden ? 0 : 2e15) + student.connectedAt;

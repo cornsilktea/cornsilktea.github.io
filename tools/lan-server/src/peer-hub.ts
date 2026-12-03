@@ -158,7 +158,7 @@ export class LanPeerHub {
     else if (message.t === "l") this.openPeers().filter((other) => other !== peer && other.group === peer.group).forEach((other) => other.send(text));
     else if (message.t === "hi") peer.name = String(message.name).slice(0, 40);
     else if (message.t === "auth") void this.authenticate(peer, String(message.token));
-    else if (message.t === "pong" && peer.identity) this.services.roster.pong(peer.key, Date.now() - Number(message.at));
+    else if (message.t === "pong" && peer.identity) this.services.roster.pong(peer.key, Date.now() - Number(message.at), Number(message.at));
     else if (message.t === "where" && peer.identity) this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true);
   }
 
