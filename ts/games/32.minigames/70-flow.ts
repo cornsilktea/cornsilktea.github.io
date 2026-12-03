@@ -325,7 +325,7 @@ interface CollectionFlowServices {
   readonly localId: string;
 }
 
-class CollectionFlow implements CollectionListener, HostGate, CollectionSessionAccess, ParticipantDirectory {
+class CollectionFlow implements CollectionListener, HostGate, CollectionSessionAccess, ParticipantDirectory, ClassroomPresence {
   private static readonly DEPARTURE_GRACE_MS = 15000;
   private readonly departing = new Set<string>();
   private current: CollectionSession | null = null;
@@ -406,6 +406,20 @@ class CollectionFlow implements CollectionListener, HostGate, CollectionSessionA
 
   session(): CollectionSession | null {
     return this.current;
+  }
+
+  inRoom(): boolean {
+    return !!this.current || this.random.inParty();
+  }
+
+  place(): string {
+    const session = this.current;
+    if (!session) return this.random.inParty() ? CollectionClassroomRoute.WAITING : CollectionClassroomRoute.LOBBY;
+    return CollectionClassroomRoute.coded(session.status === "play" || session.status === "roundEnd" ? CollectionClassroomRoute.PLAYING : CollectionClassroomRoute.WAITING, session.code);
+  }
+
+  connectionLost(): void {
+    if (this.current) this.exitToStart("연결이 끊겼어요");
   }
 
   isHost(): boolean {

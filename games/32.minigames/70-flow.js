@@ -338,6 +338,19 @@ class CollectionFlow {
     session() {
         return this.current;
     }
+    inRoom() {
+        return !!this.current || this.random.inParty();
+    }
+    place() {
+        const session = this.current;
+        if (!session)
+            return this.random.inParty() ? CollectionClassroomRoute.WAITING : CollectionClassroomRoute.LOBBY;
+        return CollectionClassroomRoute.coded(session.status === "play" || session.status === "roundEnd" ? CollectionClassroomRoute.PLAYING : CollectionClassroomRoute.WAITING, session.code);
+    }
+    connectionLost() {
+        if (this.current)
+            this.exitToStart("연결이 끊겼어요");
+    }
     isHost() {
         return !!this.current && this.current.isHost();
     }

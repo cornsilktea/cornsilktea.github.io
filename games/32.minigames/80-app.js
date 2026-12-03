@@ -1,12 +1,12 @@
 "use strict";
 class MiniGamesApp {
-    constructor(libs, gauge) {
+    constructor(libs, gauge, env, backend) {
         this.libs = libs;
         this.gauge = gauge;
-        this.env = new BrowserEnv();
+        this.env = env;
+        this.backend = backend;
         this.page = new Page();
         this.profile = new PlayerProfile();
-        this.backend = new RoomBackend(this.env);
         this.randomSource = new MathRandomSource();
         this.tokens = new TokenSource(new RandomRange(this.randomSource));
         this.localId = CollectionSeatMemory.adopt(new RoomResumeStore("minigames"));
@@ -36,6 +36,9 @@ class MiniGamesApp {
         this.flow = wiring.flow;
         this.startPhase = wiring.startPhase;
         this.editor.onChange(() => this.flow.pushProfile());
+    }
+    presence() {
+        return this.flow;
     }
     start() {
         this.lastFrameMs = this.env.nowMs();
@@ -138,12 +141,19 @@ MiniGamesLoading.PHASES = {
 };
 class MiniGamesBoot {
     constructor(importer) {
+        this.env = new BrowserEnv();
+        this.backend = new RoomBackend(this.env);
+        this.presence = new ClassroomPresenceSlot();
+        this.three = null;
         const gauge = MiniGamesLoading.gauge();
-        this.three = new ThreeBoot(gauge, "library", importer, (libs) => {
-            const app = new MiniGamesApp(libs, gauge);
-            app.start();
-            return app;
+        new CollectionClassroomRoute(this.backend, this.env, this.presence).open(() => {
+            this.three = new ThreeBoot(gauge, "library", importer, (libs) => {
+                const app = new MiniGamesApp(libs, gauge, this.env, this.backend);
+                this.presence.attach(app.presence());
+                app.start();
+                return app;
+            });
         });
     }
-    get game() { return this.three.started; }
+    get game() { return this.three ? this.three.started : null; }
 }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="minigames"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="minigames" data-lan></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>미니게임 모음</title>
@@ -340,6 +340,11 @@
   </div>
 </div>
 
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/fold-card.js"></script>
@@ -362,7 +367,7 @@
 <script charset="utf-8" src="games/32.minigames/last-tile/98-scores.js"></script>
 <script charset="utf-8" src="games/32.minigames/last-tile/100-hud-views.js"></script>
 <script charset="utf-8" src="games/32.minigames/last-tile/105-screen-views.js?v=20261118a"></script>
-<script charset="utf-8" src="games/32.minigames/last-tile/110-network.js"></script>
+<script charset="utf-8" src="games/32.minigames/last-tile/110-network.js?v=20261203a"></script>
 <script charset="utf-8" src="games/32.minigames/last-tile/125-match-runtime.js"></script>
 <script charset="utf-8" src="games/32.minigames/last-tile/130-phases.js"></script>
 <script charset="utf-8" src="games/32.minigames/10-contracts.js?v=20261118a"></script>
@@ -372,8 +377,9 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261202a"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261202a"></script>
-<script charset="utf-8" src="games/32.minigames/40-session.js?v=20261202b"></script>
+<script charset="utf-8" src="games/32.minigames/40-session.js?v=20261203a"></script>
 <script charset="utf-8" src="games/32.minigames/41-seat-memory.js?v=20261202a"></script>
+<script charset="utf-8" src="games/32.minigames/42-lan-route.js"></script>
 <script charset="utf-8" src="games/32.minigames/45-random-match.js?v=20261202a"></script>
 <script charset="utf-8" src="games/32.minigames/46-versus.js?v=20261103a"></script>
 <script charset="utf-8" src="games/32.minigames/50-last-tile-game.js"></script>
@@ -399,8 +405,8 @@
 <script charset="utf-8" src="games/32.minigames/77-mole-view.js"></script>
 <script charset="utf-8" src="games/32.minigames/78-mole-game.js"></script>
 <script charset="utf-8" src="games/32.minigames/60-views.js?v=20261201c"></script>
-<script charset="utf-8" src="games/32.minigames/70-flow.js?v=20261202b"></script>
-<script charset="utf-8" src="games/32.minigames/80-app.js?v=20261202b"></script>
+<script charset="utf-8" src="games/32.minigames/70-flow.js?v=20261203a"></script>
+<script charset="utf-8" src="games/32.minigames/80-app.js?v=20261203a"></script>
 <script type="module">
 new MiniGamesBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

@@ -5,10 +5,8 @@ class MiniGamesApp {
   private static readonly MAX_BACKUP_SECONDS = 0.1;
   private static readonly HOST_TICK_MS = 250;
 
-  private readonly env = new BrowserEnv();
   private readonly page = new Page();
   private readonly profile = new PlayerProfile();
-  private readonly backend = new RoomBackend(this.env);
   private readonly randomSource = new MathRandomSource();
   private readonly tokens = new TokenSource(new RandomRange(this.randomSource));
   private readonly localId = CollectionSeatMemory.adopt(new RoomResumeStore("minigames"));
@@ -30,7 +28,7 @@ class MiniGamesApp {
   private lastTickMs = 0;
   private assetsReady = false;
 
-  constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<MiniGamesLoadStep>) {
+  constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<MiniGamesLoadStep>, private readonly env: BrowserEnv, private readonly backend: RoomBackend) {
     this.assets = new CharacterAssets(libs);
     this.factory = new CharacterModelFactory(libs, this.assets);
     this.catalog = new GameCatalog([new LastTileDefinition(libs), new BombPassDefinition(), new NunchiCardDefinition(), new TerritoryDefinition(), new FreezeDefinition(libs, this.assets, this.factory), new MoleDefinition(libs, this.assets, this.factory), new GlassBridgeDefinition(libs, this.assets, this.factory)]);
@@ -43,6 +41,10 @@ class MiniGamesApp {
     this.flow = wiring.flow;
     this.startPhase = wiring.startPhase;
     this.editor.onChange(() => this.flow.pushProfile());
+  }
+
+  presence(): ClassroomPresence {
+    return this.flow;
   }
 
   start(): void {
@@ -154,16 +156,22 @@ class MiniGamesLoading {
 }
 
 class MiniGamesBoot {
-  private readonly three: ThreeBoot<string, MiniGamesApp>;
+  private readonly env = new BrowserEnv();
+  private readonly backend = new RoomBackend(this.env);
+  private readonly presence = new ClassroomPresenceSlot();
+  private three: ThreeBoot<string, MiniGamesApp> | null = null;
 
   constructor(importer: () => Promise<ThreeLibs>) {
     const gauge = MiniGamesLoading.gauge();
-    this.three = new ThreeBoot(gauge, "library", importer, (libs) => {
-      const app = new MiniGamesApp(libs, gauge);
-      app.start();
-      return app;
+    new CollectionClassroomRoute(this.backend, this.env, this.presence).open(() => {
+      this.three = new ThreeBoot(gauge, "library", importer, (libs) => {
+        const app = new MiniGamesApp(libs, gauge, this.env, this.backend);
+        this.presence.attach(app.presence());
+        app.start();
+        return app;
+      });
     });
   }
 
-  get game(): MiniGamesApp | null { return this.three.started; }
+  get game(): MiniGamesApp | null { return this.three ? this.three.started : null; }
 }

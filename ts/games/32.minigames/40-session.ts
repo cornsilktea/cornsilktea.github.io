@@ -435,10 +435,7 @@ class CollectionDirectory {
 
   private async sweep(): Promise<void> {
     try {
-      const base = this.backend.databaseUrl();
-      if (!base) return;
-      const listing = await this.env.readJson(base + "/" + CollectionRules.ROOM_ROOT + ".json?shallow=true");
-      const codes = Object.keys((listing as Record<string, unknown> | null) || {});
+      const codes = await this.backend.roomCodes(CollectionRules.ROOM_ROOT);
       const now = this.backend.clock.now();
       const verdicts = await Promise.all(codes.map((code) => this.isStale(code, now)));
       const updates: Record<string, null> = {};

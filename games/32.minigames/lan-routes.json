@@ -1,0 +1,4 @@
+{
+  "localRoots": ["minigames/rooms", "minigames/parties", "matchQueue/minigames"],
+  "teacherOnly": []
+}

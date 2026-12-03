@@ -26,9 +26,14 @@ interface LastTileJoinOutcome {
   message: string;
 }
 
+type LocalRoomKeys = (root: string) => Promise<string[]> | null;
+
 class RoomBackend {
-  readonly database: FirebaseDatabase | null = null;
   readonly clock = new OffsetClock();
+  private current: FirebaseDatabase | null = null;
+  private offsetRef: FirebaseRef | null = null;
+  private offsetListener: ((snapshot: FirebaseSnapshot) => void) | null = null;
+  private localKeys: LocalRoomKeys = () => null;
 
   constructor(private readonly env: BrowserEnv) {
     const config = env.portalConfig();
@@ -36,29 +41,56 @@ class RoomBackend {
     try {
       if (api && config && config.isReady()) {
         api.initializeApp({ apiKey: config.API_KEY, authDomain: config.AUTH_DOMAIN, databaseURL: config.DB_URL.replace(/\/+$/, "") });
-        this.database = api.database();
+        this.current = api.database();
       }
     } catch (error) {
-      this.database = null;
+      this.current = null;
     }
-    if (this.database) {
-      this.database.ref(".info/serverTimeOffset").on("value", (snapshot) => {
-        this.clock.setOffset(snapshot.val<number>() || 0);
-      });
-    }
+    this.followServerClock();
+  }
+
+  get database(): FirebaseDatabase | null {
+    return this.current;
+  }
+
+  useDatabase(database: FirebaseDatabase | null, localKeys: LocalRoomKeys): void {
+    if (database === this.current) return;
+    this.current = database;
+    this.localKeys = localKeys;
+    this.followServerClock();
   }
 
   isOnline(): boolean {
-    return this.database !== null;
+    return this.current !== null;
   }
 
   ref(path: string): FirebaseRef {
-    return (this.database as FirebaseDatabase).ref(path);
+    return (this.current as FirebaseDatabase).ref(path);
   }
 
   databaseUrl(): string {
     const config = this.env.portalConfig();
     return config ? config.DB_URL.replace(/\/+$/, "") : "";
+  }
+
+  async roomCodes(root: string): Promise<string[]> {
+    const local = this.localKeys(root);
+    if (local) return local;
+    const base = this.databaseUrl();
+    if (!base) return [];
+    const listing = await this.env.readJson(base + "/" + root + ".json?shallow=true");
+    return Object.keys((listing as Record<string, unknown> | null) || {});
+  }
+
+  private followServerClock(): void {
+    if (this.offsetRef && this.offsetListener) this.offsetRef.off("value", this.offsetListener);
+    this.offsetRef = null;
+    this.offsetListener = null;
+    if (!this.current) return;
+    this.offsetRef = this.current.ref(".info/serverTimeOffset");
+    this.offsetListener = this.offsetRef.on("value", (snapshot) => {
+      this.clock.setOffset(snapshot.val<number>() || 0);
+    });
   }
 }
 
@@ -382,10 +414,7 @@ class LastTileRoomDirectory {
 
   private async sweep(): Promise<void> {
     try {
-      const base = this.backend.databaseUrl();
-      if (!base) return;
-      const listing = await this.env.readJson(base + "/" + LastTileRules.ROOM_ROOT + ".json?shallow=true");
-      const codes = Object.keys((listing as Record<string, unknown> | null) || {});
+      const codes = await this.backend.roomCodes(LastTileRules.ROOM_ROOT);
       const now = this.backend.clock.now();
       const verdicts = await Promise.all(codes.map((code) => this.isStale(code, now)));
       const updates: Record<string, null> = {};
