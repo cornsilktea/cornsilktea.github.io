@@ -229,7 +229,7 @@ class PingReportMain {
     const positional = argv.filter((arg) => !arg.startsWith("--"));
     const file = positional[0];
     if (!file) {
-      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름] [--places=게임중,대기방] [--raw]");
+      console.log("사용: node tools/lan-ping-report.js <ping.csv 경로> [비교용 핑ms] [--exclude=이름,이름] [--places=게임중,대기방] [--raw] [--students-only]");
       console.log("회색(화면 꺼짐) 표본은 늘 뺍니다. 노트북에서 접속한 교사 계정은 --exclude 로 뺍니다.");
       process.exit(1);
     }
@@ -237,7 +237,10 @@ class PingReportMain {
     const all = new PingCsvReader(path.resolve(file)).rows().map((row) => (useRaw ? { ...row, ping: row.raw } : row));
     if (useRaw) console.log("원값 모드: 5개 중간값이 아니라 잰 값 그대로 계산(원값 열이 없는 예전 기록은 표본이 0)");
     const onlyPlaces = (argv.find((arg) => arg.startsWith("--places=")) || "").replace("--places=", "").split(",").filter(Boolean);
-    const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name) && (!onlyPlaces.length || onlyPlaces.includes(row.place)));
+    const studentsOnly = argv.includes("--students-only");
+    const isStudent = (row) => !studentsOnly || /^\d/.test(row.name);
+    const rows = all.filter((row) => row.level !== "gray" && !excluded.includes(row.name) && isStudent(row) && (!onlyPlaces.length || onlyPlaces.includes(row.place)));
+    if (studentsOnly) console.log("학생만 계산: 이름이 학번(숫자)으로 시작하지 않는 계정(교사 등) " + all.filter((row) => !isStudent(row)).length + "줄 제외");
     if (onlyPlaces.length) console.log("있는 곳 필터: " + onlyPlaces.join(", ") + "만 계산");
     console.log("빼낸 표본: 회색(화면 꺼짐) " + all.filter((row) => row.level === "gray").length + "줄, 제외 이름 " + all.filter((row) => excluded.includes(row.name)).length + "줄\n");
     new PingReport(rows, Number(positional[1]) || 700, new ServerLoadLog(path.resolve(file).replace(/_ping\.csv$/, "_server.csv"))).print();
