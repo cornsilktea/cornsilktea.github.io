@@ -5,6 +5,16 @@ interface SnRoomView {
   connectionLost(): void;
 }
 
+class SnNetPace {
+  static readonly FIREBASE_SEND_MS = 100;
+  static readonly CLASSROOM_SEND_MS = 50;
+
+  static sendMs(): number {
+    const classroom = typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+    return classroom ? SnNetPace.CLASSROOM_SEND_MS : SnNetPace.FIREBASE_SEND_MS;
+  }
+}
+
 class SnClassroomRoute {
   static readonly ROUTES = "games/38.snow-royale/lan-routes.json";
   static readonly LOBBY = "로비";

@@ -1,4 +1,12 @@
 "use strict";
+class SnNetPace {
+    static sendMs() {
+        const classroom = typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+        return classroom ? SnNetPace.CLASSROOM_SEND_MS : SnNetPace.FIREBASE_SEND_MS;
+    }
+}
+SnNetPace.FIREBASE_SEND_MS = 100;
+SnNetPace.CLASSROOM_SEND_MS = 50;
 class SnClassroomRoute {
     constructor(view) {
         this.view = view;

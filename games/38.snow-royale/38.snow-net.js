@@ -7,7 +7,6 @@ SnRoomRules.SEATS = 6;
 SnRoomRules.SPECTATOR_SLOT = 9;
 SnRoomRules.RULES = { root: SnRoomRules.ROOT, seatCount: SnRoomRules.SEATS, spectatorSlot: SnRoomRules.SPECTATOR_SLOT, seatOrder: [0, 2, 4, 1, 3, 5], spectatorLimit: 12 };
 SnRoomRules.VALUES = ["mode", "match", "snap", "wall", "loot", "snowmap", "ev", "end", "vsAt", "hsave"];
-SnRoomRules.SEND_MS = 100;
 SnRoomRules.KEEPALIVE_MS = 1000;
 SnRoomRules.SNOWMAP_MS = 5000;
 SnRoomRules.HOST_SAVE_MS = 2000;
@@ -123,7 +122,7 @@ class SnHostDirector {
     }
     collect(events) { events.forEach((ev) => this.pending.push(SnEventSlimmer.slim(ev))); }
     publish(nowMs) {
-        if (nowMs - this.lastSendMs < SnRoomRules.SEND_MS)
+        if (nowMs - this.lastSendMs < SnNetPace.sendMs())
             return;
         this.lastSendMs = nowMs;
         const e = this.engine;
@@ -406,7 +405,7 @@ class SnLocalBody {
         me.vz = (me.z - oz) / Math.max(1e-3, dt);
     }
     send(nowMs) {
-        if (nowMs - this.lastSentMs < SnRoomRules.SEND_MS)
+        if (nowMs - this.lastSentMs < SnNetPace.sendMs())
             return;
         const me = this.mirror.engine.players[this.num];
         const text = SnStateCodec.encode({

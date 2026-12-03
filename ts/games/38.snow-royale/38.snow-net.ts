@@ -14,7 +14,6 @@ class SnRoomRules {
   static readonly SPECTATOR_SLOT = 9;
   static readonly RULES: RkRoomRules = { root: SnRoomRules.ROOT, seatCount: SnRoomRules.SEATS, spectatorSlot: SnRoomRules.SPECTATOR_SLOT, seatOrder: [0, 2, 4, 1, 3, 5], spectatorLimit: 12 };
   static readonly VALUES: readonly string[] = ["mode", "match", "snap", "wall", "loot", "snowmap", "ev", "end", "vsAt", "hsave"];
-  static readonly SEND_MS = 100;
   static readonly KEEPALIVE_MS = 1000;
   static readonly SNOWMAP_MS = 5000;
   static readonly HOST_SAVE_MS = 2000;
@@ -108,7 +107,7 @@ class SnHostDirector {
   collect(events: readonly SnEvent[]): void { events.forEach((ev) => this.pending.push(SnEventSlimmer.slim(ev))); }
 
   publish(nowMs: number): void {
-    if (nowMs - this.lastSendMs < SnRoomRules.SEND_MS) return;
+    if (nowMs - this.lastSendMs < SnNetPace.sendMs()) return;
     this.lastSendMs = nowMs;
     const e = this.engine;
     const snap = JSON.stringify({ t: Math.round(e.time * 100) / 100, p: e.players.map((p) => SnSnapshotCodec.encodePlayer(p, e.time)), m: SnSnapshotCodec.encodeTeams(e.teams) });
@@ -308,7 +307,7 @@ class SnLocalBody {
   private mx = 0; private mz = 0; private holdK = false;
 
   send(nowMs: number): void {
-    if (nowMs - this.lastSentMs < SnRoomRules.SEND_MS) return;
+    if (nowMs - this.lastSentMs < SnNetPace.sendMs()) return;
     const me = this.mirror.engine.players[this.num];
     const text = SnStateCodec.encode({
       x: me.x, z: me.z, yaw: me.yaw, mx: this.mx, mz: this.mz, holdK: this.holdK,
