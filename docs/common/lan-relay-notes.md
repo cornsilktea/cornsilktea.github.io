@@ -89,6 +89,7 @@ node tools/lan-play-lab.js contest
 
 ### 다른 게임에 붙일 때
 `games/<게임>/lan-routes.json`(노트북 경로·교사 전용) → 게임 HTML 에 lan 스크립트 다섯 개와 `data-lan` → db 를 만든 곳에서 `LanClassroom.shared().open(...)`. 그 게임의 REST 요청 중 방 자료를 읽고 쓰는 것은 어댑터로 바꾼다. `snapshot`·`ref` 에서 흉내에 없는 멤버를 쓰는지 먼저 확인한다(30번의 `snapshot.ref.parent` 를 1단계 조사에서 놓쳤었다).
+32번 사례(2026-12-03): 경로 설정 `games/32.minigames/lan-routes.json`, 앱 시작 전에 `LanClassroom.open` 으로 db 를 정한다. 숫자 키 자료(`results/1`)는 어댑터가 `null` 칸 배열로 주므로 읽는 쪽이 `null` 을 건너뛴다. 자세한 내용은 `docs/32.minigames/32.minigames-notes.md`.
 
 ## 2단계 — 교사 화면과 로그인 확인
 
