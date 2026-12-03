@@ -457,7 +457,7 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-lan.js?v=20261203a"></script>
+<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-lan.js?v=20261203b"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 
 <script>
@@ -481,7 +481,6 @@ const ZOMBIE_RUN_ANIM = 1.5, ZOMBIE_RUN_ANIM_RUSH = 1.95;
 const DASH_MS = 170, DASH_DISTANCE = 10, DASH_COOLDOWN_MS = 5000, DASH_COOLDOWN_RUSH_MS = 2000;
 const INFECT_RADIUS = 1.365, INFECT_HEIGHT_GAP = 1.5, CHEST_H = 1.0;
 const TURN_SPEED = Math.PI, PITCH_SPEED = 1.75, TURN_RAMP_SEC = 0.25, TURN_RAMP_FROM = 0.5, QUICK_TURN_MS = 150;
-const NET_MS = 100, BOT_NET_MS = 143, REMOTE_LERP_MS = 100;
 const MAX_PLAYERS = 5, MIN_PLAYERS = 2, MAX_SPECTATORS = 1;
 const ROOM_ROOT = "zombieoutbreak/rooms";
 const MODEL_DIR = "img/zombie/";
@@ -4184,7 +4183,7 @@ function updateRemotePlayers(dt, t, nowMs) {
     const av = avatars[id];
     av.prevPos.x = av.pos.x; av.prevPos.y = av.pos.y; av.prevPos.z = av.pos.z;
     if (av.netTo) {
-      const k = clamp((nowMs - av.netT0) / REMOTE_LERP_MS, 0, 1);
+      const k = clamp((nowMs - av.netT0) / ZombieNetPace.lerpMs(), 0, 1);
       const f = av.netFrom;
       av.pos.x = f.x + (av.netTo.x - f.x) * k; av.pos.y = f.y + (av.netTo.y - f.y) * k; av.pos.z = f.z + (av.netTo.z - f.z) * k;
       av.face = lerpAngle(f.face, av.netTo.face, k);
@@ -4209,7 +4208,7 @@ function poseString(x, y, z, face, motion) {
 }
 function netTick(nowMs, t) {
   if (!room.ref || !round.iAmIn || !avatars[myId]) return;
-  if (!round.forceNet && nowMs - round.lastNet < NET_MS) return;
+  if (!round.forceNet && nowMs - round.lastNet < ZombieNetPace.sendMs()) return;
   const av = avatars[myId];
   const motion = av.motion;
   const s = poseString(me.x, me.y, me.z, av.face, motion);
@@ -4442,7 +4441,7 @@ function botsTick(dt, t, nowMs) {
     checkBotInfection(id, b, t);
     const av = avatars[id], pose = { x: b.body.x, y: b.body.y, z: b.body.z, face: b.face };
     av.netFrom = pose; av.netTo = pose; av.netT0 = nowMs; av.remoteMotion = b.motion;
-    if (nowMs - b.lastNet < BOT_NET_MS && b.motion === b.lastMotion) continue;
+    if (nowMs - b.lastNet < ZombieNetPace.botSendMs() && b.motion === b.lastMotion) continue;
     b.lastNet = nowMs; b.lastMotion = b.motion;
     const s = poseString(b.body.x, b.body.y, b.body.z, b.face, b.motion);
     if (s === b.lastSent) continue;

@@ -1,4 +1,24 @@
 "use strict";
+class ZombieNetPace {
+    static classroom() {
+        return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+    }
+    static sendMs() {
+        return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_SEND_MS : ZombieNetPace.FIREBASE_SEND_MS;
+    }
+    static botSendMs() {
+        return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_BOT_SEND_MS : ZombieNetPace.FIREBASE_BOT_SEND_MS;
+    }
+    static lerpMs() {
+        return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_LERP_MS : ZombieNetPace.FIREBASE_LERP_MS;
+    }
+}
+ZombieNetPace.FIREBASE_SEND_MS = 100;
+ZombieNetPace.CLASSROOM_SEND_MS = 50;
+ZombieNetPace.FIREBASE_BOT_SEND_MS = 143;
+ZombieNetPace.CLASSROOM_BOT_SEND_MS = 50;
+ZombieNetPace.FIREBASE_LERP_MS = 100;
+ZombieNetPace.CLASSROOM_LERP_MS = 75;
 class ZombieClassroomRoute {
     constructor(view) {
         this.view = view;

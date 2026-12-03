@@ -5,6 +5,31 @@ interface ZombieRoomView {
   connectionLost(): void;
 }
 
+class ZombieNetPace {
+  static readonly FIREBASE_SEND_MS = 100;
+  static readonly CLASSROOM_SEND_MS = 50;
+  static readonly FIREBASE_BOT_SEND_MS = 143;
+  static readonly CLASSROOM_BOT_SEND_MS = 50;
+  static readonly FIREBASE_LERP_MS = 100;
+  static readonly CLASSROOM_LERP_MS = 75;
+
+  private static classroom(): boolean {
+    return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+  }
+
+  static sendMs(): number {
+    return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_SEND_MS : ZombieNetPace.FIREBASE_SEND_MS;
+  }
+
+  static botSendMs(): number {
+    return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_BOT_SEND_MS : ZombieNetPace.FIREBASE_BOT_SEND_MS;
+  }
+
+  static lerpMs(): number {
+    return ZombieNetPace.classroom() ? ZombieNetPace.CLASSROOM_LERP_MS : ZombieNetPace.FIREBASE_LERP_MS;
+  }
+}
+
 class ZombieClassroomRoute {
   static readonly ROUTES = "games/31.zombie-outbreak/lan-routes.json";
   static readonly LOBBY = "로비";
