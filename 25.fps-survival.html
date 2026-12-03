@@ -29,7 +29,7 @@
 -->
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="fpssurvival"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="fpssurvival" data-lan></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
@@ -474,6 +474,12 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261103a"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/25.fps-survival/25.fps-survival-stats.js?v=20261027b"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script charset="utf-8" src="games/25.fps-survival/25.fps-survival-lan.js?v=20261203a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -2315,6 +2321,12 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI;
 function setText(el, t) { if (T.textCache[el.id] !== t) { T.textCache[el.id] = t; el.textContent = t; } }
 function teamIds(team, ps) { ps = ps || T.players; return okeys(ps).filter(id => ps[id] && ps[id].team === team).sort(byJoin(ps)); }
 function nickOf(id) { const p = T.players[id]; return p ? p.nickname : "?"; }
+const classroomRoute = new FpsClassroomRoute({
+  inRoom: () => !!T.ref,
+  racing: () => T.status === "countdown" || T.status === "playing",
+  code: () => T.code,
+  connectionLost: () => { if (T.ref) exitRoom("연결이 끊겼어요"); }
+});
 function isHost() { return !!T.ref && T.host === T.myId; }
 function sub(ref, ev, fn, list) { ref.on(ev, fn); (list || T.subs).push([ref, ev, fn]); }
 function unsub(list) { list.forEach(s => { try { s[0].off(s[1], s[2]); } catch (e) {} }); list.length = 0; }
@@ -2330,6 +2342,7 @@ function connectDb() {
     if (!window.firebase) { await loadScript(FIREBASE_SDK[0]); await loadScript(FIREBASE_SDK[1]); }
     if (!firebase.apps.length) firebase.initializeApp({ apiKey: CONF.API_KEY, authDomain: CONF.AUTH_DOMAIN, databaseURL: CONF.DB_URL.replace(/\/+$/, "") });
     T.db = firebase.database();
+    await new Promise(ok => classroomRoute.open(T.db, database => { T.db = database; ok(); }));
     T.db.ref(".info/serverTimeOffset").on("value", s => { T.serverOffset = s.val() || 0; });
     return T.db;
   })().catch(err => { dbReady = null; throw err; });
@@ -2391,6 +2404,8 @@ function nickReady() {
 function newPlayer(team, t) { return { nickname: PlayerProfile.storedNick(), team, isAI: false, joinedAt: t }; }
 
 function roomCodes() {
+  const local = FpsClassroomRoute.roomKeys(T.db, TEAM.root);
+  if (local) return local;
   const base = String((window.PORTAL_CONFIG || {}).DB_URL || "").replace(/\/+$/, "");
   if (!base) return Promise.resolve([]);
   return fetch(base + "/" + TEAM.root + ".json?shallow=true", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(okeys);

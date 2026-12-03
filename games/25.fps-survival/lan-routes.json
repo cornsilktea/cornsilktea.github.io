@@ -1,0 +1,4 @@
+{
+  "localRoots": ["fpsbattle/rooms", "fpsbattle/parties", "matchQueue/fpsbattle"],
+  "teacherOnly": []
+}
