@@ -13,14 +13,15 @@ EggScrambleRules.START_NORMAL = 2;
 EggScrambleRules.START_GOLD = 1;
 EggScrambleRules.GOLD_GAP_MIN_MS = 7000;
 EggScrambleRules.GOLD_GAP_MAX_MS = 13000;
-EggScrambleRules.NORMAL_GAP_MIN_MS = 6000;
-EggScrambleRules.NORMAL_GAP_MAX_MS = 14000;
-EggScrambleRules.SPAWN_PLAN_LENGTH = 12;
+EggScrambleRules.NORMAL_GAP_MIN_MS = 4000;
+EggScrambleRules.NORMAL_GAP_MAX_MS = 8000;
+EggScrambleRules.SPAWN_PLAN_LENGTH = 16;
 EggScrambleRules.MAX_FIELD_EGGS = 8;
 EggScrambleRules.SPAWN_JITTER = 0.9;
 EggScrambleRules.BODY_RADIUS = 0.45;
 EggScrambleRules.BODY_LENGTH = 0.9;
 EggScrambleRules.EGG_RADIUS = 0.3;
+EggScrambleRules.HAY_RADIUS = 1;
 EggScrambleRules.MAX_SPEED = 6.2;
 EggScrambleRules.CARRY_SPEED_FACTOR = 0.85;
 EggScrambleRules.ACCEL = 34;
@@ -74,6 +75,8 @@ class EggScrambleHexGrid {
         this.list = [];
         this.known = new Set();
         this.blocked = new Set();
+        this.reserved = new Set();
+        this.posts = [];
         this.inradius = radius * Math.sqrt(3) / 2;
         for (let q = -rings; q <= rings; q++) {
             for (let r = -rings; r <= rings; r++) {
@@ -116,6 +119,19 @@ class EggScrambleHexGrid {
     }
     walkable(tile) {
         return this.contains(tile) && !this.isBlocked(tile);
+    }
+    addPost(tile, radius) {
+        if (!this.contains(tile))
+            return;
+        const center = this.centerOf(tile);
+        this.posts.push({ x: center.x, z: center.z, radius });
+        this.reserved.add(EggScrambleHexGrid.key(tile));
+    }
+    isReserved(tile) {
+        return this.reserved.has(EggScrambleHexGrid.key(tile));
+    }
+    routeNeighbors(tile, goal) {
+        return this.walkableNeighbors(tile).filter((candidate) => !this.isReserved(candidate) || EggScrambleHexGrid.same(candidate, goal));
     }
     cornerTile(side) {
         return EggScrambleHexGrid.ringTile(this.rings, side, 0);
@@ -171,6 +187,19 @@ class EggScrambleHexGrid {
                 px -= normal.x * (reach - limit);
                 pz -= normal.z * (reach - limit);
             }
+            this.posts.forEach((post) => {
+                const dx = px - post.x, dz = pz - post.z;
+                const gap = Math.hypot(dx, dz);
+                const least = post.radius + radius;
+                if (gap >= least)
+                    return;
+                if (gap < EggScrambleAiTuning.MIN_LENGTH) {
+                    px = post.x + least;
+                    return;
+                }
+                px = post.x + dx / gap * least;
+                pz = post.z + dz / gap * least;
+            });
         }
         return { x: px, z: pz };
     }
@@ -231,7 +260,7 @@ class EggScrambleObstacles {
                 const tile = EggScrambleHexGrid.ringTile(entry.ring, side, entry.step);
                 const center = grid.centerOf(tile);
                 this.list.push({ kind: entry.kind, tile, side, x: center.x, z: center.z });
-                grid.block(tile);
+                grid.addPost(tile, EggScrambleRules.HAY_RADIUS);
             });
         }
     }
@@ -243,9 +272,7 @@ class EggScrambleObstacles {
     }
 }
 EggScrambleObstacles.LAYOUT = [
-    { ring: 2, step: 1, kind: "hay" },
-    { ring: 3, step: 1, kind: "house" },
-    { ring: 4, step: 2, kind: "windmill" }
+    { ring: 2, step: 1, kind: "hay" }
 ];
 class EggScrambleNestSites {
     static sides(count, seed) {
@@ -504,7 +531,7 @@ class EggScrambleSpawnPlan {
         return values;
     }
     spawnTiles() {
-        return this.grid.innerTiles(EggScrambleRules.SPAWN_RINGS).filter((tile) => !this.grid.isBlocked(tile));
+        return this.grid.innerTiles(EggScrambleRules.SPAWN_RINGS).filter((tile) => !this.grid.isBlocked(tile) && !this.grid.isReserved(tile));
     }
     placeStart(board) {
         this.startValues().forEach((value) => this.spawn(board, value));
@@ -560,7 +587,7 @@ class EggScrambleHexPath {
             const current = queue[head];
             if (EggScrambleHexGrid.key(current) === goal)
                 return this.unwind(cameFrom, current);
-            this.grid.walkableNeighbors(current).forEach((next) => {
+            this.grid.routeNeighbors(current, to).forEach((next) => {
                 const key = EggScrambleHexGrid.key(next);
                 if (cameFrom.has(key))
                     return;

@@ -13,9 +13,6 @@ class EggScrambleAssets {
     partsOf(file, exceptNode = "") {
         return (this.parts.get(file) || []).filter((part) => (part.geometry.userData.node || "") !== exceptNode);
     }
-    partOfNode(file, node) {
-        return (this.parts.get(file) || []).find((part) => part.geometry.userData.node === node) || null;
-    }
     async loadAll() {
         const loader = new this.libs.GLTFLoader();
         await Promise.all(EggScrambleAssets.FILES.map((file) => loader.loadAsync(EggScrambleAssets.DIRECTORY + file)
@@ -44,12 +41,8 @@ EggScrambleAssets.DIRT = "building_dirt.gltf";
 EggScrambleAssets.GRAIN = "building_grain.gltf";
 EggScrambleAssets.FENCE = "fence_wood_straight.gltf";
 EggScrambleAssets.HAY = "haybale.gltf";
-EggScrambleAssets.HOUSE = "building_home_A_red.gltf";
-EggScrambleAssets.WINDMILL = "building_windmill_red.gltf";
-EggScrambleAssets.FAN_NODE = "building_windmill_top_fan_red";
 EggScrambleAssets.FILES = [
-    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE,
-    EggScrambleAssets.HAY, EggScrambleAssets.HOUSE, EggScrambleAssets.WINDMILL
+    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE, EggScrambleAssets.HAY
 ];
 class EggScrambleLook {
 }
@@ -65,21 +58,22 @@ EggScrambleLook.GOLD = 0xFFC529;
 EggScrambleLook.GOLD_GLOW = 0x5A3C00;
 EggScrambleLook.SHIELD = 0x66E0FF;
 EggScrambleLook.MINE = "#FFD54A";
+EggScrambleLook.EGG_SIZE = EggScrambleRules.EGG_RADIUS * 1.6;
 EggScrambleLook.EGG_STRETCH = 1.3;
-EggScrambleLook.EGG_REST_Y = EggScrambleRules.EGG_RADIUS * 1.3;
+EggScrambleLook.EGG_REST_Y = EggScrambleLook.EGG_SIZE * 1.3;
 EggScrambleLook.DROP_ARC = 1.4;
-EggScrambleLook.CARRY_HEIGHT = 2.45;
+EggScrambleLook.CARRY_HEIGHT = 2.75;
 EggScrambleLook.NEST_RADIUS = 1.55;
 EggScrambleLook.NEST_HEIGHT = 0.22;
-EggScrambleLook.PILE_SPACING = 0.6;
-EggScrambleLook.PILE_LAYERS = [1.2, 0.85, 0.5, 0.1];
-EggScrambleLook.PILE_RISE = 0.4;
-EggScrambleLook.PILE_OUTER_START = 2.05;
-EggScrambleLook.LABEL_HEIGHT = 3.3;
+EggScrambleLook.PILE_SPACING = 0.82;
+EggScrambleLook.PILE_LAYERS = [1.45, 1.0, 0.5, 0.1];
+EggScrambleLook.PILE_RISE = 0.6;
+EggScrambleLook.PILE_OUTER_START = 2.2;
+EggScrambleLook.LABEL_HEIGHT = 3.6;
+EggScrambleLook.RUNNER_LABEL_HEIGHT = 3.75;
 EggScrambleLook.HAY_SCALE = 4;
-EggScrambleLook.HOUSE_SCALE = 3.2;
-EggScrambleLook.WINDMILL_SCALE = 2.8;
-EggScrambleLook.FAN_SPEED = 0.9;
+EggScrambleLook.MARK_INNER = EggScrambleRules.TILE_RADIUS - 0.42;
+EggScrambleLook.MARK_OUTER = EggScrambleRules.TILE_RADIUS - 0.08;
 EggScrambleLook.EGG_CAPACITY = 160;
 class EggScrambleScene {
     constructor(libs) {
@@ -103,11 +97,19 @@ class EggScrambleCamera {
         this.fittedAspect = 0;
         this.fittedDistance = 50;
         const THREE = libs.THREE;
-        const reach = EggScrambleRules.TILE_RADIUS * (EggScrambleRules.RINGS * Math.sqrt(3) + 1.2);
+        const grid = new EggScrambleHexGrid(EggScrambleRules.RINGS, EggScrambleRules.TILE_RADIUS);
+        const reach = EggScrambleRules.TILE_RADIUS + EggScrambleCamera.EDGE_ALLOWANCE;
         this.corners = [];
-        for (let index = 0; index < 12; index++) {
-            const angle = index / 12 * Math.PI * 2;
-            [0, 3].forEach((y) => this.corners.push(new THREE.Vector3(Math.cos(angle) * reach, y, Math.sin(angle) * reach)));
+        grid.all().filter((tile) => EggScrambleHexGrid.ringOf(tile) === EggScrambleRules.RINGS).forEach((tile) => {
+            const center = grid.centerOf(tile);
+            for (let index = 0; index < 6; index++) {
+                const angle = Math.PI / 6 + index / 6 * Math.PI * 2;
+                this.corners.push(new THREE.Vector3(center.x + Math.cos(angle) * reach, 0, center.z + Math.sin(angle) * reach));
+            }
+        });
+        for (let side = 0; side < 6; side++) {
+            const center = grid.centerOf(grid.cornerTile(side));
+            this.corners.push(new THREE.Vector3(center.x, EggScrambleLook.LABEL_HEIGHT + EggScrambleCamera.BOARD_ALLOWANCE, center.z));
         }
         this.probe = new THREE.Vector3();
     }
@@ -153,7 +155,9 @@ class EggScrambleCamera {
     }
 }
 EggScrambleCamera.TILT = 0.95;
-EggScrambleCamera.MARGIN = 0.9;
+EggScrambleCamera.MARGIN = 0.97;
+EggScrambleCamera.EDGE_ALLOWANCE = 0.15;
+EggScrambleCamera.BOARD_ALLOWANCE = 0.7;
 EggScrambleCamera.ORBIT_RADIUS = 34;
 EggScrambleCamera.ORBIT_HEIGHT = 22;
 EggScrambleCamera.ORBIT_SPEED = 0.1;
@@ -192,32 +196,6 @@ class EggScrambleInstances {
         this.meshes.length = 0;
     }
 }
-class EggScrambleWindmillFans {
-    constructor(libs, instances, part, placements) {
-        this.instances = instances;
-        this.part = part;
-        this.placements = placements;
-        this.angle = 0;
-        this.meshes = part ? instances.add([part], placements) : [];
-        this.meshes.forEach((mesh) => { mesh.frustumCulled = false; });
-        this.spin = new libs.THREE.Matrix4();
-        this.local = new libs.THREE.Matrix4();
-    }
-    update(dt) {
-        if (!this.part || this.meshes.length === 0)
-            return;
-        const part = this.part;
-        this.angle += dt * EggScrambleLook.FAN_SPEED;
-        this.spin.makeRotationZ(this.angle);
-        this.meshes.forEach((mesh) => {
-            this.placements.forEach((placement, index) => {
-                this.local.copy(part.matrix).multiply(this.spin);
-                mesh.setMatrixAt(index, this.instances.matrixOf(placement, this.local));
-            });
-            mesh.instanceMatrix.needsUpdate = true;
-        });
-    }
-}
 class EggScrambleMapView {
     constructor(libs, assets, world, match) {
         this.libs = libs;
@@ -229,11 +207,6 @@ class EggScrambleMapView {
         this.buildGround();
         this.buildEdges();
         this.buildObstacles();
-        const windmills = this.obstaclePlacements("windmill", EggScrambleLook.WINDMILL_SCALE);
-        this.fans = new EggScrambleWindmillFans(libs, this.instances, assets.partOfNode(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), windmills);
-    }
-    update(dt) {
-        this.fans.update(dt);
     }
     dispose() {
         this.instances.dispose();
@@ -294,8 +267,6 @@ class EggScrambleMapView {
             }));
         });
         this.instances.add(this.assets.partsOf(EggScrambleAssets.HAY), hay);
-        this.instances.add(this.assets.partsOf(EggScrambleAssets.HOUSE), this.obstaclePlacements("house", EggScrambleLook.HOUSE_SCALE));
-        this.instances.add(this.assets.partsOf(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), this.obstaclePlacements("windmill", EggScrambleLook.WINDMILL_SCALE));
     }
 }
 EggScrambleMapView.HAY_STACK = [
@@ -357,7 +328,7 @@ class EggScrambleEggViews {
         this.normalCount = 0;
         this.goldCount = 0;
         const THREE = libs.THREE;
-        this.geometry = new THREE.SphereGeometry(EggScrambleRules.EGG_RADIUS, 14, 10);
+        this.geometry = new THREE.SphereGeometry(EggScrambleLook.EGG_SIZE, 14, 10);
         this.normalMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
         this.goldMaterial = new THREE.MeshPhongMaterial({ color: EggScrambleLook.GOLD, specular: 0xFFFFFF, shininess: 120, emissive: EggScrambleLook.GOLD_GLOW });
         this.normalMesh = new THREE.InstancedMesh(this.geometry, this.normalMaterial, EggScrambleLook.EGG_CAPACITY);
@@ -448,7 +419,7 @@ class EggScrambleGlyphAtlas {
         const characters = EggScrambleGlyphAtlas.CHARACTERS;
         this.canvas = page.createCanvas(characters.length * EggScrambleGlyphAtlas.CELL_WIDTH, EggScrambleGlyphAtlas.CELL_HEIGHT);
         const context = this.canvas.getContext("2d");
-        context.font = '800 30px "Nanum Gothic", "Malgun Gothic", sans-serif';
+        context.font = EggScrambleGlyphAtlas.FONT;
         context.textAlign = "center";
         context.textBaseline = "middle";
         context.fillStyle = "#FFFFFF";
@@ -467,8 +438,8 @@ class EggScrambleGlyphAtlas {
             total += this.advance(character);
         return total;
     }
-    draw(context, text, centerX, centerY) {
-        let x = centerX - this.width(text) / 2;
+    draw(context, text, leftX, centerY) {
+        let x = leftX;
         for (const character of text) {
             const index = EggScrambleGlyphAtlas.CHARACTERS.indexOf(character);
             const advance = this.advance(character);
@@ -480,39 +451,58 @@ class EggScrambleGlyphAtlas {
         }
     }
 }
-EggScrambleGlyphAtlas.CHARACTERS = "0123456789+=금보통점 ";
-EggScrambleGlyphAtlas.CELL_WIDTH = 30;
-EggScrambleGlyphAtlas.CELL_HEIGHT = 44;
-EggScrambleGlyphAtlas.NARROW = "0123456789+=";
+EggScrambleGlyphAtlas.FONT = '800 52px "Nanum Gothic", "Malgun Gothic", sans-serif';
+EggScrambleGlyphAtlas.CHARACTERS = "0123456789점 ";
+EggScrambleGlyphAtlas.CELL_WIDTH = 54;
+EggScrambleGlyphAtlas.CELL_HEIGHT = 76;
+EggScrambleGlyphAtlas.NARROW = "0123456789";
 EggScrambleGlyphAtlas.SPACE_SHARE = 0.36;
 EggScrambleGlyphAtlas.NARROW_SHARE = 0.62;
 class EggScrambleScoreBoard {
-    constructor(libs, page, atlas, accent) {
+    constructor(libs, page, atlas, accent, name) {
         this.atlas = atlas;
         this.accent = accent;
         this.shown = "";
         const THREE = libs.THREE;
-        this.canvas = page.createCanvas(EggScrambleScoreBoard.WIDTH, EggScrambleScoreBoard.HEIGHT);
+        this.nameCanvas = EggScrambleScoreBoard.drawName(page, name, accent);
+        this.width = Math.ceil(EggScrambleScoreBoard.PADDING * 2 + this.nameCanvas.width + EggScrambleScoreBoard.GAP + atlas.width(EggScrambleScoreBoard.WIDEST_SCORE));
+        this.canvas = page.createCanvas(this.width, EggScrambleScoreBoard.HEIGHT);
         this.context = this.canvas.getContext("2d");
         this.texture = new THREE.CanvasTexture(this.canvas);
         this.texture.colorSpace = THREE.SRGBColorSpace;
         this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, transparent: true, depthWrite: false }));
-        const worldWidth = EggScrambleScoreBoard.WORLD_WIDTH;
-        this.sprite.scale.set(worldWidth, worldWidth * EggScrambleScoreBoard.HEIGHT / EggScrambleScoreBoard.WIDTH, 1);
+        const worldHeight = EggScrambleScoreBoard.WORLD_HEIGHT;
+        this.sprite.scale.set(worldHeight * this.width / EggScrambleScoreBoard.HEIGHT, worldHeight, 1);
+    }
+    static drawName(page, name, color) {
+        const probe = page.createCanvas(1, 1).getContext("2d");
+        probe.font = EggScrambleGlyphAtlas.FONT;
+        const width = Math.ceil(Math.min(EggScrambleScoreBoard.NAME_MAX_WIDTH, probe.measureText(name).width + 2));
+        const canvas = page.createCanvas(width, EggScrambleScoreBoard.HEIGHT);
+        const context = canvas.getContext("2d");
+        context.font = EggScrambleGlyphAtlas.FONT;
+        context.textBaseline = "middle";
+        context.fillStyle = color;
+        context.fillText(name, 0, EggScrambleScoreBoard.HEIGHT / 2 + 1, width);
+        return canvas;
     }
     show(nest) {
-        const text = "보통 " + nest.normal + " + 금 " + nest.gold + " = " + nest.score() + "점";
+        const text = nest.score() + "점";
         if (text === this.shown)
             return;
         this.shown = text;
         const context = this.context;
-        context.clearRect(0, 0, EggScrambleScoreBoard.WIDTH, EggScrambleScoreBoard.HEIGHT);
-        context.fillStyle = "rgba(12,16,26,.8)";
-        context.fillRect(3, 4, EggScrambleScoreBoard.WIDTH - 6, EggScrambleScoreBoard.HEIGHT - 8);
-        context.lineWidth = 4;
+        const width = this.width, height = EggScrambleScoreBoard.HEIGHT;
+        context.clearRect(0, 0, width, height);
+        context.fillStyle = "rgba(12,16,26,.82)";
+        context.fillRect(3, 4, width - 6, height - 8);
+        context.lineWidth = 5;
         context.strokeStyle = this.accent;
-        context.strokeRect(3, 4, EggScrambleScoreBoard.WIDTH - 6, EggScrambleScoreBoard.HEIGHT - 8);
-        this.atlas.draw(context, text, EggScrambleScoreBoard.WIDTH / 2, EggScrambleScoreBoard.HEIGHT / 2);
+        context.strokeRect(3, 4, width - 6, height - 8);
+        const total = this.nameCanvas.width + EggScrambleScoreBoard.GAP + this.atlas.width(text);
+        const left = (width - total) / 2;
+        context.drawImage(this.nameCanvas, left, 0);
+        this.atlas.draw(context, text, left + this.nameCanvas.width + EggScrambleScoreBoard.GAP, height / 2);
         this.texture.needsUpdate = true;
     }
     dispose() {
@@ -520,16 +510,19 @@ class EggScrambleScoreBoard {
         this.sprite.material.dispose();
     }
 }
-EggScrambleScoreBoard.WIDTH = 384;
-EggScrambleScoreBoard.HEIGHT = 56;
-EggScrambleScoreBoard.WORLD_WIDTH = 6.4;
+EggScrambleScoreBoard.HEIGHT = 88;
+EggScrambleScoreBoard.PADDING = 22;
+EggScrambleScoreBoard.GAP = 16;
+EggScrambleScoreBoard.NAME_MAX_WIDTH = 420;
+EggScrambleScoreBoard.WIDEST_SCORE = "99점";
+EggScrambleScoreBoard.WORLD_HEIGHT = 1.3;
 class EggScrambleNestParts {
     constructor(libs) {
         const THREE = libs.THREE;
         const radius = EggScrambleLook.NEST_RADIUS;
         this.strawGeometry = new THREE.CylinderGeometry(radius, radius + 0.15, EggScrambleLook.NEST_HEIGHT, 20);
         this.rimGeometry = new THREE.TorusGeometry(radius, 0.2, 8, 24);
-        this.ringGeometry = new THREE.RingGeometry(radius + 0.3, radius + 0.55, 28);
+        this.ringGeometry = new THREE.RingGeometry(EggScrambleLook.MARK_INNER, EggScrambleLook.MARK_OUTER, 6, 1, Math.PI / 6);
         this.shieldGeometry = new THREE.SphereGeometry(radius + 0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
         this.strawMaterial = new THREE.MeshLambertMaterial({ color: EggScrambleLook.STRAW });
         this.rimMaterial = new THREE.MeshLambertMaterial({ color: EggScrambleLook.STRAW_DARK });
@@ -540,7 +533,7 @@ class EggScrambleNestParts {
     }
 }
 class EggScrambleNestView {
-    constructor(libs, page, world, parts, labels, atlas, participant, spot, mine) {
+    constructor(libs, page, world, parts, atlas, participant, spot, mine) {
         this.world = world;
         const THREE = libs.THREE;
         const color = mine ? EggScrambleLook.MINE : Palette.slotColor(participant.slot);
@@ -557,11 +550,10 @@ class EggScrambleNestView {
         ring.position.y = 0.08;
         this.shield = new THREE.Mesh(parts.shieldGeometry, parts.shieldMaterial);
         this.shield.visible = false;
-        this.nameTag = labels.create(participant.nick + (participant.ai ? " (AI)" : "") + (mine ? " (나)" : ""), color);
-        this.nameTag.position.y = EggScrambleLook.LABEL_HEIGHT + 1.05;
-        this.score = new EggScrambleScoreBoard(libs, page, atlas, color);
+        const name = participant.nick + (participant.ai ? "(AI)" : "") + (mine ? "(나)" : "");
+        this.score = new EggScrambleScoreBoard(libs, page, atlas, color, name);
         this.score.sprite.position.y = EggScrambleLook.LABEL_HEIGHT;
-        this.group.add(straw, rim, ring, this.shield, this.nameTag, this.score.sprite);
+        this.group.add(straw, rim, ring, this.shield, this.score.sprite);
         world.add(this.group);
     }
     update(nest, now) {
@@ -577,21 +569,17 @@ class EggScrambleNestView {
     dispose() {
         this.world.remove(this.group);
         this.ringMaterial.dispose();
-        const material = this.nameTag.material;
-        if (material.map)
-            material.map.dispose();
-        material.dispose();
         this.score.dispose();
     }
 }
 class EggScrambleNestViews {
-    constructor(libs, page, world, labels, match, localId) {
+    constructor(libs, page, world, match, localId) {
         this.views = new Map();
         this.parts = new EggScrambleNestParts(libs);
         this.atlas = new EggScrambleGlyphAtlas(page);
         match.arena.all().forEach((contestant) => {
             const id = contestant.runner.id;
-            this.views.set(id, new EggScrambleNestView(libs, page, world, this.parts, labels, this.atlas, contestant.runner.participant, contestant.nestSpot, id === localId));
+            this.views.set(id, new EggScrambleNestView(libs, page, world, this.parts, this.atlas, contestant.runner.participant, contestant.nestSpot, id === localId));
         });
     }
     update(board, now) {
@@ -627,7 +615,7 @@ class EggScrambleRunnerView {
         this.ring.position.y = 0.06;
         this.ring.scale.setScalar(mine ? 1.25 : 1);
         this.label = kit.labels.create(participant.nick + (participant.ai ? " (AI)" : ""), color);
-        this.label.position.y = 3.05;
+        this.label.position.y = EggScrambleLook.RUNNER_LABEL_HEIGHT;
         this.blob = new THREE.Mesh(kit.blobGeometry, kit.blobMaterial);
         this.blob.rotation.x = -Math.PI / 2;
         this.group.add(this.inner, this.ring, this.label);
@@ -690,14 +678,13 @@ class EggScrambleStage {
         this.labels = new NameTagFactory(libs, page);
         const kit = new FighterViewKit(libs, page, this.labels);
         this.mapView = new EggScrambleMapView(libs, assets, this.scene.world, match);
-        this.nestViews = new EggScrambleNestViews(libs, page, this.scene.world, this.labels, match, localId);
+        this.nestViews = new EggScrambleNestViews(libs, page, this.scene.world, match, localId);
         this.runnerViews = new EggScrambleRunnerViews(kit, characters, this.scene.world, match, looks, localId);
         this.eggViews = new EggScrambleEggViews(libs, this.scene.world, match);
     }
     draw(render, now, dt) {
         if (!this.warmed)
             this.warm(render);
-        this.mapView.update(dt);
         this.runnerViews.update(this.match, now, dt);
         this.nestViews.update(this.match.board, now);
         this.eggViews.update(this.match, now);

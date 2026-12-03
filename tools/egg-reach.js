@@ -13,13 +13,16 @@ const obstacles = new E.EggScrambleObstacles(grid);
 const path = new E.EggScrambleHexPath(grid);
 const corners = [0, 1, 2, 3, 4, 5].map((side) => grid.cornerTile(side));
 const center = { q: 0, r: 0 };
-const spawn = grid.innerTiles(R.SPAWN_RINGS).filter((t) => !grid.isBlocked(t));
+const spawn = grid.innerTiles(R.SPAWN_RINGS).filter((t) => !grid.isBlocked(t) && !grid.isReserved(t));
+const taken = (t) => grid.isBlocked(t) || grid.isReserved(t);
 
 check("칸 수 " + grid.all().length + " (고리 " + R.RINGS + ")", grid.all().length === 3 * R.RINGS * (R.RINGS + 1) + 1);
-check("꼭짓점(둥지) 칸에 장애물 없음", corners.every((t) => !grid.isBlocked(t)));
-check("꼭짓점 바로 옆 칸에 장애물 없음", corners.every((t) => grid.neighbors(t).every((n) => !grid.isBlocked(n))));
-check("가운데 마당(고리 1 이하) 비어 있음", grid.innerTiles(1).every((t) => !grid.isBlocked(t)));
-const innerBlocked = grid.innerTiles(R.SPAWN_RINGS).filter((t) => grid.isBlocked(t)).length;
+check("칸 전체를 막는 장애물 없음(볏짚만 그 모양만큼 막음)", grid.all().every((t) => !grid.isBlocked(t)));
+check("볏짚이 칸 안에 들어감(옆 칸까지 안 막음)", R.HAY_RADIUS + R.BODY_RADIUS < grid.inradius);
+check("꼭짓점(둥지) 칸에 장애물 없음", corners.every((t) => !taken(t)));
+check("꼭짓점 바로 옆 칸에 장애물 없음", corners.every((t) => grid.neighbors(t).every((n) => !taken(n))));
+check("가운데 마당(고리 1 이하) 비어 있음", grid.innerTiles(1).every((t) => !taken(t)));
+const innerBlocked = grid.innerTiles(R.SPAWN_RINGS).filter(taken).length;
 check("알이 나오는 중앙 절반의 장애물은 적게(6개 이하)", innerBlocked <= 6, innerBlocked);
 check("알이 나올 칸이 10칸 이상", spawn.length >= 10, spawn.length);
 
@@ -48,7 +51,11 @@ function walk(from, to, limitS) {
   return -1;
 }
 
-const targets = [center].concat(spawn).concat(corners).map((t) => grid.centerOf(t));
+const besideHay = obstacles.all().map((o) => {
+  const away = Math.hypot(o.x, o.z) || 1, gap = R.HAY_RADIUS + R.BODY_RADIUS + 0.25;
+  return { x: o.x - o.x / away * gap, z: o.z - o.z / away * gap };
+});
+const targets = [center].concat(spawn).concat(corners).map((t) => grid.centerOf(t)).concat(besideHay);
 let longest = 0, stuck = 0;
 corners.forEach((nest, i) => {
   targets.forEach((goal) => {

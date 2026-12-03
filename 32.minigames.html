@@ -93,6 +93,12 @@
   #hudRight { position: fixed; right: 10px; top: 10px; z-index: 20; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
   #hudRight .hud-box { min-width: 132px; }
   #hudRight .big { font-size: 22px; line-height: 1.1; }
+  #hudTime { display: inline-block; transform-origin: left center; }
+  #hudTime.low { color: #FF6B6B; text-shadow: 0 0 10px rgba(255, 80, 80, .7); }
+  #hudTime.tickA { animation: hudTimerTickA 1s ease-out; }
+  #hudTime.tickB { animation: hudTimerTickB 1s ease-out; }
+  @keyframes hudTimerTickA { 0% { transform: scale(1); } 18% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  @keyframes hudTimerTickB { 0% { transform: scale(1); } 18% { transform: scale(1.35); } 100% { transform: scale(1); } }
   .cdRow { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
   .cdRow span { flex: 0 0 auto; width: 54px; }
   .cdBar { flex: 1 1 auto; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
@@ -404,13 +410,13 @@
 <script charset="utf-8" src="games/32.minigames/76-mole-play.js?v=20261203c"></script>
 <script charset="utf-8" src="games/32.minigames/77-mole-view.js"></script>
 <script charset="utf-8" src="games/32.minigames/78-mole-game.js"></script>
-<script charset="utf-8" src="games/32.minigames/60-views.js?v=20261201c"></script>
+<script charset="utf-8" src="games/32.minigames/60-views.js?v=20261204c"></script>
 <script charset="utf-8" src="games/32.minigames/70-flow.js?v=20261203a"></script>
-<script charset="utf-8" src="games/32.minigames/81-egg-rules.js?v=20261204b"></script>
-<script charset="utf-8" src="games/32.minigames/82-egg-play.js?v=20261204b"></script>
-<script charset="utf-8" src="games/32.minigames/83-egg-view.js?v=20261204b"></script>
-<script charset="utf-8" src="games/32.minigames/84-egg-game.js?v=20261204b"></script>
-<script charset="utf-8" src="games/32.minigames/80-app.js?v=20261204b"></script>
+<script charset="utf-8" src="games/32.minigames/81-egg-rules.js?v=20261204c"></script>
+<script charset="utf-8" src="games/32.minigames/82-egg-play.js?v=20261204c"></script>
+<script charset="utf-8" src="games/32.minigames/83-egg-view.js?v=20261204c"></script>
+<script charset="utf-8" src="games/32.minigames/84-egg-game.js?v=20261204c"></script>
+<script charset="utf-8" src="games/32.minigames/80-app.js?v=20261204c"></script>
 <script type="module">
 new MiniGamesBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

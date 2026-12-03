@@ -56,7 +56,7 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
   const w = new EggWorld(3, 7);
   const eggs = w.board.fieldEggs();
   check("시작 알 3개, 금알 1개", eggs.length === 3 && eggs.filter((e) => e.isGold()).length === 1, eggs.length);
-  check("시작 알은 중앙 절반 안쪽·장애물 밖", eggs.every((e) => { const t = w.grid.tileAt(e.x, e.z); return H.ringOf(t) <= R.SPAWN_RINGS && !w.grid.isBlocked(t); }));
+  check("시작 알은 중앙 절반 안쪽·장애물 밖", eggs.every((e) => { const t = w.grid.tileAt(e.x, e.z); return H.ringOf(t) <= R.SPAWN_RINGS && !w.grid.isBlocked(t) && !w.grid.isReserved(t); }));
   check("시작 알은 서로 다른 칸", new Set(eggs.map((e) => H.key(w.grid.tileAt(e.x, e.z)))).size === 3);
   check("각 둥지는 1점 알 2개로 시작", w.arena.ids().every((id) => w.board.nest(id).normal === 2 && w.board.nest(id).gold === 0));
   const other = new EggWorld(3, 7);
@@ -64,7 +64,7 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
   let alwaysInside = true;
   for (let seed = 1; seed <= 300; seed++) {
     const s = new EggWorld(6, seed);
-    s.board.fieldEggs().forEach((e) => { const t = s.grid.tileAt(e.x, e.z); if (H.ringOf(t) > R.SPAWN_RINGS || s.grid.isBlocked(t) || !s.grid.isOpen(e.x, e.z, R.EGG_RADIUS)) alwaysInside = false; });
+    s.board.fieldEggs().forEach((e) => { const t = s.grid.tileAt(e.x, e.z); if (H.ringOf(t) > R.SPAWN_RINGS || s.grid.isBlocked(t) || s.grid.isReserved(t) || !s.grid.isOpen(e.x, e.z, R.EGG_RADIUS)) alwaysInside = false; });
   }
   check("시드 300개: 시작 알 모두 안쪽·열린 자리", alwaysInside);
 }
@@ -217,9 +217,9 @@ function pickFirst(w, id, gold) {
   for (let id = 1; id <= 80; id++) {
     const egg = new E.EggScrambleEgg(id, 1, 0, 0);
     const landing = w.plan.landing(free.x, free.z, egg);
-    if (H.same(grid.tileAt(landing.x, landing.z), hay.tile)) obstacleInside = false;
+    if (Math.hypot(landing.x - hay.x, landing.z - hay.z) < R.HAY_RADIUS + R.EGG_RADIUS - 0.02) obstacleInside = false;
   }
-  check("튕긴 알은 장애물 칸 안으로 들어가지 않음", obstacleInside);
+  check("튕긴 알은 볏짚 안으로 들어가지 않음", obstacleInside);
 }
 
 {
@@ -233,10 +233,12 @@ function pickFirst(w, id, gold) {
   const dx = hay.x - start.x, dz = hay.z - start.z, length = Math.hypot(dx, dz);
   runner.steer(dx / length, dz / length, 1);
   for (let i = 0; i < 120; i++) movement.advance(runner, 1 / 60, i * 16, false);
-  check("캐릭터는 장애물 칸을 통과하지 못함", !H.same(w.grid.tileAt(runner.x, runner.z), hay.tile));
+  const clear = () => Math.hypot(runner.x - hay.x, runner.z - hay.z) >= R.HAY_RADIUS + R.BODY_RADIUS - 0.02;
+  check("캐릭터는 볏짚을 통과하지 못함", clear());
+  check("볏짚 칸이라도 볏짚 밖 자리는 걸어 들어감", H.same(w.grid.tileAt(runner.x, runner.z), hay.tile));
   runner.tryDash(5000, dx / length, dz / length, false);
   for (let i = 0; i < 30; i++) movement.advance(runner, 1 / 60, 5000 + i * 16, false);
-  check("대시로도 장애물 칸을 통과하지 못함", !H.same(w.grid.tileAt(runner.x, runner.z), hay.tile));
+  check("대시로도 볏짚을 통과하지 못함", clear());
   w.place("p0", 0, 0);
   runner.steer(1, 0.1, 1);
   for (let i = 0; i < 600; i++) movement.advance(runner, 1 / 60, i * 16, false);
@@ -267,9 +269,9 @@ function pickFirst(w, id, gold) {
     normalAll = normalAll.concat(gaps((i) => p.normalAt(i)));
   }
   check("금알 간격 7~13초", goldAll.every((g) => g >= 7000 && g <= 13000));
-  check("보통 알 간격 6~14초", normalAll.every((g) => g >= 6000 && g <= 14000));
+  check("보통 알 간격 4~8초", normalAll.every((g) => g >= 4000 && g <= 8000));
   check("금알 평균 약 10초에 1개", Math.abs(avg(goldAll) - 10000) < 300, avg(goldAll));
-  check("보통 알 평균 약 10초에 1개", Math.abs(avg(normalAll) - 10000) < 300, avg(normalAll));
+  check("보통 알 평균 약 6초에 1개", Math.abs(avg(normalAll) - 6000) < 200, avg(normalAll));
   check("계획이 60초를 넘겨 이어짐", plan.goldAt(R.SPAWN_PLAN_LENGTH - 1) > R.GAME_MS && plan.normalAt(R.SPAWN_PLAN_LENGTH - 1) > R.GAME_MS);
   check("계획 끝 뒤에는 Infinity", plan.goldAt(500) === Infinity);
 }
@@ -282,7 +284,7 @@ function pickFirst(w, id, gold) {
     w.now += 40;
     w.stepReferee();
     most = Math.max(most, w.board.onMapCount());
-    w.board.fieldEggs().forEach((e) => { const t = w.grid.tileAt(e.x, e.z); if (H.ringOf(t) > R.SPAWN_RINGS || w.grid.isBlocked(t)) allInside = false; });
+    w.board.fieldEggs().forEach((e) => { const t = w.grid.tileAt(e.x, e.z); if (H.ringOf(t) > R.SPAWN_RINGS || w.grid.isBlocked(t) || w.grid.isReserved(t)) allInside = false; });
   }
   check("맵 위 알은 상한 " + R.MAX_FIELD_EGGS + "을 넘지 않음", most <= R.MAX_FIELD_EGGS && most === R.MAX_FIELD_EGGS, most);
   check("시간이 지나면 새 알이 나옴(금·보통 각 5번 이상 시도)", w.board.nextGold >= 5 && w.board.nextNormal >= 5, { g: w.board.nextGold, n: w.board.nextNormal });

@@ -41,6 +41,45 @@ class CollectionScreens {
   }
 }
 
+class HudClockAlarm {
+  private static readonly FINAL_SECONDS = 10;
+  private static readonly CLOCK_PATTERN = /^(\d+):(\d{2})$/;
+  private static readonly LOW = "low";
+  private static readonly TICKS: readonly string[] = ["tickA", "tickB"];
+
+  private lastSeconds = -1;
+  private countingDown = false;
+  private tickIndex = 0;
+
+  constructor(private readonly element: HTMLElement) {}
+
+  show(clock: string): void {
+    const seconds = HudClockAlarm.secondsOf(clock);
+    if (seconds === this.lastSeconds) return;
+    if (seconds < 0 || this.lastSeconds < 0) this.countingDown = false;
+    else this.countingDown = seconds < this.lastSeconds;
+    this.lastSeconds = seconds;
+    if (this.countingDown && seconds > 0 && seconds <= HudClockAlarm.FINAL_SECONDS) this.tick();
+    else this.calm();
+  }
+
+  private static secondsOf(clock: string): number {
+    const match = HudClockAlarm.CLOCK_PATTERN.exec(clock.trim());
+    return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+  }
+
+  private tick(): void {
+    const classes = this.element.classList;
+    HudClockAlarm.TICKS.forEach((name) => classes.remove(name));
+    this.tickIndex = (this.tickIndex + 1) % HudClockAlarm.TICKS.length;
+    classes.add(HudClockAlarm.LOW, HudClockAlarm.TICKS[this.tickIndex]);
+  }
+
+  private calm(): void {
+    this.element.classList.remove(HudClockAlarm.LOW, ...HudClockAlarm.TICKS);
+  }
+}
+
 class CollectionHud {
   private readonly players: HTMLElement;
   private readonly summary: HTMLElement;
@@ -49,6 +88,7 @@ class CollectionHud {
   private readonly alive: HTMLElement;
   private readonly time: HTMLElement;
   private readonly cooldowns: HTMLElement;
+  private readonly alarm: HudClockAlarm;
   private cooldownSignature = "";
 
   constructor(private readonly page: Page) {
@@ -59,6 +99,7 @@ class CollectionHud {
     this.alive = page.byId("hudAlive");
     this.time = page.byId("hudTime");
     this.cooldowns = page.byId("hudCooldowns");
+    this.alarm = new HudClockAlarm(this.time);
   }
 
   renderRoster(model: HudModel, localId: string, roundLabel: string, spectatorNames: readonly string[]): void {
@@ -71,6 +112,7 @@ class CollectionHud {
 
   renderLive(model: HudModel): void {
     this.page.setText(this.time, model.clock);
+    this.alarm.show(model.clock);
     this.syncCooldownRows(model.cooldowns);
     model.cooldowns.forEach((cooldown) => {
       const bar = this.cooldowns.querySelector<HTMLElement>("i[data-action='" + cooldown.action + "']");

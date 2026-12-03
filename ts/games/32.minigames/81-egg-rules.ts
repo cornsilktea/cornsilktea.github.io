@@ -11,14 +11,15 @@ class EggScrambleRules {
   static readonly START_GOLD = 1;
   static readonly GOLD_GAP_MIN_MS = 7000;
   static readonly GOLD_GAP_MAX_MS = 13000;
-  static readonly NORMAL_GAP_MIN_MS = 6000;
-  static readonly NORMAL_GAP_MAX_MS = 14000;
-  static readonly SPAWN_PLAN_LENGTH = 12;
+  static readonly NORMAL_GAP_MIN_MS = 4000;
+  static readonly NORMAL_GAP_MAX_MS = 8000;
+  static readonly SPAWN_PLAN_LENGTH = 16;
   static readonly MAX_FIELD_EGGS = 8;
   static readonly SPAWN_JITTER = 0.9;
   static readonly BODY_RADIUS = 0.45;
   static readonly BODY_LENGTH = 0.9;
   static readonly EGG_RADIUS = 0.3;
+  static readonly HAY_RADIUS = 1;
   static readonly MAX_SPEED = 6.2;
   static readonly CARRY_SPEED_FACTOR = 0.85;
   static readonly ACCEL = 34;
@@ -78,6 +79,12 @@ interface EggScrambleSpot {
   readonly z: number;
 }
 
+interface EggScramblePost {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 class EggScrambleHexGrid {
   static readonly DIRECTIONS: readonly EggScrambleTile[] = [
     { q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }
@@ -89,6 +96,8 @@ class EggScrambleHexGrid {
   private readonly list: EggScrambleTile[] = [];
   private readonly known = new Set<string>();
   private readonly blocked = new Set<string>();
+  private readonly reserved = new Set<string>();
+  private readonly posts: EggScramblePost[] = [];
 
   constructor(readonly rings: number, readonly radius: number) {
     this.inradius = radius * Math.sqrt(3) / 2;
@@ -141,6 +150,21 @@ class EggScrambleHexGrid {
 
   walkable(tile: EggScrambleTile): boolean {
     return this.contains(tile) && !this.isBlocked(tile);
+  }
+
+  addPost(tile: EggScrambleTile, radius: number): void {
+    if (!this.contains(tile)) return;
+    const center = this.centerOf(tile);
+    this.posts.push({ x: center.x, z: center.z, radius });
+    this.reserved.add(EggScrambleHexGrid.key(tile));
+  }
+
+  isReserved(tile: EggScrambleTile): boolean {
+    return this.reserved.has(EggScrambleHexGrid.key(tile));
+  }
+
+  routeNeighbors(tile: EggScrambleTile, goal: EggScrambleTile): EggScrambleTile[] {
+    return this.walkableNeighbors(tile).filter((candidate) => !this.isReserved(candidate) || EggScrambleHexGrid.same(candidate, goal));
   }
 
   cornerTile(side: number): EggScrambleTile {
@@ -200,6 +224,18 @@ class EggScrambleHexGrid {
         px -= normal.x * (reach - limit);
         pz -= normal.z * (reach - limit);
       }
+      this.posts.forEach((post) => {
+        const dx = px - post.x, dz = pz - post.z;
+        const gap = Math.hypot(dx, dz);
+        const least = post.radius + radius;
+        if (gap >= least) return;
+        if (gap < EggScrambleAiTuning.MIN_LENGTH) {
+          px = post.x + least;
+          return;
+        }
+        px = post.x + dx / gap * least;
+        pz = post.z + dz / gap * least;
+      });
     }
     return { x: px, z: pz };
   }
@@ -248,7 +284,7 @@ class EggScrambleHexGrid {
   }
 }
 
-type EggScrambleObstacleKind = "hay" | "house" | "windmill";
+type EggScrambleObstacleKind = "hay";
 
 interface EggScrambleObstacle {
   readonly kind: EggScrambleObstacleKind;
@@ -266,9 +302,7 @@ interface EggScrambleObstaclePlacement {
 
 class EggScrambleObstacles {
   static readonly LAYOUT: readonly EggScrambleObstaclePlacement[] = [
-    { ring: 2, step: 1, kind: "hay" },
-    { ring: 3, step: 1, kind: "house" },
-    { ring: 4, step: 2, kind: "windmill" }
+    { ring: 2, step: 1, kind: "hay" }
   ];
 
   private readonly list: EggScrambleObstacle[] = [];
@@ -279,7 +313,7 @@ class EggScrambleObstacles {
         const tile = EggScrambleHexGrid.ringTile(entry.ring, side, entry.step);
         const center = grid.centerOf(tile);
         this.list.push({ kind: entry.kind, tile, side, x: center.x, z: center.z });
-        grid.block(tile);
+        grid.addPost(tile, EggScrambleRules.HAY_RADIUS);
       });
     }
   }
@@ -580,7 +614,7 @@ class EggScrambleSpawnPlan {
   }
 
   spawnTiles(): EggScrambleTile[] {
-    return this.grid.innerTiles(EggScrambleRules.SPAWN_RINGS).filter((tile) => !this.grid.isBlocked(tile));
+    return this.grid.innerTiles(EggScrambleRules.SPAWN_RINGS).filter((tile) => !this.grid.isBlocked(tile) && !this.grid.isReserved(tile));
   }
 
   placeStart(board: EggScrambleBoard): void {
@@ -641,7 +675,7 @@ class EggScrambleHexPath {
     for (let head = 0; head < queue.length; head++) {
       const current = queue[head];
       if (EggScrambleHexGrid.key(current) === goal) return this.unwind(cameFrom, current);
-      this.grid.walkableNeighbors(current).forEach((next) => {
+      this.grid.routeNeighbors(current, to).forEach((next) => {
         const key = EggScrambleHexGrid.key(next);
         if (cameFrom.has(key)) return;
         cameFrom.set(key, current);

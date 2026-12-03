@@ -33,6 +33,45 @@ class CollectionScreens {
             this.messages.clear();
     }
 }
+class HudClockAlarm {
+    constructor(element) {
+        this.element = element;
+        this.lastSeconds = -1;
+        this.countingDown = false;
+        this.tickIndex = 0;
+    }
+    show(clock) {
+        const seconds = HudClockAlarm.secondsOf(clock);
+        if (seconds === this.lastSeconds)
+            return;
+        if (seconds < 0 || this.lastSeconds < 0)
+            this.countingDown = false;
+        else
+            this.countingDown = seconds < this.lastSeconds;
+        this.lastSeconds = seconds;
+        if (this.countingDown && seconds > 0 && seconds <= HudClockAlarm.FINAL_SECONDS)
+            this.tick();
+        else
+            this.calm();
+    }
+    static secondsOf(clock) {
+        const match = HudClockAlarm.CLOCK_PATTERN.exec(clock.trim());
+        return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+    }
+    tick() {
+        const classes = this.element.classList;
+        HudClockAlarm.TICKS.forEach((name) => classes.remove(name));
+        this.tickIndex = (this.tickIndex + 1) % HudClockAlarm.TICKS.length;
+        classes.add(HudClockAlarm.LOW, HudClockAlarm.TICKS[this.tickIndex]);
+    }
+    calm() {
+        this.element.classList.remove(HudClockAlarm.LOW, ...HudClockAlarm.TICKS);
+    }
+}
+HudClockAlarm.FINAL_SECONDS = 10;
+HudClockAlarm.CLOCK_PATTERN = /^(\d+):(\d{2})$/;
+HudClockAlarm.LOW = "low";
+HudClockAlarm.TICKS = ["tickA", "tickB"];
 class CollectionHud {
     constructor(page) {
         this.page = page;
@@ -44,6 +83,7 @@ class CollectionHud {
         this.alive = page.byId("hudAlive");
         this.time = page.byId("hudTime");
         this.cooldowns = page.byId("hudCooldowns");
+        this.alarm = new HudClockAlarm(this.time);
     }
     renderRoster(model, localId, roundLabel, spectatorNames) {
         this.players.innerHTML = model.rows.map((row) => this.rosterRow(row, localId)).join("");
@@ -54,6 +94,7 @@ class CollectionHud {
     }
     renderLive(model) {
         this.page.setText(this.time, model.clock);
+        this.alarm.show(model.clock);
         this.syncCooldownRows(model.cooldowns);
         model.cooldowns.forEach((cooldown) => {
             const bar = this.cooldowns.querySelector("i[data-action='" + cooldown.action + "']");
