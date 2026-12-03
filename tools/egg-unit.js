@@ -213,7 +213,7 @@ function pickFirst(w, id, gold) {
   check("가장자리(꼭짓점)에서 튕긴 알은 일부가 벽에서 멈춤", wallStops > 20, wallStops);
   check("튕긴 알은 항상 맵 안", wallInside);
   const hay = w.match.obstacles.ofKind("hay")[0];
-  const free = grid.walkableNeighbors(hay.tile).map((t) => grid.centerOf(t))[0];
+  const free = grid.walkableNeighbors(hay.tile).filter((t) => !grid.isReserved(t)).map((t) => grid.centerOf(t))[0];
   for (let id = 1; id <= 80; id++) {
     const egg = new E.EggScrambleEgg(id, 1, 0, 0);
     const landing = w.plan.landing(free.x, free.z, egg);
@@ -227,7 +227,7 @@ function pickFirst(w, id, gold) {
   const runner = w.runner("p0");
   const movement = new E.EggScrambleMovement(w.grid);
   const hay = w.match.obstacles.ofKind("hay")[0];
-  const side = w.grid.walkableNeighbors(hay.tile)[0];
+  const side = w.grid.walkableNeighbors(hay.tile).filter((t) => !w.grid.isReserved(t))[0];
   const start = w.grid.centerOf(side);
   w.place("p0", start.x, start.z);
   const dx = hay.x - start.x, dz = hay.z - start.z, length = Math.hypot(dx, dz);

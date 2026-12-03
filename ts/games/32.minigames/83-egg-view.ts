@@ -11,8 +11,12 @@ class EggScrambleAssets {
   static readonly GRAIN = "building_grain.gltf";
   static readonly FENCE = "fence_wood_straight.gltf";
   static readonly HAY = "haybale.gltf";
+  static readonly HOUSE = "building_home_A_red.gltf";
+  static readonly WINDMILL = "building_windmill_red.gltf";
+  static readonly FAN_NODE = "building_windmill_top_fan_red";
   static readonly FILES: readonly string[] = [
-    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE, EggScrambleAssets.HAY
+    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE, EggScrambleAssets.HAY,
+    EggScrambleAssets.HOUSE, EggScrambleAssets.WINDMILL
   ];
 
   private readonly parts = new Map<string, EggScrambleModelPart[]>();
@@ -27,6 +31,10 @@ class EggScrambleAssets {
 
   partsOf(file: string, exceptNode = ""): EggScrambleModelPart[] {
     return (this.parts.get(file) || []).filter((part) => (part.geometry.userData.node || "") !== exceptNode);
+  }
+
+  partOfNode(file: string, node: string): EggScrambleModelPart | null {
+    return (this.parts.get(file) || []).find((part) => part.geometry.userData.node === node) || null;
   }
 
   private async loadAll(): Promise<void> {
@@ -58,6 +66,7 @@ interface EggScramblePlacement {
   readonly z: number;
   readonly yaw: number;
   readonly scale: number;
+  readonly squash?: number;
 }
 
 class EggScrambleLook {
@@ -84,9 +93,14 @@ class EggScrambleLook {
   static readonly PILE_LAYERS: readonly number[] = [1.45, 1.0, 0.5, 0.1];
   static readonly PILE_RISE = 0.6;
   static readonly PILE_OUTER_START = 2.2;
-  static readonly LABEL_HEIGHT = 3.6;
+  static readonly LABEL_HEIGHT = 5;
   static readonly RUNNER_LABEL_HEIGHT = 3.75;
   static readonly HAY_SCALE = 4;
+  static readonly HOUSE_SCALE = 3.2;
+  static readonly WINDMILL_SCALE = 2.8;
+  static readonly FAN_SPEED = 0.9;
+  static readonly DIRT_SQUASH = 0.25;
+  static readonly GRAIN_SQUASH = 0.08;
   static readonly MARK_INNER = EggScrambleRules.TILE_RADIUS - 0.42;
   static readonly MARK_OUTER = EggScrambleRules.TILE_RADIUS - 0.08;
   static readonly EGG_CAPACITY = 160;
@@ -211,7 +225,7 @@ class EggScrambleInstances {
   matrixOf(placement: EggScramblePlacement, local: Three<"Matrix4">): Three<"Matrix4"> {
     this.placer.position.set(placement.x, placement.y, placement.z);
     this.placer.rotation.set(0, placement.yaw, 0);
-    this.placer.scale.setScalar(placement.scale);
+    this.placer.scale.set(placement.scale, placement.scale * (placement.squash === undefined ? 1 : placement.squash), placement.scale);
     this.placer.updateMatrix();
     return this.placer.matrix.multiply(local);
   }
@@ -225,12 +239,55 @@ class EggScrambleInstances {
   }
 }
 
+type EggScrambleDecorKind = "house" | "windmill";
+
+interface EggScrambleDecorPlacement {
+  readonly side: number;
+  readonly step: number;
+  readonly kind: EggScrambleDecorKind;
+}
+
+class EggScrambleWindmillFans {
+  private readonly meshes: Array<Three<"InstancedMesh">>;
+  private readonly spin: Three<"Matrix4">;
+  private readonly local: Three<"Matrix4">;
+  private angle = 0;
+
+  constructor(libs: ThreeLibs, private readonly instances: EggScrambleInstances, private readonly part: EggScrambleModelPart | null, private readonly placements: readonly EggScramblePlacement[]) {
+    this.meshes = part ? instances.add([part], placements) : [];
+    this.meshes.forEach((mesh) => { mesh.frustumCulled = false; });
+    this.spin = new libs.THREE.Matrix4();
+    this.local = new libs.THREE.Matrix4();
+  }
+
+  update(dt: number): void {
+    const part = this.part;
+    if (!part || this.meshes.length === 0) return;
+    this.angle += dt * EggScrambleLook.FAN_SPEED;
+    this.spin.makeRotationZ(this.angle);
+    this.meshes.forEach((mesh) => {
+      this.placements.forEach((placement, index) => {
+        this.local.copy(part.matrix).multiply(this.spin);
+        mesh.setMatrixAt(index, this.instances.matrixOf(placement, this.local));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+}
+
 class EggScrambleMapView {
   private static readonly HAY_STACK: ReadonlyArray<{ x: number; y: number; z: number }> = [
     { x: 0, y: 0, z: -0.46 }, { x: 0, y: 0, z: 0.46 }, { x: 0, y: 0.7, z: 0 }
   ];
 
+  private static readonly DECOR: readonly EggScrambleDecorPlacement[] = [
+    { side: 0, step: 2, kind: "windmill" }, { side: 0, step: 3, kind: "house" },
+    { side: 2, step: 2, kind: "house" }, { side: 2, step: 3, kind: "windmill" },
+    { side: 3, step: 2, kind: "house" }, { side: 5, step: 3, kind: "house" }
+  ];
+
   private readonly instances: EggScrambleInstances;
+  private readonly fans: EggScrambleWindmillFans;
   private readonly cliffGeometry: Three<"BoxGeometry">;
   private readonly cliffMaterial: Three<"MeshLambertMaterial">;
 
@@ -241,6 +298,12 @@ class EggScrambleMapView {
     this.buildGround();
     this.buildEdges();
     this.buildObstacles();
+    this.buildDecor();
+    this.fans = new EggScrambleWindmillFans(libs, this.instances, assets.partOfNode(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), this.decorPlacements("windmill", EggScrambleLook.WINDMILL_SCALE));
+  }
+
+  update(dt: number): void {
+    this.fans.update(dt);
   }
 
   dispose(): void {
@@ -270,10 +333,18 @@ class EggScrambleMapView {
 
   private buildGround(): void {
     const grid = this.grid();
-    this.instances.add(this.assets.partsOf(EggScrambleAssets.TILE), grid.all().map((tile) => this.tilePlacement(tile, 0)));
+    this.instances.add(this.assets.partsOf(EggScrambleAssets.TILE), grid.all().map((tile) => this.tilePlacement(tile, 0)).concat(this.decorTiles().map((tile) => this.tilePlacement(tile, 0))));
     const free = grid.all().filter((tile) => !grid.isBlocked(tile));
-    this.instances.add(this.assets.partsOf(EggScrambleAssets.DIRT), free.filter((tile) => this.isDirt(tile)).map((tile) => this.tilePlacement(tile, 0.01)));
-    this.instances.add(this.assets.partsOf(EggScrambleAssets.GRAIN), free.filter((tile) => this.isField(tile)).map((tile) => this.tilePlacement(tile, 0)));
+    this.instances.add(this.assets.partsOf(EggScrambleAssets.DIRT), free.filter((tile) => this.isDirt(tile)).map((tile) => ({ ...this.tilePlacement(tile, 0.005), squash: EggScrambleLook.DIRT_SQUASH })));
+    this.instances.add(this.assets.partsOf(EggScrambleAssets.GRAIN), free.filter((tile) => this.isField(tile)).map((tile) => ({ ...this.tilePlacement(tile, 0), squash: EggScrambleLook.GRAIN_SQUASH })));
+  }
+
+  private decorTiles(): EggScrambleTile[] {
+    return EggScrambleMapView.DECOR.map((entry) => EggScrambleHexGrid.ringTile(EggScrambleRules.RINGS + 1, entry.side, entry.step));
+  }
+
+  private isDecor(tile: EggScrambleTile): boolean {
+    return this.decorTiles().some((candidate) => EggScrambleHexGrid.same(candidate, tile));
   }
 
   private buildEdges(): void {
@@ -283,17 +354,43 @@ class EggScrambleMapView {
     grid.all().forEach((tile) => {
       const center = grid.centerOf(tile);
       EggScrambleHexGrid.DIRECTIONS.forEach((direction, index) => {
-        if (grid.contains({ q: tile.q + direction.q, r: tile.r + direction.r })) return;
+        const next = { q: tile.q + direction.q, r: tile.r + direction.r };
+        if (grid.contains(next)) return;
         const normal = grid.directionVector(index);
         const yaw = Math.atan2(normal.z, -normal.x);
         fences.push({ x: center.x, y: 0, z: center.z, yaw, scale: EggScrambleLook.TILE_SCALE });
-        const edge = grid.inradius + 0.2;
-        cliffs.push({ x: center.x + normal.x * edge, y: -EggScrambleLook.CLIFF_DEPTH / 2 - 0.1, z: center.z + normal.z * edge, yaw, scale: 1 });
+        cliffs.push(this.cliffAt(center, normal, yaw));
+      });
+    });
+    this.decorTiles().forEach((tile) => {
+      const center = grid.centerOf(tile);
+      EggScrambleHexGrid.DIRECTIONS.forEach((direction, index) => {
+        const next = { q: tile.q + direction.q, r: tile.r + direction.r };
+        if (grid.contains(next) || this.isDecor(next)) return;
+        const normal = grid.directionVector(index);
+        cliffs.push(this.cliffAt(center, normal, Math.atan2(normal.z, -normal.x)));
       });
     });
     this.instances.add(this.assets.partsOf(EggScrambleAssets.FENCE), fences);
     const identity = new this.libs.THREE.Matrix4();
     this.instances.add([{ geometry: this.cliffGeometry, material: this.cliffMaterial, matrix: identity }], cliffs);
+  }
+
+  private cliffAt(center: EggScrambleSpot, normal: EggScrambleSpot, yaw: number): EggScramblePlacement {
+    const edge = this.grid().inradius + 0.2;
+    return { x: center.x + normal.x * edge, y: -EggScrambleLook.CLIFF_DEPTH / 2 - 0.1, z: center.z + normal.z * edge, yaw, scale: 1 };
+  }
+
+  private decorPlacements(kind: EggScrambleDecorKind, scale: number): EggScramblePlacement[] {
+    return EggScrambleMapView.DECOR.filter((entry) => entry.kind === kind).map((entry) => {
+      const center = this.grid().centerOf(EggScrambleHexGrid.ringTile(EggScrambleRules.RINGS + 1, entry.side, entry.step));
+      return { x: center.x, y: 0, z: center.z, yaw: Math.atan2(-center.x, -center.z), scale };
+    });
+  }
+
+  private buildDecor(): void {
+    this.instances.add(this.assets.partsOf(EggScrambleAssets.HOUSE), this.decorPlacements("house", EggScrambleLook.HOUSE_SCALE));
+    this.instances.add(this.assets.partsOf(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), this.decorPlacements("windmill", EggScrambleLook.WINDMILL_SCALE));
   }
 
   private obstaclePlacements(kind: EggScrambleObstacleKind, scale: number): EggScramblePlacement[] {
@@ -687,6 +784,88 @@ class EggScrambleNestViews {
   }
 }
 
+class EggScrambleMeOutline {
+  private static readonly COLOR = 0xFFD23F;
+  private static readonly GROW_SHARE = 0.045;
+  private static readonly NUDGE = 0.0001;
+
+  static attach(libs: ThreeLibs, model: Three<"Object3D">): void {
+    const bodies: Array<Three<"SkinnedMesh">> = [];
+    model.traverse((node) => {
+      const skinned = node as Three<"SkinnedMesh">;
+      if (skinned.isSkinnedMesh && EggScrambleMeOutline.shown(skinned)) bodies.push(skinned);
+    });
+    bodies.forEach((body) => {
+      const hull = new libs.THREE.SkinnedMesh(body.geometry, EggScrambleMeOutline.material(libs, body.geometry));
+      hull.bind(body.skeleton, body.bindMatrix);
+      hull.position.copy(body.position);
+      hull.quaternion.copy(body.quaternion);
+      hull.scale.copy(body.scale);
+      hull.frustumCulled = body.frustumCulled;
+      if (body.parent) body.parent.add(hull);
+    });
+  }
+
+  private static shown(node: Three<"Object3D">): boolean {
+    for (let current: Three<"Object3D"> | null = node; current; current = current.parent) if (!current.visible) return false;
+    return true;
+  }
+
+  private static material(libs: ThreeLibs, geometry: Three<"BufferGeometry">): Three<"MeshBasicMaterial"> {
+    const THREE = libs.THREE;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const box = geometry.boundingBox as Three<"Box3">;
+    const middle = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const grow = (Math.max(size.x, size.y, size.z) * EggScrambleMeOutline.GROW_SHARE).toFixed(4);
+    const center = "vec3(" + [middle.x, middle.y, middle.z].map((value) => value.toFixed(4)).join(", ") + ")";
+    const nudge = EggScrambleMeOutline.NUDGE.toFixed(4);
+    const material = new THREE.MeshBasicMaterial({ color: EggScrambleMeOutline.COLOR, side: THREE.BackSide });
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>",
+        "vec3 transformed = vec3( position ) + normalize( position - " + center + " + vec3( " + nudge + " ) ) * " + grow + ";");
+    };
+    material.customProgramCacheKey = () => "eggMeHull" + center + grow;
+    return material;
+  }
+}
+
+class EggScrambleNameTag {
+  private static readonly HEIGHT = 72;
+  private static readonly PADDING = 18;
+  private static readonly MAX_TEXT_WIDTH = 360;
+  private static readonly WORLD_HEIGHT = 0.95;
+  private static readonly FONT = '800 44px "Nanum Gothic", "Malgun Gothic", sans-serif';
+
+  static create(libs: ThreeLibs, page: Page, text: string, color: string): Three<"Sprite"> {
+    const THREE = libs.THREE;
+    const probe = page.createCanvas(1, 1).getContext("2d") as CanvasRenderingContext2D;
+    probe.font = EggScrambleNameTag.FONT;
+    const textWidth = Math.ceil(Math.min(EggScrambleNameTag.MAX_TEXT_WIDTH, probe.measureText(text).width));
+    const width = textWidth + EggScrambleNameTag.PADDING * 2;
+    const height = EggScrambleNameTag.HEIGHT;
+    const canvas = page.createCanvas(width, height);
+    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+    context.beginPath();
+    context.roundRect(3, 5, width - 6, height - 10, 16);
+    context.fillStyle = Palette.LABEL_BACKGROUND;
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = color;
+    context.stroke();
+    context.font = EggScrambleNameTag.FONT;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#FFFFFF";
+    context.fillText(text, width / 2, height / 2 + 1, textWidth);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    sprite.scale.set(EggScrambleNameTag.WORLD_HEIGHT * width / height, EggScrambleNameTag.WORLD_HEIGHT, 1);
+    return sprite;
+  }
+}
+
 class EggScrambleRunnerView {
   private readonly group: Three<"Group">;
   private readonly inner: Three<"Group">;
@@ -706,7 +885,8 @@ class EggScrambleRunnerView {
     participant: MatchParticipant,
     look: CharacterLook,
     initialYaw: number,
-    mine: boolean
+    mine: boolean,
+    page: Page
   ) {
     const THREE = kit.libs.THREE;
     const color = Palette.slotColor(participant.slot);
@@ -714,13 +894,14 @@ class EggScrambleRunnerView {
     this.group = new THREE.Group();
     this.inner = new THREE.Group();
     this.model = factory.build(look);
+    if (mine) EggScrambleMeOutline.attach(kit.libs, this.model);
     this.inner.add(this.model);
     this.ringMaterial = new THREE.MeshBasicMaterial({ color: mine ? EggScrambleLook.MINE : color, transparent: true, opacity: 0.95, depthWrite: false });
     this.ring = new THREE.Mesh(kit.ringGeometry, this.ringMaterial);
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.06;
     this.ring.scale.setScalar(mine ? 1.25 : 1);
-    this.label = kit.labels.create(participant.nick + (participant.ai ? " (AI)" : ""), color);
+    this.label = EggScrambleNameTag.create(kit.libs, page, participant.nick + (participant.ai ? " (AI)" : ""), mine ? EggScrambleLook.MINE : color);
     this.label.position.y = EggScrambleLook.RUNNER_LABEL_HEIGHT;
     this.blob = new THREE.Mesh(kit.blobGeometry, kit.blobMaterial);
     this.blob.rotation.x = -Math.PI / 2;
@@ -756,11 +937,11 @@ class EggScrambleRunnerView {
 class EggScrambleRunnerViews {
   private readonly views = new Map<string, EggScrambleRunnerView>();
 
-  constructor(kit: FighterViewKit, characters: CharacterSet, world: Three<"Group">, match: EggScrambleMatch, looks: ReadonlyMap<string, CharacterLook>, localId: string) {
+  constructor(kit: FighterViewKit, page: Page, characters: CharacterSet, world: Three<"Group">, match: EggScrambleMatch, looks: ReadonlyMap<string, CharacterLook>, localId: string) {
     match.arena.all().forEach((contestant) => {
       const runner = contestant.runner;
       const look = looks.get(runner.id) || CharacterLooks.createDefault();
-      this.views.set(runner.id, new EggScrambleRunnerView(kit, characters.factory, characters.assets.clips, world, runner.participant, look, runner.yaw, runner.id === localId));
+      this.views.set(runner.id, new EggScrambleRunnerView(kit, characters.factory, characters.assets.clips, world, runner.participant, look, runner.yaw, runner.id === localId, page));
     });
   }
 
@@ -794,12 +975,13 @@ class EggScrambleStage {
     const kit = new FighterViewKit(libs, page, this.labels);
     this.mapView = new EggScrambleMapView(libs, assets, this.scene.world, match);
     this.nestViews = new EggScrambleNestViews(libs, page, this.scene.world, match, localId);
-    this.runnerViews = new EggScrambleRunnerViews(kit, characters, this.scene.world, match, looks, localId);
+    this.runnerViews = new EggScrambleRunnerViews(kit, page, characters, this.scene.world, match, looks, localId);
     this.eggViews = new EggScrambleEggViews(libs, this.scene.world, match);
   }
 
   draw(render: RenderHost, now: number, dt: number): void {
     if (!this.warmed) this.warm(render);
+    this.mapView.update(dt);
     this.runnerViews.update(this.match, now, dt);
     this.nestViews.update(this.match.board, now);
     this.eggViews.update(this.match, now);

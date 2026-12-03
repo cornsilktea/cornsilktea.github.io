@@ -13,6 +13,9 @@ class EggScrambleAssets {
     partsOf(file, exceptNode = "") {
         return (this.parts.get(file) || []).filter((part) => (part.geometry.userData.node || "") !== exceptNode);
     }
+    partOfNode(file, node) {
+        return (this.parts.get(file) || []).find((part) => part.geometry.userData.node === node) || null;
+    }
     async loadAll() {
         const loader = new this.libs.GLTFLoader();
         await Promise.all(EggScrambleAssets.FILES.map((file) => loader.loadAsync(EggScrambleAssets.DIRECTORY + file)
@@ -41,8 +44,12 @@ EggScrambleAssets.DIRT = "building_dirt.gltf";
 EggScrambleAssets.GRAIN = "building_grain.gltf";
 EggScrambleAssets.FENCE = "fence_wood_straight.gltf";
 EggScrambleAssets.HAY = "haybale.gltf";
+EggScrambleAssets.HOUSE = "building_home_A_red.gltf";
+EggScrambleAssets.WINDMILL = "building_windmill_red.gltf";
+EggScrambleAssets.FAN_NODE = "building_windmill_top_fan_red";
 EggScrambleAssets.FILES = [
-    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE, EggScrambleAssets.HAY
+    EggScrambleAssets.TILE, EggScrambleAssets.DIRT, EggScrambleAssets.GRAIN, EggScrambleAssets.FENCE, EggScrambleAssets.HAY,
+    EggScrambleAssets.HOUSE, EggScrambleAssets.WINDMILL
 ];
 class EggScrambleLook {
 }
@@ -69,9 +76,14 @@ EggScrambleLook.PILE_SPACING = 0.82;
 EggScrambleLook.PILE_LAYERS = [1.45, 1.0, 0.5, 0.1];
 EggScrambleLook.PILE_RISE = 0.6;
 EggScrambleLook.PILE_OUTER_START = 2.2;
-EggScrambleLook.LABEL_HEIGHT = 3.6;
+EggScrambleLook.LABEL_HEIGHT = 5;
 EggScrambleLook.RUNNER_LABEL_HEIGHT = 3.75;
 EggScrambleLook.HAY_SCALE = 4;
+EggScrambleLook.HOUSE_SCALE = 3.2;
+EggScrambleLook.WINDMILL_SCALE = 2.8;
+EggScrambleLook.FAN_SPEED = 0.9;
+EggScrambleLook.DIRT_SQUASH = 0.25;
+EggScrambleLook.GRAIN_SQUASH = 0.08;
 EggScrambleLook.MARK_INNER = EggScrambleRules.TILE_RADIUS - 0.42;
 EggScrambleLook.MARK_OUTER = EggScrambleRules.TILE_RADIUS - 0.08;
 EggScrambleLook.EGG_CAPACITY = 160;
@@ -184,7 +196,7 @@ class EggScrambleInstances {
     matrixOf(placement, local) {
         this.placer.position.set(placement.x, placement.y, placement.z);
         this.placer.rotation.set(0, placement.yaw, 0);
-        this.placer.scale.setScalar(placement.scale);
+        this.placer.scale.set(placement.scale, placement.scale * (placement.squash === undefined ? 1 : placement.squash), placement.scale);
         this.placer.updateMatrix();
         return this.placer.matrix.multiply(local);
     }
@@ -194,6 +206,32 @@ class EggScrambleInstances {
             mesh.dispose();
         });
         this.meshes.length = 0;
+    }
+}
+class EggScrambleWindmillFans {
+    constructor(libs, instances, part, placements) {
+        this.instances = instances;
+        this.part = part;
+        this.placements = placements;
+        this.angle = 0;
+        this.meshes = part ? instances.add([part], placements) : [];
+        this.meshes.forEach((mesh) => { mesh.frustumCulled = false; });
+        this.spin = new libs.THREE.Matrix4();
+        this.local = new libs.THREE.Matrix4();
+    }
+    update(dt) {
+        const part = this.part;
+        if (!part || this.meshes.length === 0)
+            return;
+        this.angle += dt * EggScrambleLook.FAN_SPEED;
+        this.spin.makeRotationZ(this.angle);
+        this.meshes.forEach((mesh) => {
+            this.placements.forEach((placement, index) => {
+                this.local.copy(part.matrix).multiply(this.spin);
+                mesh.setMatrixAt(index, this.instances.matrixOf(placement, this.local));
+            });
+            mesh.instanceMatrix.needsUpdate = true;
+        });
     }
 }
 class EggScrambleMapView {
@@ -207,6 +245,11 @@ class EggScrambleMapView {
         this.buildGround();
         this.buildEdges();
         this.buildObstacles();
+        this.buildDecor();
+        this.fans = new EggScrambleWindmillFans(libs, this.instances, assets.partOfNode(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), this.decorPlacements("windmill", EggScrambleLook.WINDMILL_SCALE));
+    }
+    update(dt) {
+        this.fans.update(dt);
     }
     dispose() {
         this.instances.dispose();
@@ -230,10 +273,16 @@ class EggScrambleMapView {
     }
     buildGround() {
         const grid = this.grid();
-        this.instances.add(this.assets.partsOf(EggScrambleAssets.TILE), grid.all().map((tile) => this.tilePlacement(tile, 0)));
+        this.instances.add(this.assets.partsOf(EggScrambleAssets.TILE), grid.all().map((tile) => this.tilePlacement(tile, 0)).concat(this.decorTiles().map((tile) => this.tilePlacement(tile, 0))));
         const free = grid.all().filter((tile) => !grid.isBlocked(tile));
-        this.instances.add(this.assets.partsOf(EggScrambleAssets.DIRT), free.filter((tile) => this.isDirt(tile)).map((tile) => this.tilePlacement(tile, 0.01)));
-        this.instances.add(this.assets.partsOf(EggScrambleAssets.GRAIN), free.filter((tile) => this.isField(tile)).map((tile) => this.tilePlacement(tile, 0)));
+        this.instances.add(this.assets.partsOf(EggScrambleAssets.DIRT), free.filter((tile) => this.isDirt(tile)).map((tile) => ({ ...this.tilePlacement(tile, 0.005), squash: EggScrambleLook.DIRT_SQUASH })));
+        this.instances.add(this.assets.partsOf(EggScrambleAssets.GRAIN), free.filter((tile) => this.isField(tile)).map((tile) => ({ ...this.tilePlacement(tile, 0), squash: EggScrambleLook.GRAIN_SQUASH })));
+    }
+    decorTiles() {
+        return EggScrambleMapView.DECOR.map((entry) => EggScrambleHexGrid.ringTile(EggScrambleRules.RINGS + 1, entry.side, entry.step));
+    }
+    isDecor(tile) {
+        return this.decorTiles().some((candidate) => EggScrambleHexGrid.same(candidate, tile));
     }
     buildEdges() {
         const grid = this.grid();
@@ -242,18 +291,42 @@ class EggScrambleMapView {
         grid.all().forEach((tile) => {
             const center = grid.centerOf(tile);
             EggScrambleHexGrid.DIRECTIONS.forEach((direction, index) => {
-                if (grid.contains({ q: tile.q + direction.q, r: tile.r + direction.r }))
+                const next = { q: tile.q + direction.q, r: tile.r + direction.r };
+                if (grid.contains(next))
                     return;
                 const normal = grid.directionVector(index);
                 const yaw = Math.atan2(normal.z, -normal.x);
                 fences.push({ x: center.x, y: 0, z: center.z, yaw, scale: EggScrambleLook.TILE_SCALE });
-                const edge = grid.inradius + 0.2;
-                cliffs.push({ x: center.x + normal.x * edge, y: -EggScrambleLook.CLIFF_DEPTH / 2 - 0.1, z: center.z + normal.z * edge, yaw, scale: 1 });
+                cliffs.push(this.cliffAt(center, normal, yaw));
+            });
+        });
+        this.decorTiles().forEach((tile) => {
+            const center = grid.centerOf(tile);
+            EggScrambleHexGrid.DIRECTIONS.forEach((direction, index) => {
+                const next = { q: tile.q + direction.q, r: tile.r + direction.r };
+                if (grid.contains(next) || this.isDecor(next))
+                    return;
+                const normal = grid.directionVector(index);
+                cliffs.push(this.cliffAt(center, normal, Math.atan2(normal.z, -normal.x)));
             });
         });
         this.instances.add(this.assets.partsOf(EggScrambleAssets.FENCE), fences);
         const identity = new this.libs.THREE.Matrix4();
         this.instances.add([{ geometry: this.cliffGeometry, material: this.cliffMaterial, matrix: identity }], cliffs);
+    }
+    cliffAt(center, normal, yaw) {
+        const edge = this.grid().inradius + 0.2;
+        return { x: center.x + normal.x * edge, y: -EggScrambleLook.CLIFF_DEPTH / 2 - 0.1, z: center.z + normal.z * edge, yaw, scale: 1 };
+    }
+    decorPlacements(kind, scale) {
+        return EggScrambleMapView.DECOR.filter((entry) => entry.kind === kind).map((entry) => {
+            const center = this.grid().centerOf(EggScrambleHexGrid.ringTile(EggScrambleRules.RINGS + 1, entry.side, entry.step));
+            return { x: center.x, y: 0, z: center.z, yaw: Math.atan2(-center.x, -center.z), scale };
+        });
+    }
+    buildDecor() {
+        this.instances.add(this.assets.partsOf(EggScrambleAssets.HOUSE), this.decorPlacements("house", EggScrambleLook.HOUSE_SCALE));
+        this.instances.add(this.assets.partsOf(EggScrambleAssets.WINDMILL, EggScrambleAssets.FAN_NODE), this.decorPlacements("windmill", EggScrambleLook.WINDMILL_SCALE));
     }
     obstaclePlacements(kind, scale) {
         return this.match.obstacles.ofKind(kind).map((obstacle) => ({ x: obstacle.x, y: 0, z: obstacle.z, yaw: Math.atan2(-obstacle.x, -obstacle.z), scale }));
@@ -271,6 +344,11 @@ class EggScrambleMapView {
 }
 EggScrambleMapView.HAY_STACK = [
     { x: 0, y: 0, z: -0.46 }, { x: 0, y: 0, z: 0.46 }, { x: 0, y: 0.7, z: 0 }
+];
+EggScrambleMapView.DECOR = [
+    { side: 0, step: 2, kind: "windmill" }, { side: 0, step: 3, kind: "house" },
+    { side: 2, step: 2, kind: "house" }, { side: 2, step: 3, kind: "windmill" },
+    { side: 3, step: 2, kind: "house" }, { side: 5, step: 3, kind: "house" }
 ];
 class EggScramblePileLayout {
     constructor(grid, nest) {
@@ -598,8 +676,88 @@ class EggScrambleNestViews {
         this.parts.dispose();
     }
 }
+class EggScrambleMeOutline {
+    static attach(libs, model) {
+        const bodies = [];
+        model.traverse((node) => {
+            const skinned = node;
+            if (skinned.isSkinnedMesh && EggScrambleMeOutline.shown(skinned))
+                bodies.push(skinned);
+        });
+        bodies.forEach((body) => {
+            const hull = new libs.THREE.SkinnedMesh(body.geometry, EggScrambleMeOutline.material(libs, body.geometry));
+            hull.bind(body.skeleton, body.bindMatrix);
+            hull.position.copy(body.position);
+            hull.quaternion.copy(body.quaternion);
+            hull.scale.copy(body.scale);
+            hull.frustumCulled = body.frustumCulled;
+            if (body.parent)
+                body.parent.add(hull);
+        });
+    }
+    static shown(node) {
+        for (let current = node; current; current = current.parent)
+            if (!current.visible)
+                return false;
+        return true;
+    }
+    static material(libs, geometry) {
+        const THREE = libs.THREE;
+        if (!geometry.boundingBox)
+            geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        const middle = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const grow = (Math.max(size.x, size.y, size.z) * EggScrambleMeOutline.GROW_SHARE).toFixed(4);
+        const center = "vec3(" + [middle.x, middle.y, middle.z].map((value) => value.toFixed(4)).join(", ") + ")";
+        const nudge = EggScrambleMeOutline.NUDGE.toFixed(4);
+        const material = new THREE.MeshBasicMaterial({ color: EggScrambleMeOutline.COLOR, side: THREE.BackSide });
+        material.onBeforeCompile = (shader) => {
+            shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = vec3( position ) + normalize( position - " + center + " + vec3( " + nudge + " ) ) * " + grow + ";");
+        };
+        material.customProgramCacheKey = () => "eggMeHull" + center + grow;
+        return material;
+    }
+}
+EggScrambleMeOutline.COLOR = 0xFFD23F;
+EggScrambleMeOutline.GROW_SHARE = 0.045;
+EggScrambleMeOutline.NUDGE = 0.0001;
+class EggScrambleNameTag {
+    static create(libs, page, text, color) {
+        const THREE = libs.THREE;
+        const probe = page.createCanvas(1, 1).getContext("2d");
+        probe.font = EggScrambleNameTag.FONT;
+        const textWidth = Math.ceil(Math.min(EggScrambleNameTag.MAX_TEXT_WIDTH, probe.measureText(text).width));
+        const width = textWidth + EggScrambleNameTag.PADDING * 2;
+        const height = EggScrambleNameTag.HEIGHT;
+        const canvas = page.createCanvas(width, height);
+        const context = canvas.getContext("2d");
+        context.beginPath();
+        context.roundRect(3, 5, width - 6, height - 10, 16);
+        context.fillStyle = Palette.LABEL_BACKGROUND;
+        context.fill();
+        context.lineWidth = 5;
+        context.strokeStyle = color;
+        context.stroke();
+        context.font = EggScrambleNameTag.FONT;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = "#FFFFFF";
+        context.fillText(text, width / 2, height / 2 + 1, textWidth);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+        sprite.scale.set(EggScrambleNameTag.WORLD_HEIGHT * width / height, EggScrambleNameTag.WORLD_HEIGHT, 1);
+        return sprite;
+    }
+}
+EggScrambleNameTag.HEIGHT = 72;
+EggScrambleNameTag.PADDING = 18;
+EggScrambleNameTag.MAX_TEXT_WIDTH = 360;
+EggScrambleNameTag.WORLD_HEIGHT = 0.95;
+EggScrambleNameTag.FONT = '800 44px "Nanum Gothic", "Malgun Gothic", sans-serif';
 class EggScrambleRunnerView {
-    constructor(kit, factory, clips, world, participant, look, initialYaw, mine) {
+    constructor(kit, factory, clips, world, participant, look, initialYaw, mine, page) {
         this.factory = factory;
         this.world = world;
         const THREE = kit.libs.THREE;
@@ -608,13 +766,15 @@ class EggScrambleRunnerView {
         this.group = new THREE.Group();
         this.inner = new THREE.Group();
         this.model = factory.build(look);
+        if (mine)
+            EggScrambleMeOutline.attach(kit.libs, this.model);
         this.inner.add(this.model);
         this.ringMaterial = new THREE.MeshBasicMaterial({ color: mine ? EggScrambleLook.MINE : color, transparent: true, opacity: 0.95, depthWrite: false });
         this.ring = new THREE.Mesh(kit.ringGeometry, this.ringMaterial);
         this.ring.rotation.x = -Math.PI / 2;
         this.ring.position.y = 0.06;
         this.ring.scale.setScalar(mine ? 1.25 : 1);
-        this.label = kit.labels.create(participant.nick + (participant.ai ? " (AI)" : ""), color);
+        this.label = EggScrambleNameTag.create(kit.libs, page, participant.nick + (participant.ai ? " (AI)" : ""), mine ? EggScrambleLook.MINE : color);
         this.label.position.y = EggScrambleLook.RUNNER_LABEL_HEIGHT;
         this.blob = new THREE.Mesh(kit.blobGeometry, kit.blobMaterial);
         this.blob.rotation.x = -Math.PI / 2;
@@ -649,12 +809,12 @@ class EggScrambleRunnerView {
     }
 }
 class EggScrambleRunnerViews {
-    constructor(kit, characters, world, match, looks, localId) {
+    constructor(kit, page, characters, world, match, looks, localId) {
         this.views = new Map();
         match.arena.all().forEach((contestant) => {
             const runner = contestant.runner;
             const look = looks.get(runner.id) || CharacterLooks.createDefault();
-            this.views.set(runner.id, new EggScrambleRunnerView(kit, characters.factory, characters.assets.clips, world, runner.participant, look, runner.yaw, runner.id === localId));
+            this.views.set(runner.id, new EggScrambleRunnerView(kit, characters.factory, characters.assets.clips, world, runner.participant, look, runner.yaw, runner.id === localId, page));
         });
     }
     update(match, t, dt) {
@@ -679,12 +839,13 @@ class EggScrambleStage {
         const kit = new FighterViewKit(libs, page, this.labels);
         this.mapView = new EggScrambleMapView(libs, assets, this.scene.world, match);
         this.nestViews = new EggScrambleNestViews(libs, page, this.scene.world, match, localId);
-        this.runnerViews = new EggScrambleRunnerViews(kit, characters, this.scene.world, match, looks, localId);
+        this.runnerViews = new EggScrambleRunnerViews(kit, page, characters, this.scene.world, match, looks, localId);
         this.eggViews = new EggScrambleEggViews(libs, this.scene.world, match);
     }
     draw(render, now, dt) {
         if (!this.warmed)
             this.warm(render);
+        this.mapView.update(dt);
         this.runnerViews.update(this.match, now, dt);
         this.nestViews.update(this.match.board, now);
         this.eggViews.update(this.match, now);

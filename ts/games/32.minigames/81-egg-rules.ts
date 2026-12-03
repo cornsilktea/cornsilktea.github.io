@@ -302,7 +302,8 @@ interface EggScrambleObstaclePlacement {
 
 class EggScrambleObstacles {
   static readonly LAYOUT: readonly EggScrambleObstaclePlacement[] = [
-    { ring: 2, step: 1, kind: "hay" }
+    { ring: 2, step: 1, kind: "hay" },
+    { ring: 3, step: 1, kind: "hay" }
   ];
 
   private readonly list: EggScrambleObstacle[] = [];
