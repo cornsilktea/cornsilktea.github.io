@@ -37,7 +37,6 @@ BombPassRules.SHIELD_DURATION_MS = 5000;
 BombPassRules.SHIELD_PICKUP_RANGE = 1.1;
 BombPassRules.SHIELD_SPAWN_RADIUS = 7.5;
 BombPassRules.END_DELAY_MS = 1500;
-BombPassRules.NET_MS = 143;
 BombPassRules.OBSERVE_SMOOTHING = 14;
 BombPassRules.OBSERVE_EXTRAPOLATE_S = 0.3;
 BombPassRules.OBSERVE_SNAP_DISTANCE = 6;
@@ -1176,7 +1175,7 @@ class BombPassGame extends MiniGame {
         this.stage.releaseMaterials();
     }
     publishPositions(now) {
-        if (now - this.lastPositionAt < BombPassRules.NET_MS)
+        if (now - this.lastPositionAt < CollectionNetPace.positionMs())
             return;
         this.lastPositionAt = now;
         const values = {};

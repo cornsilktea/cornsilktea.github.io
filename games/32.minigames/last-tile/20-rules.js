@@ -38,7 +38,6 @@ LastTileRules.END_CHECK_INTERVAL_MS = 250;
 LastTileRules.TOTAL_ROUNDS = 3;
 LastTileRules.MIN_PLAYERS = 2;
 LastTileRules.MAX_PLAYERS = 6;
-LastTileRules.NET_MS = 143;
 LastTileRules.TIE_MS = 150;
 LastTileRules.START_RING_RADIUS = 6.4;
 LastTileRules.START_RING_PHASE = 0.4;

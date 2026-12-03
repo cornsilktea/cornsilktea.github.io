@@ -35,7 +35,6 @@ class BombPassRules {
   static readonly SHIELD_PICKUP_RANGE = 1.1;
   static readonly SHIELD_SPAWN_RADIUS = 7.5;
   static readonly END_DELAY_MS = 1500;
-  static readonly NET_MS = 143;
   static readonly OBSERVE_SMOOTHING = 14;
   static readonly OBSERVE_EXTRAPOLATE_S = 0.3;
   static readonly OBSERVE_SNAP_DISTANCE = 6;
@@ -1363,7 +1362,7 @@ class BombPassGame extends MiniGame implements BombPassWireTarget, BombPassOutle
   }
 
   private publishPositions(now: number): void {
-    if (now - this.lastPositionAt < BombPassRules.NET_MS) return;
+    if (now - this.lastPositionAt < CollectionNetPace.positionMs()) return;
     this.lastPositionAt = now;
     const values: Record<string, string> = {};
     let count = 0;

@@ -36,7 +36,6 @@ class LastTileRules {
   static readonly TOTAL_ROUNDS = 3;
   static readonly MIN_PLAYERS = 2;
   static readonly MAX_PLAYERS = 6;
-  static readonly NET_MS = 143;
   static readonly TIE_MS = 150;
   static readonly START_RING_RADIUS = 6.4;
   static readonly START_RING_PHASE = 0.4;

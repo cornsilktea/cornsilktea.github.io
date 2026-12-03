@@ -24,6 +24,16 @@ class ClassroomPresenceSlot implements ClassroomPresence {
   }
 }
 
+class CollectionNetPace {
+  static readonly FIREBASE_POSITION_MS = 143;
+  static readonly CLASSROOM_POSITION_MS = 50;
+
+  static positionMs(): number {
+    const classroom = typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+    return classroom ? CollectionNetPace.CLASSROOM_POSITION_MS : CollectionNetPace.FIREBASE_POSITION_MS;
+  }
+}
+
 class CollectionClassroomRoute {
   static readonly ROUTES = "games/32.minigames/lan-routes.json";
   static readonly LOBBY = "로비";

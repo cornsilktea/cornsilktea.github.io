@@ -37,7 +37,6 @@ FreezeRules.CYCLE_LEAD_MS = 600;
 FreezeRules.TREND_LIMIT = 0.6;
 FreezeRules.TAIL_FACTORS = [0.45, 1, 1, 2.2];
 FreezeRules.CHEER_TEXT = "무궁화꽃이 피었습니다";
-FreezeRules.NET_MS = 143;
 FreezeRules.OBSERVE_SMOOTHING = 14;
 FreezeRules.OBSERVE_EXTRAPOLATE_S = 0.3;
 FreezeRules.OBSERVE_SNAP_DISTANCE = 8;

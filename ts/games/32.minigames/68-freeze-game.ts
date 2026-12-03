@@ -279,7 +279,7 @@ class FreezeGame extends MiniGame implements FreezeWireTarget, FreezeOutlet {
   }
 
   private publishPositions(now: number): void {
-    if (this.concluded || now - this.lastPositionAt < FreezeRules.NET_MS) return;
+    if (this.concluded || now - this.lastPositionAt < CollectionNetPace.positionMs()) return;
     this.lastPositionAt = now;
     const values: Record<string, string> = {};
     let count = 0;

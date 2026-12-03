@@ -247,7 +247,7 @@ class FreezeGame extends MiniGame {
         this.wire.publishHit({ id: runner.id, n: runner.hits, t: now, d: runner.dist });
     }
     publishPositions(now) {
-        if (this.concluded || now - this.lastPositionAt < FreezeRules.NET_MS)
+        if (this.concluded || now - this.lastPositionAt < CollectionNetPace.positionMs())
             return;
         this.lastPositionAt = now;
         const values = {};

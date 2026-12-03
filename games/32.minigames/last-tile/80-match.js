@@ -95,7 +95,7 @@ class LastTileMatch {
                 return;
             contestant.controller.advance(contestant.fighter, dt, t, this.context);
         });
-        if (t - this.lastFlushAt >= LastTileRules.NET_MS)
+        if (t - this.lastFlushAt >= CollectionNetPace.positionMs())
             this.flushStates(t);
         this.endWatch.observe(t, this.hasStarted(t), this.contestantList.length, this.aliveCount());
     }

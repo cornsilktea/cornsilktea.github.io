@@ -38,7 +38,6 @@ class FreezeRules {
   static readonly TREND_LIMIT = 0.6;
   static readonly TAIL_FACTORS: readonly number[] = [0.45, 1, 1, 2.2];
   static readonly CHEER_TEXT = "무궁화꽃이 피었습니다";
-  static readonly NET_MS = 143;
   static readonly OBSERVE_SMOOTHING = 14;
   static readonly OBSERVE_EXTRAPOLATE_S = 0.3;
   static readonly OBSERVE_SNAP_DISTANCE = 8;

@@ -136,7 +136,7 @@ class LastTileMatch implements FighterListener, SimulationEnvironment {
       if (contestant.fighter.isOut()) return;
       contestant.controller.advance(contestant.fighter, dt, t, this.context);
     });
-    if (t - this.lastFlushAt >= LastTileRules.NET_MS) this.flushStates(t);
+    if (t - this.lastFlushAt >= CollectionNetPace.positionMs()) this.flushStates(t);
     this.endWatch.observe(t, this.hasStarted(t), this.contestantList.length, this.aliveCount());
   }
 
