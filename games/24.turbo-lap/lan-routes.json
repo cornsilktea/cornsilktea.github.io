@@ -1,0 +1,4 @@
+{
+  "localRoots": ["turbolap/rooms", "turbolap/parties", "matchQueue/turbolap"],
+  "teacherOnly": []
+}

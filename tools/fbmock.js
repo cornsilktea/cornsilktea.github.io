@@ -109,6 +109,7 @@
   };
   window.__fbTree = function () { return tree; };
   window.firebase = {
+    apps: [{}],
     initializeApp: function () {},
     database: function () { return { ref: function (p) { return new Ref(p); } }; }
   };

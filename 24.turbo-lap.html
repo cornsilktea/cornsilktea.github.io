@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="turbolap"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
@@ -553,6 +553,12 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261103a"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lan.js?v=20261203a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
@@ -4589,6 +4595,13 @@ const BT = {
   viewId: null, viewKey: "", serverOffset: 0, hitSeq: 0, rankRows: {}, rankNums: 0, lobbyCarSig: "", queued: false
 };
 
+const classroomRoute = new TurboLapClassroomRoute({
+  inRoom: () => !!BT.ref,
+  racing: () => BT.status === "countdown" || BT.status === "playing",
+  code: () => BT.code,
+  connectionLost: () => { if (BT.ref) exitRoom("연결이 끊겼어요"); }
+});
+
 class BattleLoadSync {
   static WAIT_CAP_MS = 60000;
   constructor() { this.waitKey = ""; this.waitSince = 0; this.capTimer = 0; }
@@ -4656,6 +4669,7 @@ function connectDb() {
     if (!window.firebase) { await loadScript(BATTLE.sdk[0]); await loadScript(BATTLE.sdk[1]); }
     if (!firebase.apps.length) firebase.initializeApp({ apiKey: CONF.API_KEY, authDomain: CONF.AUTH_DOMAIN, databaseURL: CONF.DB_URL.replace(/\/+$/, "") });
     BT.db = firebase.database();
+    await new Promise(ok => classroomRoute.open(BT.db, database => { BT.db = database; ok(); }));
     await new Promise(ok => {
       BT.db.ref(".info/serverTimeOffset").on("value", s => { BT.serverOffset = s.val() || 0; ok(); });
       setTimeout(ok, 3000);
@@ -4678,6 +4692,8 @@ function bMsg(t) { $("bStartMsg").textContent = t || ""; }
 function newPlayer(team, t) { const rate = turboRandom.rates.forRoom(); return Object.assign({ nickname: PlayerProfile.storedNick(), team, car: garage.key, joinedAt: t }, rate ? { rate } : {}); }
 
 function roomCodes() {
+  const local = TurboLapClassroomRoute.roomKeys(BT.db, BATTLE.root);
+  if (local) return local;
   const base = String((window.PORTAL_CONFIG || {}).DB_URL || "").replace(/\/+$/, "");
   if (!base) return Promise.resolve([]);
   return fetch(base + "/" + BATTLE.root + ".json?shallow=true", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(okeys);

@@ -56,9 +56,11 @@ const poll=()=>fetch("${this.base}/db/portal/classes/${LanPlayLab.KLASS}/_lan.js
 addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
 </script>
 <script charset="utf-8" src="common/personal-records.js"></script>`;
-    return fs
-      .readFileSync(path.join(LanPlayLab.ROOT, name), "utf8")
-      .replace(/<script[^>]*common\/firebase-config\.js[^>]*><\/script>/, stub)
+    const source = fs.readFileSync(path.join(LanPlayLab.ROOT, name), "utf8");
+    const loadsSdkByTag = /<script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-app\.js"><\/script>/.test(source);
+    const mockForLateLoaders = loadsSdkByTag ? "" : '<script src="tools/fbmock.js"></script>';
+    return source
+      .replace(/<script[^>]*common\/firebase-config\.js[^>]*><\/script>/, stub + mockForLateLoaders)
       .replace(/<script[^>]*common\/access-guard\.js[^>]*><\/script>/, "")
       .replace(/<script[^>]*common\/account-login\.js[^>]*><\/script>/, "")
       .replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*firebase-app\.js"><\/script>/, '<script src="tools/fbmock.js"></script>')
@@ -118,7 +120,8 @@ addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
     await new Promise((resolve) => setTimeout(resolve, 2500));
     const local = "http://localhost:" + LanPlayLab.SERVER_PORT;
     const started = await fetch(local + "/api/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: local }, body: JSON.stringify({ klass: LanPlayLab.KLASS, token: "teacher" }) });
-    console.log("교실 서버 켜기 " + started.status + " · " + this.base + "/30.team-battle-arena.html?c=" + LanPlayLab.KLASS + "&u=1");
+    const page = process.argv[3] || "30.team-battle-arena.html";
+    console.log("교실 서버 켜기 " + started.status + " · " + this.base + "/" + page + "?c=" + LanPlayLab.KLASS + "&u=1");
   }
 }
 
