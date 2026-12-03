@@ -51,7 +51,7 @@ class CollectionRandomMatch {
             gameRoot: "minigames",
             queue: "minigames",
             partyLimit: CollectionRandomMatch.PARTY_LIMIT,
-            matcher: new MkFillRoomMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS, CollectionRandomMatch.HOLD_FROM, CollectionRandomMatch.WAIT_MS_BY_COUNT),
+            matcher: new MkBalancedRoomMatcher(CollectionRandomMatch.PARTY_LIMIT, CollectionRules.MAX_PLAYERS, CollectionRandomMatch.HOLD_FROM, CollectionRandomMatch.WAIT_MS_BY_COUNT),
             solo: true,
             intro: "매칭 시작을 누르면 학생 " + CollectionRandomMatch.HOLD_FROM + "명 이상이 모여야 시작해요. 5~" + CollectionRules.MAX_PLAYERS + "명이 모이도록 조금 더 기다려요.",
             showRank: true,
@@ -90,4 +90,4 @@ class CollectionRandomMatch {
 CollectionRandomMatch.PARTY_LIMIT = 1;
 CollectionRandomMatch.STATS_KEY = "minigames";
 CollectionRandomMatch.HOLD_FROM = 4;
-CollectionRandomMatch.WAIT_MS_BY_COUNT = { 4: 75000, 5: 30000 };
+CollectionRandomMatch.WAIT_MS_BY_COUNT = { 4: 75000, 5: 30000, 7: 20000, 8: 10000 };

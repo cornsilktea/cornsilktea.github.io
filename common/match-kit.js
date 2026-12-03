@@ -471,6 +471,59 @@ class MkFillRoomMatcher extends MkFreeForAllMatcher {
         return next;
     }
 }
+// 기다리는 사람 수를 정원 이하의 방들로 되도록 고르게 나눈다(32번, 2026-12-03 선생님 요청: 22명을 6·6·6 + 4명 대기로 두지 않고 6·6·5·5 로).
+// 방 수는 ceil(총원 ÷ 정원), 방마다 인원은 가장 큰 방부터. 한 방의 최소 인원(minRoom)보다 작아지는 총원은 나눌 수 없어 빈 배열.
+class MkRoomSplit {
+    static sizes(total, capacity, minRoom) {
+        if (total < minRoom)
+            return [];
+        const rooms = Math.ceil(total / capacity);
+        const base = Math.floor(total / rooms);
+        const extra = total - base * rooms;
+        const sizes = [];
+        for (let index = 0; index < rooms; index++)
+            sizes.push(index < extra ? base + 1 : base);
+        return sizes.every((size) => size >= minRoom) ? sizes : [];
+    }
+}
+// 대기열 전체 인원을 MkRoomSplit 으로 나눠 맨 앞 방 하나만 묶는다. 나머지는 다음 묶기 때 같은 방식으로 다시 나뉜다(22 → 6, 16 → 6, 10 → 5, 5 → 5).
+// 나눌 수 없는 총원(7명처럼 4명 방 둘이 안 되는 경우)은 마지막 사람이 들어온 뒤 waitMsByCount 만큼 기다렸다가 4명 방 하나(나머지는 다음 묶음)로 시작한다.
+class MkBalancedRoomMatcher extends MkFillRoomMatcher {
+    pick(ready, context) {
+        const total = ready.reduce((sum, item) => sum + item[1].size, 0);
+        const first = this.firstRoomSize(total);
+        if (first === 0)
+            return null;
+        const picked = [];
+        let people = 0;
+        ready.forEach((item) => {
+            if (people + item[1].size <= first && item[1].size <= this.partyLimit) {
+                picked.push(item);
+                people += item[1].size;
+            }
+        });
+        if (picked.length < 2 || picked[0] !== ready[0] || people < MkBalancedRoomMatcher.MIN_ROOM)
+            return null;
+        const gatheredAt = Math.max(...ready.map((item) => item[1].at)) + this.timing.settleMs;
+        return this.mayStart(total, gatheredAt, context) ? picked : null;
+    }
+    firstRoomSize(total) {
+        const sizes = MkRoomSplit.sizes(total, this.capacity, MkBalancedRoomMatcher.MIN_ROOM);
+        if (sizes.length)
+            return sizes[0];
+        return total >= MkBalancedRoomMatcher.MIN_ROOM ? MkBalancedRoomMatcher.MIN_ROOM : 0;
+    }
+    mayStart(total, gatheredAt, context) {
+        if (total < this.minPeople)
+            return false;
+        const settledAt = Math.max(gatheredAt, context.lastArrivalAt + this.timing.settleMs);
+        return context.now - settledAt >= this.waitFor(total);
+    }
+    waitFor(total) {
+        return this.waitMsByCount[total] ?? 0;
+    }
+}
+MkBalancedRoomMatcher.MIN_ROOM = 4;
 // 전적에서 합계·연승을 계산한다. 연승은 따로 저장하지 않고 전적 끝에서부터 센다(진실은 한 곳).
 class MkRecordBook {
     constructor(history) {

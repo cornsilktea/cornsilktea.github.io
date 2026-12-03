@@ -620,7 +620,7 @@ class MkFreeForAllMatcher extends MkMatcher {
 // waitMsByCount[n] = n명이 모였을 때, 가장 늦게 들어온 사람(아직 준비 중인 사람 포함)이 들어온 뒤 더 기다려 주는 시간. 정원이 차면 바로 시작한다.
 // 기다린 시간이 아니라 "마지막으로 사람이 늘어난 때"부터 재므로, 오래 기다린 사람들이 있어도 새 사람이 들어오면 다시 그 시간만큼 기다린다.
 class MkFillRoomMatcher extends MkFreeForAllMatcher {
-  constructor(partyLimit: number, capacity: number, private readonly minPeople: number, private readonly waitMsByCount: Readonly<Record<number, number>>, timing: MkTiming = MkMatcher.TIMING) {
+  constructor(partyLimit: number, capacity: number, protected readonly minPeople: number, protected readonly waitMsByCount: Readonly<Record<number, number>>, timing: MkTiming = MkMatcher.TIMING) {
     super(partyLimit, capacity, timing, Infinity, minPeople, MkFillRoomMatcher.longest(waitMsByCount));
   }
 
@@ -628,7 +628,7 @@ class MkFillRoomMatcher extends MkFreeForAllMatcher {
     return Math.max(...Object.keys(waits).map((count) => waits[Number(count)]));
   }
 
-  private waitFor(total: number): number {
+  protected waitFor(total: number): number {
     return this.waitMsByCount[total] ?? this.holdWaitMs;
   }
 
@@ -650,6 +650,59 @@ class MkFillRoomMatcher extends MkFreeForAllMatcher {
       });
     });
     return next;
+  }
+}
+
+// 기다리는 사람 수를 정원 이하의 방들로 되도록 고르게 나눈다(32번, 2026-12-03 선생님 요청: 22명을 6·6·6 + 4명 대기로 두지 않고 6·6·5·5 로).
+// 방 수는 ceil(총원 ÷ 정원), 방마다 인원은 가장 큰 방부터. 한 방의 최소 인원(minRoom)보다 작아지는 총원은 나눌 수 없어 빈 배열.
+class MkRoomSplit {
+  static sizes(total: number, capacity: number, minRoom: number): number[] {
+    if (total < minRoom) return [];
+    const rooms = Math.ceil(total / capacity);
+    const base = Math.floor(total / rooms);
+    const extra = total - base * rooms;
+    const sizes: number[] = [];
+    for (let index = 0; index < rooms; index++) sizes.push(index < extra ? base + 1 : base);
+    return sizes.every((size) => size >= minRoom) ? sizes : [];
+  }
+}
+
+// 대기열 전체 인원을 MkRoomSplit 으로 나눠 맨 앞 방 하나만 묶는다. 나머지는 다음 묶기 때 같은 방식으로 다시 나뉜다(22 → 6, 16 → 6, 10 → 5, 5 → 5).
+// 나눌 수 없는 총원(7명처럼 4명 방 둘이 안 되는 경우)은 마지막 사람이 들어온 뒤 waitMsByCount 만큼 기다렸다가 4명 방 하나(나머지는 다음 묶음)로 시작한다.
+class MkBalancedRoomMatcher extends MkFillRoomMatcher {
+  static readonly MIN_ROOM = 4;
+
+  protected pick(ready: Array<[string, MkQueueEntry]>, context: MkPickContext): Array<[string, MkQueueEntry]> | null {
+    const total = ready.reduce((sum, item) => sum + item[1].size, 0);
+    const first = this.firstRoomSize(total);
+    if (first === 0) return null;
+    const picked: Array<[string, MkQueueEntry]> = [];
+    let people = 0;
+    ready.forEach((item) => {
+      if (people + item[1].size <= first && item[1].size <= this.partyLimit) {
+        picked.push(item);
+        people += item[1].size;
+      }
+    });
+    if (picked.length < 2 || picked[0] !== ready[0] || people < MkBalancedRoomMatcher.MIN_ROOM) return null;
+    const gatheredAt = Math.max(...ready.map((item) => item[1].at)) + this.timing.settleMs;
+    return this.mayStart(total, gatheredAt, context) ? picked : null;
+  }
+
+  private firstRoomSize(total: number): number {
+    const sizes = MkRoomSplit.sizes(total, this.capacity, MkBalancedRoomMatcher.MIN_ROOM);
+    if (sizes.length) return sizes[0];
+    return total >= MkBalancedRoomMatcher.MIN_ROOM ? MkBalancedRoomMatcher.MIN_ROOM : 0;
+  }
+
+  protected mayStart(total: number, gatheredAt: number, context: MkPickContext): boolean {
+    if (total < this.minPeople) return false;
+    const settledAt = Math.max(gatheredAt, context.lastArrivalAt + this.timing.settleMs);
+    return context.now - settledAt >= this.waitFor(total);
+  }
+
+  protected waitFor(total: number): number {
+    return this.waitMsByCount[total] ?? 0;
   }
 }
 

@@ -187,7 +187,7 @@ class CollectionRules {
   static readonly MIN_PLAYERS = 2;
   static readonly MIN_FIELD_SIZE = 4;
   static readonly SPECTATOR_SLOT = 6;
-  static readonly GAMES_PER_COLLECTION = 5;
+  static readonly GAMES_PER_COLLECTION = 4;
   static readonly ROUNDS_PER_GAME = 1;
   static readonly COUNTDOWN_MS = 3000;
   static readonly COUNTDOWN_LEAD_MS = 500;
