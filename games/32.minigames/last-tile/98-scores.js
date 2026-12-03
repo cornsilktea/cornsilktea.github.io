@@ -5,6 +5,8 @@ class TournamentScores {
         this.nicks = new Map();
         Object.keys(results || {}).forEach((round) => {
             const result = results[round];
+            if (!result)
+                return;
             const ranks = result.ranks || {};
             Object.keys(ranks).forEach((id) => {
                 this.totals.set(id, (this.totals.get(id) || 0) + ScoreTable.pointsFor(ranks[id]));
