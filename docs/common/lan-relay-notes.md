@@ -35,10 +35,12 @@
 ## 3단계 — 30번 연결
 
 ### 수업 때 순서
-1. 노트북을 반 와이파이에 연결 → 저장소 폴더에서 `npm.cmd run lan` → 교사 로그인 → 반 → `교실 서버 켜기`.
+1. 노트북을 반 와이파이에 연결 → 저장소 폴더에서 `node tools/lan-server/dist/main.js` → 교사 로그인 → 반 → `교실 서버 켜기`.
 2. 학생은 평소처럼 반 링크(QR)로 들어온다. 이미 열어 둔 화면은 10초 안에 저절로 새로 열린다(방 안에 있으면 나온 뒤).
 3. 학생 화면 위에 `FPS nn, PING nn` 이 보이면 연결된 것. 교사 화면 목록에 이름·핑·있는 곳이 나온다.
 4. 끝나면 `교실 서버 끄기` → 모두 Firebase 방식으로 돌아간다 → PowerShell `Ctrl+C`.
+   - 윈도우 PowerShell 에서 `npm.cmd run lan` 으로 켜면 `Ctrl+C` 뒤에 `Terminate batch job (Y/N)?` 가 떠서 `y` 를 눌러야 한다(npm.cmd 가 배치 파일이라서). 위처럼 `node` 로 직접 켜면 묻지 않는다(2026-12-03). `npm run lan` 은 같은 명령이라 그대로 써도 된다.
+   - 노트북에 Windows "스마트 앱 컨트롤"이 켜져 있으면 `node-datachannel` 이 `Application Control policy has blocked this file` 로 막힌다. 끄면(다시 켤 수 없음) 해결된다(2026-12-03).
 
 ### 언제 교실 서버를 쓰나
 - 반 링크(`?c=1-1` …)나 대회서버(`?c=contest`)이고 `portal/classes/<반>/_lan = {at}` 이 150초 안에 갱신됐을 때만. 배포용·집은 그대로.
@@ -93,7 +95,7 @@ node tools/lan-play-lab.js contest
 
 ## 2단계 — 교사 화면과 로그인 확인
 
-- 교사 화면(`npm run lan`) 첫 화면은 접속 학생 목록(신호·이름·핑·지금 있는 곳·접속 시각)과 색별 인원. 예전 핑·부하 측정은 아래 `교실 확인` 접기 안.
+- 교사 화면(`node tools/lan-server/dist/main.js`) 첫 화면은 접속 학생 목록(신호·이름·핑·지금 있는 곳·접속 시각)과 색별 인원. 예전 핑·부하 측정은 아래 `교실 확인` 접기 안.
 - 핑: 2초마다 노트북↔태블릿, 최근 5개 중간값. 초록 40 이하·주황 41~100·빨강 100 초과 또는 3초 무응답·회색 화면 꺼짐/다른 앱·끊김은 1분 남김. 기준은 `roster.ts` 의 `LanSignalLevel`.
 - 로그인: 연결 뒤 태블릿이 ID 토큰을 보내고 `LanTokenVerifier` 가 서명·만료·프로젝트·도메인·email_verified·신호 교환 계정과 같은지를 확인한다(교사 uid 는 도메인 예외). 통과해야 목록에 오르고 자료를 쓸 수 있다.
 - 경로 제한: `games/<게임>/lan-routes.json` 의 `localRoots` 아래만 읽고 쓴다(서버는 켤 때 모두 읽음). `teacherOnly` 자리는 학생이 값을 넣거나 바꿀 수 없다(지우기는 됨). 30번 퍼즈 3칸이 여기 있다.
@@ -171,7 +173,7 @@ New-NetFirewallRule -DisplayName "교실서버" -Direction Inbound -Program (Get
 ```
 
 ### 교실에서
-1. 노트북을 그 반 와이파이에 연결하고 `npm run lan` → 크롬에 교사 화면(`http://localhost:8787/`)이 열린다(크롬이 없으면 기본 브라우저).
+1. 노트북을 그 반 와이파이에 연결하고 `node tools/lan-server/dist/main.js` → 크롬에 교사 화면(`http://localhost:8787/`)이 열린다(크롬이 없으면 기본 브라우저).
 2. `교사 계정 로그인` → 반 선택 → `교실 확인 켜기` → QR 과 주소(`https://cornsilktea.github.io/tools/lan-check.html?c=<반>`)가 나온다.
 3. **태블릿 1대 먼저**: QR 로 열고 학교 계정 로그인 → 저절로 20초 측정 → 교사 화면에 한 줄이 생긴다.
 4. **30대**: 모두 연 뒤 `모두 동시에 다시 재기`. 이 값이 판단 기준이다(처음 자동 측정은 서로 시점이 달라 부하가 덜하다).
