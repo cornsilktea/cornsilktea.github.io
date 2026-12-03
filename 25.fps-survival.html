@@ -479,7 +479,7 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/25.fps-survival/25.fps-survival-lan.js?v=20261203a"></script>
+<script charset="utf-8" src="games/25.fps-survival/25.fps-survival-lan.js?v=20261203b"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -2294,7 +2294,7 @@ function update(dt) {
   updateBullets(dt); updateCorpses(dt);
   if (Math.floor(elapsed) !== Math.floor(elapsed - dt)) renderHud();
 }
-const TEAM = { max: 2, specMax: 1, netMs: 143, matchMs: 120000, countMs: 3000, respawnMs: 3000, protectMs: 3000, lerpMs: 160, root: "fpsbattle/rooms" };
+const TEAM = { max: 2, specMax: 1, matchMs: 120000, countMs: 3000, respawnMs: 3000, protectMs: 3000, root: "fpsbattle/rooms" };
 const FIREBASE_SDK = ["https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js", "https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"];
 const TEAM_NAME = { blue: "블루", red: "레드" };
 const TEAM_ITEM_PAIRS = [ [[-27, 0], [27, 0]], [[-12, -12], [12, -12]], [[-12, 12], [12, 12]], [[0, -6], [0, 6]], [[-20, 0], [20, 0]] ];
@@ -2903,7 +2903,7 @@ function updateEnts(dt, nowMs) {
       if (b.alive !== ent.alive) { if (b.alive) reviveEnt(ent); else killEnt(ent); }
       setEntWeapon(ent, b.weapon);
     } else if (ent.to && ent.alive) {
-      const k = clamp((nowMs - ent.t0) / TEAM.lerpMs, 0, 1);
+      const k = clamp((nowMs - ent.t0) / FpsNetPace.lerpMs(), 0, 1);
       ent.x = ent.from.x + (ent.to.x - ent.from.x) * k; ent.z = ent.from.z + (ent.to.z - ent.from.z) * k;
       ent.yaw = ent.from.yaw + angDiff(ent.to.yaw, ent.from.yaw) * k; ent.pitch = ent.from.pitch + (ent.to.pitch - ent.from.pitch) * k;
     }
@@ -3159,7 +3159,7 @@ function hostTick(dt, t, phase) {
 }
 function netTick() {
   const nowMs = Date.now();
-  if (!T.ref || (!T.forceNet && nowMs - T.lastNet < TEAM.netMs)) return;
+  if (!T.ref || (!T.forceNet && nowMs - T.lastNet < FpsNetPace.sendMs())) return;
   T.lastNet = nowMs; T.forceNet = false;
   const u = {}, t = tnow();
   if (T.me) {

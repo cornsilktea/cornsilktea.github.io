@@ -1,4 +1,19 @@
 "use strict";
+class FpsNetPace {
+    static classroom() {
+        return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+    }
+    static sendMs() {
+        return FpsNetPace.classroom() ? FpsNetPace.CLASSROOM_SEND_MS : FpsNetPace.FIREBASE_SEND_MS;
+    }
+    static lerpMs() {
+        return FpsNetPace.classroom() ? FpsNetPace.CLASSROOM_LERP_MS : FpsNetPace.FIREBASE_LERP_MS;
+    }
+}
+FpsNetPace.FIREBASE_SEND_MS = 143;
+FpsNetPace.CLASSROOM_SEND_MS = 50;
+FpsNetPace.FIREBASE_LERP_MS = 160;
+FpsNetPace.CLASSROOM_LERP_MS = 100;
 class FpsClassroomRoute {
     constructor(view) {
         this.view = view;

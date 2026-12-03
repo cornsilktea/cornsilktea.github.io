@@ -5,6 +5,25 @@ interface FpsRoomView {
   connectionLost(): void;
 }
 
+class FpsNetPace {
+  static readonly FIREBASE_SEND_MS = 143;
+  static readonly CLASSROOM_SEND_MS = 50;
+  static readonly FIREBASE_LERP_MS = 160;
+  static readonly CLASSROOM_LERP_MS = 100;
+
+  private static classroom(): boolean {
+    return typeof LanClassroom !== "undefined" && LanClassroom.shared().usingClassroom();
+  }
+
+  static sendMs(): number {
+    return FpsNetPace.classroom() ? FpsNetPace.CLASSROOM_SEND_MS : FpsNetPace.FIREBASE_SEND_MS;
+  }
+
+  static lerpMs(): number {
+    return FpsNetPace.classroom() ? FpsNetPace.CLASSROOM_LERP_MS : FpsNetPace.FIREBASE_LERP_MS;
+  }
+}
+
 class FpsClassroomRoute {
   static readonly ROUTES = "games/25.fps-survival/lan-routes.json";
   static readonly LOBBY = "로비";
