@@ -6,6 +6,8 @@ export class LanConfig {
   readonly httpPort = Number(process.env.LAN_PORT || 8787);
   readonly udpPort = Number(process.env.LAN_UDP_PORT || 8788);
   readonly openBrowser = !process.env.LAN_NO_OPEN;
+  readonly autoClass = process.env.LAN_CLASS || "";
+  readonly adminUrl = "https://cornsilktea.github.io/admin.html";
   readonly resultDirectory = process.env.LAN_RESULTS || join(this.root, "lan-results");
   readonly dbUrl = (process.env.LAN_DB_URL || this.readDbUrl()).replace(/\/+$/, "");
 

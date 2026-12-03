@@ -47,8 +47,11 @@ class LanServerApp {
         console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
         if (this.desktop.keepAwake())
             console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
-        if (this.config.openBrowser)
-            this.desktop.openUrl(url);
+        if (this.config.openBrowser) {
+            this.desktop.openUrl(this.config.autoClass ? url + "?c=" + encodeURIComponent(this.config.autoClass) + "&auto=1" : url);
+            if (this.config.autoClass)
+                this.desktop.openUrl(this.config.adminUrl);
+        }
         ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"].forEach((signal) => process.on(signal, () => void this.stop()));
     }
     async stop() {

@@ -27,6 +27,28 @@ class LanStudentTable {
     }
 }
 LanStudentTable.LABELS = { green: "좋음", orange: "느림", red: "나쁨", gray: "화면 꺼짐·다른 앱", gone: "끊김" };
+class LanAutoStartRequest {
+    constructor(search, options) {
+        this.options = options;
+        this.used = false;
+        const query = new URLSearchParams(search);
+        this.wanted = query.get(LanAutoStartRequest.CLASS_KEY) || "";
+        this.enabled = query.get(LanAutoStartRequest.AUTO_KEY) === "1";
+    }
+    selectClass() {
+        const known = Array.from(this.options.options).some((option) => option.value === this.wanted);
+        if (known)
+            this.options.value = this.wanted;
+    }
+    takeIfReady(loggedIn, serverStateKnown, running) {
+        if (!this.enabled || this.used || !loggedIn || !serverStateKnown)
+            return false;
+        this.used = true;
+        return !running && this.options.value === this.wanted;
+    }
+}
+LanAutoStartRequest.CLASS_KEY = "c";
+LanAutoStartRequest.AUTO_KEY = "auto";
 class LanTeacherPage {
     constructor() {
         this.auth = new AccountAuthClient();
@@ -44,12 +66,14 @@ class LanTeacherPage {
         this.error = this.element("ltError");
         this.load = this.element("ltLoad");
         this.students = new LanStudentTable(this.element("ltStudentSummary"), this.element("ltStudents"));
+        this.autoStart = new LanAutoStartRequest(location.search, this.klass);
     }
     start() {
         this.klass.add(new Option("대회서버", LanTeacherPage.CONTEST));
         [1, 2, 3].forEach((grade) => [1, 2, 3, 4, 5].forEach((cls) => this.klass.add(new Option(grade + "학년 " + cls + "반", grade + "-" + cls))));
+        this.autoStart.selectClass();
         this.login.addEventListener("click", () => void this.attempt(() => this.auth.signIn()));
-        this.startButton.addEventListener("click", () => void this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token(), refresh: this.refreshKey() })));
+        this.startButton.addEventListener("click", () => void this.startServer());
         this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
         this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", { loadMs: Number(this.load.value) })));
         void this.attempt(async () => {
@@ -59,6 +83,14 @@ class LanTeacherPage {
         });
         setInterval(() => void this.refresh(), LanTeacherPage.REFRESH_MS);
         setInterval(() => void this.renewToken(), LanTeacherPage.TOKEN_MS);
+    }
+    startServer() {
+        return this.attempt(async () => this.command("/api/start", { klass: this.klass.value, token: await this.token(), refresh: this.refreshKey() }));
+    }
+    startFromAddressIfRequested() {
+        const running = !!this.state && !!this.state.klass;
+        if (this.autoStart.takeIfReady(!!this.user, !!this.state, running))
+            void this.startServer();
     }
     async renewToken() {
         const user = this.user;
@@ -72,6 +104,7 @@ class LanTeacherPage {
         this.user = teacher ? user : null;
         this.userText.textContent = !user ? "로그인하지 않음" : teacher ? (user.email || "") + " 로그인됨" : "교사 계정이 아닙니다. 다시 로그인해 주세요.";
         this.paintButtons();
+        this.startFromAddressIfRequested();
     }
     token() {
         if (!this.user)
@@ -105,6 +138,7 @@ class LanTeacherPage {
             return;
         }
         this.paint(this.state);
+        this.startFromAddressIfRequested();
         if (/401|403|권한/.test(this.state.error) && Date.now() - this.tokenSentAt > LanTeacherPage.TOKEN_RETRY_MS)
             void this.renewToken();
     }

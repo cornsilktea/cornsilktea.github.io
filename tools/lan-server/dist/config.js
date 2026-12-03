@@ -8,6 +8,8 @@ class LanConfig {
     httpPort = Number(process.env.LAN_PORT || 8787);
     udpPort = Number(process.env.LAN_UDP_PORT || 8788);
     openBrowser = !process.env.LAN_NO_OPEN;
+    autoClass = process.env.LAN_CLASS || "";
+    adminUrl = "https://cornsilktea.github.io/admin.html";
     resultDirectory = process.env.LAN_RESULTS || (0, node_path_1.join)(this.root, "lan-results");
     dbUrl = (process.env.LAN_DB_URL || this.readDbUrl()).replace(/\/+$/, "");
     renewUrl = process.env.LAN_TOKEN_URL || "https://securetoken.googleapis.com/v1/token?key=" + this.readApiKey();
