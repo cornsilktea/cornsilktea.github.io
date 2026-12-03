@@ -99,7 +99,7 @@ addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
     let body = "";
     request.on("data", (chunk) => (body += chunk));
     request.on("end", () => {
-      if (request.method !== "GET" && parts[0] !== "lan" && parts[0] !== "portal") this.remoteLog.push(request.method + " " + parts.join("/"));
+      if (request.method !== "GET" && parts[0] !== "lan" && parts[0] !== "portal") this.remoteLog.push(request.method + " " + parts.join("/") + (request.method === "PATCH" ? " " + body.slice(0, 600) : ""));
       if (request.method === "PUT") {
         body = body.replace(/{".sv":"timestamp"}/g, String(Date.now()));
         this.set(parts, JSON.parse(body));
