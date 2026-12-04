@@ -3,6 +3,7 @@ import { LanRoutes, LanStudentGuard } from "./access";
 import { LanDataRelay, LanRelayMessage, LanRelaySession } from "./data-relay";
 import { LanIdentity, LanTokenVerifier } from "./id-token";
 import { LanRoster } from "./roster";
+import { LanServerLoad } from "./server-load";
 
 export interface LanHubServices {
   udpPort: number;
@@ -10,6 +11,7 @@ export interface LanHubServices {
   roster: LanRoster;
   verifier: LanTokenVerifier;
   routes: LanRoutes;
+  load: LanServerLoad;
 }
 
 interface LanPeerMessage {
@@ -110,7 +112,7 @@ export class LanPeerHub {
       peer.group = this.freeGroup();
       peer.lastHeard = Date.now();
     };
-    peer.onMessage = (text) => this.handle(peer, text);
+    peer.onMessage = (text) => this.services.load.timed(() => this.handle(peer, text));
     peer.onClose = () => this.drop(key);
     try {
       return await peer.answer(offer);

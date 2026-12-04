@@ -92,7 +92,7 @@ class LanPeerHub {
             peer.group = this.freeGroup();
             peer.lastHeard = Date.now();
         };
-        peer.onMessage = (text) => this.handle(peer, text);
+        peer.onMessage = (text) => this.services.load.timed(() => this.handle(peer, text));
         peer.onClose = () => this.drop(key);
         try {
             return await peer.answer(offer);

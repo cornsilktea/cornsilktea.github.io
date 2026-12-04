@@ -75,7 +75,7 @@ class ServerLoadLog {
     const lines = fs.readFileSync(this.file, "utf8").replace(/^﻿/, "").split(/\r?\n/).filter((line) => line.trim()).slice(1);
     return lines.map((line) => {
       const cell = cells.cells(line);
-      return { time: cell[0], lagP99: Number(cell[1]), lagMax: Number(cell[2]), cpu: Number(cell[3]), connected: Number(cell[4]) };
+      return { time: cell[0], lagP99: Number(cell[1]), lagMax: Number(cell[2]), cpu: Number(cell[3]), connected: Number(cell[4]), handleP99: Number(cell[5]), handleMax: Number(cell[6]), gcMax: Number(cell[7]) };
     });
   }
 
@@ -98,9 +98,15 @@ class ServerLoadLog {
     const lag = new Spread(this.entries.map((entry) => entry.lagMax));
     const cpu = new Spread(this.entries.map((entry) => entry.cpu));
     console.log("기록 " + this.entries.length + "번(5초마다)  서버 지연 최대값: 중앙 " + PingReport.ms(lag.at(0.5)) + ", 95% " + PingReport.ms(lag.at(0.95)) + ", 최대 " + PingReport.ms(lag.at(1)) + "  CPU: 중앙 " + PingReport.ms(cpu.at(0.5)).replace("ms", "%") + ", 최대 " + PingReport.ms(cpu.at(1)).replace("ms", "%"));
+    const handled = this.entries.filter((entry) => Number.isFinite(entry.handleMax));
+    if (handled.length) {
+      const handleMax = new Spread(handled.map((entry) => entry.handleMax));
+      const gc = new Spread(handled.map((entry) => entry.gcMax));
+      console.log("실제 처리 시간(메시지 하나를 서버가 처리한 시간, 타이머 한계 없음): 5초 최대값 중앙 " + handleMax.at(0.5).toFixed(2) + "ms, 95% " + handleMax.at(0.95).toFixed(2) + "ms, 최대 " + handleMax.at(1).toFixed(2) + "ms  GC 정지 최대 " + gc.at(1).toFixed(1) + "ms");
+    }
     const worst = [...this.entries].sort((a, b) => b.lagMax - a.lagMax).slice(0, 5);
     worst.forEach((entry) => console.log(entry.time + "  서버 지연 최대 " + entry.lagMax.toFixed(0) + "ms, 99% " + entry.lagP99.toFixed(0) + "ms, CPU " + entry.cpu.toFixed(0) + "%, 접속 " + entry.connected + "명"));
-    console.log("서버 지연이 100ms 안팎 이상이면 노트북 쪽 원인, 거의 0이면 와이파이 쪽 원인으로 봅니다.");
+    console.log("서버 지연이 100ms 안팎 이상이면 노트북 쪽 원인, 거의 0이면 와이파이 쪽 원인으로 봅니다. (윈도우 타이머 한계로 서버 지연은 평소에도 10~16ms 나옵니다. 실제 처리 시간이 더 정확합니다.)");
     console.log("");
   }
 }

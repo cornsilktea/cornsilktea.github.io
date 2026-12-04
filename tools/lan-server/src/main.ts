@@ -27,12 +27,14 @@ class LanServerApp {
   private readonly shared = new LanSharedTree(this.config.root);
   private readonly relay = new LanDataRelay(this.shared, this.clock);
   private readonly roster = new LanRoster();
+  private readonly load = new LanServerLoad();
   private readonly hub = new LanPeerHub({
     udpPort: this.config.udpPort,
     relay: this.relay,
     roster: this.roster,
     verifier: new LanTokenVerifier(new LanSchoolPolicy(this.config.root), this.clock),
-    routes: new LanRoutes(this.config.root, this.shared)
+    routes: new LanRoutes(this.config.root, this.shared),
+    load: this.load
   });
   private readonly book = new LanResultBook(this.config.resultDirectory);
   private readonly room = new LanFirebaseRoom(
@@ -51,7 +53,7 @@ class LanServerApp {
     await this.http.listen();
     await this.network.refreshNames();
     setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
-    const pingLog = new LanPingLog(this.config.resultDirectory, this.roster, new LanServerLoad());
+    const pingLog = new LanPingLog(this.config.resultDirectory, this.roster, this.load);
     setInterval(() => pingLog.write(this.room.activeClass()), LanPingLog.EVERY_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";
     console.log("교실 서버 화면이 열렸습니다: " + url);

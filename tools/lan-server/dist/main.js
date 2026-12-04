@@ -27,12 +27,14 @@ class LanServerApp {
     shared = new shared_tree_1.LanSharedTree(this.config.root);
     relay = new data_relay_1.LanDataRelay(this.shared, this.clock);
     roster = new roster_1.LanRoster();
+    load = new server_load_1.LanServerLoad();
     hub = new peer_hub_1.LanPeerHub({
         udpPort: this.config.udpPort,
         relay: this.relay,
         roster: this.roster,
         verifier: new id_token_1.LanTokenVerifier(new id_token_1.LanSchoolPolicy(this.config.root), this.clock),
-        routes: new access_1.LanRoutes(this.config.root, this.shared)
+        routes: new access_1.LanRoutes(this.config.root, this.shared),
+        load: this.load
     });
     book = new result_book_1.LanResultBook(this.config.resultDirectory);
     room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort, this.clock, new teacher_credential_1.LanTeacherCredential(this.config.renewUrl, this.clock));
@@ -42,7 +44,7 @@ class LanServerApp {
         await this.http.listen();
         await this.network.refreshNames();
         setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
-        const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster, new server_load_1.LanServerLoad());
+        const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster, this.load);
         setInterval(() => pingLog.write(this.room.activeClass()), ping_log_1.LanPingLog.EVERY_MS);
         const url = "http://localhost:" + this.config.httpPort + "/";
         console.log("교실 서버 화면이 열렸습니다: " + url);

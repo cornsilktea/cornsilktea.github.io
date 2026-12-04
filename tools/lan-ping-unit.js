@@ -46,6 +46,8 @@ class PingUnitCheck {
     roster.join("c2", "u2", "학생둘", "1.1.1.2");
     roster.where("c2", "목록", true);
     const load = new LanServerLoad();
+    load.timed(() => { const end = Date.now() + 5; while (Date.now() < end); });
+    load.timed(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 300));
     new LanPingLog(directory, roster, load).write("1-1");
     const files = fs.readdirSync(directory).sort();
@@ -57,6 +59,8 @@ class PingUnitCheck {
     const server = fs.readFileSync(path.join(directory, files[1]), "utf8").split("\r\n").filter(Boolean);
     this.ok("서버 기록 한 줄: 접속수 2", server.length === 2 && server[1].split(",")[4] === '"2"', server[1]);
     this.ok("서버 지연·CPU 는 숫자", server[1].split(",").slice(1, 4).every((cell) => Number.isFinite(Number(cell.replace(/"/g, "")))), server[1]);
+    const cells = server[1].split(",").map((cell) => Number(cell.replace(/"/g, "")));
+    this.ok("처리 시간 열: 99%·최대·GC 가 숫자이고 최대는 3ms 이상", server[0].includes("처리최대ms") && cells.slice(5, 8).every(Number.isFinite) && cells[6] >= 3, server[1]);
     fs.rmSync(directory, { recursive: true, force: true });
   }
 
