@@ -2626,13 +2626,13 @@ SinglePassMaterials.enable(THREE);
       this.bursts = []; this.pools = []; this.poolHit = {}; this.lunges = []; this.waves = [];
       this.holes = []; this.storms = []; this.revs = []; this.graces = []; this.domains = [];
       this.curses = {}; this.bladeSpins = []; this.turrets = []; this.groves = []; this.shells = []; this.gales = []; this.stars = [];
-      this.hooks = []; this.hookFlights = []; this.slams = []; this.hammerStrikes = []; this.streams = []; this.tsunamis = []; this.impactBlasts = []; this.hitmanSlashes = []; this.sniperMarks = []; this.phantomSlashes = []; this.phantomCasts = []; this.barriers = []; this.hunterEchoes = [];
+      this.hooks = []; this.hookFlights = []; this.slams = []; this.hammerStrikes = []; this.streams = []; this.tsunamis = []; this.impactBlasts = []; this.hitmanSlashes = []; this.sniperMarks = []; this.phantomSlashes = []; this.phantomCasts = []; this.barriers = []; this.hunterEchoes = []; this.smokes = [];
     }
     dropOwnedBy(ownerId) { var services = this.services;
       var field = this, owned = function (item) { return (item.e || item.d).owner === ownerId; };
       [["bursts", services.meteorFall, "drop"], ["pools", services.poolView, "dropPoolVis"], ["lunges", services.effectView, "dropLungeVis"], ["holes", services.poolView, "dropHoleVis"],
        ["storms", services.stormView, "dropStormVis"], ["revs", services.revGraceView, "dropRevVis"], ["graces", services.revGraceView, "dropGraceVis"], ["domains", services.domainView, "dropDomainVis"],
-       ["turrets", services.turrets, "dropVis"], ["groves", services.groves, "dropVis"], ["shells", services.turrets, "dropShellVis"], ["gales", services.galeView, "drop"], ["stars", services.starfallView, "drop"], ["hooks", services.hookView, "dropHook"], ["hookFlights", services.hookView, "dropFlight"], ["slams", services.hookView, "dropSlam"], ["hammerStrikes", services.hammerStrikes, "drop"], ["streams", services.marinaStreamView, "drop"], ["tsunamis", services.tsunamiView, "drop"], ["barriers", services.barriers, "dropEntry"]
+       ["turrets", services.turrets, "dropVis"], ["groves", services.groves, "dropVis"], ["shells", services.turrets, "dropShellVis"], ["gales", services.galeView, "drop"], ["stars", services.starfallView, "drop"], ["hooks", services.hookView, "dropHook"], ["hookFlights", services.hookView, "dropFlight"], ["slams", services.hookView, "dropSlam"], ["hammerStrikes", services.hammerStrikes, "drop"], ["streams", services.marinaStreamView, "drop"], ["tsunamis", services.tsunamiView, "drop"], ["barriers", services.barriers, "dropEntry"], ["smokes", services.gerrardSmoke, "dropEntry"]
       ].forEach(function (row) {
         field[row[0]] = field[row[0]].filter(function (item) {
           if (!owned(item)) return true;
@@ -2662,6 +2662,7 @@ SinglePassMaterials.enable(THREE);
       this.sniperMarks.forEach(services.sniperShots.drop.bind(services.sniperShots));
       this.phantomSlashes.forEach(services.phantomSlashes.drop.bind(services.phantomSlashes));
       this.barriers.forEach(services.barrierView.drop.bind(services.barrierView));
+      this.smokes.forEach(services.gerrardSmoke.dropEntry.bind(services.gerrardSmoke));
       services.phantomView.dropAll();
       services.hunterEchoes.dropAll();
     }
@@ -2688,6 +2689,7 @@ SinglePassMaterials.enable(THREE);
       services.phantomView.render(t, nowMs, dt);
       services.hunterEchoes.render(t, nowMs);
       this.barriers.forEach(function (b) { services.barrierView.render(b, t, nowMs); });
+      services.gerrardSmoke.render(t, nowMs);
     }
   }
 
@@ -2743,6 +2745,7 @@ SinglePassMaterials.enable(THREE);
     get botRole() { return CharacterType.BOT_ROLE_OF_CLASS[this.data.role] || "front"; }
     botAct(B, target, enemies, t) { return false; }
     botUltRange() { return Infinity; }
+    botKeepGap(B, t) { return 0; }
     botUltAllowed(B, target) { return true; }
     onStrikeShown(d) {}
     dressPortrait(m) {}
@@ -5498,7 +5501,91 @@ SinglePassMaterials.enable(THREE);
       return "기본 공격시 진행 방향으로 " + this.data.roll.dist + "만큼 구른 후 가장 가까운 적에게 유도 화살 발사. 처치 관여 시 " + services.skilltext.secs(h.ms) + "간 공격력 " + Math.round(h.dmgRate * 100) + "%·이동속도 " + services.skilltext.shownSpeed(h.speed) + " 증가";
     }
   }
+  class GerrardType extends CharacterType {
+    static MODEL = { file: "Survivalist", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "shotgun", rightTurn: Math.PI / 2, muzzle: [0, 0.12, 0.9],
+               launchPose: { clip: "Ranged_2H_Shoot", sec: 0.12, node: "muzzle" } };
+    static ULT = {
+      geCast: 500, geFlightMin: GameTime.gameMs(0.3), geFlightMax: GameTime.gameMs(0.7), geR: 150, geDur: GameTime.gameMs(5), geDmg: 20,
+      geSlowMul: 0.7, geSlowMs: 400, geSight: 150, geLingerMs: GameTime.gameMs(0.6), geBlinkMs: GameTime.gameMs(1), geLob: 120, geCastLockMs: 450
+    };
+    static STATS = { name: "제라드", role: "shooter", icon: "💨", hp: 200, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 30, range: 300, pSpeed: 900, pr: 8,
+               pellets: 3, spread: 11 * Math.PI / 180, rushR: 400, rushSpeed: GameTime.gameSpeed(50), botGap: 150, ultName: "연막탄", ultAim: true };
+    static SHOOT_CLIP = "Ranged_2H_Shoot";
+    static PUMP_CLIP = "Ranged_2H_Reload";
+    static HIT_COLOR = "#FFC84A";
+    get shotName() { return "산탄"; }
+    get idleClip() { return "Ranged_2H_Aiming"; }
+    get hasSkillClip() { return true; }
+    get tintsHit() { return true; }
+    hitColor(d) { return GerrardType.HIT_COLOR; }
+    basicHitMark(d) { return d.isSkill ? false : d.swingAt; }
+    rushing(E, t) { var services = this.services, R = this.data.rushR;
+      return services.targets.fighters().some(function (o) { return o && o.alive && o.team !== E.team && MathKit.hyp(o.x - E.x, o.y - E.y) <= R && services.vision.visibleTo(o, E, t); });
+    }
+    speedBonus(E, t) { return this.rushing(E, t) ? this.data.rushSpeed : 0; }
+    rangeRingOf(E, t) { return this.data.rushR; }
+    dressPortrait(m) { var spec = GerrardType.MODEL, mixer = new THREE.AnimationMixer(m);
+      mixer.clipAction(this.clips[spec.portraitClip]).play(); mixer.update(0.3);
+      m.rotation.y = spec.portraitTurn; m.updateMatrixWorld(true);
+    }
+    statDamageText(c) { return c.dmg + " x " + c.pellets; }
+    aimRange(btn) { return btn === "ult" ? [0, GerrardType.ULT.geCast] : [0, this.data.range]; }
+    smokeSpot(E, ang, reach) { var u = GerrardType.ULT;
+      if (reach == null) return { x: E.x, y: E.y };
+      var far = MathKit.clamp(reach, 0, u.geCast);
+      return { x: MathKit.clamp(E.x + Math.cos(ang) * far, ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: MathKit.clamp(E.y + Math.sin(ang) * far, ArenaSize.BOUND.t, ArenaSize.BOUND.b) };
+    }
+    flightMsOf(dist) { var u = GerrardType.ULT; return Math.round(u.geFlightMin + (u.geFlightMax - u.geFlightMin) * MathKit.clamp(dist / u.geCast, 0, 1)); }
+    cast(E, ang, reach, t) { var services = this.services, u = GerrardType.ULT, spot = this.smokeSpot(E, ang, reach), dist = MathKit.hyp(spot.x - E.x, spot.y - E.y), flightMs = this.flightMsOf(dist);
+      if (dist > 1) E.angle = Math.atan2(spot.y - E.y, spot.x - E.x);
+      E.ultUntil = t + u.geCastLockMs;
+      E.cdUntil = Math.max(E.cdUntil, t + u.geCastLockMs);
+      E.skillDur = flightMs + u.geDur;
+      services.session.room.ref.child("effects").push({ type: "smoke", team: E.team, owner: E.id, ox: Math.round(E.x), oy: Math.round(E.y), angle: MathKit.r1(E.angle), x: Math.round(spot.x), y: Math.round(spot.y),
+                                       flightMs: flightMs, r: u.geR, dur: u.geDur, dmg: u.geDmg, createdAt: t });
+      services.vision.revealBriefly(E.id, t);
+    }
+    ultLeadSeconds(dist) { return this.flightMsOf(dist) / 1000; }
+    ultSpotTooFar(reach) { return reach > GerrardType.ULT.geCast; }
+    botUltRange() { return GerrardType.ULT.geCast; }
+    botUltAllowed(B, target) { return this.services.gerrardBot.smokeWorthIt(B, target); }
+    botKeepGap(B, t) { return this.data.botGap; }
+    skillGlow(E, t) { return E.ultUntil > t ? 0x3A3F48 : 0; }
+    showAimGuide(E, ult, c) { var services = this.services;
+      if (ult) { services.aimGuide.showAimArea(E, this.smokeSpot(E, E.angle, services.input.aimReach(E, "ult")), GerrardType.ULT.geR + AimGuide.HALF_IN); return true; }
+      services.aimGuide.showAimSector(c.range + ArenaSize.BODY_R, c.spread * (c.pellets - 1) + 0.12);
+      return true;
+    }
+    projectileMesh(g, d) { this.services.gerrardPellets.build(g, d); }
+    animateProjectile(g, p, e, nowMs) { this.services.gerrardPellets.grow(g, p, e); }
+    onShotLaunched(p) { if (p) this.services.gerrardPellets.launched(p); }
+    onShotHitShown(d, T) { this.services.gerrardPellets.hit(d, T); }
+    attackClip(v, E, t) { var services = this.services, clips = services.models.kit.clips;
+      return [GerrardType.SHOOT_CLIP, clips[GerrardType.SHOOT_CLIP].duration * 1000 / 380, [GerrardType.PUMP_CLIP, clips[GerrardType.PUMP_CLIP].duration * 1000 / 620], 0, 0];
+    }
+    playSkillClip(v, E, t) { var services = this.services, clips = services.models.kit.clips;
+      services.fighterMotion.playOnce(v, GerrardType.SHOOT_CLIP, clips[GerrardType.SHOOT_CLIP].duration * 1000 / 560, t, [GerrardType.PUMP_CLIP, clips[GerrardType.PUMP_CLIP].duration * 1000 / 700], 0, 0.06);
+    }
+    poseHeldProp(v, E, t) { this.services.gerrardRecoil.pose(v, E, t); }
+    basicDesc() { var c = this.data;
+      return "사거리 " + c.range + "의 산탄 " + c.pellets + "발을 부채꼴로 발사. 맞은 알갱이마다 " + c.dmg + "의 피해. 여러 발이 맞아도 게이지는 한 번만 오름";
+    }
+    passiveDesc() { var services = this.services, c = this.data;
+      return "반경 " + c.rushR + " 안에 적이 있으면 이동속도 " + services.skilltext.shownSpeed(c.rushSpeed) + " 증가";
+    }
+    ultDesc() { var services = this.services, u = GerrardType.ULT;
+      return "지정한 곳에 연막탄을 발사. 닿은 자리의 반경 " + u.geR + " 안 적에게 " + u.geDmg + "의 피해. 연막이 " + services.skilltext.secs(u.geDur) + "간 남고, 안에 있는 적은 이동속도 " + Math.round((1 - u.geSlowMul) * 100) + "% 감소·시야 반경 " + u.geSight + "으로 좁아짐. 연막이 있는 동안 스킬 게이지 충전 불가";
+    }
+  }
   class CharacterRegistry {
+    static TESTSERVER_ONLY = ["gerrard"];
+    static HIDDEN_QUEUE = "teambattle_testserver";
+    static hiddenUnlocked() {
+      var klass = window.PORTAL_CLASS, asked = /[?&]hidden=([a-z,]+)/.exec(location.search);
+      return !!(klass && klass.testserver) || !!(asked && asked[1].split(",").some(function (id) { return CharacterRegistry.TESTSERVER_ONLY.indexOf(id) >= 0; }));
+    }
+    static hiddenTypes(services) { return { gerrard: new GerrardType(services, "gerrard") }; }
+    availableIds() { return this.list; }
     constructor(services) { this.services = services;
       this.fallback = new CharacterType(services, "");
       this.byId = {
@@ -5534,6 +5621,7 @@ SinglePassMaterials.enable(THREE);
         dummy: new DummyType(services, "dummy"),
         dummyAlly: new DummyAllyType(services, "dummyAlly")
       };
+      if (CharacterRegistry.hiddenUnlocked()) Object.assign(this.byId, CharacterRegistry.hiddenTypes(services));
     }
     of(id) { var services = this.services; return this.byId[id] || (this.byId[id] = new CharacterType(services, id)); }
     skillTable() { var services = this.services;
@@ -6226,7 +6314,7 @@ SinglePassMaterials.enable(THREE);
       if ((E.isStealthed(t) || services.vision.selfHidden(E, t) || services.stormFx.inFriendlyStorm(E, t)) && MathKit.hyp(E.x - viewer.x, E.y - viewer.y) > VisionRules.STEALTH_REVEAL_DIST) return false;
       return true;
     }
-    visibleTo(E, viewer, t) { var services = this.services; return !services.vision.hiddenFrom(E, t) || services.vision.revealedTo(E, viewer, t); }
+    visibleTo(E, viewer, t) { var services = this.services; if (services.gerrardSmoke.blindsView(viewer, E, t)) return false; return !services.vision.hiddenFrom(E, t) || services.vision.revealedTo(E, viewer, t); }
     revealBriefly(ownerId, t) { var services = this.services;
       var A = services.targets.ent(ownerId);
       if (!A || (A !== services.match.me && !A.bot) || !services.vision.hiddenFrom(A, t)) return;
@@ -7163,6 +7251,10 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.barriers.onEdge(e); }
   }
 
+  class GerrardSmokeEffect extends EffectHandler {
+    handle(e, now) { this.services.gerrardSmoke.add(e, now); }
+  }
+
   class EffectIntake {
     constructor(services) {
       this.handlers = new Map([
@@ -7170,7 +7262,7 @@ SinglePassMaterials.enable(THREE);
         ["pool", new PoolEffect(services)], ["hole", new HoleEffect(services)], ["storm", new StormEffect(services)], ["rev", new RevEffect(services)],
         ["domain", new DomainEffect(services)], ["grace", new GraceEffect(services)], ["strike", new StrikeEffect(services)], ["zap", new ZapEffect(services)],
         ["tshot", new TurretShotEffect(services)], ["curse", new CurseEffect(services)], ["revCut", new RevCutEffect(services)], ["burst", new BurstEffect(services)], ["hook", new HookEffect(services)], ["marina", new MarinaStreamEffect(services)], ["phantom", new PhantomEffect(services)],
-        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)]
+        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)]
       ]);
     }
     take(e, now) {
@@ -8186,7 +8278,18 @@ SinglePassMaterials.enable(THREE);
     shotSpec(c, skill) { var services = this.services;
       var C = services.charTypes.statsOf(c);
       if (skill) return services.charTypes.of(c).skillShotSpec();
-      return { count: C.shots || 1, gap: C.gap || 0, sp: C.pSpeed, dmg: C.throwDmg || C.dmg, pr: C.pr, wallR: C.wallR, pierce: !!C.pierce, range: C.throwRange || C.range, lanes: C.lanes || 1 };
+      return { count: C.shots || 1, gap: C.gap || 0, sp: C.pSpeed, dmg: C.throwDmg || C.dmg, pr: C.pr, wallR: C.wallR, pierce: !!C.pierce, range: C.throwRange || C.range, lanes: C.lanes || 1, fan: C.pellets || 1, spread: C.spread || 0 };
+    }
+    spawnFan(v, i, E) { var services = this.services, sv = v.spec, fan = sv.fan, shooterType = services.charTypes.of(v.char), key = v.key + "_" + i;
+      for (var k = 0; k < fan; k++) {
+        var a = v.ev.a + (k - (fan - 1) / 2) * sv.spread, dx = Math.cos(a), dy = Math.sin(a), id = key + "_p" + k;
+        services.projectiles.addProj(id, { team: v.team, owner: v.ev.o, ownerCharacterType: v.char, x: v.ev.x + dx * 20, y: v.ev.y + dy * 20, vx: dx * sv.sp, vy: dy * sv.sp, castX: v.ev.x, castY: v.ev.y,
+          isSkill: false, countsAsSkill: !!v.ev.sk, overcharged: false, swingAt: v.ev.t, dmg: sv.dmg, boost: 0, tg: null, ultKey: null, fx: sv.fx, laneHit: null, pellet: k, fanKey: key,
+          pr: sv.pr, wallR: sv.wallR, pierced: null, range: sv.range, createdAt: v.ev.t });
+        shooterType.onShotLaunched(services.match.remoteShots[id]);
+      }
+      if (E && (E === services.match.me || services.match.bots[E.id]) && services.targets.hear(E)) services.sound.sfx(shooterType.shotSound);
+      return true;
     }
     stepShots(t) { var services = this.services;
       services.match.shots = services.match.shots.filter(function (v) {
@@ -8200,6 +8303,7 @@ SinglePassMaterials.enable(THREE);
     spawnShot(v, i) { var services = this.services;
       var E = services.targets.ent(v.ev.o);
       if (i > 0 && E && (!E.alive || E.isStunned())) return false;
+      if (!v.skill && v.spec.fan > 1) return services.projectiles.spawnFan(v, i, E);
       var sv = v.spec, sp = sv.sp, a = v.ev.a, dx = Math.cos(a), dy = Math.sin(a);
       var ox = i > 0 && E ? E.x : v.ev.x, oy = i > 0 && E ? E.y : v.ev.y;
       var lanes = sv.lanes || 1, laneStep = (ArenaSize.BODY_R + (sv.pr || 6)) * ProjectileSystem.LANE_FILL, laneHit = lanes > 1 ? {} : null;
@@ -8321,6 +8425,234 @@ SinglePassMaterials.enable(THREE);
       return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
     }
     yawAt(p, e) { var s = p.path[Math.min(p.path.length - 1, this.sampleAt(p, MathKit.clamp(e, 0, p.life)) + 1)]; return -Math.atan2(s.dy, s.dx); }
+  }
+  class GerrardSmokeSystem {
+    constructor(services) { this.services = services; this.quietAfter = 0; }
+    landAt(e) { return e.createdAt + e.flightMs; }
+    endAt(e) { return this.landAt(e) + e.dur; }
+    add(e, now) { var services = this.services, self = this;
+      if (now >= this.endAt(e)) return;
+      services.field.smokes = services.field.smokes.filter(function (s) { if (s.e.owner !== e.owner) return true; self.dropEntry(s); return false; });
+      services.field.smokes.push({ e: e, landed: false, shell: null, cloud: null, muzzled: false });
+      this.quietAfter = Math.max(this.quietAfter, this.endAt(e) + GerrardType.ULT.geLingerMs);
+    }
+    dropEntry(s) { this.services.gerrardSmokeView.drop(s); }
+    inside(s, x, y, hitR) { return MathKit.hyp(x - s.e.x, y - s.e.y) <= s.e.r + hitR * 0.5; }
+    step(t) { var services = this.services, self = this;
+      if (!services.field.smokes.length) return;
+      services.field.smokes = services.field.smokes.filter(function (s) {
+        if (t >= self.endAt(s.e)) { self.dropEntry(s); return false; }
+        if (t < self.landAt(s.e)) return true;
+        if (!s.landed) { s.landed = true; self.land(s, t); }
+        self.cloak(s, t);
+        return true;
+      });
+    }
+    land(s, t) { var services = this.services, e = s.e, self = this;
+      if (!services.match.me || MathKit.hyp(e.x - services.match.me.x, e.y - services.match.me.y) < 700) services.sound.sfx("boom");
+      if (services.session.room.status !== "playing") return;
+      services.targets.localTargets().forEach(function (T) {
+        if (!T.alive || T.team === e.team || !self.inside(s, T.x, T.y, T.hitR)) return;
+        if (services.shieldWalls.shrug(T, e.ox, e.oy, e.dmg, t)) return;
+        services.damage.damage(T, e.dmg, e.owner, false, "smoke");
+      });
+    }
+    cloak(s, t) { var services = this.services, e = s.e, self = this, u = GerrardType.ULT;
+      services.targets.fighters().forEach(function (T) {
+        if (T && T.alive && T.team !== e.team && self.inside(s, T.x, T.y, T.hitR)) T.smokeSightUntil = Math.max(T.smokeSightUntil || 0, t + u.geLingerMs);
+      });
+      if (services.session.room.status !== "playing") return;
+      services.targets.localTargets().forEach(function (T) {
+        if (!T.alive || T.minion || T.team === e.team || T.isProtected(t) || !self.inside(s, T.x, T.y, T.hitR)) return;
+        services.status.slowWhileInside(T, t, e.owner, u.geSlowMul, u.geSlowMs);
+      });
+    }
+    sightCut(viewer, t) { return !!this.quietAfter && !!viewer && !viewer.minion && viewer.smokeSightUntil > (t || this.services.clock.now()); }
+    blindsView(viewer, E, t) {
+      if (!this.quietAfter || !viewer || !E || E.team === viewer.team || !this.sightCut(viewer, t)) return false;
+      return MathKit.hyp(E.x - viewer.x, E.y - viewer.y) > GerrardType.ULT.geSight;
+    }
+    render(t, nowMs) { var services = this.services;
+      if (!this.quietAfter) return;
+      services.gerrardVeil.show(this.sightCut(services.match.me, t));
+      if (services.field.smokes.length) services.gerrardSmokeView.render(services.field.smokes, t, nowMs);
+    }
+  }
+  class GerrardBlindVeil {
+    static FADE = "opacity .25s";
+    static SHADE = "radial-gradient(circle at 50% 50%, rgba(30,32,36,0) 16%, rgba(30,32,36,.55) 30%, rgba(24,26,30,.92) 52%)";
+    constructor(services) { this.services = services; this.el = null; this.on = false; }
+    element() { if (this.el) return this.el;
+      var el = document.createElement("div");
+      el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;will-change:opacity;transition:" + GerrardBlindVeil.FADE + ";background:" + GerrardBlindVeil.SHADE;
+      document.body.appendChild(el);
+      return this.el = el;
+    }
+    show(on) { if (on === this.on) return; this.on = on; this.element().style.opacity = on ? "1" : "0"; }
+  }
+  class GerrardPelletView {
+    static TINT = 0xFFC46B;
+    static TAIL = 70;
+    static TAIL_WIDTH = 10;
+    static PELLET = 5;
+    static MUZZLE = { size: 74, sec: 0.12 };
+    static MUZZLE_SIDE = { size: 52, sec: 0.1 };
+    static HIT = { size: 46, sec: 0.16 };
+    static TRIPLE = { size: 120, sec: 0.28 };
+    static TRIPLE_RING = { size: 110, sec: 0.32 };
+    static TRIPLE_KEEP_MS = 600;
+    constructor(services) { this.services = services; this.hits = {}; }
+    build(g, d) { var services = this.services, V = GerrardPelletView;
+      var ball = new THREE.Mesh(services.geo.ball, services.models.glowMat("gerrard-pellet", V.TINT, 1)); ball.scale.setScalar(V.PELLET); g.add(ball);
+      g.add(ShotTail.track(g, SniperShotShaders.tailMesh(V.TINT, V.TAIL, V.TAIL_WIDTH)));
+    }
+    grow(g, p, e) {}
+    launched(p) { var services = this.services, V = GerrardPelletView, d = p.d;
+      if (d.pellet) return;
+      var at = services.effectView.launchSpot(p), ang = Math.atan2(p.dy, p.dx), side = GerrardType.STATS.spread;
+      services.sniperShots.flash(at.x, at.y, ang, V.MUZZLE, V.TINT, d.createdAt);
+      services.sniperShots.flash(at.x, at.y, ang - side * 2, V.MUZZLE_SIDE, V.TINT, d.createdAt);
+      services.sniperShots.flash(at.x, at.y, ang + side * 2, V.MUZZLE_SIDE, V.TINT, d.createdAt);
+    }
+    hit(d, T) { var services = this.services, V = GerrardPelletView, now = services.clock.now(), key = d.fanKey + ">" + T.id, self = this;
+      services.sniperShots.flash(T.x, T.y, Math.atan2(d.vy, d.vx), V.HIT, V.TINT, now);
+      services.fxView.spark(T.x, T.y, V.TINT, 0.8);
+      Object.keys(this.hits).forEach(function (k) { if (now - self.hits[k].at > V.TRIPLE_KEEP_MS) delete self.hits[k]; });
+      var h = this.hits[key] || (this.hits[key] = { n: 0, at: now });
+      h.n++;
+      if (h.n !== GerrardType.STATS.pellets) return;
+      services.sniperShots.flash(T.x, T.y, Math.atan2(d.vy, d.vx), V.TRIPLE, SniperShotShaders.TONES.far, now);
+      services.sniperShots.add(new SniperShockRing({ x: T.x, y: T.y }, V.TRIPLE_RING, V.TINT, now));
+    }
+  }
+  class GerrardRecoilPose {
+    static KICK_MS = GameTime.gameMs(0.22);
+    static KICK_ROT = -0.55;
+    static KICK_BACK = 0.18;
+    static LOB_ROT = -0.75;
+    constructor(services) { this.services = services; this.euler = new THREE.Euler(); this.q = new THREE.Quaternion(); }
+    pose(v, E, t) { var G = GerrardRecoilPose;
+      var held = v.gerrardHeld || (v.gerrardHeld = v.root.getObjectByName("mainhand"));
+      if (!held) return;
+      if (!v.gerrardRest) v.gerrardRest = { q: held.quaternion.clone(), p: held.position.clone() };
+      var kick = E.alive && E.atkAt ? 1 - MathKit.clamp((t - E.atkAt) / G.KICK_MS, 0, 1) : 0;
+      var lob = E.alive && t < E.ultUntil ? 1 : 0;
+      this.euler.set(G.KICK_ROT * kick * kick + G.LOB_ROT * lob, 0, 0);
+      held.quaternion.copy(v.gerrardRest.q).multiply(this.q.setFromEuler(this.euler));
+      held.position.copy(v.gerrardRest.p); held.position.z -= G.KICK_BACK * kick;
+    }
+  }
+  class GerrardSmokeShellView {
+    static SHELL_SIZE = 18;
+    static LAUNCH_Y = 40;
+    static TRAIL_PUFFS = 10;
+    static TRAIL_GAP = 0.05;
+    static PUFFS = 30;
+    static RISE_MS = GameTime.gameMs(0.3);
+    static SMOKE = 0xB9BCC2;
+    static SMOKE_DARK = 0x6E7279;
+    static EDGE = 0xE4E6EA;
+    static GAS = { size: 150, sec: 0.3 };
+    static GAS_RING = { size: 120, sec: 0.38 };
+    static LAND_RING = { size: 320, sec: 0.45 };
+    constructor(services) { this.services = services; this.shellShelf = new SpareShelf(this.buildShell.bind(this)); this.cloudShelf = new SpareShelf(this.buildCloud.bind(this)); this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); }
+    mat(key, make) { var mats = this.services.matlib.mats; return mats[key] || (mats[key] = make()); }
+    puffMesh(material, count) { var mesh = new THREE.InstancedMesh(this.services.geo.ball, material, count); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; return mesh; }
+    shellModel() { var services = this.services, tpl = services.models.kit.props.shellBomb, holder = new THREE.Group(), G = GerrardSmokeShellView;
+      if (!tpl) { var ball = new THREE.Mesh(services.geo.ball, this.mat("gerrard-shell", function () { return new THREE.MeshLambertMaterial({ color: 0x5E6B52 }); })); ball.scale.setScalar(G.SHELL_SIZE / 2); holder.add(ball); return holder; }
+      var box = services.props.propSize(tpl), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), k = G.SHELL_SIZE / Math.max(size.x, size.y, size.z), body = tpl.clone();
+      body.scale.setScalar(k); body.position.copy(mid).multiplyScalar(-k); holder.add(body);
+      return holder;
+    }
+    buildShell() { var services = this.services, G = GerrardSmokeShellView, g = new THREE.Group();
+      var shell = this.shellModel();
+      var trail = this.puffMesh(this.mat("gerrard-trail", function () { return new THREE.MeshBasicMaterial({ color: G.SMOKE, transparent: true, opacity: 0.6, depthWrite: false }); }), G.TRAIL_PUFFS);
+      var shadow = services.arenaView.flatMesh(services.geo.disc, this.mat("turret-shadow", function () { return new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }); }));
+      var warn = new THREE.Group();
+      warn.add(services.arenaView.flatMesh(services.geo.poolEdge, this.mat("gerrard-warn-edge", function () { return new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.85, depthWrite: false }); })));
+      var fill = services.arenaView.flatMesh(services.geo.disc, this.mat("gerrard-warn-fill", function () { return new THREE.MeshBasicMaterial({ color: G.SMOKE, transparent: true, opacity: 0.25, depthWrite: false }); }));
+      warn.add(fill);
+      g.add(shell); g.add(trail); g.add(shadow); g.add(warn);
+      g.userData = { shell: shell, trail: trail, shadow: shadow, warn: warn, fill: fill };
+      return g;
+    }
+    buildCloud() { var services = this.services, G = GerrardSmokeShellView, g = new THREE.Group(), puffs = [];
+      var puffMat = new THREE.MeshLambertMaterial({ color: G.SMOKE, emissive: 0x2C2E33, transparent: true, opacity: 0.9, depthWrite: false });
+      var darkMat = new THREE.MeshLambertMaterial({ color: G.SMOKE_DARK, emissive: 0x1C1E22, transparent: true, opacity: 0.85, depthWrite: false });
+      var baseMat = new THREE.MeshBasicMaterial({ color: G.SMOKE_DARK, transparent: true, opacity: 0.45, depthWrite: false });
+      var edgeMat = new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.7, depthWrite: false });
+      var light = this.puffMesh(puffMat, G.PUFFS), dark = this.puffMesh(darkMat, G.PUFFS);
+      var base = services.arenaView.flatMesh(services.geo.disc, baseMat), edge = services.arenaView.flatMesh(services.geo.poolEdge, edgeMat);
+      base.position.y = 1.2; edge.position.y = 2;
+      for (var i = 0; i < G.PUFFS; i++) puffs.push({ a: i * 2.399, d: Math.sqrt((i + 0.5) / G.PUFFS), h: (i * 7) % 5, size: 0.75 + ((i * 11) % 6) / 10, phase: i * 1.3 });
+      g.add(base); g.add(edge); g.add(dark); g.add(light);
+      g.userData = { light: light, dark: dark, base: base, edge: edge, mats: [puffMat, darkMat, baseMat, edgeMat], puffs: puffs };
+      return g;
+    }
+    prefill(count) { this.shellShelf.prefill(count); this.cloudShelf.prefill(count); }
+    spareRoots() { return this.shellShelf.spareRoots().concat(this.cloudShelf.spareRoots()); }
+    pointAt(e, k) { var G = GerrardSmokeShellView;
+      return { x: e.ox + (e.x - e.ox) * k, y: G.LAUNCH_Y * (1 - k) + 4 * GerrardType.ULT.geLob * k * (1 - k), z: e.oy + (e.y - e.oy) * k };
+    }
+    gasBurst(s) { var services = this.services, G = GerrardSmokeShellView, e = s.e;
+      s.muzzled = true;
+      var shooter = services.fighterView.fighters[e.owner], x = shooter ? shooter.root.position.x : e.ox, y = shooter ? shooter.root.position.z : e.oy, ang = Math.atan2(e.y - e.oy, e.x - e.ox);
+      x += Math.cos(e.angle) * 26; y += Math.sin(e.angle) * 26;
+      services.sniperShots.flash(x, y, ang, G.GAS, G.EDGE, e.createdAt);
+      services.sniperShots.add(new SniperShockRing({ x: x, y: y }, G.GAS_RING, G.SMOKE, e.createdAt));
+      services.fxView.smoke(x, y, G.SMOKE);
+    }
+    render(list, t, nowMs) { var self = this; list.forEach(function (s) { self.renderOne(s, t, nowMs); }); }
+    renderOne(s, t, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e, land = e.createdAt + e.flightMs;
+      if (!services.stage.scene) return;
+      if (!s.muzzled) this.gasBurst(s);
+      if (t < land) { this.renderShell(s, MathKit.clamp((t - e.createdAt) / e.flightMs, 0, 1), nowMs); return; }
+      if (s.shell) { this.shellShelf.give(s.shell); s.shell = null; services.sniperShots.add(new SniperShockRing({ x: e.x, y: e.y }, G.LAND_RING, G.EDGE, land)); }
+      this.renderCloud(s, t - land, nowMs);
+    }
+    renderShell(s, k, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e;
+      if (!s.shell) s.shell = this.shellShelf.take(services.stage.scene);
+      var ud = s.shell.userData, at = this.pointAt(e, k), heading = -Math.atan2(e.y - e.oy, e.x - e.ox);
+      ud.shell.position.set(at.x, at.y, at.z); ud.shell.rotation.set(k * 9, heading, k * 3);
+      for (var i = 0; i < G.TRAIL_PUFFS; i++) {
+        var back = k - (i + 1) * G.TRAIL_GAP, p = back > 0 ? this.pointAt(e, back) : at, size = back > 0 ? (3.5 + i * 1.2) * (1 - i / (G.TRAIL_PUFFS + 2)) : 0.001;
+        this.v.set(p.x, p.y + i * 0.9, p.z); this.s.setScalar(size);
+        ud.trail.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
+      }
+      ud.trail.instanceMatrix.needsUpdate = true;
+      ud.shadow.position.set(at.x, 0.9, at.z); ud.shadow.scale.setScalar(5 + 5 * k);
+      ud.warn.position.set(e.x, TurretShellView.WARN_LIFT, e.y); ud.warn.scale.setScalar(e.r);
+      ud.fill.scale.setScalar(0.2 + 0.8 * k);
+    }
+    renderCloud(s, age, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e, self = this;
+      if (!s.cloud) { s.cloud = this.cloudShelf.take(services.stage.scene); s.cloud.position.set(e.x, 0, e.y); }
+      var ud = s.cloud.userData, r = e.r, rise = 1 - Math.pow(1 - MathKit.clamp(age / G.RISE_MS, 0, 1), 3), left = e.dur - age;
+      var blink = left < GerrardType.ULT.geBlinkMs && nowMs % 300 > 170 ? 0.45 : 1, fade = MathKit.clamp(left / GameTime.gameMs(0.25), 0, 1), alpha = blink * fade;
+      var spin = nowMs / 1000 * 0.35;
+      ud.mats[0].opacity = 0.9 * alpha; ud.mats[1].opacity = 0.8 * alpha; ud.mats[2].opacity = 0.45 * alpha; ud.mats[3].opacity = 0.7 * alpha;
+      ud.base.scale.setScalar(r * rise); ud.edge.scale.setScalar(r);
+      [ud.light, ud.dark].forEach(function (mesh, layer) {
+        for (var i = 0; i < G.PUFFS; i++) { var P = ud.puffs[i], a = P.a + spin * (layer ? -0.7 : 1) + Math.sin(nowMs / 900 + P.phase) * 0.15, d = r * 0.82 * P.d * rise;
+          var breathe = 1 + 0.12 * Math.sin(nowMs / 520 + P.phase), size = (layer ? 20 : 26) * P.size * breathe * (0.4 + 0.6 * rise) * (1 - 0.35 * P.d);
+          self.v.set(Math.cos(a) * d, (layer ? 10 : 24) + P.h * 6 + 6 * Math.sin(nowMs / 700 + P.phase), Math.sin(a) * d); self.s.set(size, size * 0.8, size);
+          mesh.setMatrixAt(i, self.m4.compose(self.v, self.q, self.s));
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+    drop(s) { if (s.shell) { this.shellShelf.give(s.shell); s.shell = null; } if (s.cloud) { this.cloudShelf.give(s.cloud); s.cloud = null; } }
+  }
+  class GerrardBotMind {
+    static CLUSTER = 2;
+    static RESCUE_GAP = 220;
+    static LOW_HP = 0.45;
+    constructor(services) { this.services = services; }
+    smokeWorthIt(B, target) { var services = this.services, t = services.clock.now(), R = GerrardType.ULT.geR + ArenaSize.BODY_R;
+      var near = services.targets.fighters().filter(function (o) { return o && o.alive && o.team !== B.team && MathKit.hyp(o.x - target.x, o.y - target.y) <= R && services.vision.visibleTo(o, B, t); }).length;
+      if (near >= GerrardBotMind.CLUSTER) return true;
+      if (B.hp < B.maxHp * GerrardBotMind.LOW_HP) return true;
+      return services.targets.fighters().some(function (A) { return A && A !== B && A.alive && A.team === B.team && A.hp < A.maxHp * GerrardBotMind.LOW_HP && MathKit.hyp(A.x - target.x, A.y - target.y) <= GerrardBotMind.RESCUE_GAP; });
+    }
   }
   class BladeSpins {
     constructor(services) { this.services = services; }
@@ -9317,7 +9649,7 @@ SinglePassMaterials.enable(THREE);
       if (target) {
         var dx = target.x - B.x, dy = target.y - B.y, d = MathKit.hyp(dx, dy) || 1, ux = dx / d, uy = dy / d;
         var kiter = !sniper && (services.charTypes.statsOf(B.char).role === "caster" || services.charTypes.statsOf(B.char).role === "shooter");
-        var want = B.isBladeStorming(t) ? ArenaSize.BODY_R * 2 : c.dashRange ?c.dashRange * 0.7 : c.width ? c.range * 0.75 : (melee ? c.range * 0.6 : c.range * 0.72);
+        var keepGap = botType.botKeepGap(B, t), want = keepGap ? keepGap : B.isBladeStorming(t) ? ArenaSize.BODY_R * 2 : c.dashRange ?c.dashRange * 0.7 : c.width ? c.range * 0.75 : (melee ? c.range * 0.6 : c.range * 0.72);
         var los = services.physics.losClear(B.x, B.y, target.x, target.y);
         if (!los) k.chaseUntil = t + BotThought.BOT_LOS_HOLD_MS;
         var clearView = los && t >= (k.chaseUntil || 0);
@@ -14665,7 +14997,7 @@ SinglePassMaterials.enable(THREE);
         if (v && (v.team !== E.team || v.char !== E.char || (services.models.kit.ready && !v.kit))) { services.fighterView.dropVis(id); v = null; }
         if (!v) v = services.fighterView.fighters[id] = services.fighterView.makeVis(E);
         var ally = spec || E.team === me.team, hid = services.vision.hiddenFrom(E, t);
-        var unseen = !ally && hid && !services.vision.revealedTo(E, me, t);
+        var unseen = !ally && ((hid && !services.vision.revealedTo(E, me, t)) || services.gerrardSmoke.blindsView(me, E, t));
         services.charTypes.of(E.char).watchStealthExit(v, E, t, !unseen);
         if (unseen) { services.match.lastHp[id] = E.hp; v.root.visible = false; return; }
         v.root.visible = true;
@@ -14725,7 +15057,7 @@ SinglePassMaterials.enable(THREE);
         if (!v) { v = services.fighterView.minions[id] = services.fighterView.makeMinionVis(M); v.yaw = -M.angle; }
         v.x = M.x; v.y = M.y; v.alive = M.alive;
         var ally = spec || M.team === me.team, hid = services.vision.hiddenFrom(M, t);
-        if (!ally && hid && !services.vision.revealedTo(M, me, t)) { services.match.lastHp[id] = M.hp; v.root.visible = false; return; }
+        if (!ally && ((hid && !services.vision.revealedTo(M, me, t)) || services.gerrardSmoke.blindsView(me, M, t))) { services.match.lastHp[id] = M.hp; v.root.visible = false; return; }
         v.root.visible = true;
         var bi = services.vision.bushIndexAt(M.x, M.y); if (bi >= 0) bushSeen[bi] = 1;
         var alpha = !M.alive ? 0.7 : (hid ? (spec ? 0.55 : FrameRenderer.STEALTH_ALPHA) : 1);
@@ -16194,8 +16526,10 @@ SinglePassMaterials.enable(THREE);
       services.gargantua.burstShelf.prefill(stargazers);
       services.stormView.shelf.prefill(frosts);
       if (services.models.kit.propsReady) services.turretShells.prefill(engineers);
+      var gerrards = total(this.castersByTeam("gerrard"));
+      if (gerrards && services.models.kit.propsReady) services.gerrardSmokeView.prefill(gerrards);
     }
-    rehearseFirstUses() { var rehearsal = this.rehearsal, druids = this.castersByTeam("druid"), hitmen = this.castersByTeam("hitman"), stormbows = this.castersByTeam("stormbow"), phantoms = this.castersByTeam("phantom"), arcas = this.castersByTeam("arca"), hunters = this.castersByTeam("hunter"), rangers = this.castersByTeam("ranger");
+    rehearseFirstUses() { var rehearsal = this.rehearsal, druids = this.castersByTeam("druid"), hitmen = this.castersByTeam("hitman"), stormbows = this.castersByTeam("stormbow"), phantoms = this.castersByTeam("phantom"), arcas = this.castersByTeam("arca"), hunters = this.castersByTeam("hunter"), rangers = this.castersByTeam("ranger"), gerrards = this.castersByTeam("gerrard");
       rehearsal.finish();
       ["blue", "red"].forEach(function (team) {
         rehearsal.shots("arca", team, false, arcas[team] * 2);
@@ -16206,11 +16540,12 @@ SinglePassMaterials.enable(THREE);
         rehearsal.shots("ranger", team, false, rangers[team] * 4);
         rehearsal.shots("ranger", team, true, rangers[team] * RangerType.ULT.mkCount);
         rehearsal.shots("stormbow", team, false, stormbows[team] * 3);
+        if (gerrards[team]) rehearsal.shots("gerrard", team, false, gerrards[team] * GerrardType.STATS.pellets);
       });
       if (stormbows.blue + stormbows.red) rehearsal.overcharge();
     }
     warmObjects() { var services = this.services;
-      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
+      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
     }
   }
   class FramePhaseMeter {
@@ -16314,6 +16649,7 @@ SinglePassMaterials.enable(THREE);
       services.fieldFx.stepBursts(t);
       services.starfall.step(t);
       services.fieldFx.stepPools(t);
+      services.gerrardSmoke.step(t);
       services.status.flushCC(t);
       services.fieldFx.stepHoles(t, dt);
       services.stormFx.stepStorms(t);
@@ -16429,7 +16765,7 @@ SinglePassMaterials.enable(THREE);
       HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
-      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
+      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView,
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
@@ -16525,7 +16861,7 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; this.flow = null; this.quiet = false; this.startGuard = 0; this.matchedAt = 0; }
     ready() { var services = this.services;
       if (this.flow || !services.backend.db) return this.flow;
-      var options = { gameRoot: "teambattle", queue: "teambattle", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
+      var options = { gameRoot: "teambattle", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "teambattle", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
         intro: "팀을 짜고(빈 자리는 🤖 AI 추가) 매칭 시작을 누르면 아무 팀과 3대3 대회모드로 만나요. 맵은 무작위예요." };
       var panel = new ArenaPartyPanel(Dom.$("scrParty"), Dom.$("partyMount"), options);
       this.flow = new MkRandomFlow(services.backend.db, { now: function () { return services.clock.now(); } }, services.session.myId, options, this, panel);
@@ -16813,6 +17149,12 @@ SinglePassMaterials.enable(THREE);
       services.hunterRoll = new HunterRollSystem(services);
       services.hunterBot = new HunterBotMind(services);
       services.homingBolts = new HomingBoltSystem(services);
+      services.gerrardSmoke = new GerrardSmokeSystem(services);
+      services.gerrardBot = new GerrardBotMind(services);
+      services.gerrardVeil = new GerrardBlindVeil(services);
+      services.gerrardPellets = new GerrardPelletView(services);
+      services.gerrardRecoil = new GerrardRecoilPose(services);
+      services.gerrardSmokeView = new GerrardSmokeShellView(services);
       services.hookView = new HookChainView(services);
       services.hammerStrikes = new HammerStrikeView(services);
       services.bannerAura = new BannerAura(services);

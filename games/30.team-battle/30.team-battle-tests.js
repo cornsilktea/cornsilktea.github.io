@@ -3462,6 +3462,7 @@ class ResultCollector {
   run(AIMG, "AI 역할: 기사·창술사·대장장이는 앞, 화염술사·주술사·궁수·뇌전사수·저격수는 뒤, 은신자·자객·결투가는 틈새를 노리는 역할인가", function (done) {
     var want = { knight: "front", lancer: "front", blacksmith: "front", guardian: "front", warrior: "front", mage: "back", shaman: "back", ranger: "back", stormbow: "back", sniper: "back", frost: "back", cleric: "back", necro: "back", thrower: "back",
                  rogue: "flank", hitman: "flank", duelist: "flank", dancer: "back", engineer: "back", druid: "back", giant: "front", astrologer: "back", wraith: "front", bearer: "front", marina: "back", phantom: "flank", shielder: "front", arca: "back", hunter: "back" }, bad = [];
+    if (api.CHARS.gerrard) want.gerrard = "back";
     Object.keys(want).forEach(function (c) { var got = api.CHAR_TYPES.of(c).botRole; if (got !== want[c]) bad.push(c + " " + got + " (기대 " + want[c] + ")"); });
     api.CHAR_LIST.forEach(function (c) { if (!want[c]) bad.push(c + " 역할이 정해지지 않음"); });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : Object.keys(want).length + "명 역할이 맞음");
@@ -5497,6 +5498,7 @@ class ResultCollector {
   new ArcaTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, blockedAt: blockedAt, singleRowWall: singleRowWall }).register();
   new HunterTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, blockedAt: blockedAt, singleRowWall: singleRowWall }).register();
   new ArrowLookTests(api, { run: run, runAsync: runAsync }).register();
+  new GerrardTests(api, { world: world, run: run, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee }).register();
   run(AUTO, "AI 6명 60초 난전 — 강 맵 + 헌터 고정 (시드 2047)", function (done) {
     var r = autoMelee("river", 60, 2047, "hunter"), kinds = Object.keys(r.issues);
     var roster = r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·");
@@ -5568,7 +5570,7 @@ class ShieldSweepTests {
     "hitman:basic": "돌진이 방패를 지나 뒤에서 벰", "hitman:both": "돌진이 방패를 지나 뒤에서 벰",
     "phantom:both": "잔영섬으로 방패 뒤로 넘어감"
   };
-  static ALLY_ONLY = { "cleric:skill": "요한계시록은 방패병 본인만 막고 아군은 맞음", "cleric:both": "요한계시록은 방패병 본인만 막고 아군은 맞음", "thrower:basic": "독병 웅덩이는 땅에 깔려 뒤 아군만 맞음", "thrower:skill": "독안개는 땅에 깔려 뒤 아군만 맞음", "thrower:both": "독병·독안개는 땅에 깔려 뒤 아군만 맞음" };
+  static ALLY_ONLY = { "cleric:skill": "요한계시록은 방패병 본인만 막고 아군은 맞음", "cleric:both": "요한계시록은 방패병 본인만 막고 아군은 맞음", "thrower:basic": "독병 웅덩이는 땅에 깔려 뒤 아군만 맞음", "thrower:skill": "독안개는 땅에 깔려 뒤 아군만 맞음", "thrower:both": "독병·독안개는 땅에 깔려 뒤 아군만 맞음", "gerrard:skill": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "gerrard:both": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음" };
   constructor(api, kit) { this.api = api; this.kit = kit; }
 
   attackers() { var api = this.api; return api.CHAR_LIST.filter(function (c) { return c !== "shielder"; }); }
@@ -10133,6 +10135,139 @@ class ArrowLookTests {
       self.play(skill, 100, 0); var r0 = s.aura.halo.scale.y; self.play(skill, 100, 70);
       if (s.aura.halo.scale.y === r0) bad.push("후광이 맥박치지 않음");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "평상시 오라 없음, 스킬 중 오라 3조각·맥박");
+    });
+  }
+}
+class GerrardTests {
+  static GROUP = "제라드";
+  static HIDDEN_GROUP = "숨김 캐릭터";
+  static AUTO = "자동 난전";
+  constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
+  get C() { return this.api.CHARS.gerrard; }
+  get U() { return this.api.GerrardType.ULT; }
+  get unlocked() { return this.api.CharacterRegistry.hiddenUnlocked(); }
+  foe(id, x, dy, char) { return { id: id, team: "red", char: char || "warrior", x: x, y: this.y + (dy || 0) }; }
+  mate(id, x, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: x, y: this.y + (dy || 0) }; }
+  scene(list, gauge) { return this.kit.world("testfield", [{ id: "ge", team: "blue", char: "gerrard", x: 400, y: this.y, angle: 0, gauge: gauge || 0 }].concat(list || [])); }
+  lost(E) { return E.maxHp - E.hp; }
+  fire(W, ang) { var ge = W.ent("ge"); ge.cdUntil = 0; this.api.fireBasic(ge, ang, 300); }
+  smoke(W, ang, reach) { var ge = W.ent("ge"); ge.gauge = this.api.GAUGE_MAX; this.api.useUlt(ge, ang, reach); }
+  smokes() { return this.api.FIELD.smokes || []; }
+  register() {
+    this.registerHidden();
+    if (!this.unlocked) return;
+    this.registerBasic();
+    this.registerPassive();
+    this.registerSmoke();
+    this.registerBot();
+  }
+  registerHidden() {
+    var self = this, api = this.api;
+    this.kit.run(GerrardTests.HIDDEN_GROUP, "제라드는 테스트 서버(?c=testserver 또는 &hidden=gerrard)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var want = self.unlocked, bad = [];
+      if (!!api.CHARS.gerrard !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
+      if ((api.CHAR_LIST.indexOf("gerrard") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
+      if (api.CHAR_TYPES.availableIds().indexOf("gerrard") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : want ? "테스트 서버: 제라드가 목록·능력치·뽑기에 있음" : "일반 화면: 제라드가 목록·능력치·뽑기 어디에도 없음");
+    });
+  }
+  registerBasic() {
+    var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP, C = this.C;
+    run(G, "가까운 적에게 산탄 " + C.pellets + "발이 모두 맞으면 " + C.dmg * C.pellets + "의 피해, 게이지는 한 번만 오르는가", function (done) {
+      var W = self.scene([self.foe("f", 520)]), ge = W.ent("ge"), f = W.ent("f"), bad = [];
+      self.fire(W, 0); W.step(600);
+      if (self.lost(f) !== C.dmg * C.pellets) bad.push("피해 " + self.lost(f));
+      if (ge.gauge !== api.roleGauge("gerrard")) bad.push("게이지 " + ge.gauge + " (기대 " + api.roleGauge("gerrard") + ")");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "120 앞 적에게 " + C.pellets + "발 모두 적중 → " + self.lost(f) + ", 게이지 +" + ge.gauge);
+    });
+    run(G, "부채꼴(±" + Math.round(C.spread * 180 / Math.PI) + "°): 바깥 알갱이 방향의 적은 한 발만 맞는가", function (done) {
+      var dist = 250, side = Math.tan(C.spread) * dist, W = self.scene([self.foe("f", 400 + dist, side)]), f = W.ent("f");
+      self.fire(W, 0); W.step(700);
+      var ok = self.lost(f) === C.dmg;
+      done(ok ? "pass" : "fail", (ok ? "" : "피해 " + self.lost(f) + " / ") + "앞 " + dist + "·옆 " + Math.round(side) + " 적이 바깥 알갱이 1발(" + C.dmg + ")만 맞음");
+    });
+    run(G, "알갱이는 관통하지 않고, 사거리 " + C.range + " 밖은 맞지 않는가", function (done) {
+      var W = self.scene([self.foe("a", 560), self.foe("b", 640)]), a = W.ent("a"), b = W.ent("b"), bad = [];
+      self.fire(W, 0); W.step(700);
+      if (self.lost(a) !== C.dmg * C.pellets) bad.push("앞 적 피해 " + self.lost(a));
+      if (self.lost(b)) bad.push("뒤 적이 맞음 " + self.lost(b));
+      var W2 = self.scene([self.foe("far", 400 + C.range + 120)]), far = W2.ent("far");
+      self.fire(W2, 0); W2.step(900);
+      if (self.lost(far)) bad.push("사거리 밖 적 피해 " + self.lost(far));
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "앞 적만 " + C.dmg * C.pellets + ", 뒤 적·사거리 밖 적은 0");
+    });
+  }
+  registerPassive() {
+    var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP, C = this.C;
+    run(G, "돌격 본능: 반경 " + C.rushR + " 안에 보이는 적이 있을 때만 이동속도가 오르는가(먼 적·은신 적·아군은 제외)", function (done) {
+      var bad = [], type = api.CHAR_TYPES.of("gerrard");
+      var W = self.scene([self.foe("n", 400 + C.rushR - 40)]), t = W.t();
+      if (type.speedBonus(W.ent("ge"), t) !== C.rushSpeed) bad.push("가까운 적이 있어도 " + type.speedBonus(W.ent("ge"), t));
+      var W2 = self.scene([self.foe("far", 400 + C.rushR + 80), self.mate("m", 450)]);
+      if (type.speedBonus(W2.ent("ge"), W2.t())) bad.push("먼 적·아군만 있어도 빨라짐");
+      var W3 = self.scene([self.foe("hid", 600, 0, "rogue")]), hid = W3.ent("hid");
+      hid.stealthUntil = W3.t() + api.ULT.asDur; hid.x = 760;
+      if (type.speedBonus(W3.ent("ge"), W3.t())) bad.push("은신 적에 반응함");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "가까운 적 → +" + C.rushSpeed + ", 먼 적·아군·은신 적 → 0");
+    });
+  }
+  registerSmoke() {
+    var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP, C = this.C, U = this.U;
+    run(G, "연막탄: 날아간 뒤 반경 " + U.geR + " 안 적에게만 " + U.geDmg + "의 피해와 이동속도 감소, 아군은 그대로인가", function (done) {
+      var bad = [], W = self.scene([self.foe("in", 700, 40), self.foe("out", 700, U.geR + 80), self.mate("m", 700, -40)]);
+      var inF = W.ent("in"), out = W.ent("out"), m = W.ent("m"), fly = api.CHAR_TYPES.of("gerrard").flightMsOf(300);
+      self.smoke(W, 0, 300);
+      W.step(fly - 60);
+      if (self.lost(inF)) bad.push("날아가는 중에 피해");
+      W.step(160);
+      if (self.lost(inF) !== U.geDmg) bad.push("안쪽 적 피해 " + self.lost(inF));
+      if (self.lost(out)) bad.push("바깥 적 피해 " + self.lost(out));
+      if (self.lost(m)) bad.push("아군 피해 " + self.lost(m));
+      if (!inF.isSlowed(W.t())) bad.push("안쪽 적이 느려지지 않음");
+      if (m.isSlowed(W.t())) bad.push("아군이 느려짐");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : Math.round(fly) + "ms 뒤 착탄: 안쪽 적 " + U.geDmg + " 피해·감속, 바깥 적·아군 그대로");
+    });
+    run(G, "연막 안의 적은 시야가 " + U.geSight + "로 좁아지고, 나온 뒤 " + Math.round(U.geLingerMs) + "ms 지나면 돌아오며, 아군 시야는 그대로인가", function (done) {
+      var bad = [], W = self.scene([self.foe("in", 700), self.mate("near", 700 + U.geSight - 40, 0, "ranger"), self.mate("far2", 700, 260, "ranger")]);
+      var inF = W.ent("in"), ge = W.ent("ge"), near = W.ent("near"), fly = api.CHAR_TYPES.of("gerrard").flightMsOf(300);
+      self.smoke(W, 0, 300); W.step(fly + 100);
+      var t = W.t();
+      if (api.visibleTo(ge, inF, t)) bad.push("300 떨어진 제라드가 보임");
+      if (!api.visibleTo(near, inF, t)) bad.push(U.geSight + " 안 아군이 안 보임");
+      if (!api.visibleTo(inF, ge, t)) bad.push("제라드가 연막 안 적을 못 봄");
+      inF.x = 700; inF.y = self.y + 600; W.step(U.geLingerMs - 150);
+      if (api.visibleTo(W.ent("far2"), inF, W.t())) bad.push("나온 직후 바로 시야가 돌아옴");
+      W.step(400);
+      if (!api.visibleTo(W.ent("far2"), inF, W.t())) bad.push(Math.round(U.geLingerMs) + "ms 뒤에도 시야가 좁음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "연막 안: 먼 적 안 보임·가까운 적 보임, 아군 시야 그대로, 나온 뒤 잠시 뒤 회복");
+    });
+    run(G, "연막이 있는 동안 게이지가 오르지 않고, 연막은 한 사람당 하나만 남으며, 탭하면 발밑에 떨어지는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 520)]), ge = W.ent("ge"), fly = api.CHAR_TYPES.of("gerrard").flightMsOf(300);
+      self.smoke(W, 0, 300); W.step(fly + 300);
+      self.fire(W, 0); W.step(500);
+      if (ge.gauge) bad.push("연막 중 게이지 " + ge.gauge);
+      W.step(U.geDur + 200);
+      self.fire(W, 0); W.step(500);
+      if (!ge.gauge) bad.push("연막이 끝났는데 게이지가 안 오름");
+      self.smoke(W, 0, 300); W.step(100); self.smoke(W, Math.PI, null); W.step(100);
+      var mine = self.smokes().filter(function (s) { return s.e.owner === "ge"; });
+      if (mine.length !== 1) bad.push("연막 " + mine.length + "개");
+      else if (Math.abs(mine[0].e.x - ge.x) > 2 || Math.abs(mine[0].e.y - ge.y) > 2) bad.push("탭 연막 위치 (" + mine[0].e.x + ", " + mine[0].e.y + ")");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "연막 중 게이지 0 유지·끝난 뒤 다시 오름, 두 번째 연막이 첫 연막을 대신함, 탭 → 발밑");
+    });
+  }
+  registerBot() {
+    var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP;
+    run(G, "AI: 적 2명이 모여 있으면 연막을 쓰고, 건강한 적 1명뿐이면 아끼는가", function (done) {
+      var bad = [], W = self.scene([self.foe("a", 700), self.foe("b", 740, 40)]), ge = W.ent("ge");
+      if (!api.GERRARD_BOT.smokeWorthIt(ge, W.ent("a"))) bad.push("모인 적 2명에게 안 씀");
+      var W2 = self.scene([self.foe("solo", 700)]);
+      if (api.GERRARD_BOT.smokeWorthIt(W2.ent("ge"), W2.ent("solo"))) bad.push("적 1명에게 씀");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "모인 적 2명 → 사용, 건강한 적 1명 → 아낌");
+    });
+    run(GerrardTests.AUTO,"AI 6명 60초 난전 — 강 맵 + 제라드 고정 (시드 3032)", function (done) {
+      var r = self.kit.autoMelee("river", 60, 3032, "gerrard"), kinds = Object.keys(r.issues);
+      done(kinds.length ? "fail" : "pass", "출전: " + r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·") + " / 킬 " + r.kills + ", 궁극기 " + r.ults + "번" + (kinds.length ? " / " + kinds.map(function (k) { return k + " " + r.issues[k].n + "회 (" + r.issues[k].first + ")"; }).join(", ") : ""));
     });
   }
 }

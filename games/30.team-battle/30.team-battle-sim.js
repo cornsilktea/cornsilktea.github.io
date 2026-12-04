@@ -83,6 +83,41 @@ class SimInsights {
   }
 }
 
+class GerrardSimMeter {
+  static CHAR = "gerrard";
+  static PELLETS = 3;
+  constructor(api, list, bots) {
+    this.api = api; this.bots = bots; this.all = list; this.mine = list.filter((e) => e.char === GerrardSimMeter.CHAR); this.rows = {};
+    this.mine.forEach((e) => { this.rows[e.id] = { alive: 0, rush: 0, blind: 0 }; });
+  }
+  get active() { return this.mine.length > 0; }
+  sample(t, stepMs) {
+    var type = this.api.CHAR_TYPES.of(GerrardSimMeter.CHAR);
+    this.mine.forEach((e) => {
+      var E = this.bots[e.id], row = this.rows[e.id];
+      if (E.alive) { row.alive++; if (type.speedBonus(E, t) > 0) row.rush++; }
+      this.all.forEach((o) => { var O = this.bots[o.id]; if (o.team !== e.team && O.alive && O.smokeSightUntil > t) row.blind += stepMs / 1000; });
+    });
+  }
+  finish(e, log) {
+    var row = this.rows[e.id], volleys = 0, smokes = 0, smokeHits = 0, swings = {};
+    log.forEach((p) => {
+      var v = p.v;
+      if (p.path === "shots" && v.o === e.id && !v.s) volleys++;
+      else if (p.path === "effects" && v.owner === e.id && v.type === "smoke") smokes++;
+      else if (p.path === "hits/" + e.id && !v.mn) { if (v.u === "smoke") smokeHits++; else if (!v.u && v.s) swings[v.s] = (swings[v.s] || 0) + 1; }
+    });
+    var counts = Object.keys(swings).map((k) => swings[k]), pellets = counts.reduce((a, b) => a + b, 0);
+    return { volleys: volleys, pellets: pellets, triples: counts.filter((n) => n >= GerrardSimMeter.PELLETS).length, smokes: smokes, smokeHits: smokeHits, blindSec: Math.round(row.blind * 10) / 10, rushShare: row.alive ? row.rush / row.alive : 0 };
+  }
+  static summarize(results) {
+    var a = { n: 0, volleys: 0, pellets: 0, triples: 0, smokes: 0, smokeHits: 0, blindSec: 0, rushShare: 0 };
+    results.forEach((g) => g.chars.forEach((c) => { if (!c.ge) return; a.n++; Object.keys(c.ge).forEach((k) => { a[k] += c.ge[k]; }); }));
+    if (!a.n) return null;
+    return { n: a.n, volleys: a.volleys / a.n, perVolley: a.volleys ? a.pellets / a.volleys : 0, tripleShare: a.volleys ? a.triples / a.volleys : 0, smokes: a.smokes / a.n, smokeHits: a.smokeHits / a.n, blindSec: a.blindSec / a.n, rushShare: a.rushShare / a.n };
+  }
+}
+
 export function createSim(api) {
   function fakeRoom(mapId, log) {
     var n = 0;
@@ -163,11 +198,12 @@ export function createSim(api) {
       });
       var sampled = {};
       list.forEach(function (e) { sampled[e.id] = { aliveN: 0, nearSum: 0, nearN: 0, fullN: 0, movedSum: 0, lastX: bots[e.id].x, lastY: bots[e.id].y, inRangeN: 0, sampleN: 0 }; });
-      var frameNo = 0;
+      var frameNo = 0, meter = new GerrardSimMeter(api, list, bots);
       var endMs = SimSettings.MATCH_END_MS * (api.timeScale ? api.timeScale() : 1);
       while (t < SimSettings.T0 + endMs) {
         t += SimSettings.FRAME_MS; api.setClock(t); api.stepWorld(t, SimSettings.FRAME_MS / 1000, true);
         if (++frameNo % 15) continue;
+        if (meter.active) meter.sample(t, SimSettings.FRAME_MS * 15);
         list.forEach(function (e) {
           var E = bots[e.id], S = sampled[e.id];
           S.sampleN++;
@@ -197,6 +233,7 @@ export function createSim(api) {
           else if (p.path === "effects" && v.owner === e.id) { c.effects++; if (v.type === "hole") c.ults = (c.ults || 0) + 1; }
           else if (p.path === "hits/" + e.id && !v.mn) { if (v.u) c.ultHits++; else { c.basicHits++; c.basicDmg += v.d || 0; } }
         });
+        if (e.char === GerrardSimMeter.CHAR) c.ge = meter.finish(e, log);
         return c;
       });
       return { map: mapId, seed: seed, blue: score.blue, red: score.red, blueCode: teamCode(teams.blue), redCode: teamCode(teams.red),
@@ -298,7 +335,7 @@ export function createSim(api) {
     api.ROLE_LIST.forEach(function (k) { roles[k] = { name: api.ROLES[k].name, icon: api.ROLES[k].icon }; });
     return { title: title || "팀 배틀 아레나 시뮬레이션", note: note || "", createdAt: new Date().toISOString(), options: sim.options,
              seconds: Math.round(((sim.finishedAt || Date.now()) - sim.startedAt) / 1000), roleOrder: api.ROLE_LIST, roles: roles,
-             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap };
+             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap, gerrard: GerrardSimMeter.summarize(r) };
   };
   sim.insights = function () {
     var r = sim.results, mapRows = {}, mapNames = {};
@@ -502,6 +539,14 @@ class ReportRenderer {
       "<p class=\"note\">행 구성이 열 구성을 상대로 이긴 비율(판 수). 40판 미만 칸은 회색입니다.</p>";
   }
 
+  gerrardPanel(G) {
+    if (!G) return "";
+    var fixed = ReportRenderer.fixed;
+    var cells = [[fixed(G.perVolley, 2) + "발", "한 발사당 맞은 알갱이(0~3)"], [fixed(G.tripleShare * 100, 1) + "%", "3발 모두 맞은 발사 비율"], [fixed(G.volleys, 1), "판당 발사 수"],
+                 [fixed(G.smokes, 2), "판당 연막탄"], [fixed(G.smokeHits, 2), "판당 연막 착탄 피해를 받은 적"], [fixed(G.blindSec, 1) + "초", "판당 시야 축소를 받은 적 시간 합"], [fixed(G.rushShare * 100, 1) + "%", "살아 있는 동안 돌격 본능이 켜진 비율"]];
+    return "<h2>💨 제라드 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
+      "<p class=\"note\">제라드가 나온 " + G.n + "자리 평균입니다. 시야 축소 시간은 경기 시계(0.7배 적용 전) 기준으로, 연막 안에 있거나 나온 뒤 잠깐 남은 적 수 × 시간의 합입니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
+  }
   render() {
     var D = this.data, app = this.app, tables = this.tables, fixed = ReportRenderer.fixed;
     var comboName = this.comboName.bind(this);
@@ -513,7 +558,7 @@ class ReportRenderer {
       var tint = this.winTint(c.win);
       return "<tr><td>" + comboName(c.code) + "</td><td>" + c.n + "</td><td class=\"win" + tint + "\">" + fixed(c.win * 100, 1) + "%</td></tr>";
     }, this).join("");
-    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) +
+    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) + this.gerrardPanel(D.gerrard) +
     "<h2>팀 구성별 승률</h2><div class=\"wrap\" style=\"max-width:420px\"><table><thead><tr><th>팀 구성</th><th>팀 수</th><th>승률(무승부 제외)</th></tr></thead><tbody>" + comboRows + "</tbody></table></div>" +
     "<p class=\"note\">숫자는 모두 무승부 판을 포함한 한 판(90초) 평균입니다. 승률만 무승부 판을 분모에서 뺍니다(승리 ÷ (판 수 - 무승부 판)). 기절은 적에게 건 시간(초), 둔화 점수는 적에게 건 둔화 시간(초) × 둔화율의 합(50% 2초 = 1.0). " +
     "스킬 피해(비중)은 입힌 피해 중 평범한 기본 공격이 아닌 피해(스킬·패시브·소환수·설치물·스킬로 강화된 기본 공격)와 그 비율로, 게임 통계의 스킬 비율과 같은 기준입니다. 받은 피해는 방어·보호막 등을 뺀 뒤 실제로 줄어든 체력의 양이고(해골 병사가 맞은 피해의 3분의 1은 네크로의 막은 피해). 제목을 누르면 정렬됩니다.</p>";
