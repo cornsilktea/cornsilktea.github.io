@@ -8737,12 +8737,22 @@ SinglePassMaterials.enable(THREE);
     static CLUSTER = 2;
     static RESCUE_GAP = 220;
     static LOW_HP = 0.45;
-    constructor(services) { this.services = services; }
+    static HOLD_MS = GameTime.gameMs(4);
+    static ASK_GAP_MS = 1000;
+    constructor(services) { this.services = services; this.holding = {}; }
     smokeWorthIt(B, target) { var services = this.services, t = services.clock.now(), R = GerrardType.ULT.geR + ArenaSize.BODY_R;
-      var near = services.targets.fighters().filter(function (o) { return o && o.alive && o.team !== B.team && MathKit.hyp(o.x - target.x, o.y - target.y) <= R && services.vision.visibleTo(o, B, t); }).length;
+      var seen = services.targets.fighters().filter(function (o) { return o && o.alive && o.team !== B.team && services.vision.visibleTo(o, B, t); });
+      var near = seen.filter(function (o) { return MathKit.hyp(o.x - target.x, o.y - target.y) <= R; }).length;
       if (near >= GerrardBotMind.CLUSTER) return true;
+      if (seen.length === 1 && seen[0] === target) return true;
       if (B.hp < B.maxHp * GerrardBotMind.LOW_HP) return true;
-      return services.targets.fighters().some(function (A) { return A && A !== B && A.alive && A.team === B.team && A.hp < A.maxHp * GerrardBotMind.LOW_HP && MathKit.hyp(A.x - target.x, A.y - target.y) <= GerrardBotMind.RESCUE_GAP; });
+      if (services.targets.fighters().some(function (A) { return A && A !== B && A.alive && A.team === B.team && A.hp < A.maxHp * GerrardBotMind.LOW_HP && MathKit.hyp(A.x - target.x, A.y - target.y) <= GerrardBotMind.RESCUE_GAP; })) return true;
+      return this.heldTooLong(B, t);
+    }
+    heldTooLong(B, t) { var G = GerrardBotMind, h = this.holding[B.id];
+      if (!h || t - h.last > G.ASK_GAP_MS || t < h.since) h = this.holding[B.id] = { since: t, last: t };
+      h.last = t;
+      return t - h.since >= G.HOLD_MS;
     }
   }
   class BladeSpins {
@@ -16867,7 +16877,7 @@ SinglePassMaterials.enable(THREE);
       HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
-      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
+      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, GerrardBotMind: GerrardBotMind, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView,
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,

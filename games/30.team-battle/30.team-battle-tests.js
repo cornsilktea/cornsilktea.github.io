@@ -10277,12 +10277,17 @@ class GerrardTests {
   }
   registerBot() {
     var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP;
-    run(G, "AI: 적 2명이 모여 있으면 연막을 쓰고, 건강한 적 1명뿐이면 아끼는가", function (done) {
-      var bad = [], W = self.scene([self.foe("a", 700), self.foe("b", 740, 40)]), ge = W.ent("ge");
-      if (!api.GERRARD_BOT.smokeWorthIt(ge, W.ent("a"))) bad.push("모인 적 2명에게 안 씀");
+    run(G, "AI: 적 2명이 모여 있거나 1대1이면 연막을 쓰고, 흩어진 여러 적 중 1명이면 잠시 아끼다가 " + api.secs(api.GerrardBotMind.HOLD_MS) + " 넘게 차 있으면 쓰는가", function (done) {
+      var bad = [], bot = api.GERRARD_BOT, W = self.scene([self.foe("a", 700), self.foe("b", 740, 40)]), ge = W.ent("ge");
+      if (!bot.smokeWorthIt(ge, W.ent("a"))) bad.push("모인 적 2명에게 안 씀");
       var W2 = self.scene([self.foe("solo", 700)]);
-      if (api.GERRARD_BOT.smokeWorthIt(W2.ent("ge"), W2.ent("solo"))) bad.push("적 1명에게 씀");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "모인 적 2명 → 사용, 건강한 적 1명 → 아낌");
+      if (!bot.smokeWorthIt(W2.ent("ge"), W2.ent("solo"))) bad.push("1대1 인데 안 씀");
+      var W3 = self.scene([self.foe("one", 700), self.foe("other", 650, -260)]), g3 = W3.ent("ge"), one = W3.ent("one");
+      if (bot.smokeWorthIt(g3, one)) bad.push("흩어진 적 중 1명에게 바로 씀");
+      var held = 0, step = 250;
+      while (held < api.GerrardBotMind.HOLD_MS + step && !bot.smokeWorthIt(g3, one)) { W3.step(step); held += step; one.x = 700; one.y = self.y; one.hp = one.maxHp; g3.hp = g3.maxHp; }
+      if (held < api.GerrardBotMind.HOLD_MS - step || held > api.GerrardBotMind.HOLD_MS + step) bad.push("아낀 시간 " + held + "ms");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "모인 적 2명·1대1 → 바로 사용, 흩어진 적 중 1명 → " + held + "ms 아낀 뒤 사용");
     });
     run(GerrardTests.AUTO,"AI 6명 60초 난전 — 강 맵 + 제라드 고정 (시드 3032)", function (done) {
       var r = self.kit.autoMelee("river", 60, 3032, "gerrard"), kinds = Object.keys(r.issues);
