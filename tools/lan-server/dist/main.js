@@ -16,6 +16,7 @@ const roster_1 = require("./roster");
 const server_load_1 = require("./server-load");
 const shared_tree_1 = require("./shared-tree");
 const teacher_credential_1 = require("./teacher-credential");
+const wifi_tuning_1 = require("./wifi-tuning");
 class LanServerApp {
     static NAME_REFRESH_MS = 15000;
     config = new config_1.LanConfig();
@@ -46,6 +47,7 @@ class LanServerApp {
         console.log("교실 서버 화면이 열렸습니다: " + url);
         console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
         console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
+        void wifi_tuning_1.LanWifiStartupCheck.report();
         if (this.desktop.keepAwake())
             console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
         if (this.config.openBrowser) {

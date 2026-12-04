@@ -14,6 +14,7 @@ import { LanRoster } from "./roster";
 import { LanServerLoad } from "./server-load";
 import { LanSharedTree } from "./shared-tree";
 import { LanTeacherCredential } from "./teacher-credential";
+import { LanWifiStartupCheck } from "./wifi-tuning";
 
 class LanServerApp {
   private static readonly NAME_REFRESH_MS = 15000;
@@ -55,6 +56,7 @@ class LanServerApp {
     console.log("교실 서버 화면이 열렸습니다: " + url);
     console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
     console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
+    void LanWifiStartupCheck.report();
     if (this.desktop.keepAwake()) console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
     if (this.config.openBrowser) {
       this.desktop.openUrl(this.config.autoClass ? url + "?c=" + encodeURIComponent(this.config.autoClass) + "&auto=1" : url);
