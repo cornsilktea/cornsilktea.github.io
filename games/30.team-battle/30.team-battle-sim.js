@@ -118,6 +118,30 @@ class GerrardSimMeter {
   }
 }
 
+class VictorSimMeter {
+  static CHAR = "victor";
+  static BOLT_KEY = "victorBolt";
+  static finish(e, log, api) {
+    var U = api.VictorType.ULT, C = api.CHARS.victor, casts = [], slams = 0, awakeSlams = 0, boltHits = 0, boltDmg = 0, swings = {}, skillHeal = 0, hpShare = 0;
+    log.forEach((p) => { var v = p.v; if (p.path === "effects" && v.owner === e.id && v.type === "victorAwake") casts.push(v); });
+    casts.forEach((v) => { skillHeal += v.healTotal; hpShare += 1 - v.healTotal / U.vtHealRate / C.hp; });
+    log.forEach((p) => {
+      var v = p.v;
+      if (p.path === "meleeHits" && v.owner === e.id && v.vslam) { slams++; if (casts.some((c) => v.createdAt >= c.createdAt + c.boltMs && v.createdAt < c.createdAt + c.boltMs + c.durMs)) awakeSlams++; }
+      else if (p.path === "hits/" + e.id && !v.mn && v.d > 0) { if (v.u === VictorSimMeter.BOLT_KEY) { boltHits++; boltDmg += v.d; } else if (v.s) swings[v.s] = (swings[v.s] || 0) + 1; }
+    });
+    var hitSlams = Object.keys(swings).length, slamHits = Object.keys(swings).reduce((a, k) => a + swings[k], 0);
+    return { casts: casts.length, castHp: hpShare, boltHits: boltHits, boltDmg: boltDmg, slams: slams, awakeSlams: awakeSlams, hitSlams: hitSlams, slamHits: slamHits, skillHeal: skillHeal, passiveHeal: Math.max(0, (e.heal || 0) - skillHeal) };
+  }
+  static summarize(results) {
+    var a = { n: 0, casts: 0, castHp: 0, boltHits: 0, boltDmg: 0, slams: 0, awakeSlams: 0, hitSlams: 0, slamHits: 0, skillHeal: 0, passiveHeal: 0 };
+    results.forEach((g) => g.chars.forEach((c) => { if (!c.vi) return; a.n++; Object.keys(c.vi).forEach((k) => { a[k] += c.vi[k]; }); }));
+    if (!a.n) return null;
+    return { n: a.n, casts: a.casts / a.n, castHp: a.casts ? a.castHp / a.casts : 0, boltHits: a.boltHits / a.n, boltDmg: a.boltDmg / a.n, slams: a.slams / a.n, perSlam: a.hitSlams ? a.slamHits / a.hitSlams : 0,
+             awakeShare: a.slams ? a.awakeSlams / a.slams : 0, skillHeal: a.skillHeal / a.n, passiveHeal: a.passiveHeal / a.n };
+  }
+}
+
 export function createSim(api) {
   function fakeRoom(mapId, log) {
     var n = 0;
@@ -234,6 +258,7 @@ export function createSim(api) {
           else if (p.path === "hits/" + e.id && !v.mn) { if (v.u) c.ultHits++; else { c.basicHits++; c.basicDmg += v.d || 0; } }
         });
         if (e.char === GerrardSimMeter.CHAR) c.ge = meter.finish(e, log);
+        if (e.char === VictorSimMeter.CHAR) c.vi = VictorSimMeter.finish(Object.assign({ heal: c.heal }, e), log, api);
         return c;
       });
       return { map: mapId, seed: seed, blue: score.blue, red: score.red, blueCode: teamCode(teams.blue), redCode: teamCode(teams.red),
@@ -335,7 +360,7 @@ export function createSim(api) {
     api.ROLE_LIST.forEach(function (k) { roles[k] = { name: api.ROLES[k].name, icon: api.ROLES[k].icon }; });
     return { title: title || "팀 배틀 아레나 시뮬레이션", note: note || "", createdAt: new Date().toISOString(), options: sim.options,
              seconds: Math.round(((sim.finishedAt || Date.now()) - sim.startedAt) / 1000), roleOrder: api.ROLE_LIST, roles: roles,
-             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap, gerrard: GerrardSimMeter.summarize(r) };
+             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap, gerrard: GerrardSimMeter.summarize(r), victor: VictorSimMeter.summarize(r) };
   };
   sim.insights = function () {
     var r = sim.results, mapRows = {}, mapNames = {};
@@ -547,6 +572,14 @@ class ReportRenderer {
     return "<h2>💨 제라드 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
       "<p class=\"note\">제라드가 나온 " + G.n + "자리 평균입니다. 시야 축소 시간은 경기 시계(0.7배 적용 전) 기준으로, 연막 안에 있거나 나온 뒤 잠깐 남은 적 수 × 시간의 합입니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
   }
+  victorPanel(V) {
+    if (!V) return "";
+    var fixed = ReportRenderer.fixed;
+    var cells = [[fixed(V.casts, 2), "판당 각성(스킬) 사용"], [fixed(V.castHp * 100, 1) + "%", "각성 쓸 때 평균 체력 비율"], [fixed(V.boltHits, 2), "판당 번개 피해막에 맞은 적"], [fixed(V.boltDmg, 1), "판당 번개 피해 합"],
+                 [fixed(V.slams, 1), "판당 내려찍기"], [fixed(V.perSlam, 2) + "명", "맞힌 내려찍기 한 번에 맞은 평균 적"], [fixed(V.awakeShare * 100, 1) + "%", "각성 중 내려찍기 비율"], [fixed(V.passiveHeal, 1), "판당 패시브 회복 합"], [fixed(V.skillHeal, 1), "판당 각성 회복 합(저장값)"]];
+    return "<h2>👹 빅터 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
+      "<p class=\"note\">빅터가 나온 " + V.n + "자리 평균입니다. 맞은 적 수는 영웅만 셉니다(해골 병사 제외). 각성 회복은 시전 때 저장한 값의 합이라 도중에 죽으면 실제보다 조금 많고, 패시브 회복은 전체 회복에서 그 값을 뺀 것입니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
+  }
   render() {
     var D = this.data, app = this.app, tables = this.tables, fixed = ReportRenderer.fixed;
     var comboName = this.comboName.bind(this);
@@ -558,7 +591,7 @@ class ReportRenderer {
       var tint = this.winTint(c.win);
       return "<tr><td>" + comboName(c.code) + "</td><td>" + c.n + "</td><td class=\"win" + tint + "\">" + fixed(c.win * 100, 1) + "%</td></tr>";
     }, this).join("");
-    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) + this.gerrardPanel(D.gerrard) +
+    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) + this.gerrardPanel(D.gerrard) + this.victorPanel(D.victor) +
     "<h2>팀 구성별 승률</h2><div class=\"wrap\" style=\"max-width:420px\"><table><thead><tr><th>팀 구성</th><th>팀 수</th><th>승률(무승부 제외)</th></tr></thead><tbody>" + comboRows + "</tbody></table></div>" +
     "<p class=\"note\">숫자는 모두 무승부 판을 포함한 한 판(90초) 평균입니다. 승률만 무승부 판을 분모에서 뺍니다(승리 ÷ (판 수 - 무승부 판)). 기절은 적에게 건 시간(초), 둔화 점수는 적에게 건 둔화 시간(초) × 둔화율의 합(50% 2초 = 1.0). " +
     "스킬 피해(비중)은 입힌 피해 중 평범한 기본 공격이 아닌 피해(스킬·패시브·소환수·설치물·스킬로 강화된 기본 공격)와 그 비율로, 게임 통계의 스킬 비율과 같은 기준입니다. 받은 피해는 방어·보호막 등을 뺀 뒤 실제로 줄어든 체력의 양이고(해골 병사가 맞은 피해의 3분의 1은 네크로의 막은 피해). 제목을 누르면 정렬됩니다.</p>";
