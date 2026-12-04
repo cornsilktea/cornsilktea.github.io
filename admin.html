@@ -329,10 +329,10 @@
   #copyTestLink { font-size: var(--sg-fs-sm); }
   /* 배포용 줄: 일반배포용 · 일반배포용 링크 복사 · 학생배포용 · 학생배포용 링크 복사 순(반 버튼과 같은 크기, 나머지 칸은 비움) */
   .class-grid-test #copyTestLink, .class-grid-test #copyStudentLink, .class-grid-test #copyContestLink, .class-grid-test #copyTestserverLink { font-size: var(--sg-fs-sm); }
-  .class-grid-test #cls-test, .class-grid-test #cls-contest, .class-grid-test #cls-testserver { order: 0; }
-  .class-grid-test #copyTestLink, .class-grid-test #copyContestLink, .class-grid-test #copyTestserverLink { order: 1; }
-  .class-grid-test #cls-student { order: 2; }
-  .class-grid-test #copyStudentLink { order: 3; }
+  .class-grid-test #cls-test, .class-grid-test #cls-contest { order: 0; }
+  .class-grid-test #copyTestLink, .class-grid-test #copyContestLink { order: 1; }
+  .class-grid-test #cls-student, .class-grid-test #cls-testserver { order: 2; }
+  .class-grid-test #copyStudentLink, .class-grid-test #copyTestserverLink { order: 3; }
   .class-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sg-s3); margin-bottom: var(--sg-s4); flex-wrap: wrap; }
   .class-head h2 { margin: 0; }
   .class-tools { display: flex; align-items: center; gap: var(--sg-s4); flex: none; }
@@ -451,14 +451,11 @@
         <button id="copyTestLink" type="button" title="일반배포용 목록 링크를 클립보드에 복사합니다">일반배포용 링크 복사</button>
         <button id="copyStudentLink" type="button" title="학생배포용 목록 링크를 클립보드에 복사합니다">학생배포용 링크 복사</button>
       </div>
-      <!-- 대회서버: 반 고르기 화면 맨 아래의 '대회서버'(contest.html). 대회용 자료(common/data.js 의 CONTEST_GAMES)만 나옵니다 -->
-      <p class="class-grade">대회서버</p>
+      <!-- 대회서버: 반 고르기 화면 맨 아래의 '대회서버'(contest.html). 대회용 자료(common/data.js 의 CONTEST_GAMES)만 나옵니다.
+           테스트서버는 같은 줄 오른쪽: 12/30 대회 전 새 캐릭터 시험용. 학생 화면(반 고르기)에는 나오지 않고 평소에는 잠가 둡니다. 팀 배틀만 나옵니다(common/data.js 의 TESTSERVER_GAMES) -->
+      <p class="class-grade">대회서버 · 테스트서버</p>
       <div class="class-grid class-grid-test" id="classGridContest">
         <button id="copyContestLink" type="button" title="대회서버 링크를 클립보드에 복사합니다">대회서버 링크 복사</button>
-      </div>
-      <!-- 테스트서버: 12/30 대회 전 새 캐릭터 시험용. 학생 화면(반 고르기)에는 나오지 않고 평소에는 잠가 둡니다. 팀 배틀만 나옵니다(common/data.js 의 TESTSERVER_GAMES) -->
-      <p class="class-grade">테스트서버</p>
-      <div class="class-grid class-grid-test" id="classGridTestserver">
         <button id="copyTestserverLink" type="button" title="테스트서버 목록 링크를 클립보드에 복사합니다">테스트서버 링크 복사</button>
       </div>
       <p class="msg" id="pickMsg"></p>
@@ -1246,8 +1243,8 @@ function renderClassGrid() {
       b.id = "cls-" + c.id;
       b.append(el("span", null, c.label), el("small", null, ""));
       b.addEventListener("click", () => selectClass(current === c.id ? null : c.id));
-      /* 일반배포용·학생배포용은 같은 줄, 대회서버·테스트서버는 각각 그 아랫줄(링크 복사 버튼 왼쪽) */
-      $(c.testserver ? "classGridTestserver" : c.test ? "classGridTest" : c.contest ? "classGridContest" : "classGrid" + c.grade).appendChild(b);
+      /* 일반배포용·학생배포용은 같은 줄, 대회서버·테스트서버는 그 아랫줄 한 줄(각각 링크 복사 버튼 왼쪽) */
+      $(c.testserver || c.contest ? "classGridContest" : c.test ? "classGridTest" : "classGrid" + c.grade).appendChild(b);
     }
     const n = openCount(c.id);
     b.querySelector("small").textContent = n > 0 ? n + "개 열림" : "잠금";
