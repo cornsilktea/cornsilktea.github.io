@@ -5508,8 +5508,8 @@ SinglePassMaterials.enable(THREE);
       geCast: 500, geFlightMin: GameTime.gameMs(0.3), geFlightMax: GameTime.gameMs(0.7), geR: 150, geDur: GameTime.gameMs(5), geDmg: 20,
       geSlowMul: 0.7, geSlowMs: 400, geSight: 150, geLingerMs: GameTime.gameMs(0.6), geBlinkMs: GameTime.gameMs(1), geLob: 120, geCastLockMs: 450
     };
-    static STATS = { name: "제라드", role: "shooter", icon: "💨", hp: 200, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 30, range: 300, pSpeed: 900, pr: 8,
-               pellets: 3, spread: 11 * Math.PI / 180, rushR: 400, rushSpeed: GameTime.gameSpeed(50), botGap: 150, ultName: "연막탄", ultAim: true };
+    static STATS = { name: "제라드", role: "shooter", icon: "💨", hp: 200, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 27, range: 300, pSpeed: 900, pr: 8,
+               pellets: 3, spread: 11 * Math.PI / 180, rushR: 350, rushSpeed: GameTime.gameSpeed(50), botGap: 150, ultName: "연막탄", ultAim: true };
     static SHOOT_CLIP = "Ranged_2H_Shoot";
     static PUMP_CLIP = "Ranged_2H_Reload";
     static HIT_COLOR = "#FFC84A";
@@ -5530,8 +5530,16 @@ SinglePassMaterials.enable(THREE);
     }
     statDamageText(c) { return c.dmg + " x " + c.pellets; }
     aimRange(btn) { return btn === "ult" ? [0, GerrardType.ULT.geCast] : [0, this.data.range]; }
+    nearestFoe(E) { var services = this.services, t = services.clock.now(), best = null, bestGap = Infinity;
+      services.targets.fighters().forEach(function (o) {
+        if (!o || !o.alive || o.team === E.team || !services.vision.visibleTo(o, E, t)) return;
+        var gap = MathKit.hyp(o.x - E.x, o.y - E.y);
+        if (gap < bestGap) { best = o; bestGap = gap; }
+      });
+      return best;
+    }
     smokeSpot(E, ang, reach) { var u = GerrardType.ULT;
-      if (reach == null) return { x: E.x, y: E.y };
+      if (reach == null) { var foe = this.nearestFoe(E); if (!foe) return { x: E.x, y: E.y }; ang = Math.atan2(foe.y - E.y, foe.x - E.x); reach = MathKit.hyp(foe.x - E.x, foe.y - E.y); }
       var far = MathKit.clamp(reach, 0, u.geCast);
       return { x: MathKit.clamp(E.x + Math.cos(ang) * far, ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: MathKit.clamp(E.y + Math.sin(ang) * far, ArenaSize.BOUND.t, ArenaSize.BOUND.b) };
     }
@@ -8542,22 +8550,85 @@ SinglePassMaterials.enable(THREE);
       held.position.copy(v.gerrardRest.p); held.position.z -= G.KICK_BACK * kick;
     }
   }
+  class GerrardSmokeTexture {
+    static SIZE = 128;
+    static BLOBS = 16;
+    static cached = null;
+    static texture() { return GerrardSmokeTexture.cached || (GerrardSmokeTexture.cached = GerrardSmokeTexture.paint()); }
+    static paint() { var S = GerrardSmokeTexture.SIZE, half = S / 2, canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), seed = 7;
+      canvas.width = canvas.height = S;
+      for (var i = 0; i < GerrardSmokeTexture.BLOBS; i++) {
+        seed = (seed * 9301 + 49297) % 233280; var ax = seed / 233280;
+        seed = (seed * 9301 + 49297) % 233280; var ay = seed / 233280;
+        seed = (seed * 9301 + 49297) % 233280; var ar = seed / 233280;
+        var x = half + (ax - 0.5) * S * 0.42, y = half + (ay - 0.5) * S * 0.42, r = S * (0.16 + 0.16 * ar), tone = Math.round(150 + 105 * ((i * 37) % 11) / 10);
+        var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, "rgba(" + tone + "," + tone + "," + tone + ",0.55)"); g.addColorStop(1, "rgba(" + tone + "," + tone + "," + tone + ",0)");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+      }
+      ctx.globalCompositeOperation = "destination-in";
+      var mask = ctx.createRadialGradient(half, half, 0, half, half, half);
+      mask.addColorStop(0, "rgba(0,0,0,1)"); mask.addColorStop(0.55, "rgba(0,0,0,0.85)"); mask.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mask; ctx.fillRect(0, 0, S, S);
+      var tex = new THREE.CanvasTexture(canvas); tex.needsUpdate = true;
+      return tex;
+    }
+  }
+  class GerrardPuffLayer {
+    static VERTEX = `
+      attribute vec3 aOffset; attribute vec4 aLook; varying vec2 vUv; varying float vAlpha; varying float vShade;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(aOffset, 1.0);
+        float c = cos(aLook.z), s = sin(aLook.z);
+        mv.xy += mat2(c, s, -s, c) * (position.xy * aLook.x);
+        gl_Position = projectionMatrix * mv;
+        vUv = uv; vAlpha = aLook.y; vShade = aLook.w;
+      }`;
+    static FRAGMENT = `
+      uniform sampler2D uTex; uniform vec3 uLight; uniform vec3 uDark; uniform float uOpacity; varying vec2 vUv; varying float vAlpha; varying float vShade;
+      void main() {
+        vec4 t = texture2D(uTex, vUv);
+        float a = t.a * vAlpha * uOpacity;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(mix(uDark, uLight, clamp(vShade * 0.7 + t.r * 0.5 - 0.15, 0.0, 1.0)), a);
+      }`;
+    static plane = null;
+    constructor(count, light, dark) {
+      var plane = GerrardPuffLayer.plane || (GerrardPuffLayer.plane = new THREE.PlaneGeometry(1, 1)), geo = new THREE.InstancedBufferGeometry();
+      geo.index = plane.index; geo.setAttribute("position", plane.getAttribute("position")); geo.setAttribute("uv", plane.getAttribute("uv"));
+      this.offset = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); this.offset.setUsage(THREE.DynamicDrawUsage);
+      this.look = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4); this.look.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute("aOffset", this.offset); geo.setAttribute("aLook", this.look); geo.instanceCount = count;
+      this.material = new THREE.ShaderMaterial({ uniforms: { uTex: { value: GerrardSmokeTexture.texture() }, uLight: { value: new THREE.Color(light) }, uDark: { value: new THREE.Color(dark) }, uOpacity: { value: 1 } },
+        vertexShader: GerrardPuffLayer.VERTEX, fragmentShader: GerrardPuffLayer.FRAGMENT, transparent: true, depthWrite: false });
+      this.mesh = new THREE.Mesh(geo, this.material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
+      this.count = count;
+    }
+    set(i, x, y, z, size, alpha, spin, shade) {
+      this.offset.setXYZ(i, x, y, z); this.look.setXYZW(i, Math.max(0.001, size), Math.max(0, alpha), spin, shade);
+    }
+    commit() { this.offset.needsUpdate = true; this.look.needsUpdate = true; }
+    set opacity(v) { this.material.uniforms.uOpacity.value = v; }
+  }
   class GerrardSmokeShellView {
     static SHELL_SIZE = 18;
     static LAUNCH_Y = 40;
-    static TRAIL_PUFFS = 10;
-    static TRAIL_GAP = 0.05;
-    static PUFFS = 30;
-    static RISE_MS = GameTime.gameMs(0.3);
-    static SMOKE = 0xB9BCC2;
-    static SMOKE_DARK = 0x6E7279;
-    static EDGE = 0xE4E6EA;
-    static GAS = { size: 150, sec: 0.3 };
-    static GAS_RING = { size: 120, sec: 0.38 };
-    static LAND_RING = { size: 320, sec: 0.45 };
-    constructor(services) { this.services = services; this.shellShelf = new SpareShelf(this.buildShell.bind(this)); this.cloudShelf = new SpareShelf(this.buildCloud.bind(this)); this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); }
+    static TRAIL_PUFFS = 12;
+    static TRAIL_GAP = 0.045;
+    static BODY_PUFFS = 34;
+    static RIM_PUFFS = 18;
+    static GAS_PUFFS = 16;
+    static GAS_MS = GameTime.gameMs(0.55);
+    static GAS_Y = 34;
+    static RISE_MS = GameTime.gameMs(0.35);
+    static LIGHT = 0xD3D6DB;
+    static DARK = 0x4A4F57;
+    static EDGE = 0xC9CCD2;
+    static MUZZLE_FLASH = { size: 80, sec: 0.12 };
+    static MUZZLE_TINT = 0xFFC46B;
+    static LAND_RING = { size: 300, sec: 0.4 };
+    constructor(services) { this.services = services; this.shellShelf = new SpareShelf(this.buildShell.bind(this)); this.cloudShelf = new SpareShelf(this.buildCloud.bind(this)); this.gasShelf = new SpareShelf(this.buildGas.bind(this)); }
     mat(key, make) { var mats = this.services.matlib.mats; return mats[key] || (mats[key] = make()); }
-    puffMesh(material, count) { var mesh = new THREE.InstancedMesh(this.services.geo.ball, material, count); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; return mesh; }
     shellModel() { var services = this.services, tpl = services.models.kit.props.shellBomb, holder = new THREE.Group(), G = GerrardSmokeShellView;
       if (!tpl) { var ball = new THREE.Mesh(services.geo.ball, this.mat("gerrard-shell", function () { return new THREE.MeshLambertMaterial({ color: 0x5E6B52 }); })); ball.scale.setScalar(G.SHELL_SIZE / 2); holder.add(ball); return holder; }
       var box = services.props.propSize(tpl), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), k = G.SHELL_SIZE / Math.max(size.x, size.y, size.z), body = tpl.clone();
@@ -8565,82 +8636,95 @@ SinglePassMaterials.enable(THREE);
       return holder;
     }
     buildShell() { var services = this.services, G = GerrardSmokeShellView, g = new THREE.Group();
-      var shell = this.shellModel();
-      var trail = this.puffMesh(this.mat("gerrard-trail", function () { return new THREE.MeshBasicMaterial({ color: G.SMOKE, transparent: true, opacity: 0.6, depthWrite: false }); }), G.TRAIL_PUFFS);
+      var shell = this.shellModel(), trail = new GerrardPuffLayer(G.TRAIL_PUFFS, G.LIGHT, G.DARK);
       var shadow = services.arenaView.flatMesh(services.geo.disc, this.mat("turret-shadow", function () { return new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }); }));
       var warn = new THREE.Group();
-      warn.add(services.arenaView.flatMesh(services.geo.poolEdge, this.mat("gerrard-warn-edge", function () { return new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.85, depthWrite: false }); })));
-      var fill = services.arenaView.flatMesh(services.geo.disc, this.mat("gerrard-warn-fill", function () { return new THREE.MeshBasicMaterial({ color: G.SMOKE, transparent: true, opacity: 0.25, depthWrite: false }); }));
+      warn.add(services.arenaView.flatMesh(services.geo.poolEdge, this.mat("gerrard-warn-edge", function () { return new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.8, depthWrite: false }); })));
+      var fill = services.arenaView.flatMesh(services.geo.disc, this.mat("gerrard-warn-fill", function () { return new THREE.MeshBasicMaterial({ color: G.DARK, transparent: true, opacity: 0.22, depthWrite: false }); }));
       warn.add(fill);
-      g.add(shell); g.add(trail); g.add(shadow); g.add(warn);
+      g.add(shell); g.add(trail.mesh); g.add(shadow); g.add(warn);
       g.userData = { shell: shell, trail: trail, shadow: shadow, warn: warn, fill: fill };
       return g;
     }
-    buildCloud() { var services = this.services, G = GerrardSmokeShellView, g = new THREE.Group(), puffs = [];
-      var puffMat = new THREE.MeshLambertMaterial({ color: G.SMOKE, emissive: 0x2C2E33, transparent: true, opacity: 0.9, depthWrite: false });
-      var darkMat = new THREE.MeshLambertMaterial({ color: G.SMOKE_DARK, emissive: 0x1C1E22, transparent: true, opacity: 0.85, depthWrite: false });
-      var baseMat = new THREE.MeshBasicMaterial({ color: G.SMOKE_DARK, transparent: true, opacity: 0.45, depthWrite: false });
-      var edgeMat = new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.7, depthWrite: false });
-      var light = this.puffMesh(puffMat, G.PUFFS), dark = this.puffMesh(darkMat, G.PUFFS);
+    buildCloud() { var services = this.services, G = GerrardSmokeShellView, g = new THREE.Group(), body = [], rim = [];
+      var baseMat = new THREE.MeshBasicMaterial({ color: 0x23262B, transparent: true, opacity: 0.4, depthWrite: false });
+      var edgeMat = new THREE.MeshBasicMaterial({ color: G.EDGE, transparent: true, opacity: 0.35, depthWrite: false });
       var base = services.arenaView.flatMesh(services.geo.disc, baseMat), edge = services.arenaView.flatMesh(services.geo.poolEdge, edgeMat);
+      var bodyLayer = new GerrardPuffLayer(G.BODY_PUFFS, G.LIGHT, G.DARK), rimLayer = new GerrardPuffLayer(G.RIM_PUFFS, G.LIGHT, G.DARK);
       base.position.y = 1.2; edge.position.y = 2;
-      for (var i = 0; i < G.PUFFS; i++) puffs.push({ a: i * 2.399, d: Math.sqrt((i + 0.5) / G.PUFFS), h: (i * 7) % 5, size: 0.75 + ((i * 11) % 6) / 10, phase: i * 1.3 });
-      g.add(base); g.add(edge); g.add(dark); g.add(light);
-      g.userData = { light: light, dark: dark, base: base, edge: edge, mats: [puffMat, darkMat, baseMat, edgeMat], puffs: puffs };
+      for (var i = 0; i < G.BODY_PUFFS; i++) body.push({ a: i * 2.399, d: Math.sqrt((i + 0.5) / G.BODY_PUFFS) * 0.8, h: 14 + (i % 5) * 12, size: 84 + ((i * 13) % 5) * 13, alpha: 0.66 + ((i * 7) % 4) * 0.07, spin: ((i * 5) % 7 - 3) * 0.08, phase: i * 1.37 });
+      for (var j = 0; j < G.RIM_PUFFS; j++) rim.push({ a: j * Math.PI * 2 / G.RIM_PUFFS, h: 6 + (j % 3) * 5, size: 46 + ((j * 11) % 4) * 8, phase: j * 0.9 });
+      g.add(base); g.add(edge); g.add(bodyLayer.mesh); g.add(rimLayer.mesh);
+      g.userData = { base: base, edge: edge, baseMat: baseMat, edgeMat: edgeMat, bodyLayer: bodyLayer, rimLayer: rimLayer, body: body, rim: rim };
       return g;
     }
-    prefill(count) { this.shellShelf.prefill(count); this.cloudShelf.prefill(count); }
-    spareRoots() { return this.shellShelf.spareRoots().concat(this.cloudShelf.spareRoots()); }
+    buildGas() { var G = GerrardSmokeShellView, g = new THREE.Group(), layer = new GerrardPuffLayer(G.GAS_PUFFS, G.LIGHT, G.DARK), puffs = [];
+      for (var i = 0; i < G.GAS_PUFFS; i++) { var side = i >= 11; puffs.push({ turn: side ? (i % 2 ? 1 : -1) * (1.2 + 0.15 * (i % 3)) : ((i * 7) % 11 - 5) * 0.07, reach: side ? 34 + (i % 3) * 8 : 50 + ((i * 5) % 6) * 14, lift: (i % 3) * 5, size: side ? 26 : 22 + ((i * 3) % 4) * 7, spin: i * 0.7 }); }
+      g.add(layer.mesh); g.userData = { layer: layer, puffs: puffs };
+      return g;
+    }
+    prefill(count) { this.shellShelf.prefill(count); this.cloudShelf.prefill(count); this.gasShelf.prefill(count); }
+    spareRoots() { return this.shellShelf.spareRoots().concat(this.cloudShelf.spareRoots(), this.gasShelf.spareRoots()); }
     pointAt(e, k) { var G = GerrardSmokeShellView;
       return { x: e.ox + (e.x - e.ox) * k, y: G.LAUNCH_Y * (1 - k) + 4 * GerrardType.ULT.geLob * k * (1 - k), z: e.oy + (e.y - e.oy) * k };
     }
-    gasBurst(s) { var services = this.services, G = GerrardSmokeShellView, e = s.e;
+    muzzleOf(e) { var shooter = this.services.fighterView.fighters[e.owner], x = shooter ? shooter.root.position.x : e.ox, y = shooter ? shooter.root.position.z : e.oy;
+      return { x: x + Math.cos(e.angle) * 26, y: y + Math.sin(e.angle) * 26 };
+    }
+    startGas(s) { var services = this.services, G = GerrardSmokeShellView, e = s.e, at = this.muzzleOf(e);
       s.muzzled = true;
-      var shooter = services.fighterView.fighters[e.owner], x = shooter ? shooter.root.position.x : e.ox, y = shooter ? shooter.root.position.z : e.oy, ang = Math.atan2(e.y - e.oy, e.x - e.ox);
-      x += Math.cos(e.angle) * 26; y += Math.sin(e.angle) * 26;
-      services.sniperShots.flash(x, y, ang, G.GAS, G.EDGE, e.createdAt);
-      services.sniperShots.add(new SniperShockRing({ x: x, y: y }, G.GAS_RING, G.SMOKE, e.createdAt));
-      services.fxView.smoke(x, y, G.SMOKE);
+      services.sniperShots.flash(at.x, at.y, e.angle, G.MUZZLE_FLASH, G.MUZZLE_TINT, e.createdAt);
+      s.gas = this.gasShelf.take(services.stage.scene); s.gas.position.set(at.x, G.GAS_Y, at.y);
+    }
+    renderGas(s, age) { var G = GerrardSmokeShellView, e = s.e;
+      if (!s.gas) return;
+      if (age >= G.GAS_MS) { this.gasShelf.give(s.gas); s.gas = null; return; }
+      var ud = s.gas.userData, f = age / G.GAS_MS, out = 1 - Math.pow(1 - f, 3), layer = ud.layer;
+      for (var i = 0; i < G.GAS_PUFFS; i++) { var P = ud.puffs[i], a = e.angle + P.turn, d = P.reach * out;
+        layer.set(i, Math.cos(a) * d, P.lift + 14 * out, Math.sin(a) * d, P.size * (0.45 + 1.1 * out), 0.85 * (1 - f) * Math.min(1, f * 8), P.spin + f * 1.5, 0.75 - 0.4 * f);
+      }
+      layer.commit();
     }
     render(list, t, nowMs) { var self = this; list.forEach(function (s) { self.renderOne(s, t, nowMs); }); }
     renderOne(s, t, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e, land = e.createdAt + e.flightMs;
       if (!services.stage.scene) return;
-      if (!s.muzzled) this.gasBurst(s);
-      if (t < land) { this.renderShell(s, MathKit.clamp((t - e.createdAt) / e.flightMs, 0, 1), nowMs); return; }
+      if (!s.muzzled) this.startGas(s);
+      this.renderGas(s, t - e.createdAt);
+      if (t < land) { this.renderShell(s, MathKit.clamp((t - e.createdAt) / e.flightMs, 0, 1)); return; }
       if (s.shell) { this.shellShelf.give(s.shell); s.shell = null; services.sniperShots.add(new SniperShockRing({ x: e.x, y: e.y }, G.LAND_RING, G.EDGE, land)); }
       this.renderCloud(s, t - land, nowMs);
     }
-    renderShell(s, k, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e;
+    renderShell(s, k) { var services = this.services, G = GerrardSmokeShellView, e = s.e;
       if (!s.shell) s.shell = this.shellShelf.take(services.stage.scene);
-      var ud = s.shell.userData, at = this.pointAt(e, k), heading = -Math.atan2(e.y - e.oy, e.x - e.ox);
+      var ud = s.shell.userData, at = this.pointAt(e, k), heading = -Math.atan2(e.y - e.oy, e.x - e.ox), trail = ud.trail;
       ud.shell.position.set(at.x, at.y, at.z); ud.shell.rotation.set(k * 9, heading, k * 3);
       for (var i = 0; i < G.TRAIL_PUFFS; i++) {
-        var back = k - (i + 1) * G.TRAIL_GAP, p = back > 0 ? this.pointAt(e, back) : at, size = back > 0 ? (3.5 + i * 1.2) * (1 - i / (G.TRAIL_PUFFS + 2)) : 0.001;
-        this.v.set(p.x, p.y + i * 0.9, p.z); this.s.setScalar(size);
-        ud.trail.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
+        var back = k - (i + 1) * G.TRAIL_GAP, p = back > 0 ? this.pointAt(e, back) : at, shown = back > 0 ? 1 : 0;
+        trail.set(i, p.x, p.y + i * 1.2, p.z, (12 + i * 2.6) * shown, 0.7 * (1 - i / G.TRAIL_PUFFS) * shown, i * 0.9 + k * 3, 0.85 - i * 0.04);
       }
-      ud.trail.instanceMatrix.needsUpdate = true;
+      trail.commit();
       ud.shadow.position.set(at.x, 0.9, at.z); ud.shadow.scale.setScalar(5 + 5 * k);
       ud.warn.position.set(e.x, TurretShellView.WARN_LIFT, e.y); ud.warn.scale.setScalar(e.r);
       ud.fill.scale.setScalar(0.2 + 0.8 * k);
     }
-    renderCloud(s, age, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e, self = this;
+    renderCloud(s, age, nowMs) { var services = this.services, G = GerrardSmokeShellView, e = s.e, r = e.r;
       if (!s.cloud) { s.cloud = this.cloudShelf.take(services.stage.scene); s.cloud.position.set(e.x, 0, e.y); }
-      var ud = s.cloud.userData, r = e.r, rise = 1 - Math.pow(1 - MathKit.clamp(age / G.RISE_MS, 0, 1), 3), left = e.dur - age;
-      var blink = left < GerrardType.ULT.geBlinkMs && nowMs % 300 > 170 ? 0.45 : 1, fade = MathKit.clamp(left / GameTime.gameMs(0.25), 0, 1), alpha = blink * fade;
-      var spin = nowMs / 1000 * 0.35;
-      ud.mats[0].opacity = 0.9 * alpha; ud.mats[1].opacity = 0.8 * alpha; ud.mats[2].opacity = 0.45 * alpha; ud.mats[3].opacity = 0.7 * alpha;
+      var ud = s.cloud.userData, rise = 1 - Math.pow(1 - MathKit.clamp(age / G.RISE_MS, 0, 1), 3), left = e.dur - age, sec = age / 1000;
+      var blink = left < GerrardType.ULT.geBlinkMs && nowMs % 300 > 170 ? 0.5 : 1, fade = MathKit.clamp(left / GameTime.gameMs(0.35), 0, 1), alpha = blink * fade;
+      ud.baseMat.opacity = 0.4 * alpha; ud.edgeMat.opacity = 0.35 * alpha;
       ud.base.scale.setScalar(r * rise); ud.edge.scale.setScalar(r);
-      [ud.light, ud.dark].forEach(function (mesh, layer) {
-        for (var i = 0; i < G.PUFFS; i++) { var P = ud.puffs[i], a = P.a + spin * (layer ? -0.7 : 1) + Math.sin(nowMs / 900 + P.phase) * 0.15, d = r * 0.82 * P.d * rise;
-          var breathe = 1 + 0.12 * Math.sin(nowMs / 520 + P.phase), size = (layer ? 20 : 26) * P.size * breathe * (0.4 + 0.6 * rise) * (1 - 0.35 * P.d);
-          self.v.set(Math.cos(a) * d, (layer ? 10 : 24) + P.h * 6 + 6 * Math.sin(nowMs / 700 + P.phase), Math.sin(a) * d); self.s.set(size, size * 0.8, size);
-          mesh.setMatrixAt(i, self.m4.compose(self.v, self.q, self.s));
-        }
-        mesh.instanceMatrix.needsUpdate = true;
-      });
+      ud.bodyLayer.opacity = alpha; ud.rimLayer.opacity = alpha;
+      for (var i = 0; i < G.BODY_PUFFS; i++) { var P = ud.body[i], swirl = sec * 0.22 * (1.2 - P.d), a = P.a + swirl + Math.sin(sec * 0.8 + P.phase) * 0.08, d = r * P.d * (0.2 + 0.8 * rise);
+        var breathe = 1 + 0.08 * Math.sin(sec * 1.6 + P.phase), h = P.h * (0.5 + 0.5 * rise) + 4 * Math.sin(sec * 1.1 + P.phase);
+        ud.bodyLayer.set(i, Math.cos(a) * d, h, Math.sin(a) * d, P.size * breathe * (0.5 + 0.5 * rise), P.alpha, P.phase + sec * P.spin, 0.15 + h / 75);
+      }
+      ud.bodyLayer.commit();
+      for (var j = 0; j < G.RIM_PUFFS; j++) { var R = ud.rim[j], ra = R.a + sec * 0.45, rd = r * (0.9 + 0.06 * Math.sin(sec * 1.3 + R.phase)) * (0.3 + 0.7 * rise);
+        ud.rimLayer.set(j, Math.cos(ra) * rd, R.h, Math.sin(ra) * rd, R.size * (0.6 + 0.4 * rise), 0.6, R.phase - sec * 0.6, 0.45);
+      }
+      ud.rimLayer.commit();
     }
-    drop(s) { if (s.shell) { this.shellShelf.give(s.shell); s.shell = null; } if (s.cloud) { this.cloudShelf.give(s.cloud); s.cloud = null; } }
+    drop(s) { if (s.shell) { this.shellShelf.give(s.shell); s.shell = null; } if (s.cloud) { this.cloudShelf.give(s.cloud); s.cloud = null; } if (s.gas) { this.gasShelf.give(s.gas); s.gas = null; } }
   }
   class GerrardBotMind {
     static CLUSTER = 2;

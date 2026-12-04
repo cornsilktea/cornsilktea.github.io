@@ -10241,7 +10241,7 @@ class GerrardTests {
       if (!api.visibleTo(W.ent("far2"), inF, W.t())) bad.push(Math.round(U.geLingerMs) + "ms 뒤에도 시야가 좁음");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "연막 안: 먼 적 안 보임·가까운 적 보임, 아군 시야 그대로, 나온 뒤 잠시 뒤 회복");
     });
-    run(G, "연막이 있는 동안 게이지가 오르지 않고, 연막은 한 사람당 하나만 남으며, 탭하면 발밑에 떨어지는가", function (done) {
+    run(G, "연막이 있는 동안 게이지가 오르지 않고, 연막은 한 사람당 하나만 남으며, 탭하면 가장 가까운 적(없으면 발밑)에 떨어지는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 520)]), ge = W.ent("ge"), fly = api.CHAR_TYPES.of("gerrard").flightMsOf(300);
       self.smoke(W, 0, 300); W.step(fly + 300);
       self.fire(W, 0); W.step(500);
@@ -10250,10 +10250,14 @@ class GerrardTests {
       self.fire(W, 0); W.step(500);
       if (!ge.gauge) bad.push("연막이 끝났는데 게이지가 안 오름");
       self.smoke(W, 0, 300); W.step(100); self.smoke(W, Math.PI, null); W.step(100);
-      var mine = self.smokes().filter(function (s) { return s.e.owner === "ge"; });
+      var mine = self.smokes().filter(function (s) { return s.e.owner === "ge"; }), f = W.ent("f");
       if (mine.length !== 1) bad.push("연막 " + mine.length + "개");
-      else if (Math.abs(mine[0].e.x - ge.x) > 2 || Math.abs(mine[0].e.y - ge.y) > 2) bad.push("탭 연막 위치 (" + mine[0].e.x + ", " + mine[0].e.y + ")");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "연막 중 게이지 0 유지·끝난 뒤 다시 오름, 두 번째 연막이 첫 연막을 대신함, 탭 → 발밑");
+      else if (Math.abs(mine[0].e.x - f.x) > 2 || Math.abs(mine[0].e.y - f.y) > 2) bad.push("탭 연막이 가장 가까운 적에게 안 감 (" + mine[0].e.x + ", " + mine[0].e.y + ")");
+      var W2 = self.scene([]), ge2 = W2.ent("ge");
+      self.smoke(W2, Math.PI, null); W2.step(100);
+      var alone = self.smokes().filter(function (s) { return s.e.owner === "ge"; })[0];
+      if (!alone || Math.abs(alone.e.x - ge2.x) > 2 || Math.abs(alone.e.y - ge2.y) > 2) bad.push("적이 없을 때 탭 연막이 발밑이 아님");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "연막 중 게이지 0 유지·끝난 뒤 다시 오름, 두 번째 연막이 첫 연막을 대신함, 탭 → 가장 가까운 적(없으면 발밑)");
     });
   }
   registerBot() {
