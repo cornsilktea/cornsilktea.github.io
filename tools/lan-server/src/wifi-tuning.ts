@@ -20,7 +20,8 @@ export class LanWifiTuning {
     { keyword: "MIMOPowerSaveMode", label: "MIMO Power Save Mode", wanted: "3", wantedLabel: "No SMPS" },
     { keyword: "*PacketCoalescing", label: "Packet Coalescing", wanted: "0", wantedLabel: "Disabled" },
     { keyword: "RoamAggressiveness", label: "Roaming Aggressiveness", wanted: "0", wantedLabel: "1. Lowest" },
-    { keyword: "RoamingPreferredBandType", label: "Preferred Band", wanted: "2", wantedLabel: "3. Prefer 5GHz band" }
+    { keyword: "RoamingPreferredBandType", label: "Preferred Band", wanted: "2", wantedLabel: "3. Prefer 5GHz band" },
+    { keyword: "HumanProximityDetection", label: "Human Presence Detection", wanted: "1", wantedLabel: "Disabled" }
   ];
 
   private static readonly SCRIPT_HEAD = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $adapters = Get-NetAdapter -Physical | Where-Object { $_.PhysicalMediaType -eq 'Native 802.11' };";
