@@ -113,6 +113,8 @@ class PingReport {
     this.measured = rows.filter((row) => row.ping !== null);
   }
 
+  static GAME_PLACE = "게임중";
+
   static ms(value) { return Number.isFinite(value) ? Math.round(value) + "ms" : "-"; }
 
   static percent(value) { return Number.isFinite(value) ? (value * 100).toFixed(1) + "%" : "-"; }
@@ -168,10 +170,16 @@ class PingReport {
   }
 
   printStudents() {
-    const students = this.group((row) => row.name).filter(([, rows]) => rows.length >= 5);
-    console.log("== 학생별(95% 나쁜 순 10명) ==");
-    console.log(this.header("이름"));
-    students.sort((a, b) => new Spread(b[1].map((row) => row.ping)).at(0.95) - new Spread(a[1].map((row) => row.ping)).at(0.95)).slice(0, 10).forEach(([name, rows]) => console.log(this.summaryLine(name.slice(0, 8), rows)));
+    const inGame = this.measured.filter((row) => row.place === PingReport.GAME_PLACE);
+    const byName = new Map();
+    inGame.forEach((row) => byName.set(row.name, [...(byName.get(row.name) || []), row]));
+    const students = [...byName.entries()].filter(([, rows]) => rows.length >= 5);
+    console.log("== 학생별(게임중만, 95% 나쁜 순, 전원 " + students.length + "명) ==");
+    console.log(["이름".padEnd(14), "표본".padStart(5), "중앙".padStart(7), "평균".padStart(7), "≤40".padStart(7), "≤100".padStart(7), "95%".padStart(7), "99%".padStart(7), "최대".padStart(7)].join(" "));
+    students.sort((a, b) => new Spread(b[1].map((row) => row.ping)).at(0.95) - new Spread(a[1].map((row) => row.ping)).at(0.95)).forEach(([name, rows]) => {
+      const spread = new Spread(rows.map((row) => row.ping));
+      console.log([name.slice(0, 8).padEnd(14), String(spread.count).padStart(5), PingReport.ms(spread.at(0.5)).padStart(7), PingReport.ms(spread.mean()).padStart(7), PingReport.percent(spread.share((ms) => ms <= 40)).padStart(7), PingReport.percent(spread.share((ms) => ms <= 100)).padStart(7), PingReport.ms(spread.at(0.95)).padStart(7), PingReport.ms(spread.at(0.99)).padStart(7), PingReport.ms(spread.at(1)).padStart(7)].join(" "));
+    });
     console.log("");
   }
 
