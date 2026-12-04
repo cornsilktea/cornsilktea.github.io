@@ -994,7 +994,7 @@ class BombPassHudBuilder {
             summary: holder ? "폭탄: " + holder.runner.participant.nick : "폭탄 준비 중",
             clock: started ? Math.floor(elapsed / 60) + ":" + ("0" + Math.floor(elapsed % 60)).slice(-2) : "0:00",
             footer: "남은 인원 " + this.standings.survivors() + "명",
-            viewTargets: viewingId === null ? [] : this.arena.all().map((contestant) => ({ id: contestant.runner.id, nick: contestant.runner.participant.nick, slot: contestant.runner.participant.slot, ai: contestant.runner.participant.ai, out: contestant.runner.isOut() })),
+            viewTargets: viewingId === null ? [] : [BombPassHudBuilder.BOMB_VIEW_TARGET].concat(this.arena.all().map((contestant) => ({ id: contestant.runner.id, nick: contestant.runner.participant.nick, slot: contestant.runner.participant.slot, ai: contestant.runner.participant.ai, out: contestant.runner.isOut() }))),
             viewingId,
             cooldowns: mine && !mine.runner.isOut() ? [{ action: "dash", label: "대시", left: mine.runner.dashCooldownLeft(now) }] : [],
             bannerHtml: message.banner,
@@ -1033,6 +1033,8 @@ class BombPassHudBuilder {
         };
     }
 }
+BombPassHudBuilder.BOMB_VIEW_ID = "__bomb__";
+BombPassHudBuilder.BOMB_VIEW_TARGET = { id: BombPassHudBuilder.BOMB_VIEW_ID, nick: "폭탄", slot: 0, ai: false, out: false };
 BombPassHudBuilder.SPECTATOR_MESSAGE = "관전 중 · 다음 종목부터 함께해요";
 BombPassHudBuilder.HOLDING_MESSAGE = "폭탄을 들고 있어요! 다른 사람에게 닿으세요";
 BombPassHudBuilder.FUSE_MESSAGE = "폭탄이 곧 터져요!";
@@ -1044,6 +1046,7 @@ class BombPassGame extends MiniGame {
         this.lastPositionAt = 0;
         this.concluded = false;
         this.declaredOut = new Set();
+        this.followingBomb = true;
         this.cursor = new SpectatorCursor(context.localId);
         this.stage = new BombPassScene(context.libs);
         this.camera = new BombPassCamera(this.stage.camera, context.env);
@@ -1095,10 +1098,13 @@ class BombPassGame extends MiniGame {
         mine.runner.tryDash(now, axis.x, axis.z);
     }
     spectateNext() {
+        this.followingBomb = false;
         this.cursor.cycle(this.aliveIds());
     }
     spectateTo(id) {
-        this.cursor.select(id, this.aliveIds());
+        this.followingBomb = id === BombPassHudBuilder.BOMB_VIEW_ID;
+        if (!this.followingBomb)
+            this.cursor.select(id, this.aliveIds());
     }
     receive(stream, key, value) {
         const handler = this.handlers[stream];
@@ -1154,14 +1160,29 @@ class BombPassGame extends MiniGame {
         return this.standings.ranking();
     }
     hud(now) {
-        return this.hudBuilder.build(now, this.watchedId());
+        return this.hudBuilder.build(now, this.isSpectating() && this.followingBomb ? BombPassHudBuilder.BOMB_VIEW_ID : this.watchedId());
+    }
+    isSpectating() {
+        const mine = this.arena.get(this.context.localId);
+        return !mine || mine.runner.isOut();
+    }
+    bombHolderIfAlive() {
+        const holderId = this.state.holderId();
+        const holder = this.arena.get(holderId);
+        return holder && !holder.runner.isOut() ? holderId : null;
     }
     aliveIds() {
         return this.arena.all().filter((contestant) => !contestant.runner.isOut()).map((contestant) => contestant.runner.id);
     }
     watchedId() {
-        const mine = this.arena.get(this.context.localId);
-        return mine && !mine.runner.isOut() ? null : this.cursor.choose(this.aliveIds());
+        if (!this.isSpectating())
+            return null;
+        if (this.followingBomb) {
+            const holderId = this.bombHolderIfAlive();
+            if (holderId)
+                return holderId;
+        }
+        return this.cursor.choose(this.aliveIds());
     }
     conclude() {
         this.concluded = true;

@@ -36,6 +36,8 @@ interface AccountRecentHeadEntry {
   win: boolean;
   /* 무승부를 남기는 게임(41 야구)만 채운다. 있으면 최근 매치 칸이 승/패가 아닌 회색 "무승부" 칸이 된다(2026-11-14) */
   tie?: boolean;
+  /* 순위전(32 미니게임 모음)만 채운다. 있으면 승리/패배 대신 "n위" 로 보이고 1~3위는 파랑, 4위부터는 빨강이다(2026-12-04) */
+  place?: number;
 }
 
 interface AccountMatchPlanBase {
@@ -192,9 +194,17 @@ class RecentBlockList {
     return (date.getMonth() + 1) + "월 " + date.getDate() + "일 " + two(date.getHours()) + ":" + two(date.getMinutes());
   }
 
-  static outcomeClass(entry: AccountRecentHeadEntry): "win" | "lose" | "draw" { return entry.tie ? "draw" : entry.win ? "win" : "lose"; }
+  static readonly BLUE_PLACES = 3;
 
-  static outcomeText(entry: AccountRecentHeadEntry): string { return entry.tie ? "무승부" : entry.win ? "승리" : "패배"; }
+  static outcomeClass(entry: AccountRecentHeadEntry): "win" | "lose" | "draw" {
+    if (entry.place) return entry.place <= RecentBlockList.BLUE_PLACES ? "win" : "lose";
+    return entry.tie ? "draw" : entry.win ? "win" : "lose";
+  }
+
+  static outcomeText(entry: AccountRecentHeadEntry): string {
+    if (entry.place) return entry.place + "위";
+    return entry.tie ? "무승부" : entry.win ? "승리" : "패배";
+  }
 
   static html<E extends AccountRecentHeadEntry>(entries: E[], bodyOf: (entry: E, index: number) => string, extraClass: string = ""): string {
     return entries.map((entry, index) =>
@@ -992,7 +1002,11 @@ class RandomMatchProfile extends AccountGameProfile<RandomMatchReport, RandomMat
   matchIdOf(report: RandomMatchReport): string { return report.matchId; }
   planOf(report: RandomMatchReport): RandomMatchPlan { return new RandomMatchPlan(report); }
   encodeRecent(report: RandomMatchReport, key: string, win: boolean): object { return RandomMatchCodec.encode(report, key, win); }
-  decodeRecent(raw: unknown): RandomMatchEntry | null { return RandomMatchCodec.decode(raw); }
+  decodeRecent(raw: unknown): RandomMatchEntry | null {
+    const entry = RandomMatchCodec.decode(raw);
+    if (entry && this.tracksRank && entry.rank > 0) entry.place = entry.rank;
+    return entry;
+  }
   normalizeStats(raw: unknown): RandomMatchStatsNode { return RandomMatchMath.normalize(raw); }
 
   applyStats(raw: unknown, report: RandomMatchReport, plan: RandomMatchPlan, key: string, at: number): AccountStatsChangeBase<RandomMatchStatsNode> | null {
@@ -1037,7 +1051,7 @@ class RandomMatchView implements AccountDialogView<RandomMatchStatsNode, RandomM
   }
 
   resultTitle(entry: RandomMatchEntry): string {
-    return entry.win ? "승리" : "패배";
+    return RecentBlockList.outcomeText(entry);
   }
 
   resultHtml(entry: RandomMatchEntry): string {

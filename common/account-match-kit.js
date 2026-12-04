@@ -146,14 +146,23 @@ class RecentBlockList {
         const two = (n) => (n < 10 ? "0" : "") + n;
         return (date.getMonth() + 1) + "월 " + date.getDate() + "일 " + two(date.getHours()) + ":" + two(date.getMinutes());
     }
-    static outcomeClass(entry) { return entry.tie ? "draw" : entry.win ? "win" : "lose"; }
-    static outcomeText(entry) { return entry.tie ? "무승부" : entry.win ? "승리" : "패배"; }
+    static outcomeClass(entry) {
+        if (entry.place)
+            return entry.place <= RecentBlockList.BLUE_PLACES ? "win" : "lose";
+        return entry.tie ? "draw" : entry.win ? "win" : "lose";
+    }
+    static outcomeText(entry) {
+        if (entry.place)
+            return entry.place + "위";
+        return entry.tie ? "무승부" : entry.win ? "승리" : "패배";
+    }
     static html(entries, bodyOf, extraClass = "") {
         return entries.map((entry, index) => '<button type="button" class="rmItem ' + RecentBlockList.outcomeClass(entry) + (extraClass ? " " + extraClass : "") + '" data-recent="' + index + '">' +
             '<span class="rmHead"><b>' + RecentBlockList.outcomeText(entry) + "</b><small>" + RecentBlockList.whenText(entry.at) + "</small></span>" +
             bodyOf(entry, index) + "</button>").join("");
     }
 }
+RecentBlockList.BLUE_PLACES = 3;
 /* 교사 화면 반별 순위 요약(gameRanks). 반은 학생이 반 링크로 처음 로그인할 때 profile/cls 에 적힌다(없으면 none = 미분류).
    선생님 계정은 순위에 넣지 않고, 반이 정해진 학생은 미분류 칸의 옛 요약을 함께 지운다(30번 classStats 와 같은 방식). */
 class AccountClassRank {
@@ -850,7 +859,12 @@ class RandomMatchProfile extends AccountGameProfile {
     matchIdOf(report) { return report.matchId; }
     planOf(report) { return new RandomMatchPlan(report); }
     encodeRecent(report, key, win) { return RandomMatchCodec.encode(report, key, win); }
-    decodeRecent(raw) { return RandomMatchCodec.decode(raw); }
+    decodeRecent(raw) {
+        const entry = RandomMatchCodec.decode(raw);
+        if (entry && this.tracksRank && entry.rank > 0)
+            entry.place = entry.rank;
+        return entry;
+    }
     normalizeStats(raw) { return RandomMatchMath.normalize(raw); }
     applyStats(raw, report, plan, key, at) {
         const change = RandomMatchMath.apply(raw, report, plan.win, key, at, this.tracksRank);
@@ -894,7 +908,7 @@ class RandomMatchView {
         return AccountHtml.esc(this.parts(entry).join(" · "));
     }
     resultTitle(entry) {
-        return entry.win ? "승리" : "패배";
+        return RecentBlockList.outcomeText(entry);
     }
     resultHtml(entry) {
         const cells = [["상대", AccountHtml.esc(entry.rivals.length ? entry.rivals.join(", ") : "AI")]];
