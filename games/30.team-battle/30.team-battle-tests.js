@@ -10277,17 +10277,14 @@ class GerrardTests {
   }
   registerBot() {
     var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP;
-    run(G, "AI: 적 2명이 모여 있거나 1대1이면 연막을 쓰고, 흩어진 여러 적 중 1명이면 잠시 아끼다가 " + api.secs(api.GerrardBotMind.HOLD_MS) + " 넘게 차 있으면 쓰는가", function (done) {
-      var bad = [], bot = api.GERRARD_BOT, W = self.scene([self.foe("a", 700), self.foe("b", 740, 40)]), ge = W.ent("ge");
-      if (!bot.smokeWorthIt(ge, W.ent("a"))) bad.push("모인 적 2명에게 안 씀");
-      var W2 = self.scene([self.foe("solo", 700)]);
-      if (!bot.smokeWorthIt(W2.ent("ge"), W2.ent("solo"))) bad.push("1대1 인데 안 씀");
-      var W3 = self.scene([self.foe("one", 700), self.foe("other", 650, -260)]), g3 = W3.ent("ge"), one = W3.ent("one");
-      if (bot.smokeWorthIt(g3, one)) bad.push("흩어진 적 중 1명에게 바로 씀");
-      var held = 0, step = 250;
-      while (held < api.GerrardBotMind.HOLD_MS + step && !bot.smokeWorthIt(g3, one)) { W3.step(step); held += step; one.x = 700; one.y = self.y; one.hp = one.maxHp; g3.hp = g3.maxHp; }
-      if (held < api.GerrardBotMind.HOLD_MS - step || held > api.GerrardBotMind.HOLD_MS + step) bad.push("아낀 시간 " + held + "ms");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "모인 적 2명·1대1 → 바로 사용, 흩어진 적 중 1명 → " + held + "ms 아낀 뒤 사용");
+    run(G, "AI: 게이지가 차면 아끼지 않고 사거리 " + this.U.geCast + " 안의 가장 가까운 적에게 연막을 쏘고, 그 밖이면 쏘지 않는가", function (done) {
+      var bad = [], bot = api.GERRARD_BOT, W = self.scene([self.foe("far", 760, 80), self.foe("near", 600)]), ge = W.ent("ge"), near = W.ent("near"), far = W.ent("far");
+      if (!bot.smokeWorthIt(ge, far)) bad.push("건강한 적에게 아낌");
+      var spot = bot.smokeSpot(ge, far, W.t()), gap = Math.hypot(spot.x - near.x, spot.y - near.y);
+      if (gap > 5) bad.push("가까운 적이 아닌 곳을 노림 (" + Math.round(gap) + " 떨어짐)");
+      var W2 = self.scene([self.foe("out", 400 + self.U.geCast + 120)]);
+      if (bot.smokeWorthIt(W2.ent("ge"), W2.ent("out"))) bad.push("사거리 밖 적에게 씀");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "대상이 먼 적이어도 가까운 적(200) 자리로 연막, 사거리 밖 적 → 쏘지 않음");
     });
     run(GerrardTests.AUTO,"AI 6명 60초 난전 — 강 맵 + 제라드 고정 (시드 3032)", function (done) {
       var r = self.kit.autoMelee("river", 60, 3032, "gerrard"), kinds = Object.keys(r.issues);
