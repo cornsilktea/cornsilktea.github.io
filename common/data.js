@@ -43,17 +43,26 @@
      대회용 게임을 늘리거나 빼려면 아래 CONTEST_GAMES 한 줄만 고칩니다. */
   var CONTEST_CLASS = { id: "contest", grade: 0, cls: 0, label: "대회서버", contest: true };
   var CONTEST_GAMES = ["turbolap", "fpssurvival", "teambattle", "zombieoutbreak"];
-  var ALL_CLASSES = CLASSES.concat([TEST_CLASS, STUDENT_CLASS, CONTEST_CLASS]);
+  /* 테스트서버: index.html?c=testserver
+     12/30 대회 전에 새 캐릭터 같은 미공개 기능을 시험하는 열세 번째 "반"입니다(2026-12-04 선생님 요청).
+     일반·학생배포용처럼 로그인 없이 열리고 신기록·통계를 저장하지 않습니다(test:true). 잠금은 portal/classes/testserver 를
+     따로 보며 평소에는 잠가 두고 선생님이 시험할 때만 엽니다. 학생 첫 화면(CLASSES)에는 나오지 않고,
+     TESTSERVER_GAMES 에 적힌 자료(팀 배틀)만 이 반에서 보입니다. 미공개 캐릭터는 이 반일 때만 목록에 나옵니다. */
+  var TESTSERVER_CLASS = { id: "testserver", grade: 0, cls: 0, label: "테스트서버", test: true, testserver: true };
+  var TESTSERVER_GAMES = ["teambattle"];
+  var ALL_CLASSES = CLASSES.concat([TEST_CLASS, STUDENT_CLASS, CONTEST_CLASS, TESTSERVER_CLASS]);
   var classIndex = {};
   ALL_CLASSES.forEach(function (c) { classIndex[c.id] = c; });
   function classById(id) { return classIndex[id] || null; }
-  /* 반에서 보여 줄 자료인지: 대회서버는 CONTEST_GAMES 만, 나머지 반은 전부 */
+  /* 반에서 보여 줄 자료인지: 대회서버는 CONTEST_GAMES 만, 테스트서버는 TESTSERVER_GAMES 만, 나머지 반은 전부 */
   function classHasGame(cls, slug) {
-    return !cls || !cls.contest || CONTEST_GAMES.indexOf(slug) !== -1;
+    if (cls && cls.contest) return CONTEST_GAMES.indexOf(slug) !== -1;
+    if (cls && cls.testserver) return TESTSERVER_GAMES.indexOf(slug) !== -1;
+    return true;
   }
-  /* 주소의 ?c=1-1 (또는 ?c=test·?c=student·?c=contest) 을 읽어 학급을 돌려줍니다(없거나 틀리면 null) */
+  /* 주소의 ?c=1-1 (또는 ?c=test·?c=student·?c=contest·?c=testserver) 을 읽어 학급을 돌려줍니다(없거나 틀리면 null) */
   function classFromSearch(search) {
-    var m = /[?&]c=([1-3]-[1-5]|test|student|contest)(?:&|$)/.exec(search || "");
+    var m = /[?&]c=([1-3]-[1-5]|test|student|contest|testserver)(?:&|$)/.exec(search || "");
     return m ? classById(m[1]) : null;
   }
 
@@ -213,6 +222,8 @@
     TEST_CLASS: TEST_CLASS,
     STUDENT_CLASS: STUDENT_CLASS,
     CONTEST_CLASS: CONTEST_CLASS,
+    TESTSERVER_CLASS: TESTSERVER_CLASS,
+    TESTSERVER_GAMES: TESTSERVER_GAMES,
     CONTEST_GAMES: CONTEST_GAMES,
     classHasGame: classHasGame,
     ALL_CLASSES: ALL_CLASSES,

@@ -328,9 +328,9 @@
   }
   #copyTestLink { font-size: var(--sg-fs-sm); }
   /* 배포용 줄: 일반배포용 · 일반배포용 링크 복사 · 학생배포용 · 학생배포용 링크 복사 순(반 버튼과 같은 크기, 나머지 칸은 비움) */
-  .class-grid-test #copyTestLink, .class-grid-test #copyStudentLink, .class-grid-test #copyContestLink { font-size: var(--sg-fs-sm); }
-  .class-grid-test #cls-test, .class-grid-test #cls-contest { order: 0; }
-  .class-grid-test #copyTestLink, .class-grid-test #copyContestLink { order: 1; }
+  .class-grid-test #copyTestLink, .class-grid-test #copyStudentLink, .class-grid-test #copyContestLink, .class-grid-test #copyTestserverLink { font-size: var(--sg-fs-sm); }
+  .class-grid-test #cls-test, .class-grid-test #cls-contest, .class-grid-test #cls-testserver { order: 0; }
+  .class-grid-test #copyTestLink, .class-grid-test #copyContestLink, .class-grid-test #copyTestserverLink { order: 1; }
   .class-grid-test #cls-student { order: 2; }
   .class-grid-test #copyStudentLink { order: 3; }
   .class-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sg-s3); margin-bottom: var(--sg-s4); flex-wrap: wrap; }
@@ -455,6 +455,11 @@
       <p class="class-grade">대회서버</p>
       <div class="class-grid class-grid-test" id="classGridContest">
         <button id="copyContestLink" type="button" title="대회서버 링크를 클립보드에 복사합니다">대회서버 링크 복사</button>
+      </div>
+      <!-- 테스트서버: 12/30 대회 전 새 캐릭터 시험용. 학생 화면(반 고르기)에는 나오지 않고 평소에는 잠가 둡니다. 팀 배틀만 나옵니다(common/data.js 의 TESTSERVER_GAMES) -->
+      <p class="class-grade">테스트서버</p>
+      <div class="class-grid class-grid-test" id="classGridTestserver">
+        <button id="copyTestserverLink" type="button" title="테스트서버 목록 링크를 클립보드에 복사합니다">테스트서버 링크 복사</button>
       </div>
       <p class="msg" id="pickMsg"></p>
     </div>
@@ -1227,7 +1232,7 @@ function renderSummary() {
   $("dot").className = "dot" + (opened.length === 0 ? "" : " some");
   $("summaryText").textContent =
     games.length === 0 ? "등록된 수업 자료가 없습니다."
-    : opened.length === 0 ? "전체 잠금 (15개 반·일반배포용·학생배포용·대회서버 모두 닫힘)"
+    : opened.length === 0 ? "전체 잠금 (15개 반·일반배포용·학생배포용·대회서버·테스트서버 모두 닫힘)"
     : "열린 반: " + opened.map((c) => c.label + " " + openCount(c.id) + "개").join(" · ");
 }
 
@@ -1241,8 +1246,8 @@ function renderClassGrid() {
       b.id = "cls-" + c.id;
       b.append(el("span", null, c.label), el("small", null, ""));
       b.addEventListener("click", () => selectClass(current === c.id ? null : c.id));
-      /* 일반배포용·학생배포용은 같은 줄, 대회서버는 그 아랫줄(각각 링크 복사 버튼 왼쪽) */
-      $(c.test ? "classGridTest" : c.contest ? "classGridContest" : "classGrid" + c.grade).appendChild(b);
+      /* 일반배포용·학생배포용은 같은 줄, 대회서버·테스트서버는 각각 그 아랫줄(링크 복사 버튼 왼쪽) */
+      $(c.testserver ? "classGridTestserver" : c.test ? "classGridTest" : c.contest ? "classGridContest" : "classGrid" + c.grade).appendChild(b);
     }
     const n = openCount(c.id);
     b.querySelector("small").textContent = n > 0 ? n + "개 열림" : "잠금";
@@ -2721,14 +2726,14 @@ async function move(i, dir) {
   } catch (e) { busy = false; say("classMsg", e.message); }
 }
 
-/* 자료 하나의 값을 15개 반·일반배포용·학생배포용·대회서버 모두에 한 번에 쓰기 위한 묶음(classes 에 PATCH). null 이면 지움 */
+/* 자료 하나의 값을 15개 반·일반배포용·학생배포용·대회서버·테스트서버 모두에 한 번에 쓰기 위한 묶음(classes 에 PATCH). null 이면 지움 */
 function classPatch(slug, value) {
   const patch = {};
   D.ALL_CLASSES.forEach((c) => { patch[c.id + "/" + slug] = value; });
   return patch;
 }
 
-/* 전체 끄기: 15개 반·일반배포용·학생배포용·대회서버의 모든 자료를 한 번에 닫습니다 */
+/* 전체 끄기: 15개 반·일반배포용·학생배포용·대회서버·테스트서버의 모든 자료를 한 번에 닫습니다 */
 async function allOff() {
   if (games.length === 0) return;
   const patch = {};
@@ -2736,7 +2741,7 @@ async function allOff() {
   try {
     await write("classes", patch);
     await load();
-    say("mainMsg", "15개 반·일반배포용·학생배포용·대회서버의 자료를 모두 닫았습니다.");
+    say("mainMsg", "15개 반·일반배포용·학생배포용·대회서버·테스트서버의 자료를 모두 닫았습니다.");
   } catch (e) { say("mainMsg", e.message); }
 }
 
@@ -2871,7 +2876,7 @@ function seedCard(g) {
         unitsSet: true,
         removed: null            /* 예전에 지운 표시가 있으면 함께 지웁니다 */
       });
-      /* 새 자료는 초기데이터.json 의 open 값과 상관없이 15개 반·일반배포용·학생배포용·대회서버 모두 잠긴 채로 시작합니다.
+      /* 새 자료는 초기데이터.json 의 open 값과 상관없이 15개 반·일반배포용·학생배포용·대회서버·테스트서버 모두 잠긴 채로 시작합니다.
          (열기는 반별 열기·잠그기에서 선생님이 직접) */
       await write("classes", classPatch(g.slug, false));
       busy = false;
@@ -2934,6 +2939,12 @@ async function copyText(text) {
     const ok = await copyText(link);
     say("pickMsg", ok ? klass.label + " 링크를 복사했습니다: " + link : "복사하지 못했습니다. 직접 복사하세요: " + link);
   });
+});
+/* 테스트서버 링크 복사: index.html?c=testserver (팀 배틀만 나옴, 평소에는 잠가 두고 시험할 때만 팀 배틀을 엽니다) */
+$("copyTestserverLink").addEventListener("click", async () => {
+  const link = classLink(D.TESTSERVER_CLASS);
+  const ok = await copyText(link);
+  say("pickMsg", ok ? "테스트서버 링크를 복사했습니다: " + link : "복사하지 못했습니다. 직접 복사하세요: " + link);
 });
 /* 대회서버 링크 복사: contest.html (QR 도 이 주소를 그립니다) */
 $("copyContestLink").addEventListener("click", async () => {

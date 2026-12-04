@@ -145,7 +145,8 @@
      배포용 링크(?c=test)는 선생님·지인 테스트용 열한 번째 반입니다: 잠금은 portal/classes/test 를 보고,
      PORTAL_CLASS 는 { id:"test", grade:0, cls:0, label:"일반배포용", test:true } 가 되며
      세계·반 신기록은 등록하지 않습니다(common/world-record.js 가 test 를 보고 막음).
-     학생배포용 링크(?c=student)도 똑같이 동작하되 잠금은 portal/classes/student 를 따로 봅니다(student:true 도 붙음). */
+     학생배포용 링크(?c=student)도 똑같이 동작하되 잠금은 portal/classes/student 를 따로 봅니다(student:true 도 붙음).
+     테스트서버(?c=testserver)도 같은 식으로 동작하며 잠금은 portal/classes/testserver 를 따로 봅니다(testserver:true 도 붙음, 2026-12-04). */
   var classMatch = /[?&]c=([1-3])-([1-5])(?:&|$)/.exec(location.search);
   var klass = classMatch ? {
     id: classMatch[1] + "-" + classMatch[2],
@@ -158,6 +159,8 @@
     ? { id: "student", grade: 0, cls: 0, label: "학생배포용", test: true, student: true }
     : /[?&]c=contest(?:&|$)/.test(location.search)
     ? { id: "contest", grade: 0, cls: 0, label: "대회서버", contest: true }
+    : /[?&]c=testserver(?:&|$)/.test(location.search)
+    ? { id: "testserver", grade: 0, cls: 0, label: "테스트서버", test: true, testserver: true }
     : null);
   window.PORTAL_CLASS = klass;
   /* 대회서버(?c=contest)에서 들어온 자료는 반 목록이 아니라 대회서버 화면(contest.html)으로 돌아갑니다 */
@@ -290,7 +293,7 @@
      30 아래로 자주 떨어지면 그 기기에서는 버벅인다고 느낍니다. */
   /* 일반배포용 주소(?c=test)는 &fps 를 붙이지 않아도 항상 보여 줍니다(2026-11-07 선생님 요청). 다른 반 주소는 &fps 가 있어야 합니다. */
   /* 표시 코드는 common/fps-meter.js 의 PortalFpsMeter 에 있습니다(교실 서버 화면의 "FPS, PING" 과 함께 씁니다, 2026-11-30). */
-  if ((/[?&]fps(?:[=&]|$)/.test(location.search) || /^\?c=test(?:&|$)/.test(location.search)) && script && script.src) {
+  if ((/[?&]fps(?:[=&]|$)/.test(location.search) || /^\?c=(?:test|testserver)(?:&|$)/.test(location.search)) && script && script.src) {
     var fpsScript = document.createElement("script");
     fpsScript.charset = "utf-8";
     fpsScript.src = script.src.replace("common/access-guard.js", "common/fps-meter.js");
