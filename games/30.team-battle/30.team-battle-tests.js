@@ -10412,7 +10412,7 @@ class VictorTests {
       self.awaken(W);
       W.step(U.vtBoltMs + U.vtTick * 1.5, null, stopRegen);
       vi.hp -= 100;
-      W.step(U.vtTick * 5, null, function (t) { stopRegen(); ticks.push(vi.heal || 0); });
+      W.step(U.vtTick * U.vtHealTicks, null, function (t) { stopRegen(); ticks.push(vi.heal || 0); });
       var got = (vi.heal || 0) - heal0;
       if (got !== want) bad.push("회복 합 " + got + " (기대 " + want + ")");
       if (vi.awakeHeal !== want) bad.push("저장값 " + vi.awakeHeal);
