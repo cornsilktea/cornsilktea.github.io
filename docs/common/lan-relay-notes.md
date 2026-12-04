@@ -85,6 +85,7 @@
 | 방·경기 자료 | 노트북 메모리뿐. 서버를 끄면 사라짐 |
 | 접속 학생 핑 | 노트북 `lan-results/<날짜>_<반>_ping.csv`, 5초마다(시각·이름·핑·신호·있는 곳·원값·무응답초). 핑은 최근 5개 중간값, 원값은 방금 잰 값. 화면이 꺼진(gray) 학생은 핑·원값을 비운다. 화면이 꺼진 동안과 켜기 전에 보낸 핑의 늦은 응답은 표본에 넣지 않는다(2026-12-03) |
 | 서버(노트북) 부하 | 노트북 `lan-results/<날짜>_<반>_server.csv`, 같은 시각(시각·서버 지연 99%·최대·CPU%·접속수). 서버 지연은 노트북 프로그램이 늦게 반응한 시간이라, 학생 핑이 같이 오르면 노트북 쪽 원인, 서버 지연이 거의 0이면 와이파이 쪽 원인으로 본다 |
+| 서버 우선순위 | 서버가 켜질 때 `LanProcessPriority`(`tools/lan-server/src/process-priority.ts`)가 자기 프로세스를 "높음"으로 올린다(관리자 권한 불필요, 2026-12-04). 서버 지연이 12~16ms 로 일정한 것을 줄이려는 시험이라 효과는 `_server.csv` 의 서버지연99ms 로 비교한다 |
 | 노트북 와이파이 설정 | 서버를 켤 때 한 번 `LanWifiStartupCheck`(`tools/lan-server/src/wifi-tuning.ts`)가 와이파이 어댑터의 절전 값(MIMO Power Save Mode=No SMPS·Packet Coalescing=Disabled·Roaming Aggressiveness=1. Lowest·Preferred Band=5GHz·Human Presence Detection=Disabled)과 전원 모드(최고 성능)를 읽어 권장값과 다르면 경고 줄만 띄운다(고치지는 않음, 윈도우만, 1~2초, 값은 `LanWifiTuning.SETTINGS` 한 곳). 고치려면 바탕화면 `와이파이 설정.bat`(저장소 밖)을 누른다: 관리자 권한 창에서 `tools/lan-server/dist/wifi-fix.js` 가 적용하고 다시 확인한다(2026-12-04, 인텔 AX211 기준, 이 키워드가 없는 어댑터는 건너뜀) |
 | 보고서 | `node tools/lan-ping-report.js <ping.csv>` 가 같은 이름의 `_server.csv` 를 함께 읽는다. `--raw` 는 중간값 대신 원값으로 계산, `--students-only` 는 이름이 학번(숫자)으로 시작하지 않는 계정(교사)을 뺀다. 바탕화면 `핑 검사.bat`(저장소 밖, `서버 대회.bat` 옆)을 누르면 `git pull` 후 학생 기록이 20줄 이상인 가장 최근 `_ping.csv` 를 골라 보고서를 내고 클립보드에 복사한다(채팅에 Ctrl+V). 검사는 `node tools/lan-ping-unit.js`(먼저 `npm run lan:build`) |
 | 경기별 렉 진단 | 지금처럼 Firebase `perfDiag/teambattle/<날짜>`, 제어판 렉 진단. 교실 서버 판은 `v` 가 `lag26-lan` (핑 `rtt50`, 위치 도착 간격 `st50`·`st95`) |

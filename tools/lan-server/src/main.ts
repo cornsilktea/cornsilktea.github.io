@@ -8,6 +8,7 @@ import { LanHttpServer } from "./http-server";
 import { LanSchoolPolicy, LanTokenVerifier } from "./id-token";
 import { LanNetworkInfo } from "./network-info";
 import { LanPeerHub } from "./peer-hub";
+import { LanProcessPriority } from "./process-priority";
 import { LanPingLog } from "./ping-log";
 import { LanResultBook } from "./result-book";
 import { LanRoster } from "./roster";
@@ -56,6 +57,7 @@ class LanServerApp {
     console.log("교실 서버 화면이 열렸습니다: " + url);
     console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
     console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
+    console.log(new LanProcessPriority().raise() ? "서버 프로그램 우선순위: 높음" : "서버 프로그램 우선순위를 올리지 못했습니다(그대로 동작합니다).");
     void LanWifiStartupCheck.report();
     if (this.desktop.keepAwake()) console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
     if (this.config.openBrowser) {

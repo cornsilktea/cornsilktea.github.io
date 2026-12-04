@@ -10,6 +10,7 @@ const http_server_1 = require("./http-server");
 const id_token_1 = require("./id-token");
 const network_info_1 = require("./network-info");
 const peer_hub_1 = require("./peer-hub");
+const process_priority_1 = require("./process-priority");
 const ping_log_1 = require("./ping-log");
 const result_book_1 = require("./result-book");
 const roster_1 = require("./roster");
@@ -47,6 +48,7 @@ class LanServerApp {
         console.log("교실 서버 화면이 열렸습니다: " + url);
         console.log("노트북 주소: " + (this.network.addresses().map((item) => item.address + " (" + (item.wifi || item.name) + ")").join(", ") || "와이파이에 연결해 주세요"));
         console.log("방화벽 창이 뜨면 공용·개인 네트워크 모두 허용하세요. 끝낼 때는 Ctrl+C.");
+        console.log(new process_priority_1.LanProcessPriority().raise() ? "서버 프로그램 우선순위: 높음" : "서버 프로그램 우선순위를 올리지 못했습니다(그대로 동작합니다).");
         void wifi_tuning_1.LanWifiStartupCheck.report();
         if (this.desktop.keepAwake())
             console.log("실행 중에는 노트북이 잠자기에 들지 않습니다(덮개는 닫지 마세요).");
