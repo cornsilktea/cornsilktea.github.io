@@ -17327,9 +17327,11 @@ SinglePassMaterials.enable(THREE);
     waitingFor(room, game) { return !game || (!!room.startAt && game.startAt !== room.startAt); }
   }
   class GameLoop {
-    constructor(services) { this.services = services; this.lastFrame = Date.now(); this.staleCover = new StaleMatchCover(); }
+    constructor(services) { this.services = services; this.lastFrame = Date.now(); this.staleCover = new StaleMatchCover(); this.halted = false; }
     start() { var services = this.services; requestAnimationFrame(function () { services.loop.frame(); }); }
+    haltForHeadlessSim() { this.halted = true; }
     frame() { var services = this.services;
+      if (this.halted) return;
       requestAnimationFrame(function () { services.loop.frame(); });
       var nowMs = Date.now(), frameMs = nowMs - services.loop.lastFrame, dt = Math.min(0.05, frameMs / 1000); services.loop.lastFrame = nowMs;
       services.perf.frame(frameMs);
@@ -17453,7 +17455,7 @@ SinglePassMaterials.enable(THREE);
     start() { var services = this.services;
       if (/[?&]test(&|$)/.test(location.search)) import("./games/30.team-battle/30.team-battle-tests.js?t=" + Date.now()).then(function (m) { m.runTeamBattleTests(services.testBridge.hooks()); });
       if (/[?&]sim(&|$)/.test(location.search)) import("./games/30.team-battle/30.team-battle-sim.js?t=" + Date.now()).then(function (m) {
-        window.TB_SIM = m.createSim(services.testBridge.hooks()); window.TB_SIM.mapTopShot = services.testBridge.hooks().mapTopShot; new m.SimLauncher(window.TB_SIM, location.search).start();
+        window.TB_SIM = m.createSim(services.testBridge.hooks()); window.TB_SIM.mapTopShot = services.testBridge.hooks().mapTopShot; if (new m.SimLauncher(window.TB_SIM, location.search).start()) services.loop.haltForHeadlessSim();
       });
     }
     markReady() { window.TEAM_BATTLE_READY = true; }

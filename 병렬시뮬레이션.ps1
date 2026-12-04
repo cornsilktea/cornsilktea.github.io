@@ -13,6 +13,13 @@
 # 다 끝나면 브라우저에서 TB_SIM.loadShards($Shards, $Games, $Seed) 로 합쳐 TB_SIM.saveReport(...) 한다.
 $chrome = @('C:\Program Files\Google\Chrome\Application\chrome.exe', 'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe', 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $chrome) { Write-Error '크롬 또는 엣지를 찾지 못했어요.'; exit 1 }
+# 조각 하나가 코어 1개 남짓을 쓰므로 물리 코어 수까지만 띄운다(넘치면 컴퓨터 전체가 멈춘 듯 느려진다).
+$cores = (Get-CimInstance Win32_Processor | Measure-Object NumberOfCores -Sum).Sum
+$maxShards = [Math]::Max(1, $cores)
+if ($Shards -gt $maxShards) { Write-Warning "조각 $Shards 개는 이 컴퓨터(물리 코어 $cores)에 너무 많아 $maxShards 개로 줄여요."; $Shards = $maxShards }
+# 서버가 꺼져 있으면 크롬이 빈 화면으로 기다리기만 하므로 먼저 확인한다.
+try { Invoke-WebRequest "http://localhost:$Port/30.team-battle-arena.html" -UseBasicParsing -TimeoutSec 5 | Out-Null }
+catch { Write-Error "http://localhost:$Port 에 서버가 없어요. 먼저 .claude/serve.ps1 (또는 미리보기 static) 을 켜 주세요."; exit 1 }
 $dir = Join-Path $PSScriptRoot 'sim-reports'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $names = 0..($Shards - 1) | ForEach-Object { "sim-shard-$Games-$Seed-$Shards-$_.html" }
