@@ -2720,6 +2720,8 @@ SinglePassMaterials.enable(THREE);
     projectileEffect(d, T, immune, fx) { return fx; }
     get isBladeThrower() { return false; }
     basicHitMark(d) { return !d.isSkill; }
+    shotGaugeGain(d) { return undefined; }
+    get gaugesEveryHit() { return false; }
     afterProjectileHit(d, T, immune) {}
     skillGuard(T, amount, t) { return amount; }
     tallyBlocked(T, unguarded, amount) { T.blocked = (T.blocked || 0) + Math.min(unguarded, T.hp) - Math.min(amount, T.hp); }
@@ -5508,8 +5510,8 @@ SinglePassMaterials.enable(THREE);
       geCast: 500, geFlightMin: GameTime.gameMs(0.3), geFlightMax: GameTime.gameMs(0.7), geR: 150, geDur: GameTime.gameMs(5), geDmg: 20,
       geSlowMul: 0.7, geSlowMs: 400, geSight: 150, geLingerMs: GameTime.gameMs(0.6), geBlinkMs: GameTime.gameMs(1), geLob: 120, geCastLockMs: 450
     };
-    static STATS = { name: "제라드", role: "shooter", icon: "💨", hp: 200, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 27, range: 300, pSpeed: 900, pr: 8,
-               pellets: 3, spread: 11 * Math.PI / 180, rushR: 350, rushSpeed: GameTime.gameSpeed(50), botGap: 150, ultName: "연막탄", ultAim: true };
+    static STATS = { name: "제라드", role: "shooter", icon: "💨", hp: 200, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 25, range: 300, pSpeed: 900, pr: 8,
+               pellets: 3, pelletGauge: 1, spread: 11 * Math.PI / 180, rushR: 350, rushSpeed: GameTime.gameSpeed(50), botGap: 150, ultName: "연막탄", ultAim: true };
     static SHOOT_CLIP = "Ranged_2H_Shoot";
     static PUMP_CLIP = "Ranged_2H_Reload";
     static HIT_COLOR = "#FFC84A";
@@ -5519,6 +5521,8 @@ SinglePassMaterials.enable(THREE);
     get tintsHit() { return true; }
     hitColor(d) { return GerrardType.HIT_COLOR; }
     basicHitMark(d) { return d.isSkill ? false : d.swingAt; }
+    shotGaugeGain(d) { return d.isSkill ? undefined : this.data.pelletGauge; }
+    get gaugesEveryHit() { return true; }
     rushing(E, t) { var services = this.services, R = this.data.rushR;
       return services.targets.fighters().some(function (o) { return o && o.alive && o.team !== E.team && MathKit.hyp(o.x - E.x, o.y - E.y) <= R && services.vision.visibleTo(o, E, t); });
     }
@@ -5576,7 +5580,7 @@ SinglePassMaterials.enable(THREE);
     }
     poseHeldProp(v, E, t) { this.services.gerrardRecoil.pose(v, E, t); }
     basicDesc() { var c = this.data;
-      return "사거리 " + c.range + "의 산탄 " + c.pellets + "발을 부채꼴로 발사. 맞은 알갱이마다 " + c.dmg + "의 피해. 여러 발이 맞아도 게이지는 한 번만 오름";
+      return "사거리 " + c.range + "의 산탄 " + c.pellets + "발을 부채꼴로 발사. 맞은 알갱이마다 " + c.dmg + "의 피해와 스킬 게이지 " + c.pelletGauge;
     }
     passiveDesc() { var services = this.services, c = this.data;
       return "반경 " + c.rushR + " 안에 적이 있으면 이동속도 " + services.skilltext.shownSpeed(c.rushSpeed) + " 증가";
@@ -8226,7 +8230,7 @@ SinglePassMaterials.enable(THREE);
         if (h.sw) owner.slowWeight = (owner.slowWeight || 0) + h.sw / 1000;
         if (h.b && owner.alive && services.charTypes.statsOf(owner.char).haste) owner.addHaste(services.clock.now());
         services.charTypes.of(owner.char).onHitLate(owner, h);
-        var sameSwing = h.s && owner.gaugeSwing === h.s;
+        var sameSwing = h.s && owner.gaugeSwing === h.s && !services.charTypes.of(owner.char).gaugesEveryHit;
         if (h.s) owner.gaugeSwing = h.s;
         if (h.b && !sameSwing && !owner.isGaugeLocked()) owner.gauge = Math.min(MatchRules.GAUGE_MAX, owner.gauge + (h.g != null ? h.g : services.catalog.gaugeOnHitOf(owner.char)));
         if (h.b && !sameSwing && owner.alive && services.charTypes.statsOf(owner.char).selfHeal) {
@@ -8355,7 +8359,7 @@ SinglePassMaterials.enable(THREE);
       var dancer = ownerType.isBladeThrower;
       var ownBonusSum = services.projectiles.damageBonusSum(d, T);
       var baseDmg = ownerType.shotDamage(d, T);
-      services.damage.damage(T, Math.round(baseDmg * (1 + ownBonusSum)), d.owner, ownerType.basicHitMark(d), d.isSkill ? d.ultKey : (d.countsAsSkill ? "skill" : null), fx, undefined, undefined, ownBonusSum ? { base: baseDmg, rate: 1 + ownBonusSum } : null, d.overcharged);
+      services.damage.damage(T, Math.round(baseDmg * (1 + ownBonusSum)), d.owner, ownerType.basicHitMark(d), d.isSkill ? d.ultKey : (d.countsAsSkill ? "skill" : null), fx, ownerType.shotGaugeGain(d), undefined, ownBonusSum ? { base: baseDmg, rate: 1 + ownBonusSum } : null, d.overcharged);
       if (dancer) services.bladeSpins.bladeSpin(p, T.x, T.y);
       if (d.ultKey === "execute" && !immune) { services.session.room.ref.child("hits/" + d.owner).push({ d: 0, b: 0, t: services.clock.now(), tp: { x: MathKit.r1(T.x), y: MathKit.r1(T.y) } }); services.fxView.executeFx(T.x, T.y); }
       ownerType.afterProjectileHit(d, T, immune);
@@ -8509,7 +8513,9 @@ SinglePassMaterials.enable(THREE);
     static TRIPLE = { size: 120, sec: 0.28 };
     static TRIPLE_RING = { size: 110, sec: 0.32 };
     static TRIPLE_KEEP_MS = 600;
-    constructor(services) { this.services = services; this.hits = {}; }
+    static MERGE_MS = 350;
+    constructor(services) { this.services = services; this.hits = {}; this.struck = {}; }
+    struckRecently(id, nowMs) { var at = this.struck[id]; return at !== undefined && nowMs - at < GerrardPelletView.MERGE_MS; }
     build(g, d) { var services = this.services, V = GerrardPelletView;
       var ball = new THREE.Mesh(services.geo.ball, services.models.glowMat("gerrard-pellet", V.TINT, 1)); ball.scale.setScalar(V.PELLET); g.add(ball);
       g.add(ShotTail.track(g, SniperShotShaders.tailMesh(V.TINT, V.TAIL, V.TAIL_WIDTH)));
@@ -8523,6 +8529,7 @@ SinglePassMaterials.enable(THREE);
       services.sniperShots.flash(at.x, at.y, ang + side * 2, V.MUZZLE_SIDE, V.TINT, d.createdAt);
     }
     hit(d, T) { var services = this.services, V = GerrardPelletView, now = services.clock.now(), key = d.fanKey + ">" + T.id, self = this;
+      this.struck[T.id] = Date.now();
       services.sniperShots.flash(T.x, T.y, Math.atan2(d.vy, d.vx), V.HIT, V.TINT, now);
       services.fxView.spark(T.x, T.y, V.TINT, 0.8);
       Object.keys(this.hits).forEach(function (k) { if (now - self.hits[k].at > V.TRIPLE_KEEP_MS) delete self.hits[k]; });
@@ -8781,6 +8788,17 @@ SinglePassMaterials.enable(THREE);
 
 
 
+  class DamageNumberPops {
+    static COLOR = "#FF4B3E";
+    static MERGE_MS = 350;
+    constructor(services) { this.services = services; this.last = {}; }
+    pop(id, x, y, d) { var services = this.services, now = Date.now(), L = this.last[id];
+      if (L && now - L.at < DamageNumberPops.MERGE_MS && services.match.fx.indexOf(L.f) >= 0 && services.gerrardPellets.struckRecently(id, now)) { L.sum += d; L.at = now; L.f.s = String(L.sum); L.f.t = now; return; }
+      var f = { k: "txt", x: x, y: y, s: String(d), c: DamageNumberPops.COLOR, t: now, life: 800 };
+      services.match.fx.push(f);
+      this.last[id] = { f: f, sum: d, at: now };
+    }
+  }
   class ShieldBlockPopups {
     static COLOR = "#8FC8FF";
     static MERGE_MS = 300;
@@ -15091,7 +15109,7 @@ SinglePassMaterials.enable(THREE);
         if (E.isProtected(t)) alpha = Math.min(alpha, 0.5 + 0.3 * Math.sin(nowMs / 70));
         if (services.match.lastHp[id] !== undefined && Math.abs(E.hp - services.match.lastHp[id]) >= 1) {
           var d = Math.round(E.hp - services.match.lastHp[id]);
-          if (d < 0) { services.fxView.floatText(E.x, E.y, String(d), "#FF4B3E"); E.flashUntil = nowMs + 90; hurt = true; }
+          if (d < 0) { services.damagePops.pop(id, E.x, E.y, d); E.flashUntil = nowMs + 90; hurt = true; }
           else services.fxView.floatText(E.x, E.y, "+" + d, "#2FB35A");
         }
         services.match.lastHp[id] = E.hp;
@@ -15147,7 +15165,7 @@ SinglePassMaterials.enable(THREE);
         var alpha = !M.alive ? 0.7 : (hid ? (spec ? 0.55 : FrameRenderer.STEALTH_ALPHA) : 1);
         if (services.match.lastHp[id] !== undefined && Math.abs(M.hp - services.match.lastHp[id]) >= 1) {
           var d = Math.round(M.hp - services.match.lastHp[id]);
-          if (d < 0) { services.fxView.floatText(M.x, M.y, String(d), "#FF4B3E"); M.flashUntil = nowMs + 90; }
+          if (d < 0) { services.damagePops.pop(id, M.x, M.y, d); M.flashUntil = nowMs + 90; }
           else services.fxView.floatText(M.x, M.y, "+" + d, "#2FB35A");
         }
         services.match.lastHp[id] = M.hp;
@@ -17237,6 +17255,7 @@ SinglePassMaterials.enable(THREE);
       services.gerrardBot = new GerrardBotMind(services);
       services.gerrardVeil = new GerrardBlindVeil(services);
       services.gerrardPellets = new GerrardPelletView(services);
+      services.damagePops = new DamageNumberPops(services);
       services.gerrardRecoil = new GerrardRecoilPose(services);
       services.gerrardSmokeView = new GerrardSmokeShellView(services);
       services.hookView = new HookChainView(services);

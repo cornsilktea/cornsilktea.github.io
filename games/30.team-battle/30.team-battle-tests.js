@@ -10173,18 +10173,33 @@ class GerrardTests {
   }
   registerBasic() {
     var self = this, api = this.api, run = this.kit.run, G = GerrardTests.GROUP, C = this.C;
-    run(G, "가까운 적에게 산탄 " + C.pellets + "발이 모두 맞으면 " + C.dmg * C.pellets + "의 피해, 게이지는 한 번만 오르는가", function (done) {
+    run(G, "가까운 적에게 산탄 " + C.pellets + "발이 모두 맞으면 " + C.dmg * C.pellets + "의 피해, 게이지는 알갱이마다 " + C.pelletGauge + "씩(" + C.pelletGauge * C.pellets + ") 오르는가", function (done) {
       var W = self.scene([self.foe("f", 520)]), ge = W.ent("ge"), f = W.ent("f"), bad = [];
       self.fire(W, 0); W.step(600);
       if (self.lost(f) !== C.dmg * C.pellets) bad.push("피해 " + self.lost(f));
-      if (ge.gauge !== api.roleGauge("gerrard")) bad.push("게이지 " + ge.gauge + " (기대 " + api.roleGauge("gerrard") + ")");
+      if (ge.gauge !== C.pelletGauge * C.pellets) bad.push("게이지 " + ge.gauge + " (기대 " + C.pelletGauge * C.pellets + ")");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "120 앞 적에게 " + C.pellets + "발 모두 적중 → " + self.lost(f) + ", 게이지 +" + ge.gauge);
     });
-    run(G, "부채꼴(±" + Math.round(C.spread * 180 / Math.PI) + "°): 바깥 알갱이 방향의 적은 한 발만 맞는가", function (done) {
-      var dist = 250, side = Math.tan(C.spread) * dist, W = self.scene([self.foe("f", 400 + dist, side)]), f = W.ent("f");
+    run(G, "부채꼴(±" + Math.round(C.spread * 180 / Math.PI) + "°): 바깥 알갱이 방향의 적은 한 발만 맞고 게이지도 " + C.pelletGauge + "만 오르는가", function (done) {
+      var dist = 250, side = Math.tan(C.spread) * dist, W = self.scene([self.foe("f", 400 + dist, side)]), f = W.ent("f"), ge = W.ent("ge"), bad = [];
       self.fire(W, 0); W.step(700);
-      var ok = self.lost(f) === C.dmg;
-      done(ok ? "pass" : "fail", (ok ? "" : "피해 " + self.lost(f) + " / ") + "앞 " + dist + "·옆 " + Math.round(side) + " 적이 바깥 알갱이 1발(" + C.dmg + ")만 맞음");
+      if (self.lost(f) !== C.dmg) bad.push("피해 " + self.lost(f));
+      if (ge.gauge !== C.pelletGauge) bad.push("게이지 " + ge.gauge);
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "앞 " + dist + "·옆 " + Math.round(side) + " 적이 바깥 알갱이 1발(" + C.dmg + ")만 맞음, 게이지 +" + ge.gauge);
+    });
+    run(G, "해골 병사도 산탄 알갱이에 맞고, 맞힌 알갱이마다 게이지가 오르는가", function (done) {
+      var W = self.scene([{ id: "nc", team: "red", char: "necro", x: 400, y: self.y + 700, gauge: api.GAUGE_MAX }]), ge = W.ent("ge"), nc = W.ent("nc"), bad = [];
+      api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
+      if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
+      var M = nc.minions[0];
+      nc.minions.forEach(function (m, i) { m.x = i ? 400 + i * 40 : 500; m.y = i ? self.y + 300 : self.y; m.cdUntil = Infinity; });
+      var hp0 = M.hp; ge.gauge = 0;
+      self.fire(W, 0); W.step(400);
+      var lostM = hp0 - M.hp;
+      if (lostM <= 0) bad.push("해골 병사가 안 맞음");
+      if (lostM < Math.min(hp0, C.dmg * 2)) bad.push("해골 병사 피해 " + lostM + " (알갱이 여럿이 맞아야 함)");
+      if (ge.gauge < C.pelletGauge * 2) bad.push("게이지 " + ge.gauge);
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "100 앞 해골 병사 체력 " + hp0 + " → " + M.hp + ", 게이지 +" + ge.gauge);
     });
     run(G, "알갱이는 관통하지 않고, 사거리 " + C.range + " 밖은 맞지 않는가", function (done) {
       var W = self.scene([self.foe("a", 560), self.foe("b", 640)]), a = W.ent("a"), b = W.ent("b"), bad = [];
