@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120211">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120401">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1874,7 +1874,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120205;
+    static NUMBER = 2026120401;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -3110,7 +3110,7 @@ SinglePassMaterials.enable(THREE);
       mbDelay: GameTime.gameMs(1), mbR: 250, mbDmg: 110, mbDmgMin: 75, mbCast: 550, mbMin: 60, mbStunMs: GameTime.gameMs(1.7),
       mbStunMin: GameTime.gameMs(0.9), mbSteps: 5
     };
-    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(6), maxHpRate: 0.025 }, ultName: "메테오", ultAim: true };
+    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(4), maxHpRate: 0.01 }, ultName: "메테오", ultAim: true };
     showAimGuide(E, ult, c) { var services = this.services;
       if (!ult) return false;
       services.aimGuide.showAimArea(E, this.skillSpot(E, E.angle, services.input.aimReach(E, "ult")), MageType.ULT.mbR + AimGuide.EDGE_HIT);
