@@ -5602,7 +5602,7 @@ SinglePassMaterials.enable(THREE);
     static FORM_MODELS = { victorLarge: { file: "Monstrosity", right: "Monstrosity_Pitchfork_Large", left: "Monstrosity_BarndoorShield_Large", scale: 0.85 } };
     static ULT = {
       vtBoltMs: GameTime.gameMs(0.4), vtWarnMs: GameTime.gameMs(0.35), vtRiseMs: GameTime.gameMs(0.5), vtDur: GameTime.gameMs(8), vtReturnMs: GameTime.gameMs(0.6),
-      vtHealRate: 0.7, vtHealTicks: 5, vtTick: GameTime.gameMs(1), vtBoltR: 300, vtBoltDmg: 30, vtGrowMs: GameTime.gameMs(0.3), vtShakeMs: GameTime.gameMs(1)
+      vtHealRate: 0.6, vtHealTicks: 8, vtTick: GameTime.gameMs(1), vtBoltR: 300, vtBoltDmg: 30, vtGrowMs: GameTime.gameMs(0.3), vtShakeMs: GameTime.gameMs(1)
     };
     static STATS = { name: "빅터", role: "fighter", icon: "👹", hp: 500, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.8), dmg: 25, range: 120, arc: Math.PI * 2, slamRadiusAwake: 180,
                regenRate: 0.01, botUltHpRate: 0.5, growsBody: true, ultName: "각성", heals: true };
@@ -5693,7 +5693,7 @@ SinglePassMaterials.enable(THREE);
     }
     passiveDesc() { return "1초마다 최대 체력의 " + Math.round(this.data.regenRate * 100) + "% 회복"; }
     ultDesc() { var services = this.services, U = VictorType.ULT;
-      return "자신에게 번개를 떨어뜨려 반경 " + U.vtBoltR + " 안의 적에게 " + U.vtBoltDmg + "의 피해. 잃은 체력의 " + Math.round(U.vtHealRate * 100) + "%를 " + services.skilltext.secs(U.vtHealTicks * U.vtTick) + "에 걸쳐 회복하고, " + services.skilltext.secs(U.vtDur) + " 동안 몸이 커지며 기본 공격 반경이 " + this.data.slamRadiusAwake + "으로 늘어남";
+      return "자신에게 번개를 떨어뜨려 반경 " + U.vtBoltR + " 안의 적에게 " + U.vtBoltDmg + "의 피해. 잃은 체력의 " + Math.round(U.vtHealRate * 100) + "%를 " + services.skilltext.secs(U.vtDur) + " 동안 나눠 회복하고, 그동안 몸이 커지며 기본 공격 반경이 " + this.data.slamRadiusAwake + "으로 늘어남";
     }
   }
   class CharacterRegistry {
