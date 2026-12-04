@@ -10358,7 +10358,7 @@ class VictorTests {
     run(G, "내려찍기: 범위 안 여러 적이 모두 맞고 게이지는 한 번만 오르며, 해골 병사도 맞는가", function (done) {
       var W1 = self.scene([self.foe("a", 120)]), one = W1.ent("vi");
       self.slam(W1); W1.step(300);
-      var W = self.scene([self.foe("a", 120), self.foe("b", -100, 60), self.foe("c", 0, -150), { id: "nc", team: "red", char: "necro", x: VictorTests.VX, y: self.y + 700, gauge: api.GAUGE_MAX }]), vi = W.ent("vi"), nc = W.ent("nc"), bad = [];
+      var W = self.scene([self.foe("a", 120), self.foe("b", -100, 60), self.foe("c", 0, -110), { id: "nc", team: "red", char: "necro", x: VictorTests.VX, y: self.y + 700, gauge: api.GAUGE_MAX }]), vi = W.ent("vi"), nc = W.ent("nc"), bad = [];
       api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
       if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
       var M = nc.minions[0], hp0;
@@ -10371,7 +10371,7 @@ class VictorTests {
       self.verdict(done, bad, "적 3명·해골 모두 " + C.dmg + ", 게이지 +" + vi.gauge + "(한 명 맞혔을 때와 같음)");
     });
     run(G, "내려찍기: 방패병은 본인만 막고 뒤 아군은 맞으며, 벽 너머도 맞고, 은신 적은 맞지 않는가", function (done) {
-      var bad = [], W = self.scene([self.foe("sh", 110, 0, "shielder"), self.foe("al", 170, 0), self.foe("hid", -100, 0, "rogue")]), sh = W.ent("sh"), hid = W.ent("hid");
+      var bad = [], W = self.scene([self.foe("sh", 60, 0, "shielder"), self.foe("al", 115, 0), self.foe("hid", -100, 0, "rogue")]), sh = W.ent("sh"), hid = W.ent("hid");
       sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0;
       hid.stealthUntil = W.t() + api.ULT.asDur;
       self.slam(W); W.step(300);
@@ -10476,7 +10476,7 @@ class VictorTests {
   }
   registerForm() {
     var self = this, api = this.api, run = this.kit.run, G = VictorTests.GROUP, C = this.C, U = this.U;
-    run(G, "각성 중 내려찍기 반경 " + C.slamRadiusAwake + "(249 맞음·251 안 맞음), 몸 반지름이 커지고 " + U.vtDur / 1000 + "초 뒤 원래 반경 " + C.range + "으로 돌아오는가", function (done) {
+    run(G, "각성 중 내려찍기 반경 " + C.slamRadiusAwake + "(" + (C.slamRadiusAwake - 1) + " 맞음·" + (C.slamRadiusAwake + 1) + " 안 맞음), 몸 반지름이 커지고 " + U.vtDur / 1000 + "초 뒤 원래 반경 " + C.range + "으로 돌아오는가", function (done) {
       var R = self.R, bad = [], W = self.scene([]), vi = W.ent("vi"), type = self.type;
       self.awaken(W); W.step(U.vtBoltMs + U.vtRiseMs + 50);
       var t = W.t(), bigR = vi.hitR;
@@ -10486,13 +10486,13 @@ class VictorTests {
       self.awaken(W2); W2.step(U.vtBoltMs + U.vtRiseMs + 50);
       var lin = self.lost(W2.ent("in")), lout = self.lost(W2.ent("out"));
       self.slam(W2); W2.step(300);
-      if (self.lost(W2.ent("in")) - lin !== C.dmg) bad.push("249 피해 " + (self.lost(W2.ent("in")) - lin));
-      if (self.lost(W2.ent("out")) - lout) bad.push("251 피해 " + (self.lost(W2.ent("out")) - lout));
+      if (self.lost(W2.ent("in")) - lin !== C.dmg) bad.push((C.slamRadiusAwake - 1) + " 피해 " + (self.lost(W2.ent("in")) - lin));
+      if (self.lost(W2.ent("out")) - lout) bad.push((C.slamRadiusAwake + 1) + " 피해 " + (self.lost(W2.ent("out")) - lout));
       W.step(U.vtDur + U.vtReturnMs);
       t = W.t();
       if (type.slamRadius(vi, t) !== C.range) bad.push("끝난 뒤 반경 " + type.slamRadius(vi, t));
       if (vi.hitR !== R) bad.push("끝난 뒤 몸 반지름 " + vi.hitR);
-      self.verdict(done, bad, "각성 중 반경 " + C.slamRadiusAwake + "·몸 " + bigR + ", 249 맞음·251 안 맞음, 끝나면 " + C.range + "·몸 " + R);
+      self.verdict(done, bad, "각성 중 반경 " + C.slamRadiusAwake + "·몸 " + bigR + ", " + (C.slamRadiusAwake - 1) + " 맞음·" + (C.slamRadiusAwake + 1) + " 안 맞음, 끝나면 " + C.range + "·몸 " + R);
     });
     run(G, "각성 중에는 게이지가 오르지 않고, 끝난 뒤 다시 오르는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 120)]), vi = W.ent("vi"), f = W.ent("f");
