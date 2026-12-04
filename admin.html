@@ -109,6 +109,24 @@
     margin: var(--sg-s4) 0 0; padding-top: var(--sg-s3); border-top: 1px solid var(--sg-line);
   }
 
+  /* 자료 스위치 바둑판: 번호와 이름만 있는 칸. 칸 수는 패널 너비에 맞게 auto-fill 이 정한다(2026-12-04 선생님 요청) */
+  .game-board { display: grid; gap: var(--sg-s2); grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .game-tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 64px; padding: var(--sg-s2) var(--sg-s1); text-align: center; cursor: pointer;
+    border: 1px solid var(--sg-line-mid); background: var(--sg-panel-alt); color: var(--sg-ink-soft);
+  }
+  .game-tile b { font-size: var(--sg-fs-lg); line-height: 1.1; }
+  .game-tile span {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    max-width: 100%; font-size: var(--sg-fs-xs); line-height: var(--sg-lh-tight); font-weight: 400; word-break: keep-all;
+  }
+  .game-tile:hover { border-color: var(--sg-primary); }
+  .game-tile[aria-pressed="true"] { background: var(--sg-ok); border-color: var(--sg-ok); color: var(--sg-primary-ink); }
+  .game-tile[aria-pressed="true"] span { font-weight: 700; }
+  .game-tile:disabled { opacity: .55; cursor: default; }
+  .board-more { display: flex; justify-content: center; margin: var(--sg-s3) 0; }
+  .board-more button { min-width: 160px; }
   /* 자료 카드: [제목·경로·단원] [빌드·통계] [스위치] / 아래 줄에 작은 버튼들 */
   .game {
     border: 1px solid var(--sg-line-mid); border-radius: var(--sg-radius);
@@ -472,7 +490,9 @@
         </div>
       </div>
       <p class="msg" id="classMsg"></p>
-      <div id="list"></div>
+      <div class="game-board" id="gameBoard"></div>
+      <div class="board-more"><button id="boardToggle" type="button" aria-expanded="false" title="자료 스위치 전체 목록을 펴거나 접습니다">펴기</button></div>
+      <div id="list" hidden></div>
       <p class="hint">
         스위치는 <b>이 반</b>에만 적용됩니다. ▲▼ 순서·수정·삭제는 자료 자체를 바꾸는 것이라 모든 반에 함께 적용됩니다.
       </p>
@@ -2577,20 +2597,110 @@ async function showStats(g) {
 }
 
 function renderList() {
-  const list = $("list");
-  list.innerHTML = "";
-  if (!current) return;
-  /* ▲▼ 는 전체 순서(games)를 바꾸므로 전체 목록에서의 자리를 넘깁니다 */
-  gamesOf(current).forEach((g) => list.appendChild(gameCard(g, games.indexOf(g))));
+  GameSwitchBoard.shared().render(current ? gamesOf(current) : []);
   syncClassAll();
+}
+
+/* 자료 스위치 바둑판(번호·이름 칸을 눌러 켜고 끔)과 그 아래 [펴기] 로 나오는 전체 목록(자료 카드)을 맡는다.
+   칸을 누르거나 카드 스위치를 바꾸거나 같은 쓰기(setOpen)를 거치므로 둘이 항상 같은 상태를 보인다. */
+class GameSwitchBoard {
+  static instance = null;
+  static shared() {
+    if (!GameSwitchBoard.instance) GameSwitchBoard.instance = new GameSwitchBoard();
+    return GameSwitchBoard.instance;
+  }
+
+  constructor() {
+    this.boardEl = $("gameBoard");
+    this.toggleEl = $("boardToggle");
+    this.listEl = $("list");
+    this.expanded = false;
+    this.tiles = new Map();
+    this.toggleEl.addEventListener("click", () => this.setExpanded(!this.expanded));
+  }
+
+  /* 파일 이름 앞 번호("30.team-battle-arena.html" → "30"). 번호가 없는 자료는 "-" */
+  numberOf(game) {
+    const m = /^(\d+)\./.exec(game.url || "");
+    return m ? m[1] : "-";
+  }
+
+  render(visibleGames) {
+    this.boardEl.innerHTML = "";
+    this.tiles.clear();
+    visibleGames.forEach((g) => {
+      const tile = this.buildTile(g);
+      this.tiles.set(g.slug, tile);
+      this.boardEl.appendChild(tile);
+    });
+    this.syncTiles();
+    this.renderCards(visibleGames);
+  }
+
+  buildTile(game) {
+    const tile = el("button", "game-tile");
+    tile.type = "button";
+    tile.title = game.title;
+    tile.append(el("b", null, this.numberOf(game)), el("span", null, game.title));
+    tile.addEventListener("click", async () => {
+      tile.disabled = true;
+      try { await this.setOpen(game, !isOpen(current, game.slug)); }
+      catch (e) { say("classMsg", e.message); }
+      tile.disabled = false;
+    });
+    return tile;
+  }
+
+  /* 펴기: 기존 자료 카드(순서·수정·삭제·빌드·통계가 있는 전체 버전)를 바둑판 아래에 보인다 */
+  setExpanded(expanded) {
+    this.expanded = expanded;
+    this.toggleEl.textContent = expanded ? "접기" : "펴기";
+    this.toggleEl.setAttribute("aria-expanded", String(expanded));
+    this.renderCards(current ? gamesOf(current) : []);
+  }
+
+  renderCards(visibleGames) {
+    this.listEl.innerHTML = "";
+    this.listEl.hidden = !this.expanded;
+    if (!this.expanded) return;
+    /* ▲▼ 는 전체 순서(games)를 바꾸므로 전체 목록에서의 자리를 넘깁니다 */
+    visibleGames.forEach((g) => this.listEl.appendChild(gameCard(g, games.indexOf(g))));
+  }
+
+  syncTiles() {
+    this.tiles.forEach((tile, slug) => tile.setAttribute("aria-pressed", String(isOpen(current, slug))));
+  }
+
+  syncCards() {
+    this.listEl.querySelectorAll(".game").forEach((card) => {
+      const open = isOpen(current, card.dataset.slug);
+      card.querySelector(".switch input").checked = open;
+      card.querySelector(".switch-text").textContent = open ? "열림" : "잠김";
+    });
+  }
+
+  /* 이 반의 자료 하나를 열거나 닫는다(classes/<반>/<자료>). 실패하면 던져서 부른 쪽이 되돌린다 */
+  async setOpen(game, next) {
+    const cid = current;
+    await write("classes/" + cid, { [game.slug]: next });
+    if (!classes[cid]) classes[cid] = {};
+    classes[cid][game.slug] = next;
+    snapshot = JSON.stringify([games, classes]);
+    renderSummary();
+    renderClassGrid();
+    syncClassAll();
+    this.syncTiles();
+    this.syncCards();
+    say("classMsg", D.classById(cid).label + " · " + game.title + " → " + (next ? "열었습니다." : "닫았습니다."));
+  }
 }
 
 /* 고른 반(current)의 자료 카드. 스위치는 classes/<반>/<자료> 를 바꿉니다. */
 function gameCard(g, i) {
   const cid = current;
-  const label = D.classById(cid).label;
   const open = isOpen(cid, g.slug);
   const card = el("div", "game");
+  card.dataset.slug = g.slug;
 
   const head = el("div", "game-head");
   const info = el("div", "game-info");
@@ -2611,15 +2721,7 @@ function gameCard(g, i) {
     const next = cb.checked;
     cb.disabled = true;
     try {
-      await write("classes/" + cid, { [g.slug]: next });
-      if (!classes[cid]) classes[cid] = {};
-      classes[cid][g.slug] = next;
-      snapshot = JSON.stringify([games, classes]);
-      stateText.textContent = next ? "열림" : "잠김";
-      renderSummary();
-      renderClassGrid();
-      syncClassAll();
-      say("classMsg", label + " · " + g.title + " → " + (next ? "열었습니다." : "닫았습니다."));
+      await GameSwitchBoard.shared().setOpen(g, next);
     } catch (e) {
       cb.checked = !next;
       say("classMsg", e.message);
