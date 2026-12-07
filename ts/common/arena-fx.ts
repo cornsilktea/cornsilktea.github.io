@@ -91,6 +91,67 @@ class ArenaFxKit {
   }
 }
 
+class ArenaNoiseTexture {
+  static readonly SIZE = 256;
+  private static made: Three<"DataTexture"> | null = null;
+
+  static hash(x: number, y: number): number {
+    const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+  }
+
+  static ease(k: number): number {
+    return k * k * (3 - 2 * k);
+  }
+
+  static valueAt(u: number, v: number, periodU: number, periodV: number): number {
+    const x = u * periodU, y = v * periodV, ix = Math.floor(x), iy = Math.floor(y), kx = ArenaNoiseTexture.ease(x - ix), ky = ArenaNoiseTexture.ease(y - iy);
+    const corner = (a: number, b: number): number => ArenaNoiseTexture.hash((a % periodU + periodU) % periodU + periodU * 7, (b % periodV + periodV) % periodV + periodV * 13);
+    const top = corner(ix, iy) * (1 - kx) + corner(ix + 1, iy) * kx, low = corner(ix, iy + 1) * (1 - kx) + corner(ix + 1, iy + 1) * kx;
+    return top * (1 - ky) + low * ky;
+  }
+
+  static cloud(u: number, v: number): number {
+    const N = ArenaNoiseTexture;
+    return N.valueAt(u, v, 6, 6) * 0.5 + N.valueAt(u, v, 12, 12) * 0.3 + N.valueAt(u, v, 24, 24) * 0.2;
+  }
+
+  static lace(u: number, v: number, cells: number): number {
+    const N = ArenaNoiseTexture;
+    const x = (u + 0.05 * (N.valueAt(u, v, 5, 5) - 0.5)) * cells, y = (v + 0.05 * (N.valueAt(v, u, 5, 5) - 0.5)) * cells, ix = Math.floor(x), iy = Math.floor(y);
+    let near = 9, second = 9;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const cx = ix + a, cy = iy + b, wx = (cx % cells + cells) % cells, wy = (cy % cells + cells) % cells;
+      const dx = cx + N.hash(wx + 31, wy + 57) - x, dy = cy + N.hash(wx + 91, wy + 13) - y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < near) { second = near; near = d; } else if (d < second) second = d;
+    }
+    return Math.pow(1 - Math.min(1, (second - near) / 0.5), 2) * (0.25 + 0.95 * N.valueAt(u, v, 10, 10));
+  }
+
+  static pixels(): Uint8Array<ArrayBuffer> {
+    const N = ArenaNoiseTexture, S = N.SIZE, data = new Uint8Array(S * S * 4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S, i = (y * S + x) * 4;
+      data[i] = N.cloud(u, v) * 255;
+      data[i + 1] = N.lace(u, v, 9) * 255;
+      data[i + 2] = (N.valueAt(u, v, 28, 3) * 0.7 + N.valueAt(u, v, 56, 5) * 0.3) * 255;
+      data[i + 3] = 255;
+    }
+    return data;
+  }
+
+  static texture(THREE: ThreeModule): Three<"DataTexture"> {
+    if (ArenaNoiseTexture.made) return ArenaNoiseTexture.made;
+    const S = ArenaNoiseTexture.SIZE, tex = new THREE.DataTexture(ArenaNoiseTexture.pixels(), S, S, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    return ArenaNoiseTexture.made = tex;
+  }
+}
+
 abstract class ArenaFxPool<V extends ArenaFxVis> {
   protected readonly free: V[] = [];
 

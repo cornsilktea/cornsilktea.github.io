@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script charset="utf-8" src="common/firebase-config.js"></script>
+<script charset="utf-8" src="common/access-guard.js"></script>
+<script charset="utf-8" src="common/quality-governor.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>아레나 체스 (3D 시험)</title>
+<link rel="stylesheet" href="common/theme.css">
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0E223A; font-family: var(--sg-font); color: #fff; -webkit-user-select: none; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud-box { background: rgba(16, 24, 38, .74); border-left: 3px solid #D97B4F; border-radius: 6px; padding: 8px 12px; }
+  #hudTop { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; display: flex; align-items: center; gap: 12px; }
+  #hudTop img { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.12); }
+  #hudTop .blue { box-shadow: 0 0 0 3px #2F6FD6; }
+  #hudTop .red { box-shadow: 0 0 0 3px #D6453D; }
+  #hudScore { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; line-height: 1.05; }
+  #hudBlue { color: #8FB6FF; }
+  #hudRed { color: #FF9C94; }
+  #hudTime { font-size: 13px; font-weight: 800; color: #FFD7BF; text-align: center; }
+  #hudStats { position: fixed; right: 12px; top: 46px; z-index: 5; pointer-events: none; font-size: 13px; font-weight: 800; white-space: pre; font-variant-numeric: tabular-nums; }
+  #labButtons { position: fixed; right: 12px; bottom: 12px; z-index: 6; display: flex; gap: 8px; }
+  #labButtons button { font: inherit; font-size: 15px; font-weight: 800; color: #fff; cursor: pointer; border-top: 0; border-right: 0; border-bottom: 0; padding: 8px 14px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hudTop" class="hud-box">
+  <img id="faceBlue" class="blue" alt="">
+  <div><div id="hudScore"><span id="hudBlue">7</span> : <span id="hudRed">7</span></div><div id="hudTime">0초</div></div>
+  <img id="faceRed" class="red" alt="">
+</div>
+<div id="hudStats" class="hud-box"></div>
+<div id="labButtons">
+  <button id="btnNext" class="hud-box">다음 전투</button>
+  <button id="btnFx" class="hud-box">효과 켬</button>
+  <button id="btnShadow" class="hud-box">그림자 켬</button>
+</div>
+<script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
+<script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
+<script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
+<script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
+<script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207a"></script>
+<script type="module">
+new ChessLabBoot(async () => {
+  const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
+  return { THREE, GLTFLoader: loaders.GLTFLoader, SkeletonUtils };
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1169 @@
+type ChessLabStep = "library" | "models" | "players" | "board" | "warm";
+type ChessShotKind = "arrow" | "necro" | "frost" | "none";
+
+interface ChessUnitLook {
+  readonly model: string;
+  readonly attack: string;
+  readonly cast: string;
+  readonly shot: ChessShotKind;
+  readonly large?: boolean;
+}
+
+interface ChessWorldSpot {
+  readonly x: number;
+  readonly z: number;
+}
+
+class ChessLabLoading {
+  static readonly PHASES: Readonly<Record<ChessLabStep, LoadGaugePhase>> = {
+    library: { at: 0.05, text: "그래픽 라이브러리 받는 중…" },
+    models: { at: 0.1, span: 0.55, text: "말 받는 중…" },
+    players: { at: 0.65, span: 0.2, text: "플레이어 만드는 중…" },
+    board: { at: 0.88, text: "체스판 까는 중…" },
+    warm: { at: 0.95, text: "첫 장면 그리는 중…" }
+  };
+
+  static gauge(): LoadGauge<ChessLabStep> {
+    return new LoadGauge({ title: "아레나 체스 준비 중", phases: ChessLabLoading.PHASES });
+  }
+}
+
+class ChessLabBoot {
+  private readonly three: ThreeBoot<ChessLabStep, ChessLab>;
+
+  constructor(importer: () => Promise<ThreeLibs>) {
+    const gauge = ChessLabLoading.gauge();
+    this.three = new ThreeBoot(gauge, "library", importer, (libs) => new ChessLab(libs, gauge));
+  }
+
+  get lab(): ChessLab | null { return this.three.started; }
+}
+
+class ChessModelMap {
+  static readonly MINION = "minion";
+  static readonly TURRET = "turret_base";
+  static readonly IDLE = "Idle_A";
+  static readonly RUN = "Running_A";
+  static readonly HIT = "Hit_A";
+  static readonly DEATH = "Death_A";
+  static readonly RISE = "Skeletons_Awaken_Floor";
+
+  static readonly UNITS: Readonly<Record<ChessUnitId, ChessUnitLook>> = {
+    knight: { model: "knight", attack: "Melee_1H_Attack_Chop", cast: "Melee_Blocking", shot: "none" },
+    cleric: { model: "cleric", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting", shot: "frost" },
+    berserker: { model: "warrior", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_2H_Attack_Spinning", shot: "none" },
+    archer: { model: "ranger", attack: "Ranged_Bow_Release", cast: "Ranged_Bow_Draw", shot: "arrow" },
+    lurker: { model: "rogue", attack: "Melee_Dualwield_Attack_Stab", cast: "Melee_Dualwield_Attack_Slice", shot: "none" },
+    thrower: { model: "thrower", attack: "Throw", cast: "Throw", shot: "necro" },
+    duelist: { model: "duelist", attack: "Melee_1H_Attack_Stab", cast: "Melee_1H_Attack_Slice_Diagonal", shot: "none" },
+    warden: { model: "guardian", attack: "Melee_2H_Attack_Slice", cast: "Melee_2H_Attack_Stab", shot: "none" },
+    assassin: { model: "hitman", attack: "Melee_Dualwield_Attack_Slice", cast: "Melee_Dualwield_Attack_Chop", shot: "none" },
+    druid: { model: "druid", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Summon", shot: "necro" },
+    pyro: { model: "mage", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Raise", shot: "necro" },
+    cryo: { model: "frost", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting_Long", shot: "frost" },
+    lancer: { model: "lancer", attack: "Melee_2H_Attack_Stab", cast: "Melee_2H_Attack_Slice", shot: "none" },
+    engineer: { model: "engineer", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "arrow" },
+    sniper: { model: "sniper", attack: "Ranged_2H_Shoot", cast: "Ranged_2H_Aiming", shot: "arrow" },
+    shaman: { model: "shaman", attack: "Melee_1H_Attack_Chop", cast: "Ranged_Magic_Raise", shot: "none" },
+    smith: { model: "blacksmith", attack: "Melee_1H_Attack_Jump_Chop", cast: "Melee_2H_Slam", shot: "none" },
+    chainwraith: { model: "wraith", attack: "Melee_1H_Attack_Slice_Diagonal", cast: "Ranged_Magic_Summon", shot: "none" },
+    victor: { model: "victor", attack: "Melee_1H_Attack_Jump_Chop", cast: "Ranged_Magic_Raise", shot: "none" },
+    bladedancer: { model: "dancer", attack: "Melee_Dualwield_Attack_Slice", cast: "Melee_2H_Attack_Spinning", shot: "none" },
+    astrologer: { model: "astrologer", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting_Long", shot: "necro" },
+    colossus: { model: "giant", attack: "Melee_1H_Slash", cast: "Melee_2H_Slam", shot: "none", large: true },
+    marina: { model: "marina", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting", shot: "frost" },
+    phantom: { model: "phantom", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_1H_Attack_Stab", shot: "none" }
+  };
+
+  static readonly MINION_LOOK: ChessUnitLook = { model: ChessModelMap.MINION, attack: "Melee_1H_Attack_Chop", cast: "Melee_1H_Attack_Chop", shot: "none" };
+
+  static lookOf(id: string): ChessUnitLook {
+    if (ChessUnitBook.isUnit(id)) return ChessModelMap.UNITS[id];
+    return ChessModelMap.MINION_LOOK;
+  }
+
+  static specOf(model: string): ArenaModelSpec | undefined {
+    return model === ChessModelMap.MINION ? ArenaModelBook.MINION : ArenaModelBook.CHARACTERS[model];
+  }
+
+  static modelsFor(units: readonly ChessUnitId[]): string[] {
+    const out: string[] = [];
+    for (const id of units) {
+      const model = ChessModelMap.UNITS[id].model;
+      if (out.indexOf(model) < 0) out.push(model);
+    }
+    out.push(ChessModelMap.MINION);
+    return out;
+  }
+}
+
+class ChessBoardGeometry {
+  static readonly CELL = 110;
+  static readonly MID_X = (ChessHex.COLS - 0.5) / 2;
+  static readonly MID_Y = (ChessHex.ROWS - 1) * 0.8660254 / 2;
+
+  static spot(cell: number): ChessWorldSpot {
+    const p = ChessHex.center(cell), C = ChessBoardGeometry;
+    return { x: (p.x - C.MID_X) * C.CELL, z: (C.MID_Y - p.y) * C.CELL };
+  }
+
+  static angle(from: ChessWorldSpot, to: ChessWorldSpot): number {
+    return Math.atan2(to.z - from.z, to.x - from.x);
+  }
+}
+
+class ChessLineup {
+  static readonly STAR: ChessStar = 2;
+  static readonly BLUE: readonly ChessArmyPiece[] = [
+    { unit: "knight", star: 2, items: [], cell: 22 },
+    { unit: "chainwraith", star: 2, items: [], cell: 24 },
+    { unit: "engineer", star: 2, items: [], cell: 16 },
+    { unit: "thrower", star: 2, items: [], cell: 18 },
+    { unit: "astrologer", star: 2, items: [], cell: 10 },
+    { unit: "marina", star: 2, items: [], cell: 9 },
+    { unit: "sniper", star: 2, items: [], cell: 3 }
+  ];
+  static readonly RED: readonly ChessArmyPiece[] = [
+    { unit: "colossus", star: 2, items: [], cell: 23 },
+    { unit: "victor", star: 2, items: [], cell: 25 },
+    { unit: "bladedancer", star: 2, items: [], cell: 21 },
+    { unit: "phantom", star: 2, items: [], cell: 15 },
+    { unit: "pyro", star: 2, items: [], cell: 17 },
+    { unit: "cryo", star: 2, items: [], cell: 12 },
+    { unit: "archer", star: 2, items: [], cell: 4 }
+  ];
+  static readonly MINIONS = 6;
+  static readonly TURRETS = 2;
+
+  static units(): ChessUnitId[] {
+    return ChessLineup.BLUE.concat(ChessLineup.RED).map((piece) => piece.unit);
+  }
+
+  static combat(seed: number): ChessCombat {
+    return new ChessCombat([new ChessSquadSide(ChessLineup.BLUE, "파랑"), new ChessSquadSide(ChessLineup.RED, "빨강")], seed, true);
+  }
+}
+
+class ChessPalette {
+  static readonly TEAM: readonly [number, number] = [0x2F6FD6, 0xD6453D];
+  static readonly SKY = 0x9FCBE8;
+  static readonly GROUND = 0x5E8C4A;
+  static readonly TILE_LIGHT = 0xF2F2EA;
+  static readonly TILE_DARK = 0xC9D3B8;
+  static readonly HALF_TINT: readonly [number, number] = [0xDDE7FF, 0xFFE3DD];
+  static readonly MANA = 0x5FC8FF;
+  static readonly BAR_BACK = 0x14181F;
+}
+
+class ChessAssetShelf {
+  readonly kit: ArenaFighterKit = { chars: {}, weapons: {}, clips: {}, largeClips: {} };
+  readonly board: Record<string, Three<"Group">> = {};
+  static readonly BOARD_DIR = "assets/kaykit/medieval-hexagon/";
+  static readonly BOARD_FILES: readonly string[] = ["hex_grass", "building_tower_A_blue", "barrel", "crate_A_big", "cloud_big"];
+
+  constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<ChessLabStep>) {}
+
+  async load(): Promise<void> {
+    const loader = new this.libs.GLTFLoader();
+    const counter = new LoadCounter((c) => this.gauge.count("models", c));
+    const load = (url: string): Promise<ArenaGltf> => counter.track(loader.loadAsync(url) as Promise<unknown> as Promise<ArenaGltf>, url);
+    const style = new ArenaModelStyle(this.libs.THREE);
+    const fighters = new ArenaFighterLoader(style, load).fill(this.kit, {
+      ids: ChessModelMap.modelsFor(ChessLineup.units()),
+      specOf: (id) => ChessModelMap.specOf(id),
+      extraWeapons: [ChessModelMap.TURRET]
+    });
+    const boards = ChessAssetShelf.BOARD_FILES.map((name) => load(ChessAssetShelf.BOARD_DIR + name + ".gltf").then((g) => { this.board[name] = g.scene; }));
+    await Promise.all([fighters, ...boards]);
+  }
+}
+
+abstract class ChessPieceView {
+  readonly root: Three<"Group">;
+  readonly ring: Three<"Mesh">;
+  height = 90;
+  uid = 0;
+  barSlot = -1;
+  from: ChessWorldSpot = { x: 0, z: 0 };
+  to: ChessWorldSpot = { x: 0, z: 0 };
+  moveLeft = 0;
+  moveTotal = 0;
+  hideAt = Infinity;
+  alive = false;
+
+  constructor(protected readonly THREE: ThreeModule, ringShape: ArenaFxShape) {
+    this.root = new THREE.Group();
+    this.ring = new THREE.Mesh(ringShape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.position.y = 1.5;
+    this.ring.renderOrder = 1;
+    this.root.add(this.ring);
+  }
+
+  enter(uid: number, team: ChessTeam, spot: ChessWorldSpot, now: number): void {
+    this.uid = uid;
+    this.alive = true;
+    this.hideAt = Infinity;
+    this.moveLeft = 0;
+    this.from = this.to = spot;
+    this.root.position.set(spot.x, 0, spot.z);
+    this.root.visible = true;
+    (this.ring.material as Three<"MeshBasicMaterial">).color.setHex(ChessPalette.TEAM[team]);
+    this.face(team === 0 ? -Math.PI / 2 : Math.PI / 2);
+    this.rest(now);
+  }
+
+  walk(to: ChessWorldSpot, seconds: number): void {
+    this.from = { x: this.root.position.x, z: this.root.position.z };
+    this.to = to;
+    this.moveTotal = this.moveLeft = Math.max(0.05, seconds);
+    this.face(ChessBoardGeometry.angle(this.from, to));
+    this.run();
+  }
+
+  jump(to: ChessWorldSpot): void {
+    this.from = this.to = to;
+    this.moveLeft = 0;
+    this.root.position.set(to.x, 0, to.z);
+  }
+
+  faceSpot(spot: ChessWorldSpot): void {
+    this.face(ChessBoardGeometry.angle({ x: this.root.position.x, z: this.root.position.z }, spot));
+  }
+
+  fall(now: number): void {
+    this.alive = false;
+    this.hideAt = now + 1.6;
+    this.die();
+  }
+
+  update(dt: number, now: number): void {
+    if (this.moveLeft > 0) {
+      this.moveLeft = Math.max(0, this.moveLeft - dt);
+      const k = 1 - this.moveLeft / this.moveTotal;
+      this.root.position.set(this.from.x + (this.to.x - this.from.x) * k, 0, this.from.z + (this.to.z - this.from.z) * k);
+      if (this.moveLeft === 0) this.rest(now);
+    }
+    if (now >= this.hideAt) this.root.visible = false;
+    this.animate(dt);
+  }
+
+  get spot(): ChessWorldSpot { return { x: this.root.position.x, z: this.root.position.z }; }
+
+  abstract face(angle: number): void;
+  abstract strike(clip: "attack" | "cast"): void;
+  abstract flinch(): void;
+  protected abstract rest(now: number): void;
+  protected abstract run(): void;
+  protected abstract die(): void;
+  protected abstract animate(dt: number): void;
+}
+
+class ChessActorView extends ChessPieceView {
+  private readonly mixer: Three<"AnimationMixer">;
+  private readonly actions = new Map<string, Three<"AnimationAction">>();
+  private current: Three<"AnimationAction"> | null = null;
+  private busyUntil = 0;
+  private clock = 0;
+
+  constructor(THREE: ThreeModule, ringShape: ArenaFxShape, readonly model: Three<"Object3D">, private readonly look: ChessUnitLook, clips: Record<string, Three<"AnimationClip">>) {
+    super(THREE, ringShape);
+    this.root.add(model);
+    this.mixer = new THREE.AnimationMixer(model);
+    const names = [ChessModelMap.IDLE, ChessModelMap.RUN, ChessModelMap.HIT, ChessModelMap.DEATH, ChessModelMap.RISE, look.attack, look.cast];
+    for (const name of names) {
+      const clip = clips[name];
+      if (!clip || this.actions.has(name)) continue;
+      const action = this.mixer.clipAction(clip);
+      if (name !== ChessModelMap.IDLE && name !== ChessModelMap.RUN) {
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+      }
+      this.actions.set(name, action);
+    }
+    const box = new THREE.Box3().setFromObject(model);
+    this.height = Math.max(60, box.max.y - box.min.y);
+  }
+
+  face(angle: number): void {
+    this.model.rotation.y = Math.PI / 2 - angle;
+  }
+
+  strike(clip: "attack" | "cast"): void {
+    this.playOnce(clip === "attack" ? this.look.attack : this.look.cast);
+  }
+
+  flinch(): void {
+    if (this.clock < this.busyUntil || this.moveLeft > 0 || !this.alive) return;
+    this.playOnce(ChessModelMap.HIT);
+  }
+
+  rise(): void {
+    this.playOnce(ChessModelMap.RISE);
+  }
+
+  protected rest(now: number): void {
+    this.loop(ChessModelMap.IDLE);
+  }
+
+  protected run(): void {
+    this.loop(ChessModelMap.RUN);
+  }
+
+  protected die(): void {
+    this.playOnce(ChessModelMap.DEATH, true);
+  }
+
+  protected animate(dt: number): void {
+    this.clock += dt;
+    if (this.current && this.clock >= this.busyUntil && this.alive && this.moveLeft === 0 && !this.current.loop) this.loop(ChessModelMap.IDLE);
+    if (this.root.visible) this.mixer.update(dt);
+  }
+
+  private get loopNow(): boolean { return this.current !== null && this.current.loop !== this.THREE.LoopOnce; }
+
+  private loop(name: string): void {
+    const action = this.actions.get(name);
+    if (!action || (this.current === action && this.loopNow)) return;
+    this.switchTo(action);
+  }
+
+  private playOnce(name: string, final: boolean = false): void {
+    const action = this.actions.get(name);
+    if (!action) return;
+    this.switchTo(action);
+    this.busyUntil = final ? Infinity : this.clock + action.getClip().duration * 0.9;
+  }
+
+  private switchTo(action: Three<"AnimationAction">): void {
+    const previous = this.current;
+    action.reset().setEffectiveWeight(1).play();
+    if (previous && previous !== action) previous.crossFadeTo(action, 0.12, false);
+    this.current = action;
+  }
+}
+
+class ChessTurretView extends ChessPieceView {
+  private wobble = 0;
+
+  constructor(THREE: ThreeModule, ringShape: ArenaFxShape, private readonly model: Three<"Object3D">) {
+    super(THREE, ringShape);
+    this.root.add(model);
+    this.height = 70;
+  }
+
+  face(angle: number): void {
+    this.model.rotation.y = Math.PI / 2 - angle;
+  }
+
+  strike(): void {
+    this.wobble = 0.15;
+  }
+
+  flinch(): void {}
+  protected rest(): void {}
+  protected run(): void {}
+
+  protected die(): void {
+    this.hideAt = 0;
+  }
+
+  protected animate(dt: number): void {
+    this.wobble = Math.max(0, this.wobble - dt);
+    this.model.scale.y = this.model.scale.x * (1 - this.wobble);
+  }
+}
+
+class ChessPieceShelf {
+  static readonly MODEL_SCALE = 38;
+  static readonly TURRET_SCALE = 40;
+  static readonly PARK = 4000;
+  private readonly free = new Map<string, ChessPieceView[]>();
+  private readonly used: ChessPieceView[] = [];
+  private readonly ringShape: ArenaFxShape;
+  private readonly merge: SkinnedBodyMerge;
+  private readonly cull: OffscreenBodyCull;
+
+  constructor(private readonly libs: ThreeLibs, private readonly kit: ArenaFighterKit, private readonly scene: Three<"Scene">) {
+    this.ringShape = new libs.THREE.RingGeometry(34, 42, 32);
+    this.merge = new SkinnedBodyMerge(libs.THREE, 0);
+    this.cull = new OffscreenBodyCull(libs.THREE);
+  }
+
+  stock(): void {
+    for (const id of ChessLineup.units()) this.shelve(id, this.buildActor(ChessModelMap.UNITS[id]));
+    for (let i = 0; i < ChessLineup.MINIONS; i++) this.shelve("undeadMinion", this.buildActor(ChessModelMap.MINION_LOOK));
+    for (let i = 0; i < ChessLineup.TURRETS; i++) this.shelve("turret", this.buildTurret());
+  }
+
+  all(): ChessPieceView[] {
+    const out: ChessPieceView[] = this.used.slice();
+    this.free.forEach((list) => out.push(...list));
+    return out;
+  }
+
+  take(kind: string): ChessPieceView | null {
+    const list = this.free.get(kind);
+    const view = list && list.pop();
+    if (!view) return null;
+    this.used.push(view);
+    this.scene.add(view.root);
+    return view;
+  }
+
+  returnAll(): void {
+    for (const view of this.used.splice(0)) {
+      view.root.removeFromParent();
+      view.root.visible = false;
+      view.alive = false;
+      view.barSlot = -1;
+      this.shelve(this.kindOf(view), view);
+    }
+  }
+
+  private readonly kinds = new Map<ChessPieceView, string>();
+
+  private kindOf(view: ChessPieceView): string {
+    return this.kinds.get(view) || "";
+  }
+
+  private shelve(kind: string, view: ChessPieceView): void {
+    this.kinds.set(view, kind);
+    const list = this.free.get(kind) || [];
+    list.push(view);
+    this.free.set(kind, list);
+  }
+
+  private buildActor(look: ChessUnitLook): ChessActorView {
+    const THREE = this.libs.THREE, spec = ChessModelMap.specOf(look.model);
+    const model = this.libs.SkeletonUtils.clone(this.kit.chars[look.model]);
+    SharedSkeleton.unify(model);
+    model.scale.setScalar(ChessPieceShelf.MODEL_SCALE * ((spec && spec.scale) || 1));
+    model.traverse((node) => {
+      const mesh = node as Three<"Mesh">;
+      if (mesh.isMesh) mesh.castShadow = true;
+    });
+    this.merge.apply(model);
+    this.cull.prepare(model);
+    const view = new ChessActorView(THREE, this.ringShape, model, look, look.large ? this.kit.largeClips : this.kit.clips);
+    view.root.visible = false;
+    return view;
+  }
+
+  private buildTurret(): ChessTurretView {
+    const model = this.kit.weapons[ChessModelMap.TURRET].clone();
+    model.scale.setScalar(ChessPieceShelf.TURRET_SCALE);
+    model.traverse((node) => {
+      const mesh = node as Three<"Mesh">;
+      if (mesh.isMesh) mesh.castShadow = true;
+    });
+    const view = new ChessTurretView(this.libs.THREE, this.ringShape, model);
+    view.root.visible = false;
+    return view;
+  }
+}
+
+class ChessBarBatch {
+  static readonly SLOTS = 32;
+  static readonly WIDTH = 60;
+  static readonly HP_H = 7;
+  static readonly MANA_H = 3.5;
+  static readonly LIFT = 18;
+  private readonly back: Three<"InstancedMesh">;
+  private readonly hp: Three<"InstancedMesh">;
+  private readonly mana: Three<"InstancedMesh">;
+  private readonly matrix: Three<"Matrix4">;
+  private readonly spot: Three<"Vector3">;
+  private readonly size: Three<"Vector3">;
+  private readonly color: Three<"Color">;
+
+  constructor(private readonly THREE: ThreeModule, scene: Three<"Scene">, private readonly camera: Three<"Camera">) {
+    const plane = new THREE.PlaneGeometry(1, 1);
+    plane.translate(0.5, 0, 0);
+    const make = (color: number, order: number): Three<"InstancedMesh"> => {
+      const mesh = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true }), ChessBarBatch.SLOTS);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    };
+    this.back = make(ChessPalette.BAR_BACK, 20);
+    this.hp = make(0xffffff, 21);
+    this.mana = make(ChessPalette.MANA, 21);
+    this.matrix = new THREE.Matrix4();
+    this.spot = new THREE.Vector3();
+    this.size = new THREE.Vector3();
+    this.color = new THREE.Color();
+  }
+
+  draw(rows: readonly { view: ChessPieceView; fighter: ChessFighter }[]): void {
+    const B = ChessBarBatch, turn = this.camera.quaternion;
+    let n = 0;
+    for (const { view, fighter } of rows) {
+      if (n >= B.SLOTS || !view.alive || !view.root.visible) continue;
+      const left = view.root.position.x - B.WIDTH / 2, top = view.height + B.LIFT, z = view.root.position.z;
+      this.put(this.back, n, left - 1.5, top - 1, z, B.WIDTH + 3, B.HP_H + B.MANA_H + 3.5, turn);
+      this.put(this.hp, n, left, top + B.MANA_H + 0.5, z, B.WIDTH * Math.max(0.001, fighter.hp / fighter.maxHp), B.HP_H, turn);
+      this.hp.setColorAt(n, this.color.setHex(ChessPalette.TEAM[fighter.team]));
+      const mana = fighter.manaMax > 0 ? fighter.mana / fighter.manaMax : 0;
+      this.put(this.mana, n, left, top, z, B.WIDTH * Math.max(0.001, Math.min(1, mana)), B.MANA_H, turn);
+      n++;
+    }
+    for (const mesh of [this.back, this.hp, this.mana]) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (this.hp.instanceColor) this.hp.instanceColor.needsUpdate = true;
+  }
+
+  private put(mesh: Three<"InstancedMesh">, i: number, x: number, y: number, z: number, w: number, h: number, turn: Three<"Quaternion">): void {
+    this.matrix.compose(this.spot.set(x, y, z), turn, this.size.set(w, h, 1));
+    mesh.setMatrixAt(i, this.matrix);
+  }
+}
+
+class ChessBoardView {
+  static readonly TILE_SCALE = ChessBoardGeometry.CELL / 2 * 0.97;
+  readonly tiles: Three<"InstancedMesh">;
+
+  constructor(private readonly libs: ThreeLibs, private readonly shelf: ChessAssetShelf, scene: Three<"Scene">) {
+    const THREE = libs.THREE;
+    this.tiles = this.buildTiles();
+    scene.add(this.tiles);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(2600, 48), new THREE.MeshLambertMaterial({ color: ChessPalette.GROUND }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -ChessBoardView.TILE_SCALE - 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    this.decorate(scene);
+  }
+
+  private firstMesh(root: Three<"Object3D">): Three<"Mesh"> {
+    let found: Three<"Mesh"> | null = null;
+    root.traverse((node) => {
+      const mesh = node as Three<"Mesh">;
+      if (!found && mesh.isMesh) found = mesh;
+    });
+    if (!found) throw new Error("타일 모델이 비어 있음");
+    return found;
+  }
+
+  private buildTiles(): Three<"InstancedMesh"> {
+    const THREE = this.libs.THREE, source = this.firstMesh(this.shelf.board.hex_grass);
+    const old = source.material as Three<"MeshStandardMaterial">;
+    const material = new THREE.MeshLambertMaterial({ map: old.map });
+    const tiles = new THREE.InstancedMesh(source.geometry, material, ChessHex.CELLS);
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = new THREE.Vector3().setScalar(ChessBoardView.TILE_SCALE), color = new THREE.Color(), tint = new THREE.Color();
+    for (let cell = 0; cell < ChessHex.CELLS; cell++) {
+      const spot = ChessBoardGeometry.spot(cell), row = ChessHex.row(cell), team = row < ChessHex.ROWS / 2 ? 0 : 1;
+      matrix.compose(new THREE.Vector3(spot.x, 0, spot.z), turn, size);
+      tiles.setMatrixAt(cell, matrix);
+      color.setHex((row + ChessHex.col(cell)) % 2 ? ChessPalette.TILE_DARK : ChessPalette.TILE_LIGHT).multiply(tint.setHex(ChessPalette.HALF_TINT[team]));
+      tiles.setColorAt(cell, color);
+    }
+    tiles.receiveShadow = true;
+    return tiles;
+  }
+
+  private decorate(scene: Three<"Scene">): void {
+    const S = ChessBoardGeometry.CELL, scale = S / 2;
+    const place = (name: string, x: number, z: number, k: number, turn: number): void => {
+      const model = this.shelf.board[name].clone();
+      model.position.set(x, -ChessBoardView.TILE_SCALE, z);
+      model.scale.setScalar(scale * k);
+      model.rotation.y = turn;
+      model.traverse((node) => {
+        const mesh = node as Three<"Mesh">;
+        if (mesh.isMesh) mesh.castShadow = false;
+      });
+      scene.add(model);
+    };
+    place("building_tower_A_blue", -5.2 * S, -3.6 * S, 1.4, 0.4);
+    place("building_tower_A_blue", 5.2 * S, -3.6 * S, 1.4, -0.4);
+    place("barrel", -4.6 * S, 2.4 * S, 1, 0);
+    place("crate_A_big", -4.9 * S, 1.6 * S, 1, 0.3);
+    place("barrel", 4.6 * S, -1.2 * S, 1, 0.7);
+    place("cloud_big", -2 * S, -9 * S, 2.2, 0);
+    place("cloud_big", 4 * S, -10 * S, 1.6, 1);
+  }
+}
+
+class ChessFxHost implements ArenaFxHost {
+  static readonly METEOR_TOP = 460;
+  readonly bladeStormRadius = 150;
+  private readonly dir: Three<"Vector3">;
+
+  constructor(readonly THREE: ThreeModule, private readonly stage: Three<"Scene">, private readonly renderer: Three<"WebGLRenderer">, private readonly lite: () => boolean) {
+    this.dir = new THREE.Vector3(0.35, 1, -0.15).normalize();
+  }
+
+  noise(): Three<"Texture"> { return ArenaNoiseTexture.texture(this.THREE); }
+  scene(): Three<"Scene"> { return this.stage; }
+  pixelScale(): number { return this.renderer.domElement.height * 0.5; }
+  isLite(): boolean { return this.lite(); }
+  meteorPath(): { dir: Three<"Vector3">; top: number } { return { dir: this.dir, top: ChessFxHost.METEOR_TOP }; }
+}
+
+abstract class ChessFxCue {
+  protected age = 0;
+
+  constructor(protected readonly seconds: number) {}
+
+  step(dt: number, nowMs: number): boolean {
+    this.age += dt;
+    const k = Math.min(1, this.age / this.seconds);
+    this.paint(k, nowMs);
+    if (k < 1) return false;
+    this.finish();
+    return true;
+  }
+
+  protected abstract paint(k: number, nowMs: number): void;
+  abstract finish(): void;
+}
+
+class ChessSwingCue extends ChessFxCue {
+  constructor(private readonly pool: ArcBladePool, private readonly vis: BladeTrailVis) {
+    super(0.45);
+  }
+  protected paint(k: number): void { this.pool.paint(this.vis, k * 0.9); }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessPoolCue extends ChessFxCue {
+  constructor(private readonly pool: ToxicPoolPool, private readonly vis: ToxicPoolVis) {
+    super(3);
+  }
+  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, Math.min(1, k * 6), k > 0.8 ? (1 - k) * 5 : 1, nowMs); }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessStarCue extends ChessFxCue {
+  constructor(private readonly pool: StarfallPool, private readonly vis: StarfallVis) {
+    super(0.9);
+  }
+  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, k, nowMs); }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessDomainCue extends ChessFxCue {
+  constructor(private readonly pool: DomainPool, private readonly vis: DomainVis, private readonly spot: ChessWorldSpot, private readonly radius: number) {
+    super(3);
+  }
+  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, this.spot.x, this.spot.z, this.radius, k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k * 8), nowMs); }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessShotCue extends ChessFxCue {
+  constructor(private readonly shot: Three<"Group">, private readonly shelf: Three<"Group">[], private readonly from: ChessWorldSpot, private readonly to: ChessWorldSpot, private readonly scene: Three<"Scene">) {
+    super(0.28);
+    shot.rotation.y = -ChessBoardGeometry.angle(from, to);
+    shot.visible = true;
+    scene.add(shot);
+  }
+  protected paint(k: number): void {
+    this.shot.position.set(this.from.x + (this.to.x - this.from.x) * k, 55 + Math.sin(k * Math.PI) * 30, this.from.z + (this.to.z - this.from.z) * k);
+  }
+  finish(): void {
+    this.shot.removeFromParent();
+    this.shelf.push(this.shot);
+  }
+}
+
+class ChessShotShelf {
+  static readonly EACH = 10;
+  private readonly free: Record<ChessShotKind, Three<"Group">[]> = { arrow: [], necro: [], frost: [], none: [] };
+
+  constructor(THREE: ThreeModule, orbs: OrbShotMaker) {
+    const arrowShape = new THREE.BoxGeometry(46, 2.4, 2.4), arrowMat = new THREE.MeshBasicMaterial({ color: 0xFFF2C8 });
+    for (let i = 0; i < ChessShotShelf.EACH; i++) {
+      const arrow = new THREE.Group();
+      arrow.add(new THREE.Mesh(arrowShape, arrowMat));
+      this.free.arrow.push(arrow);
+      for (const kind of ["necro", "frost"] as const) {
+        const orb = new THREE.Group();
+        orbs.attachTo(orb, kind);
+        this.free[kind].push(orb);
+      }
+    }
+  }
+
+  take(kind: ChessShotKind): { shot: Three<"Group">; shelf: Three<"Group">[] } | null {
+    const shelf = this.free[kind], shot = shelf.pop();
+    return shot ? { shot, shelf } : null;
+  }
+
+  samples(): Three<"Group">[] {
+    return [this.free.arrow[0], this.free.necro[0], this.free.frost[0]];
+  }
+}
+
+class ChessFxDirector {
+  enabled = true;
+  readonly views: ArenaFxViews;
+  private readonly shots: ChessShotShelf;
+  private readonly cues: ChessFxCue[] = [];
+  private seed = 0;
+
+  constructor(private readonly THREE: ThreeModule, private readonly scene: Three<"Scene">, host: ChessFxHost) {
+    this.views = new ArenaFxViews(host);
+    this.views.prefillForMatch({ toxicPools: 4, domains: 2, starfalls: 6, stealthBursts: 0 });
+    this.shots = new ChessShotShelf(THREE, this.views.orbs);
+  }
+
+  get active(): number { return this.cues.length; }
+
+  warmRoots(): Three<"Group">[] {
+    return this.views.warmSamples().concat(this.shots.samples());
+  }
+
+  swing(at: ChessWorldSpot, toward: ChessWorldSpot, team: ChessTeam, wide: boolean): void {
+    if (!this.enabled) return;
+    const pool = this.views.arcBlades;
+    const vis = pool.swing(at.x, at.z, ChessBoardGeometry.angle(at, toward), wide ? 150 : 95, wide ? Math.PI * 2 : 1.7, { blade: ChessPalette.TEAM[team], trail: 34 }, (this.seed++ % 17) / 17);
+    this.cues.push(new ChessSwingCue(pool, vis));
+  }
+
+  shoot(kind: ChessShotKind, from: ChessWorldSpot, to: ChessWorldSpot): void {
+    if (!this.enabled || kind === "none") return;
+    const got = this.shots.take(kind);
+    if (got) this.cues.push(new ChessShotCue(got.shot, got.shelf, from, to, this.scene));
+  }
+
+  fog(at: ChessWorldSpot, team: ChessTeam): void {
+    if (!this.enabled) return;
+    const pool = this.views.toxicPools;
+    this.cues.push(new ChessPoolCue(pool, pool.spawn(at.x, at.z, 150, true, ChessPalette.TEAM[team])));
+  }
+
+  star(at: ChessWorldSpot, team: ChessTeam, stuns: boolean): void {
+    if (!this.enabled) return;
+    const pool = this.views.starfalls;
+    this.cues.push(new ChessStarCue(pool, pool.spawn(at.x, at.z, 120, stuns, ChessPalette.TEAM[team])));
+  }
+
+  domain(at: ChessWorldSpot): void {
+    if (!this.enabled) return;
+    const pool = this.views.domains;
+    this.cues.push(new ChessDomainCue(pool, pool.spawn(), at, 200));
+  }
+
+  update(dt: number, nowMs: number): void {
+    this.views.tick(nowMs);
+    for (let i = this.cues.length - 1; i >= 0; i--) if (this.cues[i].step(dt, nowMs)) this.cues.splice(i, 1);
+  }
+
+  clear(): void {
+    for (const cue of this.cues.splice(0)) cue.finish();
+  }
+}
+
+abstract class ChessSkillLook {
+  abstract show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void;
+}
+
+class ChessFogLook extends ChessSkillLook {
+  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.fog(target, team); }
+}
+
+class ChessStarLook extends ChessSkillLook {
+  constructor(private readonly stuns: boolean) { super(); }
+  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.star(target, team, this.stuns); }
+}
+
+class ChessDomainLook extends ChessSkillLook {
+  show(fx: ChessFxDirector, me: ChessWorldSpot): void { fx.domain(me); }
+}
+
+class ChessSpinLook extends ChessSkillLook {
+  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.swing(me, target, team, true); }
+}
+
+class ChessSkillLooks {
+  private static readonly BY_UNIT: Partial<Record<ChessUnitId, ChessSkillLook>> = {
+    thrower: new ChessFogLook(),
+    astrologer: new ChessStarLook(false),
+    pyro: new ChessStarLook(true),
+    shaman: new ChessDomainLook(),
+    druid: new ChessDomainLook()
+  };
+  private static readonly FALLBACK = new ChessSpinLook();
+
+  static of(id: string): ChessSkillLook {
+    return (ChessUnitBook.isUnit(id) && ChessSkillLooks.BY_UNIT[id]) || ChessSkillLooks.FALLBACK;
+  }
+}
+
+class ChessReplay {
+  static readonly REST_SECONDS = 2.5;
+  combat: ChessCombat;
+  private seed = 1;
+  private carry = 0;
+  private read = 0;
+  private restLeft = 0;
+  private now = 0;
+  private readonly views = new Map<number, ChessPieceView>();
+  private readonly rows: { view: ChessPieceView; fighter: ChessFighter }[] = [];
+
+  constructor(private readonly shelf: ChessPieceShelf, private readonly fx: ChessFxDirector, private readonly bars: ChessBarBatch) {
+    this.combat = ChessLineup.combat(this.seed);
+    this.begin();
+  }
+
+  get playing(): boolean { return !this.combat.ended; }
+  get pieces(): number { return this.rows.filter((row) => row.view.alive).length; }
+
+  alive(team: ChessTeam): number {
+    return this.combat.fighters.filter((f) => f.alive && f.team === team).length;
+  }
+
+  next(): void {
+    this.seed++;
+    this.combat = ChessLineup.combat(this.seed);
+    this.begin();
+  }
+
+  update(dt: number): void {
+    this.now += dt;
+    if (this.combat.ended) {
+      this.restLeft -= dt;
+      if (this.restLeft <= 0) this.next();
+    } else {
+      this.carry += dt;
+      while (this.carry >= ChessBalance.TICK && !this.combat.ended) {
+        this.carry -= ChessBalance.TICK;
+        this.combat.tick(ChessBalance.TICK);
+      }
+      this.readEvents();
+      if (this.combat.ended) this.restLeft = ChessReplay.REST_SECONDS;
+    }
+    for (const row of this.rows) row.view.update(dt, this.now);
+    this.bars.draw(this.rows);
+  }
+
+  private begin(): void {
+    this.fx.clear();
+    this.shelf.returnAll();
+    this.views.clear();
+    this.rows.length = 0;
+    this.carry = 0;
+    this.read = 0;
+    for (const f of this.combat.fighters) this.place(f);
+  }
+
+  private place(f: ChessFighter): ChessPieceView | null {
+    const view = this.shelf.take(f.spec.id);
+    if (!view) return null;
+    view.enter(f.uid, f.team, ChessBoardGeometry.spot(f.cell), this.now);
+    this.views.set(f.uid, view);
+    this.rows.push({ view, fighter: f });
+    return view;
+  }
+
+  private fighter(uid: number): ChessFighter | undefined {
+    return this.combat.fighters.find((f) => f.uid === uid);
+  }
+
+  private readEvents(): void {
+    const events = this.combat.events;
+    for (; this.read < events.length; this.read++) this.show(events[this.read]);
+  }
+
+  private show(e: ChessCombatEvent): void {
+    const view = this.views.get(e.uid);
+    switch (e.t) {
+      case "move": if (view) view.walk(ChessBoardGeometry.spot(e.to), e.seconds); break;
+      case "blink": if (view) view.jump(ChessBoardGeometry.spot(e.to)); break;
+      case "attack": this.attack(e.uid, e.target); break;
+      case "cast": if (view) view.strike("cast"); break;
+      case "fire": this.fire(e.uid); break;
+      case "damage": if (view) view.flinch(); break;
+      case "death": if (view) view.fall(this.now); break;
+      case "summon": this.summoned(e.uid); break;
+      default: break;
+    }
+  }
+
+  private attack(uid: number, targetUid: number): void {
+    const view = this.views.get(uid), target = this.views.get(targetUid), f = this.fighter(uid);
+    if (!view || !target || !f) return;
+    view.faceSpot(target.spot);
+    view.strike("attack");
+    const look = ChessModelMap.lookOf(f.spec.id);
+    if (look.shot !== "none") this.fx.shoot(look.shot, view.spot, target.spot);
+    else this.fx.swing(view.spot, target.spot, f.team, false);
+  }
+
+  private fire(uid: number): void {
+    const view = this.views.get(uid), f = this.fighter(uid);
+    if (!view || !f) return;
+    const target = f.target ? this.views.get(f.target.uid) : undefined;
+    ChessSkillLooks.of(f.spec.id).show(this.fx, view.spot, target ? target.spot : view.spot, f.team);
+  }
+
+  private summoned(uid: number): void {
+    const f = this.fighter(uid);
+    if (!f) return;
+    const view = this.place(f);
+    if (view instanceof ChessActorView) view.rise();
+  }
+}
+
+class ChessLabPlayers {
+  static readonly SCALE = 62;
+  static readonly SPOTS: readonly { x: number; z: number; turn: number }[] = [
+    { x: -4.4, z: 2.4, turn: 0.9 },
+    { x: 4.4, z: -2.2, turn: -2.2 }
+  ];
+  static readonly CHEER: readonly string[] = ["Cheering", "Cheer", "Interact"];
+  readonly faces: string[] = [];
+  private readonly animators: CharacterAnimator[] = [];
+
+  constructor(private readonly libs: ThreeLibs, private readonly assets: CharacterAssets, scene: Three<"Scene">, portraits: CharacterPortraitStudio) {
+    const factory = new CharacterModelFactory(libs, assets);
+    const looks = [new PlayerProfile().look, CharacterLooks.random()];
+    looks.forEach((look, i) => {
+      const spot = ChessLabPlayers.SPOTS[i], holder = new libs.THREE.Group(), model = factory.build(look);
+      holder.add(model);
+      holder.scale.setScalar(ChessLabPlayers.SCALE);
+      holder.position.set(spot.x * ChessBoardGeometry.CELL, -ChessBoardView.TILE_SCALE, spot.z * ChessBoardGeometry.CELL);
+      holder.rotation.y = spot.turn;
+      model.traverse((node) => {
+        const mesh = node as Three<"Mesh">;
+        if (mesh.isMesh) mesh.castShadow = true;
+      });
+      scene.add(holder);
+      const animator = new CharacterAnimator(libs, model, assets.clips);
+      animator.play(ChessModelMap.IDLE);
+      this.animators.push(animator);
+      this.faces.push(portraits.shoot("player" + i + JSON.stringify(look), () => factory.build(look)) || "");
+    });
+  }
+
+  celebrate(winner: ChessTeam | -1): void {
+    const cheer = ChessLabPlayers.CHEER.find((name) => this.assets.clips.has(name)) || ChessModelMap.IDLE;
+    this.animators.forEach((animator, i) => animator.play(i === winner ? cheer : ChessModelMap.IDLE));
+  }
+
+  update(dt: number): void {
+    for (const animator of this.animators) animator.update(dt);
+  }
+}
+
+class ChessLabQuality {
+  static readonly STORAGE_KEY = "arenachess_quality_v1";
+  static readonly TOUCH_RATIO = 1.5;
+  static readonly DESKTOP_RATIO = 2;
+  static readonly RATIO_STEP = 0.25;
+  private ratio: number;
+  private readonly governor: QualityGovernorHandle | null;
+
+  constructor(private readonly renderer: Three<"WebGLRenderer">, private readonly sun: Three<"DirectionalLight">, readonly touch: boolean, isPlaying: () => boolean) {
+    const Q = ChessLabQuality;
+    this.ratio = Math.min(window.devicePixelRatio || 1, touch ? Q.TOUCH_RATIO : Q.DESKTOP_RATIO);
+    renderer.setPixelRatio(this.ratio);
+    const steps = [() => this.lowerRatio(), () => this.dropShadows()];
+    this.governor = window.QualityGovernor ? window.QualityGovernor({ steps, storageKey: Q.STORAGE_KEY, isPlaying, slowSec: 0.022, slowLimit: 90 }) : null;
+  }
+
+  get pixelRatio(): number { return this.ratio; }
+  get shadows(): boolean { return this.sun.castShadow; }
+
+  restore(): void { if (this.governor) this.governor.restore(); }
+  update(frameSeconds: number): void { if (this.governor) this.governor.update(frameSeconds); }
+
+  toggleShadows(): void {
+    this.sun.castShadow = !this.sun.castShadow;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  private lowerRatio(): boolean {
+    if (this.ratio <= 1) return false;
+    this.ratio = Math.max(1, this.ratio - ChessLabQuality.RATIO_STEP);
+    this.renderer.setPixelRatio(this.ratio);
+    return true;
+  }
+
+  private dropShadows(): boolean {
+    if (!this.sun.castShadow) return false;
+    this.toggleShadows();
+    return true;
+  }
+}
+
+class ChessLabHud {
+  private readonly el: Record<string, HTMLElement> = {};
+  private shown = 0;
+
+  constructor() {
+    for (const id of ["hudBlue", "hudRed", "hudTime", "hudStats", "faceBlue", "faceRed", "btnNext", "btnFx", "btnShadow"]) {
+      const node = document.getElementById(id);
+      if (!node) throw new Error("화면 요소 없음: " + id);
+      this.el[id] = node;
+    }
+  }
+
+  onClick(id: "btnNext" | "btnFx" | "btnShadow", run: () => void): void {
+    this.el[id].addEventListener("click", run);
+  }
+
+  faces(urls: readonly string[]): void {
+    ["faceBlue", "faceRed"].forEach((id, i) => { if (urls[i]) (this.el[id] as HTMLImageElement).src = urls[i]; });
+  }
+
+  label(id: "btnFx" | "btnShadow", on: boolean, name: string): void {
+    this.el[id].textContent = name + (on ? " 켬" : " 끔");
+  }
+
+  draw(now: number, replay: ChessReplay, info: Three<"WebGLRenderer">["info"], codeMs: number, fx: number, ratio: number): void {
+    if (now - this.shown < 0.25) return;
+    this.shown = now;
+    this.el.hudBlue.textContent = String(replay.alive(0));
+    this.el.hudRed.textContent = String(replay.alive(1));
+    const c = replay.combat;
+    this.el.hudTime.textContent = c.ended ? (c.winner === 0 ? "파랑 승리" : c.winner === 1 ? "빨강 승리" : "무승부") : Math.floor(c.time) + "초";
+    this.el.hudStats.textContent = "그리기 " + info.render.calls + " · 삼각형 " + Math.round(info.render.triangles / 1000) + "k\n말 " + replay.pieces + " · 효과 " + fx + "\n코드 " + codeMs.toFixed(1) + "ms · 배율 " + ratio.toFixed(2);
+  }
+}
+
+class ChessLabStage {
+  readonly renderer: Three<"WebGLRenderer">;
+  readonly scene: Three<"Scene">;
+  readonly camera: Three<"PerspectiveCamera">;
+  readonly sun: Three<"DirectionalLight">;
+  static readonly SHADOW_BOX = 620;
+
+  constructor(THREE: ThreeModule, canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(ChessPalette.SKY);
+    this.scene.fog = new THREE.Fog(ChessPalette.SKY, 2200, 4200);
+    this.camera = new THREE.PerspectiveCamera(38, 1, 20, 6000);
+    this.scene.add(new THREE.HemisphereLight(0xFFF6E4, 0x5A6A50, 1.6));
+    this.sun = new THREE.DirectionalLight(0xFFEFD2, 1.6);
+    const box = ChessLabStage.SHADOW_BOX, cam = this.sun.shadow.camera;
+    this.sun.position.set(300, 900, 450);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    cam.left = cam.bottom = -box;
+    cam.right = cam.top = box;
+    cam.near = 100;
+    cam.far = 2200;
+    this.scene.add(this.sun, this.sun.target);
+    this.fit();
+    window.addEventListener("resize", () => this.fit());
+  }
+
+  fit(): void {
+    const w = window.innerWidth, h = window.innerHeight, wide = w / h;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = wide;
+    const reach = wide < 1 ? 1700 / wide : 1500;
+    this.camera.position.set(0, reach * 0.78, reach * 0.66);
+    this.camera.lookAt(0, 0, 40);
+    this.camera.updateProjectionMatrix();
+  }
+
+  draw(): void {
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+class ChessLab {
+  private stage!: ChessLabStage;
+  private shelf!: ChessPieceShelf;
+  private fx!: ChessFxDirector;
+  private replay!: ChessReplay;
+  private players!: ChessLabPlayers;
+  private quality!: ChessLabQuality;
+  private hud!: ChessLabHud;
+  private last = 0;
+  private clock = 0;
+  private codeMs = 0;
+  private celebrated = false;
+
+  constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<ChessLabStep>) {
+    void this.start().catch((error: unknown) => gauge.fail("화면을 준비하지 못했어요: " + LoadGauge.describe(error)));
+  }
+
+  get stats(): { calls: number; triangles: number; codeMs: number; pieces: number; fx: number } {
+    const info = this.stage.renderer.info.render;
+    return { calls: info.calls, triangles: info.triangles, codeMs: this.codeMs, pieces: this.replay.pieces, fx: this.fx.active };
+  }
+
+  private async start(): Promise<void> {
+    const THREE = this.libs.THREE, canvas = document.getElementById("view") as HTMLCanvasElement;
+    SinglePassMaterials.enable(THREE);
+    this.stage = new ChessLabStage(THREE, canvas);
+    const touch = matchMedia("(pointer: coarse)").matches;
+    this.quality = new ChessLabQuality(this.stage.renderer, this.stage.sun, touch, () => this.replay && this.replay.playing);
+    void this.gauge.phase("models");
+    const assets = new ChessAssetShelf(this.libs, this.gauge);
+    await assets.load();
+    void this.gauge.phase("players");
+    const characters = new CharacterAssets(this.libs);
+    characters.onProgress = (p) => this.gauge.count("players", p);
+    await characters.load();
+    void this.gauge.phase("board");
+    new ChessBoardView(this.libs, assets, this.stage.scene);
+    this.shelf = new ChessPieceShelf(this.libs, assets.kit, this.stage.scene);
+    this.shelf.stock();
+    const host = new ChessFxHost(THREE, this.stage.scene, this.stage.renderer, () => this.quality.pixelRatio <= 1 && this.quality.touch);
+    this.fx = new ChessFxDirector(THREE, this.stage.scene, host);
+    const bars = new ChessBarBatch(THREE, this.stage.scene, this.stage.camera);
+    this.players = new ChessLabPlayers(this.libs, characters, this.stage.scene, new CharacterPortraitStudio(THREE, this.stage.renderer));
+    this.hud = new ChessLabHud();
+    this.hud.faces(this.players.faces);
+    void this.gauge.phase("warm");
+    this.warm();
+    this.replay = new ChessReplay(this.shelf, this.fx, bars);
+    this.wireButtons();
+    this.quality.restore();
+    this.gauge.finish();
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private warm(): void {
+    const scene = this.stage.scene, roots = this.fx.warmRoots(), views = this.shelf.all();
+    roots.forEach((root, i) => { root.position.set((i % 6 - 2.5) * 120, 0, Math.floor(i / 6) * 120); scene.add(root); });
+    views.forEach((view, i) => { view.root.visible = true; view.root.position.set((i % 8 - 3.5) * 100, 0, (Math.floor(i / 8) - 1.5) * 100); scene.add(view.root); });
+    this.stage.draw();
+    for (const root of roots) root.removeFromParent();
+    for (const view of views) { view.root.visible = false; view.root.removeFromParent(); }
+  }
+
+  private wireButtons(): void {
+    this.hud.onClick("btnNext", () => this.replay.next());
+    this.hud.onClick("btnFx", () => {
+      this.fx.enabled = !this.fx.enabled;
+      if (!this.fx.enabled) this.fx.clear();
+      this.hud.label("btnFx", this.fx.enabled, "효과");
+    });
+    this.hud.onClick("btnShadow", () => {
+      this.quality.toggleShadows();
+      this.hud.label("btnShadow", this.quality.shadows, "그림자");
+    });
+  }
+
+  private frame(t: number): void {
+    requestAnimationFrame((next) => this.frame(next));
+    const dt = Math.min(0.1, (t - this.last) / 1000), began = performance.now();
+    this.last = t;
+    this.clock += dt;
+    this.replay.update(dt);
+    this.fx.update(dt, t);
+    this.players.update(dt);
+    if (this.replay.combat.ended !== this.celebrated) {
+      this.celebrated = this.replay.combat.ended;
+      this.players.celebrate(this.celebrated ? this.replay.combat.winner : -1);
+    }
+    this.stage.draw();
+    this.codeMs = this.codeMs * 0.9 + (performance.now() - began) * 0.1;
+    this.quality.update(dt);
+    this.hud.draw(this.clock, this.replay, this.stage.renderer.info, this.codeMs, this.fx.active, this.quality.pixelRatio);
+  }
+}
