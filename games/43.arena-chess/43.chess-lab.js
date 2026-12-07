@@ -27,6 +27,9 @@ class ChessModelMap {
     static specOf(model) {
         return model === ChessModelMap.MINION ? ArenaModelBook.MINION : ArenaModelBook.CHARACTERS[model];
     }
+    static sizeOf(id) {
+        return ChessModelMap.SIZES[id] ?? 1;
+    }
     static modelsFor(units) {
         const out = [];
         for (const id of units) {
@@ -72,6 +75,7 @@ ChessModelMap.UNITS = {
     phantom: { model: "phantom", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_1H_Attack_Stab", shot: "frost" }
 };
 ChessModelMap.MINION_LOOK = { model: ChessModelMap.MINION, attack: "Melee_1H_Attack_Chop", cast: "Melee_1H_Attack_Chop", shot: "none" };
+ChessModelMap.SIZES = { skeletonCaptain: 1.25, golem: 1.55, brute: 1.9 };
 class ChessBoardGeometry {
     static spot(cell) {
         const p = ChessHex.center(cell), C = ChessBoardGeometry;
@@ -130,13 +134,13 @@ class ChessAssetShelf {
         this.kit = { chars: {}, weapons: {}, clips: {}, largeClips: {} };
         this.board = {};
     }
-    async load() {
+    async load(units) {
         const loader = new this.libs.GLTFLoader();
         const counter = new LoadCounter((c) => this.gauge.count("models", c));
         const load = (url) => counter.track(loader.loadAsync(url), url);
         const style = new ArenaModelStyle(this.libs.THREE);
         const fighters = new ArenaFighterLoader(style, load).fill(this.kit, {
-            ids: ChessModelMap.modelsFor(ChessLineup.units()),
+            ids: ChessModelMap.modelsFor(units),
             specOf: (id) => ChessModelMap.specOf(id),
             extraWeapons: [ChessModelMap.TURRET]
         });
@@ -158,6 +162,7 @@ class ChessPieceView {
         this.moveTotal = 0;
         this.hideAt = Infinity;
         this.alive = false;
+        this.baseHeight = 90;
         this.root = new THREE.Group();
         this.ring = new THREE.Mesh(ringShape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
         this.ring.rotation.x = -Math.PI / 2;
@@ -173,9 +178,22 @@ class ChessPieceView {
         this.from = this.to = spot;
         this.root.position.set(spot.x, 0, spot.z);
         this.root.visible = true;
-        this.ring.material.color.setHex(ChessPalette.TEAM[team]);
+        this.tint(ChessPalette.TEAM[team]);
+        this.resize(1);
         this.face(team === 0 ? -Math.PI / 2 : Math.PI / 2);
         this.rest(now);
+    }
+    tint(color) {
+        this.ring.material.color.setHex(color);
+    }
+    resize(k) {
+        this.root.scale.setScalar(k);
+        this.height = this.baseHeight * k;
+    }
+    lift(spot, y) {
+        this.moveLeft = 0;
+        this.from = this.to = spot;
+        this.root.position.set(spot.x, y, spot.z);
     }
     walk(to, seconds) {
         this.from = { x: this.root.position.x, z: this.root.position.z };
@@ -235,7 +253,7 @@ class ChessActorView extends ChessPieceView {
             this.actions.set(name, action);
         }
         const box = new THREE.Box3().setFromObject(model);
-        this.height = Math.max(60, box.max.y - box.min.y);
+        this.height = this.baseHeight = Math.max(60, box.max.y - box.min.y);
     }
     face(angle) {
         this.model.rotation.y = Math.PI / 2 - angle;
@@ -295,7 +313,7 @@ class ChessTurretView extends ChessPieceView {
         this.model = model;
         this.wobble = 0;
         this.root.add(model);
-        this.height = 70;
+        this.height = this.baseHeight = 70;
     }
     face(angle) {
         this.model.rotation.y = Math.PI / 2 - angle;
@@ -326,21 +344,40 @@ class ChessPieceShelf {
         this.merge = new SkinnedBodyMerge(libs.THREE, 0);
         this.cull = new OffscreenBodyCull(libs.THREE);
     }
-    stock() {
-        for (const id of ChessLineup.units())
-            this.shelve(id, this.buildActor(ChessModelMap.UNITS[id]));
-        for (let i = 0; i < ChessLineup.MINIONS; i++)
-            this.shelve("undeadMinion", this.buildActor(ChessModelMap.MINION_LOOK));
-        for (let i = 0; i < ChessLineup.TURRETS; i++)
-            this.shelve("turret", this.buildTurret());
+    static kindOf(id) {
+        if (ChessUnitBook.isUnit(id))
+            return id;
+        return id === "turret" ? "turret" : ChessModelMap.MINION;
+    }
+    stock(units, each, minions, turrets) {
+        for (const id of units)
+            this.ensure(id, each);
+        this.ensure(ChessModelMap.MINION, minions);
+        this.ensure("turret", turrets);
+    }
+    ensure(id, count) {
+        const kind = ChessPieceShelf.kindOf(id);
+        let made = 0;
+        while (this.owned(kind) < count) {
+            this.shelve(kind, kind === "turret" ? this.buildTurret() : this.buildActor(ChessModelMap.lookOf(kind)));
+            made++;
+        }
+        return made;
+    }
+    give(view) {
+        const at = this.used.indexOf(view);
+        if (at < 0)
+            return;
+        this.used.splice(at, 1);
+        this.park(view);
     }
     all() {
         const out = this.used.slice();
         this.free.forEach((list) => out.push(...list));
         return out;
     }
-    take(kind) {
-        const list = this.free.get(kind);
+    take(id) {
+        const list = this.free.get(ChessPieceShelf.kindOf(id));
         const view = list && list.pop();
         if (!view)
             return null;
@@ -349,13 +386,22 @@ class ChessPieceShelf {
         return view;
     }
     returnAll() {
-        for (const view of this.used.splice(0)) {
-            view.root.removeFromParent();
-            view.root.visible = false;
-            view.alive = false;
-            view.barSlot = -1;
-            this.shelve(this.kindOf(view), view);
-        }
+        for (const view of this.used.splice(0))
+            this.park(view);
+    }
+    park(view) {
+        view.root.removeFromParent();
+        view.root.visible = false;
+        view.alive = false;
+        view.barSlot = -1;
+        view.resize(1);
+        this.shelve(this.kindOf(view), view);
+    }
+    owned(kind) {
+        let n = 0;
+        this.kinds.forEach((k) => { if (k === kind)
+            n++; });
+        return n;
     }
     kindOf(view) {
         return this.kinds.get(view) || "";
@@ -420,7 +466,7 @@ class ChessBarBatch {
         this.size = new THREE.Vector3();
         this.color = new THREE.Color();
     }
-    draw(rows) {
+    draw(rows, flip = 0) {
         const B = ChessBarBatch, turn = this.camera.quaternion;
         let n = 0;
         for (const { view, fighter } of rows) {
@@ -429,7 +475,7 @@ class ChessBarBatch {
             const left = view.root.position.x - B.WIDTH / 2, top = view.height + B.LIFT, z = view.root.position.z;
             this.put(this.back, n, left - 1.5, top - 1, z, B.WIDTH + 3, B.HP_H + B.MANA_H + 3.5, turn);
             this.put(this.hp, n, left, top + B.MANA_H + 0.5, z, B.WIDTH * Math.max(0.001, fighter.hp / fighter.maxHp), B.HP_H, turn);
-            this.hp.setColorAt(n, this.color.setHex(ChessPalette.TEAM[fighter.team]));
+            this.hp.setColorAt(n, this.color.setHex(ChessPalette.TEAM[(fighter.team ^ flip)]));
             const mana = fighter.manaMax > 0 ? fighter.mana / fighter.manaMax : 0;
             this.put(this.mana, n, left, top, z, B.WIDTH * Math.max(0.001, Math.min(1, mana)), B.MANA_H, turn);
             n++;
@@ -723,70 +769,96 @@ class ChessReplay {
         this.shelf = shelf;
         this.fx = fx;
         this.bars = bars;
-        this.seed = 1;
+        this.combat = null;
+        this.flip = 0;
         this.carry = 0;
         this.read = 0;
-        this.restLeft = 0;
+        this.hold = 0;
         this.now = 0;
         this.views = new Map();
         this.rows = [];
-        this.combat = ChessLineup.combat(this.seed);
-        this.begin();
     }
-    get playing() { return !this.combat.ended; }
+    get playing() { return this.combat !== null && !this.combat.ended; }
+    get ended() { return this.combat !== null && this.combat.ended; }
+    get waiting() { return this.hold > 0; }
     get pieces() { return this.rows.filter((row) => row.view.alive).length; }
     alive(team) {
-        return this.combat.fighters.filter((f) => f.alive && f.team === team).length;
+        return this.combat ? this.combat.fighters.filter((f) => f.alive && f.team === team).length : 0;
     }
-    next() {
-        this.seed++;
-        this.combat = ChessLineup.combat(this.seed);
-        this.begin();
-    }
-    update(dt) {
-        this.now += dt;
-        if (this.combat.ended) {
-            this.restLeft -= dt;
-            if (this.restLeft <= 0)
-                this.next();
-        }
-        else {
-            this.carry += dt;
-            while (this.carry >= ChessBalance.TICK && !this.combat.ended) {
-                this.carry -= ChessBalance.TICK;
-                this.combat.tick(ChessBalance.TICK);
-            }
-            this.readEvents();
-            if (this.combat.ended)
-                this.restLeft = ChessReplay.REST_SECONDS;
-        }
-        for (const row of this.rows)
-            row.view.update(dt, this.now);
-        this.bars.draw(this.rows);
-    }
-    begin() {
+    play(combat, flip, hold) {
+        this.combat = combat;
+        this.flip = flip;
+        this.hold = hold;
         this.fx.clear();
         this.shelf.returnAll();
+        this.stockFor(combat);
         this.views.clear();
         this.rows.length = 0;
         this.carry = 0;
         this.read = 0;
-        for (const f of this.combat.fighters)
+        for (const f of combat.fighters)
             this.place(f);
+    }
+    stop() {
+        this.combat = null;
+        this.fx.clear();
+        this.shelf.returnAll();
+        this.views.clear();
+        this.rows.length = 0;
+        this.bars.draw(this.rows);
+    }
+    update(dt) {
+        this.now += dt;
+        const combat = this.combat;
+        if (!combat)
+            return;
+        if (this.hold > 0)
+            this.hold = Math.max(0, this.hold - dt);
+        else if (!combat.ended) {
+            this.carry += dt;
+            while (this.carry >= ChessBalance.TICK && !combat.ended) {
+                this.carry -= ChessBalance.TICK;
+                combat.tick(ChessBalance.TICK);
+            }
+            this.readEvents();
+        }
+        for (const row of this.rows)
+            row.view.update(dt, this.now);
+        this.bars.draw(this.rows, this.flip);
+    }
+    stockFor(combat) {
+        const need = new Map();
+        for (const f of combat.fighters) {
+            const kind = ChessPieceShelf.kindOf(f.spec.id);
+            need.set(kind, (need.get(kind) ?? 0) + 1);
+        }
+        for (const kind of Object.keys(ChessReplay.RESERVE))
+            need.set(kind, (need.get(kind) ?? 0) + ChessReplay.RESERVE[kind]);
+        need.forEach((count, kind) => this.shelf.ensure(kind, count));
+    }
+    spotOf(cell) {
+        const spot = ChessBoardGeometry.spot(cell);
+        return this.flip ? { x: -spot.x, z: -spot.z } : spot;
+    }
+    teamColor(team) {
+        return (team ^ this.flip);
     }
     place(f) {
         const view = this.shelf.take(f.spec.id);
         if (!view)
             return null;
-        view.enter(f.uid, f.team, ChessBoardGeometry.spot(f.cell), this.now);
+        view.enter(f.uid, this.teamColor(f.team), this.spotOf(f.cell), this.now);
+        view.resize(ChessModelMap.sizeOf(f.spec.id));
         this.views.set(f.uid, view);
         this.rows.push({ view, fighter: f });
         return view;
     }
     fighter(uid) {
-        return this.combat.fighters.find((f) => f.uid === uid);
+        return this.combat ? this.combat.fighters.find((f) => f.uid === uid) : undefined;
     }
     readEvents() {
+        if (!this.combat)
+            return;
         const events = this.combat.events;
         for (; this.read < events.length; this.read++)
             this.show(events[this.read]);
@@ -796,11 +868,11 @@ class ChessReplay {
         switch (e.t) {
             case "move":
                 if (view)
-                    view.walk(ChessBoardGeometry.spot(e.to), e.seconds);
+                    view.walk(this.spotOf(e.to), e.seconds);
                 break;
             case "blink":
                 if (view)
-                    view.jump(ChessBoardGeometry.spot(e.to));
+                    view.jump(this.spotOf(e.to));
                 break;
             case "attack":
                 this.attack(e.uid, e.target);
@@ -836,14 +908,14 @@ class ChessReplay {
         if (look.shot !== "none")
             this.fx.shoot(look.shot, view.spot, target.spot);
         else
-            this.fx.swing(view.spot, target.spot, f.team, false);
+            this.fx.swing(view.spot, target.spot, this.teamColor(f.team), false);
     }
     fire(uid) {
         const view = this.views.get(uid), f = this.fighter(uid);
         if (!view || !f)
             return;
         const target = f.target ? this.views.get(f.target.uid) : undefined;
-        ChessSkillLooks.of(f.spec.id).show(this.fx, view.spot, target ? target.spot : view.spot, f.team);
+        ChessSkillLooks.of(f.spec.id).show(this.fx, view.spot, target ? target.spot : view.spot, this.teamColor(f.team));
     }
     summoned(uid) {
         const f = this.fighter(uid);
@@ -854,40 +926,77 @@ class ChessReplay {
             view.rise();
     }
 }
-ChessReplay.REST_SECONDS = 2.5;
+ChessReplay.RESERVE = { minion: 4, turret: 2 };
+class ChessLoopReplay extends ChessReplay {
+    constructor(shelf, fx, bars) {
+        super(shelf, fx, bars);
+        this.seed = 1;
+        this.restLeft = 0;
+        this.next();
+    }
+    next() {
+        this.seed++;
+        this.restLeft = ChessLoopReplay.REST_SECONDS;
+        this.play(ChessLineup.combat(this.seed), 0, 0);
+    }
+    update(dt) {
+        if (this.ended) {
+            this.restLeft -= dt;
+            if (this.restLeft <= 0)
+                this.next();
+        }
+        super.update(dt);
+    }
+}
+ChessLoopReplay.REST_SECONDS = 2.5;
 class ChessLabPlayers {
-    constructor(libs, assets, scene, portraits) {
+    constructor(libs, assets, scene, portraits, looks) {
         this.libs = libs;
         this.assets = assets;
         this.faces = [];
         this.animators = [];
+        this.holders = [];
         const factory = new CharacterModelFactory(libs, assets);
-        const looks = [new PlayerProfile().look, CharacterLooks.random()];
         looks.forEach((look, i) => {
-            const spot = ChessLabPlayers.SPOTS[i], holder = new libs.THREE.Group(), model = factory.build(look);
+            const holder = new libs.THREE.Group(), model = factory.build(look);
             holder.add(model);
             holder.scale.setScalar(ChessLabPlayers.SCALE);
-            holder.position.set(spot.x * ChessBoardGeometry.CELL, -ChessBoardView.TILE_SCALE, spot.z * ChessBoardGeometry.CELL);
-            holder.rotation.y = spot.turn;
             model.traverse((node) => {
                 const mesh = node;
                 if (mesh.isMesh)
                     mesh.castShadow = true;
             });
             scene.add(holder);
+            this.holders.push(holder);
             const animator = new CharacterAnimator(libs, model, assets.clips);
             animator.play(ChessModelMap.IDLE);
             this.animators.push(animator);
             this.faces.push(portraits.shoot("player" + i + JSON.stringify(look), () => factory.build(look)) || "");
+            this.stand(i, i < ChessLabPlayers.SPOTS.length ? i : -1);
         });
     }
-    celebrate(winner) {
+    stand(index, spotIndex) {
+        const holder = this.holders[index], spot = ChessLabPlayers.SPOTS[spotIndex];
+        if (!holder)
+            return;
+        holder.visible = !!spot;
+        if (!spot)
+            return;
+        holder.position.set(spot.x * ChessBoardGeometry.CELL, -ChessBoardView.TILE_SCALE, spot.z * ChessBoardGeometry.CELL);
+        holder.rotation.y = spot.turn;
+    }
+    cheer(index, on) {
         const cheer = ChessLabPlayers.CHEER.find((name) => this.assets.clips.has(name)) || ChessModelMap.IDLE;
-        this.animators.forEach((animator, i) => animator.play(i === winner ? cheer : ChessModelMap.IDLE));
+        const animator = this.animators[index];
+        if (animator)
+            animator.play(on ? cheer : ChessModelMap.IDLE);
+    }
+    celebrate(winner) {
+        this.animators.forEach((_, i) => this.cheer(i, i === winner));
     }
     update(dt) {
-        for (const animator of this.animators)
-            animator.update(dt);
+        this.animators.forEach((animator, i) => { if (this.holders[i].visible)
+            animator.update(dt); });
     }
 }
 ChessLabPlayers.SCALE = 62;
@@ -963,12 +1072,17 @@ class ChessLabHud {
         this.el.hudBlue.textContent = String(replay.alive(0));
         this.el.hudRed.textContent = String(replay.alive(1));
         const c = replay.combat;
+        if (!c)
+            return;
         this.el.hudTime.textContent = c.ended ? (c.winner === 0 ? "파랑 승리" : c.winner === 1 ? "빨강 승리" : "무승부") : Math.floor(c.time) + "초";
         this.el.hudStats.textContent = "그리기 " + info.render.calls + " · 삼각형 " + Math.round(info.render.triangles / 1000) + "k\n말 " + replay.pieces + " · 효과 " + fx + "\n코드 " + codeMs.toFixed(1) + "ms · 배율 " + ratio.toFixed(2);
     }
 }
 class ChessLabStage {
     constructor(THREE, canvas) {
+        this.turn = 0;
+        this.zoom = 1;
+        this.lower = 0;
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -990,13 +1104,26 @@ class ChessLabStage {
         this.fit();
         window.addEventListener("resize", () => this.fit());
     }
+    aim(turn, zoom, lowerPx) {
+        this.turn = turn;
+        this.zoom = zoom;
+        this.lower = lowerPx;
+        this.place();
+    }
     fit() {
+        this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+        this.place();
+    }
+    place() {
         const w = window.innerWidth, h = window.innerHeight, wide = w / h;
-        this.renderer.setSize(w, h, false);
         this.camera.aspect = wide;
-        const reach = wide < 1 ? 1700 / wide : 1500;
-        this.camera.position.set(0, reach * 0.78, reach * 0.66);
-        this.camera.lookAt(0, 0, 40);
+        const reach = (wide < 1 ? 1700 / wide : 1500) * this.zoom, flat = reach * 0.66;
+        this.camera.position.set(Math.sin(this.turn) * flat, reach * 0.78, Math.cos(this.turn) * flat);
+        this.camera.lookAt(Math.sin(this.turn) * 40, 0, Math.cos(this.turn) * 40);
+        if (this.lower > 0)
+            this.camera.setViewOffset(w, h, 0, this.lower, w, h);
+        else
+            this.camera.clearViewOffset();
         this.camera.updateProjectionMatrix();
     }
     draw() {
@@ -1026,7 +1153,7 @@ class ChessLab {
         this.quality = new ChessLabQuality(this.stage.renderer, this.stage.sun, touch, () => this.replay && this.replay.playing);
         void this.gauge.phase("models");
         const assets = new ChessAssetShelf(this.libs, this.gauge);
-        await assets.load();
+        await assets.load(ChessLineup.units());
         void this.gauge.phase("players");
         const characters = new CharacterAssets(this.libs);
         characters.onProgress = (p) => this.gauge.count("players", p);
@@ -1034,16 +1161,16 @@ class ChessLab {
         void this.gauge.phase("board");
         new ChessBoardView(this.libs, assets, this.stage.scene);
         this.shelf = new ChessPieceShelf(this.libs, assets.kit, this.stage.scene);
-        this.shelf.stock();
+        this.shelf.stock(ChessLineup.units(), 1, ChessLineup.MINIONS, ChessLineup.TURRETS);
         const host = new ChessFxHost(THREE, this.stage.scene, this.stage.renderer, () => this.quality.pixelRatio <= 1 && this.quality.touch);
         this.fx = new ChessFxDirector(THREE, this.stage.scene, host);
         const bars = new ChessBarBatch(THREE, this.stage.scene, this.stage.camera);
-        this.players = new ChessLabPlayers(this.libs, characters, this.stage.scene, new CharacterPortraitStudio(THREE, this.stage.renderer));
+        this.players = new ChessLabPlayers(this.libs, characters, this.stage.scene, new CharacterPortraitStudio(THREE, this.stage.renderer), [new PlayerProfile().look, CharacterLooks.random()]);
         this.hud = new ChessLabHud();
         this.hud.faces(this.players.faces);
         void this.gauge.phase("warm");
         this.warm();
-        this.replay = new ChessReplay(this.shelf, this.fx, bars);
+        this.replay = new ChessLoopReplay(this.shelf, this.fx, bars);
         this.wireButtons();
         this.quality.restore();
         this.gauge.finish();
@@ -1083,8 +1210,8 @@ class ChessLab {
         this.replay.update(dt);
         this.fx.update(dt, t);
         this.players.update(dt);
-        if (this.replay.combat.ended !== this.celebrated) {
-            this.celebrated = this.replay.combat.ended;
+        if (this.replay.ended !== this.celebrated && this.replay.combat) {
+            this.celebrated = this.replay.ended;
             this.players.celebrate(this.celebrated ? this.replay.combat.winner : -1);
         }
         this.stage.draw();

@@ -27,6 +27,15 @@ interface ChessFightLog {
   readonly time: number;
   readonly survivors: readonly [number, number];
   readonly result: ChessCombatResult;
+  readonly recipe: ChessFightRecipe;
+}
+
+class ChessFightRecipe {
+  constructor(readonly home: ChessSide, readonly away: ChessSide, readonly seed: number) {}
+
+  combat(record: boolean): ChessCombat {
+    return new ChessCombat([this.home, this.away], this.seed, record);
+  }
 }
 
 interface ChessPlayerOutcome {
@@ -374,8 +383,8 @@ class ChessGame {
     let index = 0;
     if (kind === "monster") {
       for (const p of this.alive()) {
-        const result = this.fight(new ChessSquadSide(p.army(), p.seat.name), new ChessMonsterSide(ChessRoundPlan.wave(this.round)), index++);
-        fights.push(this.log(kind, p.id, null, false, result));
+        const fought = this.fight(new ChessSquadSide(p.army(), p.seat.name), new ChessMonsterSide(ChessRoundPlan.wave(this.round)), index++), result = fought.result;
+        fights.push(this.log(kind, p.id, null, false, fought));
         const outcome: ChessOutcome = result.winner === 0 ? "win" : result.winner === 1 ? "loss" : "draw";
         outcomes.push({ player: p.id, opponent: null, ghost: false, outcome, damage: outcome === "win" ? 0 : result.survivors[1] });
       }
@@ -384,15 +393,15 @@ class ChessGame {
       const stage = ChessRoundPlan.stageDamage(this.round);
       for (const [a, b] of plan.pairs) {
         const pa = this.player(a), pb = this.player(b);
-        const result = this.fight(new ChessSquadSide(pa.army(), pa.seat.name), new ChessSquadSide(pb.army(), pb.seat.name), index++);
-        fights.push(this.log(kind, a, b, false, result));
+        const fought = this.fight(new ChessSquadSide(pa.army(), pa.seat.name), new ChessSquadSide(pb.army(), pb.seat.name), index++), result = fought.result;
+        fights.push(this.log(kind, a, b, false, fought));
         outcomes.push(ChessGame.duelOutcome(a, b, result, 0, stage, false));
         outcomes.push(ChessGame.duelOutcome(b, a, result, 1, stage, false));
       }
       for (const g of plan.ghosts) {
         const pa = this.player(g.player), pb = this.player(g.copyOf);
-        const result = this.fight(new ChessSquadSide(pa.army(), pa.seat.name), new ChessSquadSide(pb.army(), pb.seat.name), index++);
-        fights.push(this.log(kind, g.player, g.copyOf, true, result));
+        const fought = this.fight(new ChessSquadSide(pa.army(), pa.seat.name), new ChessSquadSide(pb.army(), pb.seat.name), index++), result = fought.result;
+        fights.push(this.log(kind, g.player, g.copyOf, true, fought));
         outcomes.push(ChessGame.duelOutcome(g.player, g.copyOf, result, 0, stage, true));
       }
     }
@@ -448,12 +457,14 @@ class ChessGame {
     }
   }
 
-  private fight(home: ChessSide, away: ChessSide, index: number): ChessCombatResult {
-    return new ChessCombat([home, away], ChessRng.mix(this.seed, this.round, index)).run();
+  private fight(home: ChessSide, away: ChessSide, index: number): { result: ChessCombatResult; recipe: ChessFightRecipe } {
+    const recipe = new ChessFightRecipe(home, away, ChessRng.mix(this.seed, this.round, index));
+    return { result: recipe.combat(false).run(), recipe };
   }
 
-  private log(kind: ChessRoundKind, home: string, away: string | null, ghost: boolean, result: ChessCombatResult): ChessFightLog {
-    return { round: this.round, kind, home, away, ghost, winner: result.winner, time: result.time, survivors: result.survivors, result };
+  private log(kind: ChessRoundKind, home: string, away: string | null, ghost: boolean, fought: { result: ChessCombatResult; recipe: ChessFightRecipe }): ChessFightLog {
+    const result = fought.result;
+    return { round: this.round, kind, home, away, ghost, winner: result.winner, time: result.time, survivors: result.survivors, result, recipe: fought.recipe };
   }
 
   private static duelOutcome(me: string, foe: string, r: ChessCombatResult, side: ChessTeam, stage: number, ghost: boolean): ChessPlayerOutcome {
