@@ -9,6 +9,7 @@ interface ChessSoloView {
   readonly pickedMaterials: readonly number[];
   face(id: string): string;
   unitFace(id: ChessUnitId): string;
+  unitArt(id: ChessUnitId): string;
 }
 
 interface ChessSoloCommands {
@@ -305,14 +306,21 @@ class ChessShopBar {
     card.style.borderColor = ChessCostLook.color(spec.cost);
     card.classList.toggle("merge", owned >= 2);
     card.classList.toggle("poor", p.gold < spec.cost);
-    card.appendChild(ChessDom.img(view.unitFace(id), "shop-face"));
-    const body = ChessDom.make("div", "shop-body");
-    body.appendChild(ChessDom.make("b", "", spec.name));
-    body.appendChild(ChessDom.make("small", "", ChessTraitBook.get(spec.origin).icon + ChessTraitBook.get(spec.role).icon + " " + ChessTraitBook.get(spec.role).name));
-    card.appendChild(body);
-    const price = ChessDom.make("span", "shop-cost", "🟡" + spec.cost);
-    price.style.background = ChessCostLook.color(spec.cost);
-    card.appendChild(price);
+    card.style.setProperty("--cost", ChessCostLook.color(spec.cost));
+    card.appendChild(ChessDom.img(view.unitArt(id), "shop-art"));
+    const traits = ChessDom.make("div", "shop-traits");
+    for (const trait of [spec.origin, spec.role]) {
+      const info = ChessTraitBook.get(trait);
+      const line = ChessDom.make("span", "shop-trait");
+      line.appendChild(ChessDom.make("i", "", info.icon));
+      line.appendChild(ChessDom.make("b", "", info.name));
+      traits.appendChild(line);
+    }
+    card.appendChild(traits);
+    const foot = ChessDom.make("div", "shop-foot");
+    foot.appendChild(ChessDom.make("b", "shop-name", spec.name));
+    foot.appendChild(ChessDom.make("span", "shop-cost", "🟡 " + spec.cost));
+    card.appendChild(foot);
     if (owned) card.appendChild(ChessDom.make("span", "shop-owned", "보유 " + owned));
   }
 }

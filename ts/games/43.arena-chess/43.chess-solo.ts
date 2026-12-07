@@ -17,19 +17,44 @@ class ChessSoloBoot {
   get app(): ChessSoloApp | null { return this.three ? this.three.started : null; }
 }
 
-class ChessUnitFaces {
-  private readonly urls = new Map<ChessUnitId, string>();
+class ChessCardStudio extends CharacterPortraitStudio {
+  static readonly CARD_SIZE = 256;
+  static readonly FOCUS_DROP = 0.4;
+  static readonly HALF = 0.36;
+  static readonly SIDE = 0.32;
 
-  constructor(libs: ThreeLibs, kit: ArenaFighterKit, studio: CharacterPortraitStudio) {
+  constructor(private readonly cardThree: ThreeModule, renderer: Three<"WebGLRenderer">) {
+    super(cardThree, renderer, ChessCardStudio.CARD_SIZE);
+  }
+
+  protected frame(root: Three<"Object3D">, camera: Three<"PerspectiveCamera">): void {
+    const box = new this.cardThree.Box3().setFromObject(root), size = box.getSize(new this.cardThree.Vector3()), S = ChessCardStudio;
+    const focus = new this.cardThree.Vector3((box.min.x + box.max.x) / 2, box.max.y - size.y * S.FOCUS_DROP, (box.min.z + box.max.z) / 2);
+    const distance = size.y * S.HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
+    camera.position.set(focus.x + distance * S.SIDE, focus.y + size.y * 0.06, focus.z + distance);
+    camera.lookAt(focus);
+  }
+}
+
+class ChessUnitFaces {
+  private readonly faces = new Map<ChessUnitId, string>();
+  private readonly arts = new Map<ChessUnitId, string>();
+
+  constructor(libs: ThreeLibs, kit: ArenaFighterKit, studio: CharacterPortraitStudio, cards: ChessCardStudio) {
     for (const id of ChessUnitBook.IDS) {
       const look = ChessModelMap.lookOf(id);
-      const url = studio.shoot("unit-" + id, () => libs.SkeletonUtils.clone(kit.chars[look.model]));
-      this.urls.set(id, url || "");
+      const make = (): Three<"Object3D"> => libs.SkeletonUtils.clone(kit.chars[look.model]);
+      this.faces.set(id, studio.shoot("unit-" + id, make) || "");
+      this.arts.set(id, cards.shoot("card-" + id, make) || "");
     }
   }
 
   of(id: ChessUnitId): string {
-    return this.urls.get(id) || "";
+    return this.faces.get(id) || "";
+  }
+
+  art(id: ChessUnitId): string {
+    return this.arts.get(id) || this.of(id);
   }
 }
 
@@ -73,7 +98,7 @@ class ChessSoloWorld {
     const looks = [new PlayerProfile().look];
     while (looks.length < ChessSoloWorld.LOOK_COUNT) looks.push(CharacterLooks.random());
     this.players = new ChessLabPlayers(this.libs, characters, scene, studio, looks);
-    this.faces = new ChessUnitFaces(this.libs, assets.kit, studio);
+    this.faces = new ChessUnitFaces(this.libs, assets.kit, studio, new ChessCardStudio(THREE, this.stage.renderer));
     void gauge.phase("warm");
     this.warm();
     this.replay = new ChessReplay(this.shelf, this.fx, this.bars);
@@ -520,6 +545,10 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   unitFace(id: ChessUnitId): string {
     return this.world.faces.of(id);
+  }
+
+  unitArt(id: ChessUnitId): string {
+    return this.world.faces.art(id);
   }
 
   goTo(state: ChessMatchState): void {
