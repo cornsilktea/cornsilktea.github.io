@@ -249,6 +249,24 @@ const local = (row, col) => ChessHex.index(row, col);
   check("기물 24종 모두 스킬 발동", missing.length === 0, missing);
 }
 
+{
+  const game = new ChessGame(31, seats(4));
+  const bots = game.players.map((p, i) => ChessBot.random(p.id, new ChessRng(900 + i)));
+  let same = true, checked = 0;
+  while (!game.over && game.round < 14) {
+    bots.forEach((b) => b.act(game));
+    const report = game.resolve();
+    for (const fight of report.fights) {
+      const again = fight.recipe.combat(true);
+      while (!again.ended) again.tick(B.TICK);
+      checked++;
+      if (again.winner !== fight.winner || !near(again.time, fight.time, 1e-6)) same = false;
+    }
+    game.settle(report);
+  }
+  check("전투 다시 보기(기록 켬)가 결과와 같음", same && checked > 10, checked);
+}
+
 console.log("통과 " + passed + " / " + (passed + failures.length));
 for (const f of failures) console.log("  실패: " + f);
 process.exit(failures.length ? 1 : 0);

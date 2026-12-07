@@ -1,0 +1,886 @@
+"use strict";
+class ChessSoloBoot {
+    constructor(importer) {
+        this.lab = null;
+        this.three = null;
+        if (/[?&]lab\b/.test(location.search)) {
+            document.body.classList.add("lab");
+            this.lab = new ChessLabBoot(importer);
+            return;
+        }
+        const gauge = ChessLabLoading.gauge();
+        this.three = new ThreeBoot(gauge, "library", importer, (libs) => new ChessSoloApp(libs, gauge));
+    }
+    get app() { return this.three ? this.three.started : null; }
+}
+class ChessUnitFaces {
+    constructor(libs, kit, studio) {
+        this.urls = new Map();
+        for (const id of ChessUnitBook.IDS) {
+            const look = ChessModelMap.lookOf(id);
+            const url = studio.shoot("unit-" + id, () => libs.SkeletonUtils.clone(kit.chars[look.model]));
+            this.urls.set(id, url || "");
+        }
+    }
+    of(id) {
+        return this.urls.get(id) || "";
+    }
+}
+class ChessSoloWorld {
+    constructor(libs, canvas) {
+        this.libs = libs;
+        this.playing = false;
+        SinglePassMaterials.enable(libs.THREE);
+        this.stage = new ChessLabStage(libs.THREE, canvas);
+        const touch = matchMedia("(pointer: coarse)").matches;
+        this.quality = new ChessLabQuality(this.stage.renderer, this.stage.sun, touch, () => this.playing);
+    }
+    async build(gauge) {
+        const THREE = this.libs.THREE, scene = this.stage.scene;
+        void gauge.phase("models");
+        const assets = new ChessAssetShelf(this.libs, gauge);
+        await assets.load(ChessUnitBook.IDS);
+        void gauge.phase("players");
+        const characters = new CharacterAssets(this.libs);
+        characters.onProgress = (p) => gauge.count("players", p);
+        await characters.load();
+        void gauge.phase("board");
+        new ChessBoardView(this.libs, assets, scene);
+        this.shelf = new ChessPieceShelf(this.libs, assets.kit, scene);
+        this.shelf.stock(ChessUnitBook.IDS, 2, ChessLineup.MINIONS + 2, ChessLineup.TURRETS + 2);
+        const host = new ChessFxHost(THREE, scene, this.stage.renderer, () => this.quality.pixelRatio <= 1 && this.quality.touch);
+        this.fx = new ChessFxDirector(THREE, scene, host);
+        this.bars = new ChessBarBatch(THREE, scene, this.stage.camera);
+        const studio = new CharacterPortraitStudio(THREE, this.stage.renderer);
+        const looks = [new PlayerProfile().look];
+        while (looks.length < ChessSoloWorld.LOOK_COUNT)
+            looks.push(CharacterLooks.random());
+        this.players = new ChessLabPlayers(this.libs, characters, scene, studio, looks);
+        this.faces = new ChessUnitFaces(this.libs, assets.kit, studio);
+        void gauge.phase("warm");
+        this.warm();
+        this.replay = new ChessReplay(this.shelf, this.fx, this.bars);
+        this.backdrop = new ChessLoopReplay(this.shelf, this.fx, this.bars);
+        this.quality.restore();
+    }
+    warm() {
+        const scene = this.stage.scene, roots = this.fx.warmRoots(), views = this.shelf.all();
+        roots.forEach((root, i) => { root.position.set((i % 6 - 2.5) * 120, 0, Math.floor(i / 6) * 120); scene.add(root); });
+        views.forEach((view, i) => { view.root.visible = true; view.root.position.set((i % 10 - 4.5) * 90, 0, (Math.floor(i / 10) - 3) * 90); scene.add(view.root); });
+        this.stage.draw();
+        for (const root of roots)
+            root.removeFromParent();
+        for (const view of views) {
+            view.root.visible = false;
+            view.root.removeFromParent();
+        }
+    }
+}
+ChessSoloWorld.LOOK_COUNT = 4;
+class ChessPrepBoard {
+    constructor(shelf) {
+        this.shelf = shelf;
+        this.views = new Map();
+        this.now = 0;
+        this.dragKey = -1;
+    }
+    sync(p, selected) {
+        const keep = new Set();
+        for (const piece of p.board()) {
+            keep.add(piece.key);
+            let entry = this.views.get(piece.key);
+            if (entry && (entry.unit !== piece.unit || entry.star !== piece.star)) {
+                this.shelf.give(entry.view);
+                this.views.delete(piece.key);
+                entry = undefined;
+            }
+            if (!entry) {
+                const view = this.shelf.take(piece.unit);
+                if (!view)
+                    continue;
+                view.enter(piece.key, 0, ChessBoardGeometry.spot(piece.spot), this.now);
+                view.resize(ChessModelMap.sizeOf(piece.unit) * ChessPrepBoard.STAR_SIZE[piece.star]);
+                entry = { view, unit: piece.unit, star: piece.star };
+                this.views.set(piece.key, entry);
+            }
+            if (piece.key !== this.dragKey)
+                entry.view.jump(ChessBoardGeometry.spot(piece.spot));
+            entry.view.face(-Math.PI / 2);
+            entry.view.tint(piece.key === selected ? ChessPrepBoard.PICKED : ChessPrepBoard.STAR_RING[piece.star]);
+        }
+        this.views.forEach((entry, key) => {
+            if (keep.has(key))
+                return;
+            this.shelf.give(entry.view);
+            this.views.delete(key);
+        });
+    }
+    carry(key, at) {
+        this.dragKey = at ? key : -1;
+        const entry = this.views.get(key);
+        if (entry && at)
+            entry.view.lift(at, ChessPrepBoard.LIFT);
+    }
+    clear() {
+        this.views.forEach((entry) => this.shelf.give(entry.view));
+        this.views.clear();
+        this.dragKey = -1;
+    }
+    update(dt) {
+        this.now += dt;
+        this.views.forEach((entry) => entry.view.update(dt, this.now));
+    }
+}
+ChessPrepBoard.STAR_RING = [0xffffff, 0x7FA8E8, 0xDCE3EA, 0xFFC93C];
+ChessPrepBoard.STAR_SIZE = [1, 1, 1.15, 1.3];
+ChessPrepBoard.PICKED = 0xD97B4F;
+ChessPrepBoard.LIFT = 34;
+class ChessGroundPicker {
+    constructor(THREE, camera, canvas) {
+        this.THREE = THREE;
+        this.camera = camera;
+        this.canvas = canvas;
+        this.ray = new THREE.Raycaster();
+        this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        this.hit = new THREE.Vector3();
+        this.ndc = new THREE.Vector2();
+    }
+    ground(x, y) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.ndc.set((x - rect.left) / rect.width * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+        this.ray.setFromCamera(this.ndc, this.camera);
+        return this.ray.ray.intersectPlane(this.plane, this.hit) ? { x: this.hit.x, z: this.hit.z } : null;
+    }
+    cell(x, y) {
+        const at = this.ground(x, y);
+        if (!at)
+            return -1;
+        let best = -1, bestDistance = ChessBoardGeometry.CELL * ChessGroundPicker.REACH;
+        for (let cell = 0; cell < ChessHex.SIDE_CELLS; cell++) {
+            const spot = ChessBoardGeometry.spot(cell), d = Math.hypot(spot.x - at.x, spot.z - at.z);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = cell;
+            }
+        }
+        return best;
+    }
+}
+ChessGroundPicker.REACH = 0.62;
+class ChessDragGhost {
+    constructor() {
+        this.root = ChessDom.byId("dragGhost");
+    }
+    show(html, x, y) {
+        this.root.textContent = "";
+        if (html)
+            this.root.appendChild(html);
+        this.root.hidden = !html;
+        this.move(x, y);
+    }
+    move(x, y) {
+        this.root.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+    }
+    hide() {
+        this.root.hidden = true;
+    }
+}
+class ChessPointerDesk {
+    constructor(canvas, picker, match) {
+        this.canvas = canvas;
+        this.picker = picker;
+        this.match = match;
+        this.hand = null;
+        this.ghost = new ChessDragGhost();
+        canvas.addEventListener("pointerdown", (e) => this.downOnBoard(e));
+        ChessDom.byId("benchBar").addEventListener("pointerdown", (e) => this.downOnBench(e));
+        ChessDom.byId("invPanel").addEventListener("pointerdown", (e) => this.downOnGear(e));
+        window.addEventListener("pointermove", (e) => this.move(e));
+        window.addEventListener("pointerup", (e) => this.up(e));
+        window.addEventListener("pointercancel", () => this.cancel());
+    }
+    downOnBoard(e) {
+        const m = this.match();
+        if (!m || this.hand)
+            return;
+        const cell = this.picker.cell(e.clientX, e.clientY);
+        const piece = cell >= 0 ? m.shown.at("board", cell) : null;
+        if (piece && m.boardOpen)
+            this.grab(e, "piece", piece.key, true);
+        else
+            m.tapCell(cell);
+    }
+    downOnBench(e) {
+        const m = this.match(), slot = e.target.closest("[data-bench]");
+        if (!m || this.hand || !slot || m.shown !== m.me)
+            return;
+        const piece = m.me.at("bench", Number(slot.dataset.bench));
+        if (piece)
+            this.grab(e, "piece", piece.key, false);
+        else
+            m.tapBench(Number(slot.dataset.bench));
+    }
+    downOnGear(e) {
+        const m = this.match(), chip = e.target.closest("[data-gear]");
+        if (!m || this.hand || !chip)
+            return;
+        this.grab(e, "gear", Number(chip.dataset.gear), false);
+    }
+    grab(e, kind, key, fromBoard) {
+        this.hand = { id: e.pointerId, kind, key, fromBoard, x0: e.clientX, y0: e.clientY, moved: false };
+        e.preventDefault();
+    }
+    move(e) {
+        const hand = this.hand, m = this.match();
+        if (!hand || hand.id !== e.pointerId || !m)
+            return;
+        if (!hand.moved && Math.hypot(e.clientX - hand.x0, e.clientY - hand.y0) < ChessPointerDesk.MOVE_PX)
+            return;
+        if (!hand.moved) {
+            hand.moved = true;
+            this.ghost.show(hand.fromBoard ? null : m.ghostOf(hand.kind, hand.key), e.clientX, e.clientY);
+        }
+        this.ghost.move(e.clientX, e.clientY);
+        if (hand.kind === "piece") {
+            if (hand.fromBoard)
+                m.carry(hand.key, this.picker.ground(e.clientX, e.clientY));
+            m.hoverSell(this.target(e.clientX, e.clientY)?.kind === "sell" ? hand.key : -1);
+        }
+    }
+    up(e) {
+        const hand = this.hand, m = this.match();
+        if (!hand || hand.id !== e.pointerId)
+            return;
+        this.hand = null;
+        this.ghost.hide();
+        if (!m)
+            return;
+        if (hand.kind === "piece") {
+            m.carry(hand.key, null);
+            m.hoverSell(-1);
+            if (hand.moved)
+                m.dropPiece(hand.key, this.target(e.clientX, e.clientY));
+            else
+                m.tapPiece(hand.key);
+        }
+        else if (hand.moved) {
+            const target = this.target(e.clientX, e.clientY);
+            m.dropGear(hand.key, target && target.kind !== "sell" ? target : null);
+        }
+        else
+            m.armGear(hand.key);
+    }
+    cancel() {
+        const m = this.match();
+        if (this.hand && m) {
+            m.carry(this.hand.key, null);
+            m.hoverSell(-1);
+        }
+        this.hand = null;
+        this.ghost.hide();
+    }
+    target(x, y) {
+        const under = document.elementFromPoint(x, y);
+        if (!under)
+            return null;
+        const bench = under.closest("[data-bench]");
+        if (bench)
+            return { kind: "bench", spot: Number(bench.dataset.bench) };
+        if (under.closest("#shopBar"))
+            return { kind: "sell" };
+        if (under !== this.canvas)
+            return null;
+        const cell = this.picker.cell(x, y);
+        return cell >= 0 ? { kind: "board", spot: cell } : null;
+    }
+}
+ChessPointerDesk.MOVE_PX = 8;
+class ChessSoloPanels {
+    constructor(commands) {
+        this.traits = new ChessTraitPanel();
+        this.bench = new ChessBenchBar();
+        this.banner = new ChessBanner();
+        this.toast = new ChessToast();
+        this.hud = ChessDom.byId("gameHud");
+        this.top = new ChessTopBar(commands);
+        this.hp = new ChessHpBoard(commands);
+        this.inventory = new ChessInventoryPanel(commands);
+        this.shop = new ChessShopBar(commands);
+        this.info = new ChessInfoCard(commands);
+        this.orbs = new ChessOrbPicker(commands);
+    }
+    set visible(on) {
+        this.hud.hidden = !on;
+        if (!on)
+            this.orbs.close();
+    }
+    render(view) {
+        this.hp.render(view);
+        this.traits.render(view.shown);
+        this.inventory.render(view);
+        this.bench.render(view);
+        this.shop.render(view);
+        this.info.render(view.selected >= 0 ? view.shown.find(view.selected) : null, view);
+    }
+    update(dt) {
+        this.banner.update(dt);
+        this.toast.update(dt);
+    }
+    bottomHeight() {
+        return ChessDom.byId("bottomDock").getBoundingClientRect().height;
+    }
+}
+class ChessMatchState {
+    constructor(match) {
+        this.match = match;
+    }
+    enter() { }
+    skip() { }
+    rewatch() { }
+    get showsBoard() { return false; }
+}
+class ChessPrepState extends ChessMatchState {
+    constructor() {
+        super(...arguments);
+        this.total = 0;
+        this.left = 0;
+        this.botsActed = false;
+    }
+    enter() {
+        this.total = this.left = ChessRoundPlan.prepSeconds(this.match.game.round);
+        this.botsActed = false;
+        this.match.showPrep();
+    }
+    update(dt) {
+        this.left -= dt;
+        if (!this.botsActed && this.total - this.left >= ChessPrepState.BOT_DELAY) {
+            this.botsActed = true;
+            this.match.runBots();
+        }
+        if (this.left <= 0)
+            this.match.goTo(new ChessCombatState(this.match));
+    }
+    get showsBoard() { return true; }
+    clock() {
+        return { label: "준비 " + Math.max(0, Math.ceil(this.left)) + "초", fraction: this.left / this.total, skippable: true };
+    }
+    skip() {
+        if (!this.botsActed)
+            this.match.runBots();
+        this.botsActed = true;
+        this.left = 0;
+    }
+}
+ChessPrepState.BOT_DELAY = 1.2;
+class ChessCombatState extends ChessMatchState {
+    constructor() {
+        super(...arguments);
+        this.after = 0;
+    }
+    enter() {
+        if (!this.match.botsDone)
+            this.match.runBots();
+        this.report = this.match.game.resolve();
+        this.match.startFights(this.report);
+        this.after = ChessCombatState.AFTER;
+    }
+    update(dt) {
+        const replay = this.match.world.replay;
+        if (replay.combat && !replay.ended)
+            return;
+        this.after -= dt;
+        if (this.after <= 0)
+            this.match.goTo(new ChessResultState(this.match, this.match.game.settle(this.report)));
+    }
+    clock() {
+        const combat = this.match.world.replay.combat, time = combat ? combat.time : 0;
+        const label = combat && combat.ended ? "전투 끝" : "전투 " + Math.floor(time) + "초";
+        return { label, fraction: 1 - Math.min(1, time / ChessBalance.COMBAT_SECONDS), skippable: false };
+    }
+    rewatch() {
+        this.match.playFightOf(this.match.shown.id, this.report);
+    }
+}
+ChessCombatState.AFTER = 1.4;
+class ChessResultState extends ChessMatchState {
+    constructor(match, report) {
+        super(match);
+        this.report = report;
+        this.left = ChessResultState.SECONDS;
+    }
+    enter() {
+        this.match.showResult(this.report);
+    }
+    update(dt) {
+        this.left -= dt;
+        if (this.left > 0)
+            return;
+        if (!this.match.me.alive || this.match.game.over)
+            this.match.goTo(new ChessOverState(this.match));
+        else
+            this.match.goTo(new ChessPrepState(this.match));
+    }
+    clock() {
+        return { label: "정산", fraction: this.left / ChessResultState.SECONDS, skippable: false };
+    }
+}
+ChessResultState.SECONDS = 1.8;
+class ChessOverState extends ChessMatchState {
+    enter() {
+        this.match.showOver();
+    }
+    update() { }
+    get showsBoard() { return true; }
+    clock() {
+        return { label: this.match.game.over ? "게임 끝" : "탈락", fraction: 0, skippable: false };
+    }
+}
+class ChessResultText {
+    static line(report, me, orbs) {
+        const o = report.outcomes.find((x) => x.player === me);
+        if (!o)
+            return { text: "라운드 " + report.round + " 끝", tone: "info" };
+        const hurt = o.damage > 0 ? "  −" + o.damage : "";
+        const reward = orbs > 0 ? "  🎁" + orbs : "";
+        if (report.kind === "monster")
+            return o.outcome === "win" ? { text: "몬스터 처치!" + reward, tone: "win" } : { text: "몬스터에게 밀렸어요" + hurt + reward, tone: "loss" };
+        if (o.outcome === "win")
+            return { text: "승리!", tone: "win" };
+        if (o.outcome === "loss")
+            return { text: "패배" + hurt, tone: "loss" };
+        return { text: "무승부" + hurt, tone: "draw" };
+    }
+}
+class ChessSoloMatch {
+    constructor(world, panels, record, rank, level) {
+        this.world = world;
+        this.panels = panels;
+        this.record = record;
+        this.rank = rank;
+        this.shownId = ChessSoloMatch.ME;
+        this.dirty = true;
+        this.lastFights = null;
+        this.recorded = false;
+        this.selected = -1;
+        this.armedGear = -1;
+        this.pickedMaterials = [];
+        this.opponent = null;
+        this.botsDone = false;
+        const seed = (Math.random() * 0x7fffffff) >>> 0, rng = new ChessRng(seed ^ 0x5bd1e995);
+        const seats = [{ id: ChessSoloMatch.ME, name: PlayerProfile.storedNick() || "나", bot: false }];
+        ChessSoloMatch.BOT_NAMES.forEach((name, i) => seats.push({ id: "ai" + (i + 1), name, bot: true }));
+        this.game = new ChessGame(seed, seats);
+        this.bots = seats.filter((s) => s.bot).map((s) => ChessBot.random(s.id, rng, level));
+        this.prep = new ChessPrepBoard(world.shelf);
+        this.state = new ChessPrepState(this);
+        this.state.enter();
+    }
+    get me() { return this.game.player(ChessSoloMatch.ME); }
+    get shown() { return this.game.player(this.shownId); }
+    get fighting() { return this.game.phase === "combat"; }
+    get boardOpen() { return this.state.showsBoard && this.shownId === ChessSoloMatch.ME && this.game.phase === "prep" && this.me.alive; }
+    face(id) {
+        return this.world.players.faces[this.indexOf(id)] || "";
+    }
+    unitFace(id) {
+        return this.world.faces.of(id);
+    }
+    goTo(state) {
+        this.state = state;
+        state.enter();
+        this.dirty = true;
+    }
+    runBots() {
+        this.botsDone = true;
+        for (const bot of this.bots)
+            bot.act(this.game);
+        this.dirty = true;
+    }
+    showPrep() {
+        this.botsDone = false;
+        this.opponent = null;
+        this.world.replay.stop();
+        this.panels.top.roundLine("라운드 " + this.game.round + " · " + (ChessRoundPlan.kind(this.game.round) === "monster" ? "몬스터" : "대전"));
+        this.placeAvatars(this.shownId, null);
+        this.dirty = true;
+    }
+    startFights(report) {
+        this.panels.orbs.close();
+        this.lastFights = report;
+        this.prep.clear();
+        this.playFightOf(this.shownId, report);
+    }
+    playFightOf(id, report) {
+        const fight = report.fights.find((f) => f.home === id || (!f.ghost && f.away === id)) || report.fights.find((f) => f.home === ChessSoloMatch.ME);
+        if (!fight) {
+            this.world.replay.stop();
+            return;
+        }
+        const flip = fight.home === id ? 0 : 1;
+        const foe = flip === 0 ? fight.away : fight.home;
+        this.opponent = foe;
+        this.world.replay.play(fight.recipe.combat(true), flip, ChessBalance.TRANSITION_SECONDS);
+        this.panels.top.roundLine("라운드 " + report.round + " · " + (report.kind === "monster" ? "몬스터" : (fight.ghost && flip === 0 ? "유령 " : "") + (foe ? this.game.player(foe).seat.name : "")));
+        this.placeAvatars(id, foe);
+        this.dirty = true;
+    }
+    showResult(report) {
+        const fresh = report.kind === "monster" ? ChessRoundPlan.rewards(report.round) : 0;
+        const line = ChessResultText.line(report, ChessSoloMatch.ME, fresh);
+        this.panels.banner.flash(line.text, line.tone, ChessResultState.SECONDS);
+        const o = report.outcomes.find((x) => x.player === this.shownId);
+        const shownIndex = this.indexOf(this.shownId);
+        if (o)
+            this.world.players.cheer(shownIndex, o.outcome === "win");
+        if (!this.me.alive && !this.recorded)
+            this.recordRank();
+        this.dirty = true;
+    }
+    showOver() {
+        if (!this.recorded)
+            this.recordRank();
+        this.world.replay.stop();
+        this.watch(ChessSoloMatch.ME);
+    }
+    fastForward() {
+        let guard = 0;
+        while (!this.game.over && guard++ < ChessBalance.MAX_ROUNDS * 2) {
+            this.runBots();
+            this.game.playRound();
+        }
+        this.rank.show(this, false);
+        this.dirty = true;
+    }
+    update(dt) {
+        this.state.update(dt);
+        if (this.state.showsBoard) {
+            if (this.dirty)
+                this.prep.sync(this.shown, this.shown === this.me ? this.selected : -1);
+            this.prep.update(dt);
+        }
+        if (this.dirty) {
+            this.dirty = false;
+            this.cleanSelection();
+            this.panels.render(this);
+        }
+        this.panels.top.clock(this.state.clock());
+    }
+    end() {
+        this.prep.clear();
+        this.world.replay.stop();
+        this.panels.orbs.close();
+    }
+    buy(slot) { this.act({ t: "buy", slot }); }
+    reroll() { this.act({ t: "reroll" }); }
+    levelUp() { this.act({ t: "xp" }); }
+    lock() { this.act({ t: "lock", on: !this.me.shop.locked }); }
+    sell(key) {
+        if (this.act({ t: "sell", key }) && this.selected === key)
+            this.selected = -1;
+    }
+    sellSelected() {
+        if (this.selected >= 0 && this.shown === this.me)
+            this.sell(this.selected);
+    }
+    select(key) {
+        this.selected = this.selected === key ? -1 : key;
+        this.dirty = true;
+    }
+    pickMaterial(index) {
+        const at = this.pickedMaterials.indexOf(index);
+        if (at >= 0)
+            this.pickedMaterials.splice(at, 1);
+        else
+            this.pickedMaterials = [...this.pickedMaterials, index].slice(-2);
+        this.armedGear = -1;
+        this.dirty = true;
+    }
+    craft() {
+        const [a, b] = this.pickedMaterials;
+        if (a === undefined || b === undefined) {
+            this.panels.toast.say("materials");
+            return;
+        }
+        this.pickedMaterials = [];
+        this.act({ t: "craft", a, b });
+    }
+    openOrb() {
+        const offer = this.me.orbs[0];
+        if (offer)
+            this.panels.orbs.show(offer);
+    }
+    chooseOrb(choice) {
+        this.act({ t: "orb", index: 0, choice });
+        this.panels.orbs.close();
+    }
+    skipPrep() {
+        this.state.skip();
+    }
+    watch(id) {
+        if (!this.game.players.some((p) => p.id === id))
+            return;
+        this.shownId = id;
+        this.selected = -1;
+        this.armedGear = -1;
+        if (this.fighting)
+            this.state.rewatch();
+        else {
+            this.prep.clear();
+            this.placeAvatars(id, null);
+        }
+        this.dirty = true;
+    }
+    cycleWatch(step) {
+        const list = this.game.players, at = list.findIndex((p) => p.id === this.shownId);
+        this.watch(list[(at + step + list.length) % list.length].id);
+    }
+    ghostOf(kind, key) {
+        if (kind === "gear") {
+            const gear = this.me.gears[key];
+            return gear ? ChessDom.make("div", "chip gear", ChessUnitText.icon(gear)) : null;
+        }
+        const piece = this.me.find(key);
+        return piece ? ChessDom.img(this.unitFace(piece.unit), "ghost-face") : null;
+    }
+    carry(key, at) {
+        this.prep.carry(key, at);
+        if (!at)
+            this.dirty = true;
+    }
+    hoverSell(key) {
+        const piece = key >= 0 ? this.me.find(key) : null;
+        this.panels.shop.selling(piece ? piece.sellValue() : null);
+    }
+    tapPiece(key) {
+        if (this.armedGear >= 0 && this.shown === this.me) {
+            const gear = this.armedGear;
+            this.armedGear = -1;
+            this.act({ t: "equip", gear, key });
+            return;
+        }
+        this.select(key);
+    }
+    tapCell(cell) {
+        if (cell >= 0 && this.selected >= 0 && this.shown === this.me && this.me.find(this.selected)) {
+            this.moveTo(this.selected, { kind: "board", spot: cell });
+            return;
+        }
+        if (this.selected >= 0 || this.armedGear >= 0) {
+            this.selected = -1;
+            this.armedGear = -1;
+            this.dirty = true;
+        }
+    }
+    tapBench(spot) {
+        if (this.selected >= 0 && this.me.find(this.selected))
+            this.moveTo(this.selected, { kind: "bench", spot });
+    }
+    armGear(index) {
+        this.armedGear = this.armedGear === index ? -1 : index;
+        this.pickedMaterials = [];
+        this.dirty = true;
+    }
+    dropPiece(key, target) {
+        if (!target) {
+            this.dirty = true;
+            return;
+        }
+        if (target.kind === "sell")
+            this.sell(key);
+        else
+            this.moveTo(key, target);
+    }
+    dropGear(index, target) {
+        if (!target || target.kind === "sell")
+            return;
+        const piece = this.me.at(target.kind, target.spot);
+        if (piece)
+            this.act({ t: "equip", gear: index, key: piece.key });
+    }
+    moveTo(key, target) {
+        const piece = this.me.find(key);
+        if (!piece)
+            return;
+        if (piece.zone === target.kind && piece.spot === target.spot) {
+            this.dirty = true;
+            return;
+        }
+        if (this.act({ t: "move", key, zone: target.kind, spot: target.spot }))
+            this.selected = -1;
+    }
+    act(req) {
+        if (this.shownId !== ChessSoloMatch.ME)
+            this.watch(ChessSoloMatch.ME);
+        const reply = this.game.apply(ChessSoloMatch.ME, req);
+        if (!reply.ok)
+            this.panels.toast.say(reply.reason);
+        this.dirty = true;
+        return reply.ok;
+    }
+    cleanSelection() {
+        if (this.selected >= 0 && !this.shown.find(this.selected))
+            this.selected = -1;
+        if (this.armedGear >= this.me.gears.length)
+            this.armedGear = -1;
+        this.pickedMaterials = this.pickedMaterials.filter((i) => i < this.me.materials.length);
+    }
+    indexOf(id) {
+        return this.game.players.findIndex((p) => p.id === id);
+    }
+    placeAvatars(shownId, foe) {
+        this.game.players.forEach((p, i) => {
+            const spot = p.id === shownId ? ChessSoloMatch.SPOT_ME : p.id === foe ? ChessSoloMatch.SPOT_FOE : -1;
+            this.world.players.stand(i, spot);
+            this.world.players.cheer(i, false);
+        });
+    }
+    recordRank() {
+        this.recorded = true;
+        const fresh = this.record.add(this.me.rank);
+        this.rank.show(this, fresh);
+    }
+}
+ChessSoloMatch.ME = "me";
+ChessSoloMatch.BOT_NAMES = ["AI 1", "AI 2", "AI 3"];
+ChessSoloMatch.SPOT_ME = 0;
+ChessSoloMatch.SPOT_FOE = 1;
+class ChessSoloKeys {
+    constructor(match) {
+        this.match = match;
+        window.addEventListener("keydown", (e) => this.press(e));
+    }
+    press(e) {
+        const m = this.match();
+        if (!m || e.repeat)
+            return;
+        switch (e.code) {
+            case "KeyJ":
+                m.reroll();
+                break;
+            case "KeyK":
+                m.levelUp();
+                break;
+            case "KeyL":
+                m.sellSelected();
+                break;
+            case "KeyQ":
+                m.cycleWatch(-1);
+                break;
+            case "KeyE":
+                m.cycleWatch(1);
+                break;
+            case "Space":
+                m.watch(ChessSoloMatch.ME);
+                break;
+            case "Escape":
+                m.tapCell(-1);
+                break;
+            default: return;
+        }
+        e.preventDefault();
+    }
+}
+class ChessSoloApp {
+    constructor(libs, gauge) {
+        this.libs = libs;
+        this.gauge = gauge;
+        this.record = new ChessSoloRecord();
+        this.match = null;
+        this.level = "normal";
+        this.turn = 0;
+        this.last = 0;
+        this.lower = -1;
+        this.world = new ChessSoloWorld(libs, ChessDom.byId("view"));
+        void this.boot().catch((error) => gauge.fail("화면을 준비하지 못했어요: " + LoadGauge.describe(error)));
+    }
+    get current() { return this.match; }
+    async boot() {
+        await this.world.build(this.gauge);
+        const relay = new ChessCommandRelay(() => this.match);
+        this.panels = new ChessSoloPanels(relay);
+        this.start = new ChessStartScreen((level) => this.begin(level));
+        this.rank = new ChessRankScreen(() => this.match && this.match.fastForward(), () => this.begin(this.level), () => this.toMenu());
+        new ChessPointerDesk(ChessDom.byId("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId("view")), () => this.match);
+        new ChessSoloKeys(() => this.match);
+        ChessDom.byId("btnExit").addEventListener("click", () => {
+            if (confirm("게임을 그만두고 처음 화면으로 갈까요?"))
+                this.toMenu();
+        });
+        this.toMenu();
+        this.gauge.finish();
+        this.last = performance.now();
+        requestAnimationFrame((t) => this.frame(t));
+    }
+    begin(level) {
+        this.level = level;
+        if (this.match)
+            this.match.end();
+        this.world.backdrop.stop();
+        this.start.hide();
+        this.rank.hide();
+        this.panels.visible = true;
+        this.world.playing = true;
+        this.lower = -1;
+        this.match = new ChessSoloMatch(this.world, this.panels, this.record, this.rank, level);
+    }
+    toMenu() {
+        if (this.match)
+            this.match.end();
+        this.match = null;
+        this.world.playing = false;
+        this.panels.visible = false;
+        this.rank.hide();
+        this.start.show(this.record);
+        [0, 1, 2, 3].forEach((i) => this.world.players.stand(i, i < 2 ? i : -1));
+        this.world.backdrop.next();
+    }
+    aim(dt) {
+        if (!this.match) {
+            this.turn += dt * ChessSoloApp.MENU_TURN_SPEED;
+            this.world.stage.aim(this.turn, 1, 0);
+            return;
+        }
+        const dock = Math.round(this.panels.bottomHeight()), lower = Math.round(dock * 0.45);
+        if (lower !== this.lower) {
+            this.lower = lower;
+            document.documentElement.style.setProperty("--dock", dock + "px");
+            this.world.stage.aim(0, ChessSoloApp.GAME_ZOOM, lower);
+        }
+    }
+    frame(t) {
+        requestAnimationFrame((next) => this.frame(next));
+        const dt = Math.min(0.1, (t - this.last) / 1000);
+        this.last = t;
+        this.aim(dt);
+        if (this.match) {
+            this.match.update(dt);
+            this.world.replay.update(dt);
+            this.panels.update(dt);
+        }
+        else
+            this.world.backdrop.update(dt);
+        this.world.fx.update(dt, t);
+        this.world.players.update(dt);
+        this.world.stage.draw();
+        this.world.quality.update(dt);
+    }
+}
+ChessSoloApp.MENU_TURN_SPEED = 0.08;
+ChessSoloApp.GAME_ZOOM = 1.06;
+class ChessCommandRelay {
+    constructor(match) {
+        this.match = match;
+    }
+    buy(slot) { this.match()?.buy(slot); }
+    reroll() { this.match()?.reroll(); }
+    levelUp() { this.match()?.levelUp(); }
+    lock() { this.match()?.lock(); }
+    sell(key) { this.match()?.sell(key); }
+    select(key) { this.match()?.select(key); }
+    pickMaterial(index) { this.match()?.pickMaterial(index); }
+    craft() { this.match()?.craft(); }
+    openOrb() { this.match()?.openOrb(); }
+    chooseOrb(choice) { this.match()?.chooseOrb(choice); }
+    skipPrep() { this.match()?.skipPrep(); }
+    watch(id) { this.match()?.watch(id); }
+}
