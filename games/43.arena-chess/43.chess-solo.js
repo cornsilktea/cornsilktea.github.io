@@ -20,25 +20,44 @@ class ChessCardStudio extends CharacterPortraitStudio {
     }
     frame(root, camera) {
         const box = new this.cardThree.Box3().setFromObject(root), size = box.getSize(new this.cardThree.Vector3()), S = ChessCardStudio;
-        const focus = new this.cardThree.Vector3((box.min.x + box.max.x) / 2, box.max.y - size.y * S.FOCUS_DROP, (box.min.z + box.max.z) / 2);
-        const distance = size.y * S.HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
-        camera.position.set(focus.x + distance * S.SIDE, focus.y + size.y * 0.06, focus.z + distance);
+        const focus = box.getCenter(new this.cardThree.Vector3());
+        const distance = size.y * S.BODY_HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
+        camera.position.set(focus.x, focus.y + size.y * S.LIFT, focus.z + distance);
         camera.lookAt(focus);
     }
 }
 ChessCardStudio.CARD_SIZE = 256;
-ChessCardStudio.FOCUS_DROP = 0.4;
-ChessCardStudio.HALF = 0.36;
-ChessCardStudio.SIDE = 0.32;
+ChessCardStudio.BODY_HALF = 0.56;
+ChessCardStudio.LIFT = 0.04;
+class ChessCardPose {
+    constructor(THREE, kit) {
+        this.THREE = THREE;
+        this.kit = kit;
+    }
+    apply(model, look) {
+        const clip = (look.large ? this.kit.largeClips : this.kit.clips)[ChessModelMap.IDLE];
+        model.rotation.y = ChessCardPose.TURN;
+        if (clip) {
+            const mixer = new this.THREE.AnimationMixer(model);
+            mixer.clipAction(clip).play();
+            mixer.update(ChessCardPose.MOMENT);
+        }
+        model.updateMatrixWorld(true);
+        return model;
+    }
+}
+ChessCardPose.TURN = -0.45;
+ChessCardPose.MOMENT = 0.3;
 class ChessUnitFaces {
     constructor(libs, kit, studio, cards) {
         this.faces = new Map();
         this.arts = new Map();
+        const pose = new ChessCardPose(libs.THREE, kit);
         for (const id of ChessUnitBook.IDS) {
             const look = ChessModelMap.lookOf(id);
             const make = () => libs.SkeletonUtils.clone(kit.chars[look.model]);
             this.faces.set(id, studio.shoot("unit-" + id, make) || "");
-            this.arts.set(id, cards.shoot("card-" + id, make) || "");
+            this.arts.set(id, cards.shoot("card-" + id, () => pose.apply(make(), look)) || "");
         }
     }
     of(id) {
@@ -891,7 +910,7 @@ class ChessSoloApp {
     }
 }
 ChessSoloApp.MENU_TURN_SPEED = 0.08;
-ChessSoloApp.GAME_ZOOM = 1.06;
+ChessSoloApp.GAME_ZOOM = 0.96;
 class ChessCommandRelay {
     constructor(match) {
         this.match = match;

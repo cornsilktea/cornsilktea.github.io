@@ -19,9 +19,8 @@ class ChessSoloBoot {
 
 class ChessCardStudio extends CharacterPortraitStudio {
   static readonly CARD_SIZE = 256;
-  static readonly FOCUS_DROP = 0.4;
-  static readonly HALF = 0.36;
-  static readonly SIDE = 0.32;
+  static readonly BODY_HALF = 0.56;
+  static readonly LIFT = 0.04;
 
   constructor(private readonly cardThree: ThreeModule, renderer: Three<"WebGLRenderer">) {
     super(cardThree, renderer, ChessCardStudio.CARD_SIZE);
@@ -29,10 +28,29 @@ class ChessCardStudio extends CharacterPortraitStudio {
 
   protected frame(root: Three<"Object3D">, camera: Three<"PerspectiveCamera">): void {
     const box = new this.cardThree.Box3().setFromObject(root), size = box.getSize(new this.cardThree.Vector3()), S = ChessCardStudio;
-    const focus = new this.cardThree.Vector3((box.min.x + box.max.x) / 2, box.max.y - size.y * S.FOCUS_DROP, (box.min.z + box.max.z) / 2);
-    const distance = size.y * S.HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
-    camera.position.set(focus.x + distance * S.SIDE, focus.y + size.y * 0.06, focus.z + distance);
+    const focus = box.getCenter(new this.cardThree.Vector3());
+    const distance = size.y * S.BODY_HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
+    camera.position.set(focus.x, focus.y + size.y * S.LIFT, focus.z + distance);
     camera.lookAt(focus);
+  }
+}
+
+class ChessCardPose {
+  static readonly TURN = -0.45;
+  static readonly MOMENT = 0.3;
+
+  constructor(private readonly THREE: ThreeModule, private readonly kit: ArenaFighterKit) {}
+
+  apply(model: Three<"Object3D">, look: ChessUnitLook): Three<"Object3D"> {
+    const clip = (look.large ? this.kit.largeClips : this.kit.clips)[ChessModelMap.IDLE];
+    model.rotation.y = ChessCardPose.TURN;
+    if (clip) {
+      const mixer = new this.THREE.AnimationMixer(model);
+      mixer.clipAction(clip).play();
+      mixer.update(ChessCardPose.MOMENT);
+    }
+    model.updateMatrixWorld(true);
+    return model;
   }
 }
 
@@ -41,11 +59,12 @@ class ChessUnitFaces {
   private readonly arts = new Map<ChessUnitId, string>();
 
   constructor(libs: ThreeLibs, kit: ArenaFighterKit, studio: CharacterPortraitStudio, cards: ChessCardStudio) {
+    const pose = new ChessCardPose(libs.THREE, kit);
     for (const id of ChessUnitBook.IDS) {
       const look = ChessModelMap.lookOf(id);
       const make = (): Three<"Object3D"> => libs.SkeletonUtils.clone(kit.chars[look.model]);
       this.faces.set(id, studio.shoot("unit-" + id, make) || "");
-      this.arts.set(id, cards.shoot("card-" + id, make) || "");
+      this.arts.set(id, cards.shoot("card-" + id, () => pose.apply(make(), look)) || "");
     }
   }
 
@@ -842,7 +861,7 @@ class ChessSoloKeys {
 
 class ChessSoloApp {
   static readonly MENU_TURN_SPEED = 0.08;
-  static readonly GAME_ZOOM = 1.06;
+  static readonly GAME_ZOOM = 0.96;
   private readonly world: ChessSoloWorld;
   private readonly record = new ChessSoloRecord();
   private panels!: ChessSoloPanels;
