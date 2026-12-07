@@ -149,7 +149,7 @@ class ChessAssetShelf {
     }
 }
 ChessAssetShelf.BOARD_DIR = "assets/kaykit/medieval-hexagon/";
-ChessAssetShelf.BOARD_FILES = ["hex_grass", "building_tower_A_blue", "barrel", "crate_A_big", "cloud_big"];
+ChessAssetShelf.BOARD_FILES = ["hex_grass", "cloud_big"].concat(ChessArenaMap.MODELS);
 class ChessPieceView {
     constructor(THREE, ringShape) {
         this.THREE = THREE;
@@ -504,12 +504,7 @@ class ChessBoardView {
         const THREE = libs.THREE;
         this.tiles = this.buildTiles();
         scene.add(this.tiles);
-        const ground = new THREE.Mesh(new THREE.CircleGeometry(2600, 48), new THREE.MeshLambertMaterial({ color: ChessPalette.GROUND }));
-        ground.rotation.x = -Math.PI / 2;
-        ground.position.y = -ChessBoardView.TILE_SCALE - 2;
-        ground.receiveShadow = true;
-        scene.add(ground);
-        this.decorate(scene);
+        new ChessArenaMap(THREE, shelf.board).build(scene);
     }
     firstMesh(root) {
         let found = null;
@@ -537,28 +532,6 @@ class ChessBoardView {
         }
         tiles.receiveShadow = true;
         return tiles;
-    }
-    decorate(scene) {
-        const S = ChessBoardGeometry.CELL, scale = S / 2;
-        const place = (name, x, z, k, turn) => {
-            const model = this.shelf.board[name].clone();
-            model.position.set(x, -ChessBoardView.TILE_SCALE, z);
-            model.scale.setScalar(scale * k);
-            model.rotation.y = turn;
-            model.traverse((node) => {
-                const mesh = node;
-                if (mesh.isMesh)
-                    mesh.castShadow = false;
-            });
-            scene.add(model);
-        };
-        place("building_tower_A_blue", -5.2 * S, -3.6 * S, 1.4, 0.4);
-        place("building_tower_A_blue", 5.2 * S, -3.6 * S, 1.4, -0.4);
-        place("barrel", -4.6 * S, 2.4 * S, 1, 0);
-        place("crate_A_big", -4.9 * S, 1.6 * S, 1, 0.3);
-        place("barrel", 4.6 * S, -1.2 * S, 1, 0.7);
-        place("cloud_big", -2 * S, -9 * S, 2.2, 0);
-        place("cloud_big", 4 * S, -10 * S, 1.6, 1);
     }
 }
 ChessBoardView.TILE_SCALE = ChessBoardGeometry.CELL / 2 * 0.97;

@@ -13,17 +13,39 @@ class ChessSoloBoot {
     }
     get app() { return this.three ? this.three.started : null; }
 }
+class ChessCardStudio extends CharacterPortraitStudio {
+    constructor(cardThree, renderer) {
+        super(cardThree, renderer, ChessCardStudio.CARD_SIZE);
+        this.cardThree = cardThree;
+    }
+    frame(root, camera) {
+        const box = new this.cardThree.Box3().setFromObject(root), size = box.getSize(new this.cardThree.Vector3()), S = ChessCardStudio;
+        const focus = new this.cardThree.Vector3((box.min.x + box.max.x) / 2, box.max.y - size.y * S.FOCUS_DROP, (box.min.z + box.max.z) / 2);
+        const distance = size.y * S.HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
+        camera.position.set(focus.x + distance * S.SIDE, focus.y + size.y * 0.06, focus.z + distance);
+        camera.lookAt(focus);
+    }
+}
+ChessCardStudio.CARD_SIZE = 256;
+ChessCardStudio.FOCUS_DROP = 0.4;
+ChessCardStudio.HALF = 0.36;
+ChessCardStudio.SIDE = 0.32;
 class ChessUnitFaces {
-    constructor(libs, kit, studio) {
-        this.urls = new Map();
+    constructor(libs, kit, studio, cards) {
+        this.faces = new Map();
+        this.arts = new Map();
         for (const id of ChessUnitBook.IDS) {
             const look = ChessModelMap.lookOf(id);
-            const url = studio.shoot("unit-" + id, () => libs.SkeletonUtils.clone(kit.chars[look.model]));
-            this.urls.set(id, url || "");
+            const make = () => libs.SkeletonUtils.clone(kit.chars[look.model]);
+            this.faces.set(id, studio.shoot("unit-" + id, make) || "");
+            this.arts.set(id, cards.shoot("card-" + id, make) || "");
         }
     }
     of(id) {
-        return this.urls.get(id) || "";
+        return this.faces.get(id) || "";
+    }
+    art(id) {
+        return this.arts.get(id) || this.of(id);
     }
 }
 class ChessSoloWorld {
@@ -56,7 +78,7 @@ class ChessSoloWorld {
         while (looks.length < ChessSoloWorld.LOOK_COUNT)
             looks.push(CharacterLooks.random());
         this.players = new ChessLabPlayers(this.libs, characters, scene, studio, looks);
-        this.faces = new ChessUnitFaces(this.libs, assets.kit, studio);
+        this.faces = new ChessUnitFaces(this.libs, assets.kit, studio, new ChessCardStudio(THREE, this.stage.renderer));
         void gauge.phase("warm");
         this.warm();
         this.replay = new ChessReplay(this.shelf, this.fx, this.bars);
@@ -484,6 +506,9 @@ class ChessSoloMatch {
     }
     unitFace(id) {
         return this.world.faces.of(id);
+    }
+    unitArt(id) {
+        return this.world.faces.art(id);
     }
     goTo(state) {
         this.state = state;

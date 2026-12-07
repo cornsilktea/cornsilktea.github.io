@@ -107,17 +107,21 @@
   .shop-side button { font-size: 12px; font-weight: 800; background: rgba(255,255,255,.12); border: 0; border-radius: 5px; padding: 4px 6px; text-align: left; white-space: nowrap; }
   .shop-side button:disabled { opacity: .4; }
   #btnLock.on { background: #D97B4F; }
-  #shopCards { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .shop-card { position: relative; display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,.08); border: 3px solid #888; border-radius: 8px; padding: 3px 3px 4px; min-width: 0; }
+  #shopCards { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; align-items: stretch; }
+  .shop-card { --cost: #888; position: relative; overflow: hidden; min-width: 0; min-height: 132px; padding: 0; border: 3px solid var(--cost); border-radius: 9px; background: radial-gradient(circle at 60% 38%, color-mix(in srgb, var(--cost) 55%, #2A3446) 0%, #141B27 78%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); transition: transform .08s; }
+  .shop-card:hover { transform: translateY(-2px); }
   .shop-card.empty { visibility: hidden; }
-  .shop-card.poor { opacity: .45; }
-  .shop-card.merge { box-shadow: 0 0 10px 2px #FFC93C; }
-  .shop-face { width: 52px; height: 52px; border-radius: 6px; }
-  .shop-body { text-align: center; line-height: 1.1; min-width: 0; width: 100%; }
-  .shop-body b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .shop-body small { font-size: 10px; color: #C8D0DA; white-space: nowrap; }
-  .shop-cost { position: absolute; top: 2px; right: 2px; font-size: 11px; font-weight: 800; border-radius: 4px; padding: 0 4px; }
-  .shop-owned { position: absolute; top: 2px; left: 2px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,.55); border-radius: 4px; padding: 0 3px; }
+  .shop-card.poor { filter: grayscale(.75) brightness(.7); }
+  .shop-card.merge { box-shadow: 0 0 12px 3px #FFC93C, inset 0 0 0 1px rgba(0,0,0,.4); }
+  .shop-art { position: absolute; left: 0; right: 0; top: 0; bottom: 26px; width: 100%; height: calc(100% - 26px); object-fit: cover; object-position: 60% 30%; pointer-events: none; }
+  .shop-traits { position: absolute; left: 4px; top: 4px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; pointer-events: none; }
+  .shop-trait { display: flex; align-items: center; gap: 3px; font-size: 11px; line-height: 1; padding: 2px 6px 2px 3px; border-radius: 4px; background: rgba(10,14,22,.78); white-space: nowrap; }
+  .shop-trait i { font-style: normal; font-size: 12px; }
+  .shop-trait b { font-weight: 800; color: #F2F4F7; }
+  .shop-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 7px; background: linear-gradient(90deg, rgba(10,14,22,.95), color-mix(in srgb, var(--cost) 45%, #0A0E16)); border-top: 2px solid var(--cost); }
+  .shop-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shop-cost { flex: none; font-size: 13px; font-weight: 800; color: #FFD45C; }
+  .shop-owned { position: absolute; bottom: 32px; right: 4px; font-size: 10px; font-weight: 800; background: rgba(217,123,79,.92); border-radius: 4px; padding: 1px 5px; pointer-events: none; }
   #orbPicker { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
   #orbPicker .hud-box { text-align: center; padding: 16px 20px; }
   #orbPicker h3 { font-size: 18px; margin-bottom: 10px; }
@@ -143,10 +147,11 @@
     #invPanel { top: 180px; }
     .hp-face { width: 26px; height: 26px; }
     #traitPanel { width: 128px; }
-    .shop-face { width: 38px; height: 38px; }
+    .shop-card { min-height: 104px; }
+    .shop-trait { font-size: 10px; padding: 1px 4px 1px 2px; }
+    .shop-name { font-size: 12px; }
     .shop-side { width: 114px; }
     .shop-side button { font-size: 11px; white-space: nowrap; padding: 3px 5px; }
-    .shop-body small { display: none; }
     .bench-slot { max-height: 48px; }
     #topBar { min-width: 0; gap: 6px; padding: 4px 8px; }
     #topPhase { font-size: 15px; min-width: 60px; }
@@ -166,9 +171,12 @@
     #shopBar { padding: 4px 6px; gap: 6px; }
     .shop-side { gap: 2px; }
     .shop-gold { font-size: 15px; }
-    .shop-face { width: 30px; height: 30px; }
-    .shop-body b { font-size: 11px; }
-    .shop-card { padding: 2px 2px 3px; border-width: 2px; }
+    .shop-card { min-height: 92px; border-width: 2px; }
+    .shop-trait { font-size: 9px; gap: 2px; }
+    .shop-trait i { font-size: 10px; }
+    .shop-foot { height: 22px; }
+    .shop-owned { bottom: 27px; }
+    .shop-art { bottom: 22px; height: calc(100% - 22px); }
     #traitPanel { max-height: calc(100% - 230px); }
   }
 </style>
@@ -286,17 +294,18 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261207solo"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261207solo"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261207map"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261207map"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

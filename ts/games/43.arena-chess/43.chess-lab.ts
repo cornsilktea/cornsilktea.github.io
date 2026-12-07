@@ -165,7 +165,7 @@ class ChessAssetShelf {
   readonly kit: ArenaFighterKit = { chars: {}, weapons: {}, clips: {}, largeClips: {} };
   readonly board: Record<string, Three<"Group">> = {};
   static readonly BOARD_DIR = "assets/kaykit/medieval-hexagon/";
-  static readonly BOARD_FILES: readonly string[] = ["hex_grass", "building_tower_A_blue", "barrel", "crate_A_big", "cloud_big"];
+  static readonly BOARD_FILES: readonly string[] = ["hex_grass", "cloud_big"].concat(ChessArenaMap.MODELS);
 
   constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<ChessLabStep>) {}
 
@@ -585,12 +585,7 @@ class ChessBoardView {
     const THREE = libs.THREE;
     this.tiles = this.buildTiles();
     scene.add(this.tiles);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(2600, 48), new THREE.MeshLambertMaterial({ color: ChessPalette.GROUND }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -ChessBoardView.TILE_SCALE - 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    this.decorate(scene);
+    new ChessArenaMap(THREE, shelf.board).build(scene);
   }
 
   private firstMesh(root: Three<"Object3D">): Three<"Mesh"> {
@@ -618,28 +613,6 @@ class ChessBoardView {
     }
     tiles.receiveShadow = true;
     return tiles;
-  }
-
-  private decorate(scene: Three<"Scene">): void {
-    const S = ChessBoardGeometry.CELL, scale = S / 2;
-    const place = (name: string, x: number, z: number, k: number, turn: number): void => {
-      const model = this.shelf.board[name].clone();
-      model.position.set(x, -ChessBoardView.TILE_SCALE, z);
-      model.scale.setScalar(scale * k);
-      model.rotation.y = turn;
-      model.traverse((node) => {
-        const mesh = node as Three<"Mesh">;
-        if (mesh.isMesh) mesh.castShadow = false;
-      });
-      scene.add(model);
-    };
-    place("building_tower_A_blue", -5.2 * S, -3.6 * S, 1.4, 0.4);
-    place("building_tower_A_blue", 5.2 * S, -3.6 * S, 1.4, -0.4);
-    place("barrel", -4.6 * S, 2.4 * S, 1, 0);
-    place("crate_A_big", -4.9 * S, 1.6 * S, 1, 0.3);
-    place("barrel", 4.6 * S, -1.2 * S, 1, 0.7);
-    place("cloud_big", -2 * S, -9 * S, 2.2, 0);
-    place("cloud_big", 4 * S, -10 * S, 1.6, 1);
   }
 }
 
