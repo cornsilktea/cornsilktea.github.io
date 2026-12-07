@@ -76,13 +76,17 @@ class ChessRoundPlan {
         if (round === 2)
             return [1, 2, 4, 5].map((col) => at("skeleton", 3, col, 180, 22));
         if (round <= 6)
-            return [at("skeletonCaptain", 3, 3, 900, 60), at("skeleton", 3, 1, 250, 30), at("skeleton", 3, 5, 250, 30), at("skeleton", 2, 3, 250, 30)];
+            return [at("skeletonCaptain", 3, 3, ChessRoundPlan.CAPTAIN_HP, 60), at("skeleton", 3, 1, ChessRoundPlan.SKELETON_HP, 30), at("skeleton", 3, 5, ChessRoundPlan.SKELETON_HP, 30), at("skeleton", 2, 3, ChessRoundPlan.SKELETON_HP, 30)];
         if (round <= 10)
-            return [at("golem", 3, 3, 2600, 110)];
+            return [at("golem", 3, 3, ChessRoundPlan.GOLEM_HP, 110)];
         const growth = Math.pow(ChessRoundPlan.MONSTER_GROWTH, Math.max(0, Math.floor((round - 14) / 4)));
-        return [at("brute", 3, 3, 5000 * growth, 160 * growth)];
+        return [at("brute", 3, 3, ChessRoundPlan.BRUTE_HP * growth, 160 * growth)];
     }
 }
 ChessRoundPlan.DUEL_BLOCK = 3;
 ChessRoundPlan.FIRST_DUEL = 3;
 ChessRoundPlan.MONSTER_GROWTH = 1.4;
+ChessRoundPlan.CAPTAIN_HP = 3400;
+ChessRoundPlan.SKELETON_HP = 900;
+ChessRoundPlan.GOLEM_HP = 8000;
+ChessRoundPlan.BRUTE_HP = 13000;

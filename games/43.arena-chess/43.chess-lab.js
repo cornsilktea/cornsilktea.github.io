@@ -61,15 +61,15 @@ ChessModelMap.UNITS = {
     lancer: { model: "lancer", attack: "Melee_2H_Attack_Stab", cast: "Melee_2H_Attack_Slice", shot: "none" },
     engineer: { model: "engineer", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "arrow" },
     sniper: { model: "sniper", attack: "Ranged_2H_Shoot", cast: "Ranged_2H_Aiming", shot: "arrow" },
-    shaman: { model: "shaman", attack: "Melee_1H_Attack_Chop", cast: "Ranged_Magic_Raise", shot: "none" },
+    shaman: { model: "shaman", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Raise", shot: "necro" },
     smith: { model: "blacksmith", attack: "Melee_1H_Attack_Jump_Chop", cast: "Melee_2H_Slam", shot: "none" },
-    chainwraith: { model: "wraith", attack: "Melee_1H_Attack_Slice_Diagonal", cast: "Ranged_Magic_Summon", shot: "none" },
+    chainwraith: { model: "wraith", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "arrow" },
     victor: { model: "victor", attack: "Melee_1H_Attack_Jump_Chop", cast: "Ranged_Magic_Raise", shot: "none" },
-    bladedancer: { model: "dancer", attack: "Melee_Dualwield_Attack_Slice", cast: "Melee_2H_Attack_Spinning", shot: "none" },
+    bladedancer: { model: "dancer", attack: "Throw", cast: "Melee_2H_Attack_Spinning", shot: "arrow" },
     astrologer: { model: "astrologer", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting_Long", shot: "necro" },
     colossus: { model: "giant", attack: "Melee_1H_Slash", cast: "Melee_2H_Slam", shot: "none", large: true },
     marina: { model: "marina", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting", shot: "frost" },
-    phantom: { model: "phantom", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_1H_Attack_Stab", shot: "none" }
+    phantom: { model: "phantom", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_1H_Attack_Stab", shot: "frost" }
 };
 ChessModelMap.MINION_LOOK = { model: ChessModelMap.MINION, attack: "Melee_1H_Attack_Chop", cast: "Melee_1H_Attack_Chop", shot: "none" };
 class ChessBoardGeometry {

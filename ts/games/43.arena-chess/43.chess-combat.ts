@@ -233,6 +233,7 @@ class ChessFighter {
   target: ChessFighter | null = null;
   attackClock: number = ChessBalance.FIRST_ATTACK_SHARE;
   stepLeft = 0;
+  stepFrom = -1;
   castLeft = -1;
   channel: ChessChannel | null = null;
   basic: ChessBasicAttack;
@@ -347,6 +348,7 @@ class ChessFighter {
     if (!target) return;
     const reach = this.basic.reach(this);
     if (target === this || ChessHex.dist(this.cell, target.cell) <= reach) {
+      if (!target.arrivedWithin(this.cell, reach)) { this.attackClock = Math.min(this.attackClock + dt * this.attackRate(c), 1); return; }
       this.attackClock += dt * this.attackRate(c);
       if (this.attackClock >= 1) {
         this.attackClock -= 1;
@@ -362,12 +364,17 @@ class ChessFighter {
     }
   }
 
+  arrivedWithin(cell: number, reach: number): boolean {
+    return this.stepLeft <= 0 || this.stepFrom < 0 || ChessHex.dist(cell, this.stepFrom) <= reach;
+  }
+
   approach(c: ChessCombat, target: ChessFighter | null, reach: number): void {
     if (!target || this.move <= 0 || this.status.rooted(c.time)) return;
     const next = c.nextStep(this, target.cell, reach);
     if (next < 0) return;
     const from = this.cell;
     c.place(this, next);
+    this.stepFrom = from;
     this.stepLeft = 1 / Math.max(0.1, this.moveRate(c));
     c.emit({ t: "move", time: c.time, uid: this.uid, from, to: next, seconds: this.stepLeft });
   }
