@@ -1,0 +1,88 @@
+"use strict";
+class ChessSquadSide extends ChessSide {
+    constructor(pieces, name) {
+        super();
+        this.pieces = pieces;
+        this.name = name;
+    }
+    label() {
+        return this.name;
+    }
+    deploy(c, team) {
+        const fighters = [];
+        for (const piece of this.pieces) {
+            const spec = ChessUnitBook.get(piece.unit);
+            const f = c.spawn(team, spec, spec.cost, piece.star, ChessHex.sideToCombat(piece.cell, team), false, ChessKitBook.unit(piece.unit));
+            if (!f)
+                continue;
+            for (const gear of piece.items) {
+                f.items.push(gear);
+                f.perks.push(ChessGearBook.make(gear));
+            }
+            fighters.push(f);
+        }
+        ChessTraitRules.apply(c, team, ChessTraitBook.tiers(this.pieces.map((p) => p.unit)), fighters);
+    }
+}
+class ChessMonsterSide extends ChessSide {
+    constructor(wave) {
+        super();
+        this.wave = wave;
+    }
+    label() {
+        return "몬스터";
+    }
+    deploy(c, team) {
+        for (const spot of this.wave) {
+            if (spot.kind === "turret")
+                continue;
+            const spec = ChessMonsterBook.scaled(spot.kind, spot.hp, spot.atk);
+            c.spawn(team, spec, 0, 1, ChessHex.sideToCombat(spot.cell, team), false, ChessKitBook.monster(spot.kind));
+        }
+    }
+}
+class ChessRoundPlan {
+    static kind(round) {
+        if (round < ChessRoundPlan.FIRST_DUEL)
+            return "monster";
+        return (round - ChessRoundPlan.FIRST_DUEL) % (ChessRoundPlan.DUEL_BLOCK + 1) === ChessRoundPlan.DUEL_BLOCK ? "monster" : "duel";
+    }
+    static stageDamage(round) {
+        if (round <= 5)
+            return 2;
+        if (round <= 9)
+            return 4;
+        if (round <= 13)
+            return 7;
+        return 10;
+    }
+    static income(round) {
+        if (round <= 2)
+            return 6;
+        if (round <= 9)
+            return 10;
+        return 12;
+    }
+    static rewards(round) {
+        return round <= 2 ? 1 : 2;
+    }
+    static prepSeconds(round) {
+        return ChessRoundPlan.kind(round) === "monster" ? ChessBalance.PREP_MONSTER_SECONDS : ChessBalance.PREP_SECONDS;
+    }
+    static wave(round) {
+        const at = (kind, row, col, hp, atk) => ({ kind, cell: ChessHex.index(row, col), hp, atk });
+        if (round === 1)
+            return [at("skeleton", 3, 2, 150, 20), at("skeleton", 3, 4, 150, 20)];
+        if (round === 2)
+            return [1, 2, 4, 5].map((col) => at("skeleton", 3, col, 180, 22));
+        if (round <= 6)
+            return [at("skeletonCaptain", 3, 3, 900, 60), at("skeleton", 3, 1, 250, 30), at("skeleton", 3, 5, 250, 30), at("skeleton", 2, 3, 250, 30)];
+        if (round <= 10)
+            return [at("golem", 3, 3, 2600, 110)];
+        const growth = Math.pow(ChessRoundPlan.MONSTER_GROWTH, Math.max(0, Math.floor((round - 14) / 4)));
+        return [at("brute", 3, 3, 5000 * growth, 160 * growth)];
+    }
+}
+ChessRoundPlan.DUEL_BLOCK = 3;
+ChessRoundPlan.FIRST_DUEL = 3;
+ChessRoundPlan.MONSTER_GROWTH = 1.4;

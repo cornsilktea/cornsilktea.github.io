@@ -1,0 +1,254 @@
+// 43번 아레나 체스: 규칙 엔진 단위 검사. 실행: node tools/chess-unit.js
+const K = require("./chess-load.js")();
+const { ChessBalance: B, ChessRng, ChessHex, ChessUnitBook, ChessTraitBook, ChessItemBook, ChessOvertime, ChessCombat, ChessSquadSide, ChessMonsterSide, ChessRoundPlan, ChessGame, ChessBot, ChessPairing, ChessPool, ChessStarScale } = K;
+
+let passed = 0;
+const failures = [];
+function check(name, ok, detail) { if (ok) passed++; else failures.push(name + (detail !== undefined ? " — " + JSON.stringify(detail) : "")); }
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+const seats = (n) => Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "봇" + i, bot: true }));
+const piece = (unit, cell, star = 1, items = []) => ({ unit, star, items, cell });
+const duel = (a, b, seed = 1, record = false) => new ChessCombat([new ChessSquadSide(a, "a"), new ChessSquadSide(b, "b")], seed, record);
+const local = (row, col) => ChessHex.index(row, col);
+
+{
+  check("기물 24종", ChessUnitBook.LIST.length === 24);
+  const byCost = [1, 2, 3, 4].map((c) => ChessUnitBook.ofCost(c).length);
+  check("코스트별 7·7·6·4종", byCost.join() === "7,7,6,4", byCost);
+  for (const t of ChessTraitBook.LIST) {
+    const n = ChessUnitBook.LIST.filter((u) => u.origin === t.id || u.role === t.id).length;
+    check("시너지 " + t.id + " 최고 단계를 켤 수 있음", n >= t.steps[t.steps.length - 1], n);
+  }
+  for (const id of ["kingdom", "wild"]) check(id + " 6단계에 4코스트 필요", ChessUnitBook.LIST.filter((u) => u.origin === id && u.cost < 4).length === 5);
+  for (const o of ["kingdom", "wild", "elemental", "undead", "merc"]) check(o + " 에 수호자·투사가 있음", ChessUnitBook.LIST.some((u) => u.origin === o && (u.role === "guardian" || u.role === "fighter")));
+  const odds = B.SHOP_ODDS.map((row) => row.reduce((a, b) => a + b, 0));
+  check("상점 확률 합 100%", odds.every((v) => near(v, 1)), odds);
+  check("조합 10종", ChessItemBook.GEARS.length === 10 && new Set(ChessItemBook.GEARS).size === 10);
+  check("검+방패 = 그림자 갑옷(순서 무관)", ChessItemBook.combine("shield", "sword") === "shadowmail");
+}
+
+{
+  check("육각 거리 이웃 1", ChessHex.neighbors(local(3, 3)).every((n) => ChessHex.dist(n, local(3, 3)) === 1));
+  check("가운데 칸 이웃 6", ChessHex.neighbors(local(3, 3)).length === 6);
+  let symmetric = true;
+  for (let a = 0; a < ChessHex.SIDE_CELLS; a++) for (let b = 0; b < ChessHex.SIDE_CELLS; b++) {
+    if (ChessHex.dist(a, b) !== ChessHex.dist(ChessHex.sideToCombat(a, 1), ChessHex.sideToCombat(b, 1))) symmetric = false;
+  }
+  check("상대 진영 뒤집기는 거리를 지킴", symmetric);
+  check("양쪽 앞줄 사이 거리 1칸부터", ChessHex.dist(local(3, 3), ChessHex.sideToCombat(local(3, 3), 1)) === 1);
+  check("양쪽 뒷줄 사이 거리 7칸", ChessHex.dist(local(0, 3), ChessHex.sideToCombat(local(0, 3), 1)) === 7);
+  check("직선 4칸", ChessHex.line(local(1, 3), 5, 4).length === 4 && ChessHex.line(local(1, 3), 2, 4).length === 1);
+}
+
+{
+  check("연장 효과 10초 전 1배", near(ChessOvertime.damage(9.9), 1));
+  check("10초 +15%", near(ChessOvertime.damage(10), 1.15));
+  check("14초 +75%", near(ChessOvertime.damage(14.5), 1.75));
+  check("15초 +60% 더", near(ChessOvertime.damage(15), 2.35));
+  check("회복: 10초 절반, 15초 없음", ChessOvertime.heal(9) === 1 && ChessOvertime.heal(12) === 0.5 && ChessOvertime.heal(16) === 0);
+}
+
+{
+  check("2성 체력 1.8배·공격 1.5배", ChessStarScale.hp(1, 2) === 1.8 && ChessStarScale.atk(1, 2) === 1.5);
+  check("4코스트 3성은 5배", ChessStarScale.hp(4, 3) === 5 && ChessStarScale.atk(4, 3) === 5);
+  const c = duel([piece("colossus", local(0, 0), 3)], [piece("knight", local(0, 0))]);
+  check("거신 3성 체력 3600", near(c.fighters[0].maxHp, 3600), c.fighters[0].maxHp);
+}
+
+{
+  const a = [piece("knight", local(3, 3), 2), piece("archer", local(0, 2), 2), piece("pyro", local(0, 4), 1, ["tome"])];
+  const b = [piece("berserker", local(3, 3), 2), piece("thrower", local(0, 3), 2), piece("cleric", local(0, 1))];
+  const r1 = duel(a, b, 42).run(), r2 = duel(a, b, 42).run();
+  check("같은 배치·씨앗이면 같은 결과", JSON.stringify(r1) === JSON.stringify(r2));
+  check("전투는 20초 안에 끝남", r1.time <= B.COMBAT_SECONDS + 1e-6, r1.time);
+}
+
+{
+  const c = duel([piece("knight", local(3, 3))], [piece("archer", local(0, 3))]);
+  const [knight, archer] = c.fighters;
+  const raw = 100;
+  const dealt = c.dealDamage(archer, knight, raw, "skill");
+  check("방어 30%·기사 피해 10 감소", near(dealt, raw * 0.7 - 10), dealt);
+  knight.status.shield = 50;
+  const before = knight.hp;
+  c.dealDamage(archer, knight, 200, "skill");
+  check("보호막이 먼저 깎임", near(before - knight.hp, 200 * 0.7 - 10 - 50), before - knight.hp);
+  knight.status.taken.add(0.5, c.time + 5);
+  const reduced = c.dealDamage(archer, knight, 100, "skill");
+  check("받는 피해 감소는 곱함", near(reduced, 100 * 0.7 * 0.5 - 10), reduced);
+}
+
+{
+  const c = duel([piece("knight", local(3, 3), 1, ["bulwark"]), piece("warden", local(3, 2))], [piece("archer", local(0, 3))]);
+  const [knight, warden, archer] = c.fighters;
+  check("수호자 2: 받는 피해 0.85배", near(warden.sheet.takenMult, 0.85), warden.sheet.takenMult);
+  check("철벽 방패 × 수호자", near(knight.sheet.takenMult, 0.6 * 0.85), knight.sheet.takenMult);
+  check("왕국 2: 보호막 10%", near(warden.status.shield, warden.maxHp * 0.1), warden.status.shield);
+  check("상대에게는 보호막 없음", archer.status.shield === 0);
+}
+
+{
+  const c = duel([piece("knight", local(3, 3))], [piece("archer", local(0, 3))]);
+  for (let i = 0; i < 60 * 3 && !c.ended; i++) c.tick(B.TICK, 2);
+  check("20초 제한 대신 넘긴 시간에 무승부", c.ended && c.winner === -1, { ended: c.ended, w: c.winner });
+}
+
+{
+  const army = [piece("knight", local(3, 3), 2), piece("berserker", local(3, 2), 2), piece("archer", local(0, 3), 2)];
+  const r = new ChessCombat([new ChessSquadSide(army, "a"), new ChessMonsterSide(ChessRoundPlan.wave(1))], 3).run();
+  check("1라운드 몬스터는 2성 셋이면 이김", r.winner === 0, r);
+}
+
+{
+  const rounds = Array.from({ length: 18 }, (_, i) => ChessRoundPlan.kind(i + 1)[0]).join("");
+  check("라운드 순서 몬스터2 → (대결3·몬스터1)", rounds === "mmdddmdddmdddmdddm", rounds);
+  check("13라운드까지 재료 6개", [1, 2, 6, 10].reduce((s, r) => s + ChessRoundPlan.rewards(r), 0) === 6);
+  check("단계 피해 2·4·7·10", [3, 7, 11, 15].map((r) => ChessRoundPlan.stageDamage(r)).join() === "2,4,7,10");
+}
+
+{
+  const pairing = new ChessPairing(new ChessRng(5));
+  const ids = ["p0", "p1", "p2", "p3"];
+  let fair = true, repeat = false, last = null;
+  for (let block = 0; block < 6; block++) {
+    const met = new Map(ids.map((id) => [id, new Set()]));
+    for (let r = 0; r < 3; r++) {
+      const plan = pairing.next(ids);
+      if (r === 0 && last && plan.pairs.some((p) => p.slice().sort().join() === last)) repeat = true;
+      for (const [a, b] of plan.pairs) { met.get(a).add(b); met.get(b).add(a); }
+      if (r === 2) last = plan.pairs[plan.pairs.length - 1].slice().sort().join();
+    }
+    if (![...met.values()].every((s) => s.size === 3)) fair = false;
+  }
+  check("4명: 묶음 3판에 세 상대를 한 번씩", fair);
+  check("묶음이 바뀔 때 바로 같은 상대 없음", !repeat);
+  const solo = new Set();
+  for (let r = 0; r < 3; r++) {
+    const plan = pairing.next(["p0", "p1", "p2"]);
+    check("3명: 짝 1 + 복사본 1", plan.pairs.length === 1 && plan.ghosts.length === 1);
+    solo.add(plan.ghosts[0].player);
+  }
+  check("3명: 혼자 남는 차례를 돌아가며", solo.size === 3);
+  check("2명: 서로 만남", pairing.next(["p0", "p3"]).pairs[0].join() === "p0,p3");
+}
+
+{
+  const game = new ChessGame(7, seats(4));
+  const starters = game.players.map((p) => p.pieces[0].unit);
+  check("시작 기물 4명 모두 다름", new Set(starters).size === 4 && starters.every((u) => ChessUnitBook.get(u).cost === 1));
+  check("시작 골드 5", game.players.every((p) => p.gold === 5));
+  const p = game.players[0];
+  const poolBefore = game.pool.left("knight");
+  p.gold = 100;
+  p.shop.slots = ["knight", "knight", "knight", "knight", "archer"];
+  game.apply(p.id, { t: "buy", slot: 0 });
+  game.apply(p.id, { t: "buy", slot: 1 });
+  game.apply(p.id, { t: "buy", slot: 2 });
+  const knights = p.pieces.filter((x) => x.unit === "knight");
+  check("1성 셋 → 2성", knights.length === 1 && knights[0].star === 2, knights.map((x) => x.star));
+  game.apply(p.id, { t: "sell", key: knights[0].key });
+  check("2성 판매는 코스트×3", p.gold === 100 - 3 + 3);
+  check("판 기물은 더미로 3장 돌아감", game.pool.left("knight") === poolBefore + 3, game.pool.left("knight"));
+}
+
+{
+  const game = new ChessGame(8, seats(2));
+  const p = game.players[0];
+  p.pieces.length = 0;
+  p.gold = 200;
+  p.level = 7;
+  const put = (zone, spot, star = 1, items = []) => {
+    const x = new K.ChessPiece(900 + p.pieces.length, "warden", star, zone, spot, items);
+    p.pieces.push(x);
+    return x;
+  };
+  put("bench", 3, 1, ["tome"]);
+  const onBoard = put("board", local(3, 3), 1, ["bulwark", "greatsword"]);
+  put("bench", 1, 1, ["crystal", "waraxe"]);
+  p.shop.slots = [null, null, null, null, null];
+  game.apply(p.id, { t: "move", key: onBoard.key, zone: "board", spot: local(3, 3) });
+  K.ChessMerge.combine(p, K.ChessMerge.findGroup(p, false), new ChessRng(1));
+  const merged = p.pieces.find((x) => x.unit === "warden");
+  check("합성은 판에 있던 자리", merged.zone === "board" && merged.spot === local(3, 3), merged);
+  check("판 기물 아이템 먼저, 3개까지", merged.items.length === 3 && merged.items[0] === "bulwark" && merged.items[1] === "greatsword", merged.items);
+  check("넘친 아이템은 인벤토리로", p.gears.length === 2, p.gears);
+}
+
+{
+  const game = new ChessGame(9, seats(2));
+  const p = game.players[0];
+  p.gold = 100;
+  for (let i = 0; i < 8; i++) p.pieces.push(new K.ChessPiece(500 + i, "cleric", 2, "bench", i));
+  p.pieces.push(new K.ChessPiece(600, "archer", 2, "board", local(0, 1)), new K.ChessPiece(601, "druid", 2, "board", local(0, 2)));
+  p.pieces.splice(0, 1);
+  p.pieces[0].spot = 0;
+  p.shop.slots = ["knight", null, null, null, null];
+  const r = game.apply(p.id, { t: "buy", slot: 0 });
+  check("대기석·판이 다 차면 못 삼", !r.ok && r.reason === "full", r);
+  p.pieces.push(new K.ChessPiece(700, "knight", 1, "board", local(3, 1)), new K.ChessPiece(701, "knight", 1, "board", local(3, 2)));
+  p.level = 4;
+  const r2 = game.apply(p.id, { t: "buy", slot: 0 });
+  check("바로 합성되면 살 수 있음", r2.ok && p.pieces.filter((x) => x.unit === "knight").length === 1, r2);
+}
+
+{
+  const game = new ChessGame(10, seats(2));
+  const p = game.players[0];
+  p.pieces.length = 0;
+  p.pieces.push(new K.ChessPiece(800, "berserker", 1, "bench", 0), new K.ChessPiece(801, "knight", 2, "bench", 1), new K.ChessPiece(802, "archer", 1, "bench", 2));
+  game.lockIn();
+  const board = p.board();
+  check("자동 배치: 레벨 수만큼", board.length === 2, board.length);
+  check("자동 배치: 별 높은 것 먼저", board.some((x) => x.unit === "knight"));
+  check("자동 배치: 수호자는 앞줄", ChessHex.isFrontRow(board.find((x) => x.unit === "knight").spot));
+  const moved = game.apply(p.id, { t: "move", key: 800, zone: "board", spot: local(3, 6) });
+  check("전투 중에는 판으로 못 옮김", !moved.ok);
+}
+
+{
+  const p = new K.ChessPlayer({ id: "x", name: "x", bot: true });
+  p.gainXp(4);
+  check("경험치 4 → 레벨 3", p.level === 3 && p.xp === 0);
+  p.gainXp(8 + 14 + 22 + 32 + 50);
+  check("최대 레벨 7", p.level === 7);
+}
+
+{
+  const game = new ChessGame(11, seats(4));
+  const rng = new ChessRng(3);
+  const bots = game.players.map((p) => ChessBot.random(p.id, rng));
+  let rounds = 0;
+  const totalCopies = () => {
+    let n = game.pool.total();
+    for (const p of game.players) { for (const x of p.pieces) n += x.copies; for (const id of p.shop.slots) if (id) n++; }
+    return n;
+  };
+  const expected = ChessUnitBook.LIST.reduce((s, u) => s + B.POOL_COPIES[u.cost], 0);
+  let conserved = true;
+  while (!game.over && rounds < 60) {
+    bots.forEach((b) => b.act(game));
+    game.playRound();
+    rounds++;
+    if (totalCopies() !== expected) conserved = false;
+  }
+  check("봇 4명 판이 끝남", game.over, rounds);
+  check("기물 장 수가 늘거나 줄지 않음", conserved);
+  const ranks = game.players.map((p) => p.rank).sort().join();
+  check("등수 1~4", ranks === "1,2,3,4", ranks);
+}
+
+{
+  const ok = [];
+  for (const spec of ChessUnitBook.LIST) {
+    const c = duel([piece(spec.id, ChessUnitBook.isFrontline(spec.id) ? local(3, 3) : local(0, 3), 2)], [piece("knight", local(3, 3), 3), piece("warden", local(3, 2), 3), piece("archer", local(0, 3), 1)], 5, true);
+    c.fighters[0].mana = c.fighters[0].manaMax;
+    c.run();
+    if (c.events.some((e) => e.t === "fire" && e.uid === c.fighters[0].uid)) ok.push(spec.id);
+  }
+  const missing = ChessUnitBook.IDS.filter((id) => !ok.includes(id));
+  check("기물 24종 모두 스킬 발동", missing.length === 0, missing);
+}
+
+console.log("통과 " + passed + " / " + (passed + failures.length));
+for (const f of failures) console.log("  실패: " + f);
+process.exit(failures.length ? 1 : 0);
