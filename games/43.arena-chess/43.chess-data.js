@@ -4,7 +4,7 @@ class ChessBalance {
 ChessBalance.TICK = 1 / 30;
 ChessBalance.START_HP = 40;
 ChessBalance.START_GOLD = 5;
-ChessBalance.PREP_SECONDS = 25;
+ChessBalance.PREP_SECONDS = 20;
 ChessBalance.PREP_MONSTER_SECONDS = 20;
 ChessBalance.TRANSITION_SECONDS = 1.6;
 ChessBalance.COMBAT_SECONDS = 20;
@@ -116,23 +116,23 @@ ChessUnitBook.LIST = [
     { id: "cleric", name: "클레릭", cost: 1, origin: "kingdom", role: "healer", hp: 300, atk: 35, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
     { id: "berserker", name: "광전사", cost: 1, origin: "wild", role: "fighter", hp: 390, atk: 55, aps: 0.65, range: 1, move: 1.5, armor: 0.2, mana0: 0, manaMax: 60 },
     { id: "archer", name: "궁수", cost: 1, origin: "wild", role: "marksman", hp: 270, atk: 28, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 0, manaMax: 60 },
-    { id: "lurker", name: "은신자", cost: 1, origin: "wild", role: "assassin", hp: 300, atk: 55, aps: 0.75, range: 3, move: 2.5, armor: 0.15, mana0: 0, manaMax: 60 },
-    { id: "thrower", name: "투척병", cost: 1, origin: "undead", role: "marksman", hp: 288, atk: 40, aps: 0.6, range: 4, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
-    { id: "duelist", name: "결투가", cost: 1, origin: "merc", role: "fighter", hp: 360, atk: 50, aps: 0.75, range: 2, move: 1.5, armor: 0.2, mana0: 0, manaMax: 60 },
+    { id: "lurker", name: "은신자", cost: 1, origin: "wild", role: "assassin", hp: 300, atk: 55, aps: 0.75, range: 1, move: 2.5, armor: 0.15, mana0: 0, manaMax: 60 },
+    { id: "thrower", name: "투척병", cost: 1, origin: "undead", role: "marksman", hp: 288, atk: 34, aps: 0.6, range: 4, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
+    { id: "duelist", name: "결투가", cost: 1, origin: "merc", role: "fighter", hp: 400, atk: 50, aps: 0.75, range: 2, move: 1.5, armor: 0.2, mana0: 0, manaMax: 60 },
     { id: "warden", name: "수문장", cost: 2, origin: "kingdom", role: "guardian", hp: 510, atk: 50, aps: 0.6, range: 1, move: 1.5, armor: 0.3, mana0: 40, manaMax: 90 },
     { id: "assassin", name: "자객", cost: 2, origin: "kingdom", role: "assassin", hp: 360, atk: 65, aps: 0.75, range: 1, move: 2.5, armor: 0.15, mana0: 20, manaMax: 70 },
     { id: "druid", name: "드루이드", cost: 2, origin: "wild", role: "healer", hp: 360, atk: 40, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
     { id: "pyro", name: "화염술사", cost: 2, origin: "elemental", role: "mage", hp: 348, atk: 40, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
     { id: "cryo", name: "얼음술사", cost: 2, origin: "elemental", role: "mage", hp: 348, atk: 40, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 30, manaMax: 90 },
-    { id: "lancer", name: "창술사", cost: 2, origin: "merc", role: "fighter", hp: 450, atk: 60, aps: 0.65, range: 2, move: 1.5, armor: 0.2, mana0: 30, manaMax: 80 },
+    { id: "lancer", name: "창술사", cost: 2, origin: "merc", role: "fighter", hp: 450, atk: 60, aps: 0.65, range: 1, move: 1.5, armor: 0.2, mana0: 30, manaMax: 80 },
     { id: "engineer", name: "공학자", cost: 2, origin: "merc", role: "marksman", hp: 348, atk: 50, aps: 0.7, range: 3, move: 2, armor: 0.1, mana0: 60, manaMax: 60 },
     { id: "sniper", name: "저격수", cost: 3, origin: "kingdom", role: "marksman", hp: 390, atk: 80, aps: 0.6, range: 6, move: 2, armor: 0.1, mana0: 20, manaMax: 80 },
     { id: "shaman", name: "주술사", cost: 3, origin: "wild", role: "mage", hp: 420, atk: 50, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 40, manaMax: 100 },
-    { id: "smith", name: "대장장이", cost: 3, origin: "elemental", role: "fighter", hp: 540, atk: 65, aps: 0.55, range: 2, move: 1.5, armor: 0.2, mana0: 30, manaMax: 90 },
+    { id: "smith", name: "대장장이", cost: 3, origin: "elemental", role: "fighter", hp: 540, atk: 65, aps: 0.55, range: 1, move: 1.5, armor: 0.2, mana0: 30, manaMax: 90 },
     { id: "chainwraith", name: "사슬 망령", cost: 3, origin: "undead", role: "guardian", hp: 570, atk: 55, aps: 0.6, range: 3, move: 1.5, armor: 0.3, mana0: 0, manaMax: 100 },
-    { id: "victor", name: "빅터", cost: 3, origin: "undead", role: "fighter", hp: 540, atk: 60, aps: 0.55, range: 1, move: 1.5, armor: 0.2, mana0: 30, manaMax: 90 },
+    { id: "victor", name: "빅터", cost: 3, origin: "undead", role: "fighter", hp: 600, atk: 60, aps: 0.55, range: 1, move: 1.5, armor: 0.2, mana0: 30, manaMax: 90 },
     { id: "bladedancer", name: "검무희", cost: 3, origin: "merc", role: "assassin", hp: 420, atk: 60, aps: 0.75, range: 3, move: 2.5, armor: 0.15, mana0: 20, manaMax: 80 },
-    { id: "astrologer", name: "점성술사", cost: 4, origin: "kingdom", role: "mage", hp: 480, atk: 55, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 60, manaMax: 120 },
+    { id: "astrologer", name: "점성술사", cost: 4, origin: "kingdom", role: "mage", hp: 480, atk: 55, aps: 0.65, range: 4, move: 2, armor: 0.1, mana0: 40, manaMax: 120 },
     { id: "colossus", name: "거신", cost: 4, origin: "wild", role: "guardian", hp: 720, atk: 65, aps: 0.6, range: 1, move: 1.5, armor: 0.3, mana0: 60, manaMax: 120 },
     { id: "marina", name: "마리나", cost: 4, origin: "elemental", role: "healer", hp: 480, atk: 50, aps: 0.7, range: 4, move: 2, armor: 0.1, mana0: 30, manaMax: 90 },
     { id: "phantom", name: "팬텀", cost: 4, origin: "undead", role: "assassin", hp: 510, atk: 80, aps: 0.8, range: 3, move: 2.5, armor: 0.15, mana0: 40, manaMax: 100 }

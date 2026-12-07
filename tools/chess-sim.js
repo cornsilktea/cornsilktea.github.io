@@ -10,9 +10,11 @@ const GAMES = opt("games", 300), SEED = opt("seed", 1), DUEL = opt("duel", 40);
 const changed = [];
 args.forEach((a, i) => {
   if (a !== "--set") return;
-  const [key, value] = String(args[i + 1]).split("=");
-  if (!(key in K.ChessBalance)) throw new Error("ChessBalance 에 없는 이름: " + key);
-  K.ChessBalance[key] = Number(value);
+  const text = String(args[i + 1]), cut = text.indexOf("=");
+  const key = text.slice(0, cut), value = text.slice(cut + 1);
+  const [owner, field] = key.includes(".") ? key.split(".") : ["ChessBalance", key];
+  if (!K[owner] || !(field in K[owner])) throw new Error("없는 이름: " + key);
+  K[owner][field] = JSON.parse(value);
   changed.push(key + "=" + value);
 });
 

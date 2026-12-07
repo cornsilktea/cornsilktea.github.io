@@ -58,7 +58,7 @@ class ChessDashStab extends ChessBasicAttack {
 }
 
 class ChessPoisonFlask extends ChessBasicAttack {
-  static readonly SECONDS = 4;
+  static readonly SECONDS = 3;
   strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void {
     const spot = c.bestSpot(me, me.range, 1, ChessFoe.of(me));
     for (const foe of c.around(spot >= 0 ? spot : target.cell, 1, ChessFoe.of(me))) {
@@ -396,7 +396,7 @@ class ChessFogZone extends ChessZone {
 }
 
 class ChessFogSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [40, 60, 90];
+  static readonly DAMAGE: ChessTriple = [30, 45, 68];
   static readonly MEND: ChessTriple = [9, 14, 20];
   constructor() { super("독안개"); }
   fire(c: ChessCombat, me: ChessFighter): void {
@@ -409,7 +409,7 @@ class ChessFogSkill extends ChessSkill {
 class ChessFlurrySkill extends ChessSkill {
   static readonly STABS = 5;
   static readonly GAP = 0.25;
-  static readonly STAB: ChessTriple = [45, 68, 100];
+  static readonly STAB: ChessTriple = [55, 83, 124];
   constructor() { super("연속 찌르기"); }
   fire(c: ChessCombat, me: ChessFighter): void {
     let left = ChessFlurrySkill.STABS;
@@ -541,8 +541,8 @@ class ChessPierceSkill extends ChessSkill {
 }
 
 class ChessTurretSkill extends ChessSkill {
-  static readonly SHOT: ChessTriple = [50, 75, 110];
-  static readonly SECONDS = 10;
+  static readonly SHOT: ChessTriple = [38, 56, 84];
+  static readonly SECONDS = 8;
   static readonly MAX = 2;
   private readonly turrets: ChessFighter[] = [];
   constructor(private readonly mark: ChessTurretMark) { super("포탑 설치"); }
@@ -621,8 +621,8 @@ class ChessLeapSkill extends ChessSkill {
 }
 
 class ChessSlamSkill extends ChessLeapSkill {
-  static readonly DAMAGE: ChessTriple = [250, 375, 560];
-  static readonly STUN = 1.5;
+  static readonly DAMAGE: ChessTriple = [200, 300, 450];
+  static readonly STUN = 1;
   constructor() { super("내려찍기", 4); }
   land(c: ChessCombat, me: ChessFighter, spot: number): void {
     for (const foe of c.around(spot, 1, ChessFoe.of(me))) {
@@ -667,7 +667,7 @@ class ChessHookSkill extends ChessSkill {
 class ChessAwakenSkill extends ChessSkill {
   static readonly SECONDS = 8;
   static readonly RADIUS = 2;
-  static readonly DAMAGE: ChessTriple = [150, 225, 340];
+  static readonly DAMAGE: ChessTriple = [200, 300, 450];
   static readonly MEND: ChessTriple = [0.5, 0.6, 0.7];
   constructor() { super("각성"); }
   fire(c: ChessCombat, me: ChessFighter): void {
@@ -712,7 +712,7 @@ class ChessGargantuaZone extends ChessZone {
 }
 
 class ChessGargantuaSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [200, 300, 1000];
+  static readonly DAMAGE: ChessTriple = [170, 255, 1000];
   static readonly STUN: ChessTriple = [1.5, 2, 4];
   constructor() { super("가르강튀아"); }
   fire(c: ChessCombat, me: ChessFighter): void {

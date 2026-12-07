@@ -191,10 +191,10 @@ class ChessUndeadTrait extends ChessTrait {
 class ChessMercTrait extends ChessTrait {
     constructor() { super("merc"); }
     grant(tier, f) {
-        return tier >= 2 && this.isMember(f) ? new ChessStatPerk((s) => { s.atkPct += ChessMercTrait.ATK; }) : null;
+        return tier >= 1 && this.isMember(f) ? new ChessStatPerk((s) => { s.atkPct += ChessMercTrait.ATK[tier]; }) : null;
     }
 }
-ChessMercTrait.ATK = 0.4;
+ChessMercTrait.ATK = [0, 0.15, 0.45];
 ChessMercTrait.WIN_GOLD = 2;
 class ChessGuardianTrait extends ChessTrait {
     constructor() { super("guardian"); }
@@ -214,7 +214,7 @@ class ChessFighterTrait extends ChessTrait {
         return this.isMember(f) ? new ChessStatPerk((s) => { s.lifesteal += ChessFighterTrait.STEAL[tier]; }) : null;
     }
 }
-ChessFighterTrait.STEAL = [0, 0.15, 0.3];
+ChessFighterTrait.STEAL = [0, 0.2, 0.4];
 class ChessMarksmanTrait extends ChessTrait {
     constructor() { super("marksman"); }
     grant(tier, f) {

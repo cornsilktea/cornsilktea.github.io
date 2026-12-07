@@ -3,6 +3,7 @@
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js"></script>
+<script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -51,13 +52,13 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207a"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207a"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207b"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207b"></script>
 <script type="module">
 new ChessLabBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
