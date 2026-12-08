@@ -1,11 +1,12 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
 const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyLedger", "AccountForfeit", "AccountShape", "AccountRecentHeadCodec", "RecentMatchRing", "AccountLoginNotice", "RecentBlockList", "AccountGameProfile", "AccountMatchStore",
   "TeamBattleRates", "TeamBattleSkillShare", "AccountMvpJudge", "TeamBattlePlan", "TeamBattleCodec", "TeamBattleRing", "AccountStatsMath", "AccountStatsTable", "ClassStatsSummary", "TeamBattleProfile", "AccountStatsStore",
   "TurboLapPlan", "TurboLapCodec", "TurboLapStatsMath", "TurboLapProfile", "TurboLapStatsView", "FpsPlan", "FpsCodec", "FpsStatsMath", "FpsProfile", "FpsStatsView",
   "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
   "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
+  "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
   "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleDuplicatePlan", "TeamBattleGameFingerprint", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TurboLapOutcome", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
 const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
@@ -919,7 +920,51 @@ const backoutChecks = (() => {
   const small = new K.TeamBattleRecentBackout(JSON.parse(JSON.stringify(truth)).g ? Object.assign(JSON.parse(JSON.stringify(truth)), { g: 5, w: 3, l: 2 }) : null, recent).plan();
   check("최근 판 한 번 빼기(30번): 판 수가 모자라면 0 아래로 안 내려가고 경고", small.node.g === 0 && small.warnings.some((t) => t.indexOf("0 아래") >= 0), small.warnings);
 })();
-Promise.all([done, gameChecks, pendingChecks, repairChecks, outboxChecks, duplicateChecks]).then(() => {
+const chessLine = (name, rank, extra) => Object.assign({ name, rank, round: 10 + rank, level: 6, ai: false, left: false,
+  units: [{ unit: "knight", star: 3, items: ["greatsword", "tome"] }, { unit: "knight", star: 1, items: [] }, { unit: "archer", star: 2, items: [] }], traits: [["kingdom", 2]] }, extra || {});
+const chessReport = (extra, lines) => Object.assign({ matchId: "m43", myIndex: 0, players: lines || [chessLine("가", 1), chessLine("나", 2), chessLine("다", 3, { ai: true }), chessLine("라", 4)],
+  rerolls: 7, threeStars: 1, progress: 1, iLeft: false, random: false }, extra || {});
+const chessChecks = (async () => {
+  const chess = new GameCase("43번", new K.ChessAccountProfile(), K.ChessAccountCodec, "arenachess");
+  const plan = new K.ChessAccountPlan(chessReport());
+  check("43번 판정: 사람 3명 판 1등은 최근·누적·승", plan.recordsRecent && plan.countsStats && plan.win);
+  const aiOnly = chessReport({}, [chessLine("가", 2), chessLine("나", 1, { ai: true }), chessLine("다", 3, { ai: true }), chessLine("라", 4, { ai: true })]);
+  check("43번 판정: 사람 1명 판은 최근 매치만", (() => { const p = new K.ChessAccountPlan(aiOnly); return p.recordsRecent && !p.countsStats && !p.win; })());
+  check("43번 판정: 절반 전에 나가면 기록 없음, 랜덤 매칭은 나가도 기록", !new K.ChessAccountPlan(chessReport({ iLeft: true, progress: 0.3 })).recordsRecent && new K.ChessAccountPlan(chessReport({ iLeft: true, progress: 1 })).countsStats);
+  check("43번 판정: 나가면 1등이어도 승 아님", !new K.ChessAccountPlan(chessReport({ iLeft: true, progress: 1 })).win);
+  const r = chess.roundTrip(chessReport(), true);
+  check("43번 값 배열: 왕복(순위·기물·별·아이템·시너지)", r.back.place === 1 && r.back.players.length === 4 && r.back.players[0].units[0].items.join() === "greatsword,tome" && r.back.players[0].units[0].star === 3 && r.back.players[0].traits[0][1] === 2 && r.back.players[2].ai && r.back.withAi && r.size < 1200, r.size);
+  const a = K.ChessAccountMath.apply(null, chessReport(), "k1", 1);
+  const b = K.ChessAccountMath.apply(JSON.parse(JSON.stringify(a.node)), chessReport({ myIndex: 3, random: true }), "k2", 2);
+  check("43번 누적: 판·1등·등수 분포·탈락 라운드·★3·새로고침", b.node.g === 2 && b.node.w === 1 && b.node.l === 1 && b.node.r4 === 1 && b.node.t2 === 1 && b.node.rk === 5 && b.node.er === 14 && b.node.s3 === 2 && b.node.rr === 14, b.node);
+  check("43번 누적: 같은 기물 두 개는 한 판으로, 별은 높은 쪽", b.node.u.knight.g === 2 && b.node.u.knight.st === 6 && b.node.u.knight.f === 1 && b.node.u.knight.it.greatsword === 2, b.node.u.knight);
+  check("43번 누적: 랜덤 매칭 판만 rm 에", b.node.rm.g === 1 && b.node.rm.s === 4 && b.node.rm.u.archer.g === 1, b.node.rm);
+  check("43번 누적: 같은 열쇠는 무시", K.ChessAccountMath.apply(b.node, chessReport(), "k1", 3) === null);
+  await chess.verifyStore(chessReport());
+  await new GameCase("43번 랜덤 매칭", new K.ChessAccountProfile(), K.ChessAccountCodec, "arenachess").verifyStore(chessReport({ random: true }));
+  {
+    const first = chess.store({}), status = await first.store.record(chessReport(), null), w = first.writes[0] || {}, board = w["arenachess/board/u1"];
+    check("43번 저장: 같은 PATCH 에 전체 기물 표(board)·반별 순위(x = 2등 안)", status === "stats" && !!board && board.g === 1 && board.u.knight.g === 1 && w["gameRanks/arenachess/none/u1"].x === 1, Object.keys(w));
+    const ruled = RuleChecker.check("arenachess", w, undefined, undefined);
+    const second = chess.store({ "stats/arenachess": ruled.stats, "recent/arenachess": ruled.slots });
+    await second.store.record(chessReport({ matchId: "m43b", myIndex: 3 }), null);
+    const ruled2 = RuleChecker.check("arenachess", second.writes[0], ruled.stats, ruled.slots);
+    check("43번 규칙: 4등 판도 통과", ruled2.errors.length === 0 && ruled2.stats.r4 === 1, ruled2.errors);
+    const cheat = JSON.parse(JSON.stringify(second.writes[0])); cheat["users/u1/stats/arenachess/w"] = 2; cheat["users/u1/stats/arenachess/l"] = 0;
+    check("43번 규칙: 1등과 등수 분포가 판 수와 안 맞으면 거부", RuleChecker.check("arenachess", cheat, ruled.stats, ruled.slots).errors.length > 0);
+    const cheat2 = JSON.parse(JSON.stringify(second.writes[0])); cheat2["users/u1/stats/arenachess/u/knight"] = Object.assign({}, cheat2["users/u1/stats/arenachess/u/knight"], { f: 5 });
+    check("43번 규칙: 기물 1등 수를 한 번에 크게 올리면 거부", RuleChecker.check("arenachess", cheat2, ruled.stats, ruled.slots).errors.length > 0);
+  }
+  await pendingCase("43번", "arenachess", (db) => new K.AccountMatchStore(db, pendingUser, new K.ChessAccountProfile()),
+    chessReport({ iLeft: true, random: true, progress: 1 }, [chessLine("가", 4, { left: true }), chessLine("나", 0), chessLine("다", 0), chessLine("라", 0)]), chessReport({ random: true }), null);
+  const view = new K.ChessAccountView();
+  const entry = K.ChessAccountCodec.decode(Object.assign(JSON.parse(JSON.stringify(K.ChessAccountCodec.encode(chessReport(), "k", true))), { at: 5 }));
+  const html = view.statsHtml(b.node) + view.blockBodyHtml(entry) + view.resultHtml(entry) + view.resultTitle(entry);
+  check("43번 화면: 통계·최근 블록·결과표에 기물 이름과 별", html.indexOf("기사") >= 0 || html.indexOf("★★★") >= 0, html.slice(0, 200));
+  const global = new K.ChessGlobalBoard({ a: { n: "가", c: "1-1", g: 2, u: b.node.u }, b: { n: "나", c: "1-2", g: 0, u: {} } });
+  check("43번 전체 기물 표: 판 수·학생 수·24종 줄", global.games === 2 && global.students === 1 && global.rows.length === 24 && global.rows[0].unit === "knight" && global.html().indexOf("<table") >= 0, [global.games, global.students, global.rows[0]]);
+})();
+Promise.all([done, gameChecks, chessChecks, pendingChecks, repairChecks, outboxChecks, duplicateChecks]).then(() => {
   if (failures.length) { console.log("실패 " + failures.length + "개\n" + failures.join("\n")); process.exit(1); }
   console.log("통과 " + passed + " · 문제 0");
 }).catch((e) => { console.log("오류", e); process.exit(1); });
