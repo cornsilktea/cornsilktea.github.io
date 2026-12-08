@@ -627,7 +627,7 @@ class ChessRoomController {
                 this.say("방을 만들지 못했어요. 다시 눌러 주세요");
         }
         catch (error) {
-            this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+            this.say("방을 만들지 못했어요. (데이터베이스 규칙을 확인해 주세요)");
         }
         this.busy = false;
     }

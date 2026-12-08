@@ -118,6 +118,26 @@ class ChessShop {
         }
     }
 }
+class ChessMaterialSupply {
+    constructor() {
+        this.counts = new Map();
+        this.total = 0;
+    }
+    draw(rng) {
+        const open = ChessItemBook.MATERIALS.filter((id) => this.allows(id));
+        const id = rng.pick(open.length ? open : ChessItemBook.MATERIALS);
+        this.counts.set(id, (this.counts.get(id) ?? 0) + 1);
+        this.total++;
+        return id;
+    }
+    count(id) { return this.counts.get(id) ?? 0; }
+    get received() { return this.total; }
+    allows(id) {
+        const after = this.count(id) + 1;
+        return after <= Math.max(1, Math.floor((this.total + 1) * ChessMaterialSupply.SHARE_LIMIT));
+    }
+}
+ChessMaterialSupply.SHARE_LIMIT = 0.4;
 class ChessPlayerStats {
     constructor() {
         this.rerolls = 0;
@@ -141,7 +161,7 @@ class ChessPlayer {
         this.pieces = [];
         this.materials = [];
         this.gears = [];
-        this.orbs = [];
+        this.supply = new ChessMaterialSupply();
         this.shop = new ChessShop();
         this.stats = new ChessPlayerStats();
     }
@@ -312,15 +332,12 @@ class ChessGame {
             case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
             case "craft": return this.craft(p, req.a, req.b);
             case "equip": return this.equip(p, req.gear, req.key);
-            case "orb": return this.takeOrb(p, req.index, req.choice);
         }
     }
     lockIn() {
         if (this.phase !== "prep")
             return;
         for (const p of this.alive()) {
-            while (p.orbs.length)
-                this.takeOrb(p, 0, this.rng.int(p.orbs[0].length));
             this.autoPlace(p);
         }
         this.phase = "combat";
@@ -382,7 +399,7 @@ class ChessGame {
             p.stats.goldEarned += gold;
             p.gainXp(ChessBalance.XP_PER_ROUND);
             for (let i = 0; i < ChessRoundPlan.rewards(this.round); i++)
-                p.orbs.push(this.orbOffer());
+                p.materials.push(p.supply.draw(this.rng));
             if (p.hp <= 0)
                 fallen.push(p);
         }
@@ -438,9 +455,6 @@ class ChessGame {
         if (r.winner === side)
             return { player: me, opponent: foe, ghost, outcome: "win", damage: 0 };
         return { player: me, opponent: foe, ghost, outcome: "loss", damage: stage + r.survivors[side === 0 ? 1 : 0] };
-    }
-    orbOffer() {
-        return [0, 1, 2].map(() => this.rng.pick(ChessItemBook.MATERIALS));
     }
     eliminate(fallen) {
         if (!fallen.length)
@@ -601,14 +615,6 @@ class ChessGame {
             return ChessGame.no("items-full");
         piece.items.push(gear);
         p.gears.splice(gearIndex, 1);
-        return ChessGame.yes();
-    }
-    takeOrb(p, index, choice) {
-        const offer = p.orbs[index];
-        if (!offer || !offer[choice])
-            return ChessGame.no("orb");
-        p.materials.push(offer[choice]);
-        p.orbs.splice(index, 1);
         return ChessGame.yes();
     }
     mergeAll(p, fighting) {

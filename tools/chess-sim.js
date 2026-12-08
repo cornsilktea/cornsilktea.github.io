@@ -1,6 +1,7 @@
 // 43번 아레나 체스: 봇 4명으로 판을 끝까지 돌려 경기 시간·전투 시간·3성 빈도·조합 승률을 숫자로 본다.
 // 실행: node tools/chess-sim.js [--games 300] [--seed 1] [--duel 40] [--workers 1|auto|N] [--set 이름=값 ...]
 //   --set 은 ChessBalance 수치를 이번 실행에서만 바꿔 비교한다(예: --set OVERTIME_SOFT_START=8).
+//   다른 클래스는 클래스.이름(--set ChessFogSkill.DAMAGE=[20,30,45]), 기물 능력치는 unit.기물.칸(--set unit.phantom.atk=72).
 //   --workers 는 판과 맞대결을 여러 일꾼(worker_threads)에게 나눠 돌린다. auto 는 (코어 수 - 2).
 //   --json 파일.json 은 표에 쓰는 합계를 파일로도 남긴다(tools/chess-sim-report.js 가 HTML 보고서로 만든다).
 //   판마다 씨앗이 정해져 있어 일꾼 수와 상관없이 결과가 똑같다(일꾼 1명과 여러 명의 출력이 글자까지 같음을 확인함).
@@ -31,6 +32,14 @@ class SimKit {
     for (const text of sets) {
       const cut = text.indexOf("=");
       const key = text.slice(0, cut), value = text.slice(cut + 1);
+      if (key.startsWith("unit.")) {
+        const [, id, stat] = key.split(".");
+        const spec = K.ChessUnitBook.LIST.find((s) => s.id === id);
+        if (!spec || !(stat in spec)) throw new Error("없는 이름: " + key);
+        spec[stat] = JSON.parse(value);
+        changed.push(key + "=" + value);
+        continue;
+      }
       const [owner, field] = key.includes(".") ? key.split(".") : ["ChessBalance", key];
       if (!K[owner] || !(field in K[owner])) throw new Error("없는 이름: " + key);
       K[owner][field] = JSON.parse(value);

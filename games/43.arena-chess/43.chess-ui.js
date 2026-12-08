@@ -155,12 +155,7 @@ class ChessInventoryPanel {
         const p = view.shown, mine = p === view.me;
         this.root.textContent = "";
         this.root.classList.toggle("watching", !mine);
-        this.root.hidden = !p.materials.length && !p.gears.length && !(mine && p.orbs.length);
-        if (mine && p.orbs.length) {
-            const orb = ChessDom.make("button", "orb-btn", "🎁 보상 고르기 ×" + p.orbs.length);
-            orb.addEventListener("click", () => this.commands.openOrb());
-            this.root.appendChild(orb);
-        }
+        this.root.hidden = !p.materials.length && !p.gears.length;
         if (p.materials.length) {
             this.root.appendChild(ChessDom.make("div", "inv-title", "재료 (두 개를 눌러 조합)"));
             const line = ChessDom.make("div", "inv-line");
@@ -438,33 +433,6 @@ class ChessRankUpPop {
     }
 }
 ChessRankUpPop.SECONDS = 1.8;
-class ChessOrbPicker {
-    constructor(commands) {
-        this.root = ChessDom.byId("orbPicker");
-        this.choices = ChessDom.byId("orbChoices");
-        this.choices.addEventListener("click", (e) => {
-            const button = e.target.closest("[data-choice]");
-            if (button)
-                commands.chooseOrb(Number(button.dataset.choice));
-        });
-        ChessDom.byId("orbClose").addEventListener("click", () => this.close());
-    }
-    get open() { return !this.root.hidden; }
-    show(offer) {
-        this.choices.textContent = "";
-        offer.forEach((id, i) => {
-            const button = ChessDom.make("button", "orb-choice");
-            button.dataset.choice = String(i);
-            button.appendChild(ChessDom.make("span", "orb-icon", ChessUnitText.icon(id)));
-            button.appendChild(ChessDom.make("b", "", ChessItemBook.label(id)));
-            this.choices.appendChild(button);
-        });
-        this.root.hidden = false;
-    }
-    close() {
-        this.root.hidden = true;
-    }
-}
 class ChessBanner {
     constructor() {
         this.root = ChessDom.byId("banner");
