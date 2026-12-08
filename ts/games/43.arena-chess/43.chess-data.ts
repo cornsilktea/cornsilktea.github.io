@@ -69,6 +69,7 @@ class ChessBalance {
   static readonly PREP_MONSTER_SECONDS = 20;
   static readonly TRANSITION_SECONDS = 1.6;
   static readonly COMBAT_SECONDS = 20;
+  static readonly MONSTER_SAFETY_SECONDS = 180;
   static readonly SETTLE_SECONDS = 3;
   static readonly OVERTIME_SOFT_START = 10;
   static readonly OVERTIME_SOFT_STEP = 0.15;

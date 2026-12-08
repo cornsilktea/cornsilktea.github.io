@@ -122,6 +122,13 @@ class ChessBoardGeometry {
     return { x: (slot - (ChessBalance.BENCH_SLOTS - 1) / 2) * C.BENCH_GAP, z: (C.MID_Y + C.BENCH_AHEAD) * C.CELL };
   }
 
+  static readonly FOE_BENCH_AHEAD = 0.9;
+
+  static foeBenchSpot(slot: number): ChessWorldSpot {
+    const C = ChessBoardGeometry;
+    return { x: ((ChessBalance.BENCH_SLOTS - 1) / 2 - slot) * C.BENCH_GAP, z: -(C.MID_Y + C.FOE_BENCH_AHEAD) * C.CELL };
+  }
+
   static zoneSpot(zone: ChessZoneName, spot: number): ChessWorldSpot {
     return zone === "board" ? ChessBoardGeometry.spot(spot) : ChessBoardGeometry.benchSpot(spot);
   }
@@ -279,6 +286,13 @@ abstract class ChessPieceView {
 
   jump(to: ChessWorldSpot): void {
     this.walk(to, ChessPieceView.QUICK_STEP);
+  }
+
+  settle(to: ChessWorldSpot): void {
+    const sameTarget = Math.abs(this.to.x - to.x) < 0.01 && Math.abs(this.to.z - to.z) < 0.01;
+    const grounded = this.moveLeft > 0 || this.root.position.y < 0.01;
+    if (sameTarget && grounded) return;
+    this.jump(to);
   }
 
   faceSpot(spot: ChessWorldSpot): void {
@@ -595,10 +609,11 @@ class ChessBarBatch {
   static readonly MANA_H = 3.5;
   static readonly GAP = 1;
   static readonly PAD = 1.5;
-  static readonly LIFT = 18;
+  static readonly LIFT = 26;
   static readonly STAR_R = 8.5;
   static readonly STAR_GAP = 14;
   static readonly STAR_BACK = 0x2A1E0C;
+  static readonly STAR_LIFT = 2.5;
   static readonly SHIELD_OPACITY = 0.85;
   static readonly SMALL_TICK = 100;
   static readonly BIG_TICK = 1000;
@@ -618,6 +633,8 @@ class ChessBarBatch {
   private readonly spot: Three<"Vector3">;
   private readonly size: Three<"Vector3">;
   private readonly right: Three<"Vector3">;
+  private readonly up: Three<"Vector3">;
+  private readonly anchor: Three<"Vector3">;
   private readonly color: Three<"Color">;
 
   constructor(private readonly THREE: ThreeModule, scene: Three<"Scene">, private readonly camera: Three<"Camera">) {
@@ -644,16 +661,22 @@ class ChessBarBatch {
     this.spot = new THREE.Vector3();
     this.size = new THREE.Vector3();
     this.right = new THREE.Vector3();
+    this.up = new THREE.Vector3();
+    this.anchor = new THREE.Vector3();
     this.color = new THREE.Color();
   }
 
   draw(rows: readonly ChessBarRow[], flip: ChessTeam = 0): void {
     const B = ChessBarBatch, turn = this.camera.quaternion;
     this.right.set(1, 0, 0).applyQuaternion(turn);
+    this.up.set(0, 1, 0).applyQuaternion(turn);
+    const base = this.anchor;
     let n = 0, s = 0, small = 0, big = 0, guard = 0;
     for (const { view, fighter, stars } of rows) {
       if (n >= B.SLOTS || !view.alive || !view.root.visible) continue;
-      const base = view.root.position, bottom = view.height + B.LIFT, left = -B.WIDTH / 2;
+      base.copy(view.root.position);
+      base.y += view.height + B.LIFT;
+      const bottom = 0, left = -B.WIDTH / 2;
       const hpY = bottom + B.MANA_H + B.GAP, topY = hpY + B.HP_H;
       this.put(this.back, n, base, left - B.PAD, bottom - B.PAD, B.WIDTH + B.PAD * 2, topY - bottom + B.PAD * 2, turn);
       this.put(this.hp, n, base, left, hpY, B.WIDTH * ChessBarBatch.share(fighter.hp, fighter.maxHp), B.HP_H, turn);
@@ -671,7 +694,7 @@ class ChessBarBatch {
       }
       const tint = ChessStarRank.COLOR[stars] ?? 0xffffff;
       for (let i = 0; i < stars; i++) {
-        const x = left + B.STAR_R + i * B.STAR_GAP, y = topY + B.PAD + B.STAR_R + 3.5;
+        const x = left + B.STAR_R + i * B.STAR_GAP, y = topY + B.PAD + B.STAR_R + B.STAR_LIFT;
         this.put(this.starBack, s, base, x, y, 1, 1, turn);
         this.put(this.star, s, base, x, y, 1, 1, turn);
         this.star.setColorAt(s, this.color.setHex(tint));
@@ -700,8 +723,7 @@ class ChessBarBatch {
   }
 
   private put(mesh: Three<"InstancedMesh">, i: number, base: Three<"Vector3">, dx: number, y: number, w: number, h: number, turn: Three<"Quaternion">): void {
-    this.spot.copy(base).addScaledVector(this.right, dx);
-    this.spot.y += y;
+    this.spot.copy(base).addScaledVector(this.right, dx).addScaledVector(this.up, y);
     this.matrix.compose(this.spot, turn, this.size.set(w, h, 1));
     mesh.setMatrixAt(i, this.matrix);
   }

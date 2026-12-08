@@ -118,7 +118,7 @@ class ChessCodexCard {
         box.appendChild(ChessCodexCard.skillBlock(id));
         return box;
     }
-    static skillBlock(id) {
+    static skillBlock(id, starNote = true) {
         const spec = ChessUnitBook.get(id), entry = ChessUnitCodex.of(id), box = ChessDom.make("div", "tip-skill");
         const name = ChessDom.make("div", "tip-skill-name");
         name.appendChild(ChessDom.make("b", "", "스킬 · " + entry.skill));
@@ -129,7 +129,8 @@ class ChessCodexCard {
             box.appendChild(ChessDom.make("div", "tip-skill-name", "패시브"));
             box.appendChild(ChessDom.make("p", "", entry.passive));
         }
-        box.appendChild(ChessDom.make("small", "tip-note", "숫자는 ★1 / ★2 / ★3"));
+        if (starNote)
+            box.appendChild(ChessDom.make("small", "tip-note", "숫자는 ★1 / ★2 / ★3"));
         return box;
     }
     static trait(id, count, face) {
