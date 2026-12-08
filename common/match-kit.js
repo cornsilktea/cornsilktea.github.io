@@ -524,6 +524,71 @@ class MkBalancedRoomMatcher extends MkFillRoomMatcher {
     }
 }
 MkBalancedRoomMatcher.MIN_ROOM = 4;
+// 평균 등수가 크게 다른 학생끼리 만나지 않게 한다(43번 아레나 체스, 4인 개인전. 사양서 12절):
+// 평균 2.0등 이하는 평균 2.5등 이하인 상대만, 3.0등 이상은 2.5등 이상인 상대만 만난다(양쪽 모두 만족해야 같은 방).
+// 승률 구간(MkWinBand)과 같은 이유로 MIN_GAMES 판부터 적용하고, 기록이 없는 쪽은 누구와도 만난다. 끝내 맞는 사람이 없으면 AI 대체가 받는다.
+class MkRankBand {
+    static averageOf(entry) {
+        let games = 0, sum = 0;
+        Object.keys(entry.people || {}).forEach((id) => {
+            const place = MkRankBand.clean(entry.people[id].place);
+            if (!place)
+                return;
+            games += place.g;
+            sum += place.s;
+        });
+        return games >= MkRankBand.MIN_GAMES ? sum / games : null;
+    }
+    static accepts(own, other) {
+        if (own === null || other === null)
+            return true;
+        if (own <= MkRankBand.HIGH)
+            return other <= MkRankBand.MID;
+        if (own >= MkRankBand.LOW)
+            return other >= MkRankBand.MID;
+        return true;
+    }
+    static fits(a, b) {
+        const averageA = MkRankBand.averageOf(a), averageB = MkRankBand.averageOf(b);
+        return MkRankBand.accepts(averageA, averageB) && MkRankBand.accepts(averageB, averageA);
+    }
+    // Firebase 는 undefined 를 못 쓰므로 없는 값은 null 로. 등수 합은 판 수 이상(1등만 한 경우)이어야 한다.
+    static clean(place) {
+        if (!place)
+            return null;
+        const g = Math.max(0, Math.floor(Number(place.g) || 0));
+        if (!g)
+            return null;
+        return { g, s: Math.max(g, Math.floor(Number(place.s) || 0)) };
+    }
+}
+MkRankBand.HIGH = 2.0;
+MkRankBand.LOW = 3.0;
+MkRankBand.MID = 2.5;
+MkRankBand.MIN_GAMES = 5;
+// 한 방 매칭(MkFillRoomMatcher)에 평균 등수 구간을 더한 것. 같은 방의 모든 사람이 서로 만나도 되는 사람만 고른다.
+// 맞는 사람이 하나도 없는 항목은 "준비된 항목"에서 빼서 그 항목이 맨 앞에 있어도 다른 학생들끼리의 묶기를 막지 않게 한다.
+class MkRankBandRoomMatcher extends MkFillRoomMatcher {
+    canMeet(a, b) {
+        return MkRankBand.fits(a, b);
+    }
+    hasCompany(entries, now, myCode) {
+        const mine = entries ? entries[myCode] : null;
+        if (!mine)
+            return super.hasCompany(entries, now, myCode);
+        return this.ready(entries, now).some(([code, entry]) => code !== myCode && this.canMeet(mine, entry));
+    }
+    ready(entries, now) {
+        const all = super.ready(entries, now);
+        return all.filter((item) => all.some((other) => other !== item && this.canMeet(item[1], other[1])));
+    }
+    pick(ready, context) {
+        const together = [];
+        ready.forEach((item) => { if (together.every((other) => this.canMeet(other[1], item[1])))
+            together.push(item); });
+        return super.pick(together, context);
+    }
+}
 // 전적에서 합계·연승을 계산한다. 연승은 따로 저장하지 않고 전적 끝에서부터 센다(진실은 한 곳).
 class MkRecordBook {
     constructor(history) {
@@ -732,7 +797,7 @@ class MkParty {
     }
     updateMe(member) {
         if (this.record && this.record.members && this.record.members[this.myId])
-            this.ref.child("members/" + this.myId).update({ nick: member.nick, look: member.look || null, rate: MkWinBand.clean(member.rate), recentMaps: MkRecentMaps.clean(member.recentMaps), ver: member.ver || null });
+            this.ref.child("members/" + this.myId).update({ nick: member.nick, look: member.look || null, rate: MkWinBand.clean(member.rate), place: MkRankBand.clean(member.place), recentMaps: MkRecentMaps.clean(member.recentMaps), ver: member.ver || null });
     }
     markSearching(since) {
         return this.ref.child("search").set(since === null ? null : { since });
@@ -934,6 +999,9 @@ class MkQueue {
             const rate = MkWinBand.clean(id === party.myId && me && me.rate !== undefined ? me.rate : member.rate);
             if (rate)
                 people[id].rate = rate;
+            const place = MkRankBand.clean(id === party.myId && me && me.place !== undefined ? me.place : member.place);
+            if (place)
+                people[id].place = place;
             const recentMaps = MkRecentMaps.clean(id === party.myId && me && me.recentMaps !== undefined ? me.recentMaps : member.recentMaps);
             if (recentMaps)
                 people[id].recentMaps = recentMaps;

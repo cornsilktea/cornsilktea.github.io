@@ -35,7 +35,7 @@
   #labButtons { position: fixed; right: 12px; bottom: 12px; z-index: 6; display: flex; gap: 8px; }
   #labButtons button { font: inherit; font-size: 15px; font-weight: 800; color: #fff; cursor: pointer; border-top: 0; border-right: 0; border-bottom: 0; padding: 8px 14px; }
   body:not(.lab) #labLayer { display: none; }
-  body.lab #gameHud, body.lab #startScreen, body.lab #rankScreen, body.lab #roomScreen { display: none !important; }
+  body.lab #gameHud, body.lab #startScreen, body.lab #rankScreen, body.lab #roomScreen, body.lab #partyScreen { display: none !important; }
   [hidden] { display: none !important; }
   #gameHud button { font: inherit; color: #fff; cursor: pointer; }
   #btnExit { position: fixed; top: 8px; left: 8px; z-index: 8; font-size: 14px; font-weight: 800; padding: 6px 12px; border-top: 0; border-right: 0; border-bottom: 0; }
@@ -144,7 +144,7 @@
   .rankup-text b { display: block; font-size: 19px; }
   .rankup-stars { font-size: 22px; letter-spacing: 2px; color: #DCE3EA; text-shadow: 0 0 8px rgba(255,255,255,.6); }
   #rankUpPop.star3 .rankup-stars { color: #FFC93C; text-shadow: 0 0 10px rgba(255,201,60,.8); }
-  #startScreen .st-card, #rankScreen .st-card, #roomScreen .st-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(14,20,32,.9); }
+  #startScreen .st-card, #rankScreen .st-card, #roomScreen .st-card, #partyScreen .st-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(14,20,32,.9); }
   #rankScreen .st-wrap { max-width: min(96vw, 1000px); margin-left: auto; margin-right: auto; }
   #rankTable td { vertical-align: middle; }
   .rank-units { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -198,7 +198,7 @@
   #toast { position: fixed; left: 50%; bottom: calc(var(--dock, 170px) + 16px); transform: translateX(-50%); z-index: 9; font-size: 15px; font-weight: 800; padding: 8px 16px; border-radius: 6px; background: rgba(60,18,14,.88); border-left: 3px solid #D97B4F; pointer-events: none; }
   #dragGhost { position: fixed; left: -28px; top: -28px; z-index: 10; pointer-events: none; }
   .ghost-face { width: 56px; height: 56px; border-radius: 8px; box-shadow: 0 0 0 3px #D97B4F; }
-  #startScreen, #rankScreen, #roomScreen { z-index: 8; }
+  #startScreen, #rankScreen, #roomScreen, #partyScreen { z-index: 8; }
   .join-row { display: flex; gap: 10px; margin-top: 10px; }
   .join-row input { flex: 1 1 auto; min-width: 0; }
   .join-row .st-btn { width: auto; min-width: 96px; margin-top: 0; }
@@ -364,6 +364,7 @@
       </div>
       <button type="button" class="st-btn primary" id="btnStart">혼자 하기 (AI 3명)</button>
       <button type="button" class="st-btn primary" id="btnCreate">방 만들기</button>
+      <button type="button" class="st-btn primary" id="btnRandom">랜덤 매칭</button>
       <div class="join-row"><input type="text" id="joinCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="방 코드 5자리"><button type="button" class="st-btn" id="btnJoin">입장</button></div>
       <div id="startNote"></div>
       <button type="button" class="st-btn" id="btnList">목록으로</button>
@@ -417,6 +418,12 @@
     </div>
   </div>
 </div>
+<div id="partyScreen" class="st-screen" hidden>
+  <div class="st-wrap">
+    <div class="st-hero"><h1 class="st-title">아레나<span>체스</span></h1></div>
+    <div class="st-card" id="partyMount"></div>
+  </div>
+</div>
 <div id="versusCurtain" hidden>
   <div class="vs-title">곧 대결이 시작돼요</div>
   <div id="vsGrid"></div>
@@ -434,32 +441,33 @@
 </div>
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106c"></script>
-<script charset="utf-8" src="common/room-kit.js?v=20261208join"></script>
+<script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
+<script charset="utf-8" src="common/room-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208lan1"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lan.js?v=20261208lan1"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208lan1"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lan.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208rank"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

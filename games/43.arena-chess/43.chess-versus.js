@@ -24,10 +24,11 @@ class ChessRankTally {
     }
 }
 class ChessUnitLedger {
-    constructor() {
+    constructor(key = ChessUnitLedger.KEY) {
+        this.key = key;
         this.tallies = new Map();
         try {
-            const raw = JSON.parse(localStorage.getItem(ChessUnitLedger.KEY) || "{}");
+            const raw = JSON.parse(localStorage.getItem(key) || "{}");
             for (const id of ChessUnitBook.IDS)
                 if (raw[id])
                     this.tallies.set(id, ChessRankTally.from(raw[id]));
@@ -54,7 +55,7 @@ class ChessUnitLedger {
         const data = {};
         this.tallies.forEach((tally, unit) => { data[unit] = tally.toData(); });
         try {
-            localStorage.setItem(ChessUnitLedger.KEY, JSON.stringify(data));
+            localStorage.setItem(this.key, JSON.stringify(data));
         }
         catch (error) {
             return;
@@ -63,6 +64,47 @@ class ChessUnitLedger {
 }
 ChessUnitLedger.KEY = "arenachess_units_v1";
 ChessUnitLedger.TOP = 3;
+class ChessRandomRecord {
+    constructor() {
+        this.units = new ChessUnitLedger(ChessRandomRecord.UNIT_KEY);
+        let raw;
+        try {
+            raw = JSON.parse(localStorage.getItem(ChessRandomRecord.KEY) || "{}");
+        }
+        catch (error) {
+            raw = undefined;
+        }
+        this.tally = ChessRankTally.from(raw);
+    }
+    add(rank, units) {
+        this.tally.add(rank);
+        this.units.add(units, rank);
+        try {
+            localStorage.setItem(ChessRandomRecord.KEY, JSON.stringify(this.tally.toData()));
+        }
+        catch (error) {
+            return;
+        }
+    }
+    place() {
+        return this.tally.empty ? null : { g: this.tally.games, s: this.tally.rankSum };
+    }
+    toSeat() {
+        return { t: this.tally.toData(), u: this.units.top().map((row) => ({ id: row.unit, ...row.tally.toData() })) };
+    }
+    static tallyOf(data) {
+        return data ? ChessRankTally.from(data.t) : null;
+    }
+    static unitsOf(data) {
+        const rows = data && Array.isArray(data.u) ? data.u : [];
+        return rows
+            .filter((row) => ChessUnitBook.IDS.indexOf(row.id) >= 0)
+            .slice(0, ChessUnitLedger.TOP)
+            .map((row) => ({ unit: row.id, tally: ChessRankTally.from(row) }));
+    }
+}
+ChessRandomRecord.KEY = "arenachess_random_v1";
+ChessRandomRecord.UNIT_KEY = "arenachess_random_units_v1";
 class ChessVersusCard {
     static build(seat) {
         const card = ChessDom.make("div", "vs-card" + (seat.me ? " me" : "") + (seat.botStyle ? " bot" : ""));

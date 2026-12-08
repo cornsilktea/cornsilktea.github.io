@@ -1,7 +1,7 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 
 class MatchKitLoader {
-  static NAMES = ["MkPaths", "MkMatcher", "MkRecentRivals", "MkLastCount", "MkVersusMatcher", "MkWinBandVersusMatcher", "MkWinBand", "MkRecentMaps", "MkFreeForAllMatcher", "MkRecordBook", "MkPartyDirectory", "MkParty", "MkQueue", "MkBusySign", "MkStreakMath", "MkPersonalStreak"];
+  static NAMES = ["MkPaths", "MkMatcher", "MkRecentRivals", "MkLastCount", "MkVersusMatcher", "MkWinBandVersusMatcher", "MkWinBand", "MkRecentMaps", "MkFreeForAllMatcher", "MkRankBand", "MkRankBandRoomMatcher", "MkRecordBook", "MkPartyDirectory", "MkParty", "MkQueue", "MkBusySign", "MkStreakMath", "MkPersonalStreak"];
   static load() {
     const src = fs.readFileSync(path.join(__dirname, "..", "common/match-kit.js"), "utf8") + "\n;({" + MatchKitLoader.NAMES.join(",") + "})";
     return vm.runInNewContext(src, { console, Math, Date, JSON, Object, Array, String, Number, Set, Map, Promise, setTimeout, clearTimeout });
@@ -578,6 +578,46 @@ class Scenarios {
     [low, high, half].forEach((t) => { t.queue.stop(); t.leader.silentClose(); });
   }
 
+  static unitRankBand() {
+    const m = new Mk.MkRankBandRoomMatcher(1, 4, 2, { 2: 200, 3: 200 }, SimWorld.TIMING);
+    const e = (at, g, s) => ({ leader: "x", people: { ["u" + at]: Object.assign({ nick: "u" + at, joinedAt: at }, g === null ? {} : { place: { g, s } }) }, bots: 0, size: 1, at, claim: null });
+    const codes = (plan) => plan ? plan.groups.map((g) => g.code).sort().join() : null;
+    const late = 40 + 200 + 10;
+    Report.check("등수 구간: 2.0등 이하 + 3.0등 이상은 묶지 않음", m.plan({ top: e(0, 10, 15), low: e(1, 10, 35) }, late, Math.random) === null);
+    Report.check("등수 구간: 2.0등 이하는 2.5등 이하와 묶음", codes(m.plan({ top: e(0, 10, 20), mid: e(1, 10, 25) }, late, Math.random)) === "mid,top");
+    Report.check("등수 구간: 2.0등 이하는 2.6등과 안 묶음", m.plan({ top: e(0, 10, 20), mid: e(1, 10, 26) }, late, Math.random) === null);
+    Report.check("등수 구간: 3.0등 이상은 2.5등 이상과 묶음", codes(m.plan({ low: e(0, 10, 30), mid: e(1, 10, 25) }, late, Math.random)) === "low,mid");
+    Report.check("등수 구간: 3.0등 이상은 2.4등과 안 묶음", m.plan({ low: e(0, 10, 30), mid: e(1, 10, 24) }, late, Math.random) === null);
+    Report.check("등수 구간: 중간(2.0~3.0)끼리는 자유", codes(m.plan({ a: e(0, 10, 21), b: e(1, 10, 29) }, late, Math.random)) === "a,b");
+    Report.check("등수 구간: 판 수가 적거나 기록 없으면 누구와도", codes(m.plan({ top: e(0, 4, 4), low: e(1, 10, 40) }, late, Math.random)) === "low,top" && codes(m.plan({ none: e(0, null), low: e(1, 10, 40) }, late, Math.random)) === "low,none");
+    Report.check("등수 구간: 2~3명은 마지막 사람이 온 뒤 기다림", m.plan({ a: e(0, null), b: e(1, null) }, 100, Math.random) === null && codes(m.plan({ a: e(0, null), b: e(1, null) }, late, Math.random)) === "a,b");
+    Report.check("등수 구간: 4명이 모이면 바로 시작", codes(m.plan({ a: e(0, null), b: e(1, null), c: e(2, null), d: e(3, null) }, 100, Math.random)) === "a,b,c,d");
+    const mixed = { top: e(0, 10, 15), low: e(1, 10, 35), m1: e(2, 10, 25), m2: e(3, 10, 25) };
+    const plan = m.plan(mixed, late, Math.random);
+    Report.check("등수 구간: 한 방의 모든 사람이 서로 맞아야 함(맞지 않는 사람은 남김)", codes(plan) === "m1,m2,top", codes(plan));
+    Report.check("등수 구간: 자리는 0~3 한 사람씩", plan && plan.groups.map((g) => g.side).join() === "0,1,2");
+    const stuck = { low: e(0, 10, 35), top: e(1, 10, 15), mid: e(2, 10, 25), mid2: e(3, 10, 22) };
+    Report.check("등수 구간: 맨 앞 학생이 맞는 사람이 없어도 다른 학생끼리는 묶임", codes(m.plan({ low: e(0, 10, 35), top: e(1, 10, 15), mid: e(2, 10, 22) }, late, Math.random)) === "mid,top" && !!m.plan(stuck, late, Math.random));
+    Report.check("등수 구간: 맞는 사람만 '함께 기다리는 학생'으로 봄", !m.hasCompany({ low: e(0, 10, 35), top: e(1, 10, 15) }, late, "low") && m.hasCompany(stuck, late, "mid"));
+    Report.check("등수 값 다듬기", JSON.stringify(Mk.MkRankBand.clean({ g: "7", s: 3 })) === JSON.stringify({ g: 7, s: 7 }) && Mk.MkRankBand.clean(null) === null && Mk.MkRankBand.clean({ g: 0, s: 0 }) === null);
+  }
+
+  static async scenarioRankBand() {
+    const world = new SimWorld(new Mk.MkRankBandRoomMatcher(1, 4, 2, { 2: 150, 3: 150 }, SimWorld.TIMING), 3);
+    const top = await world.team(1, 1), low = await world.team(1, 1), mid = await world.team(1, 1);
+    await top.queue.enter(top.leader, { nick: "top", joinedAt: 0, place: { g: 10, s: 15 } });
+    await Util.wait(5);
+    await low.queue.enter(low.leader, { nick: "low", joinedAt: 0, place: { g: 10, s: 35 } });
+    await Util.wait(300);
+    Report.check("등수 구간(대기열): 맞지 않는 둘은 계속 기다림", !top.leader.tickets.length && !low.leader.tickets.length);
+    await mid.queue.enter(mid.leader, { nick: "mid", joinedAt: 0, place: { g: 10, s: 22 } });
+    await Util.wait(450);
+    Report.check("등수 구간(대기열): 맞는 학생이 오면 그 둘이 묶이고 3.0등 이상은 남음", top.leader.tickets.length === 1 && mid.leader.tickets.length === 1 && !low.leader.tickets.length, [top.leader.tickets.length, mid.leader.tickets.length, low.leader.tickets.length]);
+    const entry = world.server.get(world.paths.entry(low.code));
+    Report.check("등수 구간(대기열): 항목에 등수 기록이 실림", entry && entry.people[low.ids[0]].place && entry.people[low.ids[0]].place.s === 35);
+    [top, low, mid].forEach((t) => { t.queue.stop(); t.leader.silentClose(); });
+  }
+
   static unitRotation() {
     const timing = { settleMs: 40, claimExpireMs: 300, rematchWaitMs: 400, busyMs: 2000, returnGraceMs: 300 };
     const v = new Mk.MkVersusMatcher(1, timing);
@@ -692,7 +732,9 @@ class SimRunner {
     Scenarios.unitPlayedOnly();
     Scenarios.unitWinBand();
     Scenarios.unitRecentMaps();
+    Scenarios.unitRankBand();
     await Scenarios.scenarioWinBand();
+    await Scenarios.scenarioRankBand();
     await Scenarios.scenarioJoinRules();
     await Scenarios.scenarioStreak();
     await Scenarios.scenarioRematch();

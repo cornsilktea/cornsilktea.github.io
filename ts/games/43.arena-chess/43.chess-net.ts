@@ -6,7 +6,14 @@ type ChessNetEntry =
   | { readonly k: "quit"; readonly m: number; readonly p: string }
   | { readonly k: "prep"; readonly m: number; readonly at: number; readonly until: number };
 
-interface ChessNetSeat { readonly id: string; readonly name: string; readonly bot: boolean; readonly look?: CharacterLook }
+interface ChessNetSeat { readonly id: string; readonly name: string; readonly bot: boolean; readonly look?: CharacterLook; readonly rec?: ChessSeatRecordData }
+
+interface ChessPlayerRecord extends RkPlayerRecord { rec?: ChessSeatRecordData }
+
+interface ChessRoomExits extends ChessMatchExits {
+  question(): string;
+  matched(): boolean;
+}
 
 interface ChessRoomMatch {
   readonly id: number;
@@ -27,6 +34,7 @@ interface ChessRoomView {
   readonly spectator: boolean;
   readonly level: ChessBotLevel;
   readonly note: string;
+  readonly matched: boolean;
 }
 
 interface ChessRoomActions {
@@ -195,6 +203,7 @@ class ChessNetResultState extends ChessResultState {
 class ChessNetDirector extends ChessMatchDirector {
   static readonly BOT_DELAY_MS = ChessPrepState.BOT_DELAY * 1000;
   static readonly RESULT_MS = ChessResultState.SECONDS * 1000;
+  static readonly PARTY_LABEL = "팀 대기실로";
   readonly game: ChessGame;
   readonly bots: readonly ChessBot[];
   readonly myId: string;
@@ -212,8 +221,8 @@ class ChessNetDirector extends ChessMatchDirector {
   private readonly quitters = new Set<string>();
   private readonly onQuits = (snapshot: FirebaseSnapshot) => this.readQuits(snapshot);
 
-  constructor(exits: ChessMatchExits, private readonly session: RkSession<RkPlayerRecord>, private readonly backend: RkBackend, readonly live: ChessRoomMatch) {
-    super(exits);
+  constructor(private readonly room: ChessRoomExits, private readonly session: RkSession<ChessPlayerRecord>, private readonly backend: RkBackend, readonly live: ChessRoomMatch) {
+    super(room);
     const seats = ChessRoomRules.seatList(live);
     const plain: ChessSeat[] = seats.map((s) => ({ id: s.id, name: s.name, bot: !!s.bot }));
     this.humans = new Set(plain.filter((s) => !s.bot).map((s) => s.id));
@@ -276,10 +285,18 @@ class ChessNetDirector extends ChessMatchDirector {
   }
 
   rankButtons(game: ChessGame): ChessRankButtons {
+    if (this.room.matched()) return { again: game.over ? ChessNetDirector.PARTY_LABEL : "관전", leave: ChessNetDirector.PARTY_LABEL, fast: false };
     return { again: game.over ? "방으로" : "관전", leave: "방 나가기", fast: false };
   }
 
-  get exitQuestion(): string { return "방에서 나갈까요?"; }
+  get exitQuestion(): string { return this.room.question(); }
+
+  get humanCount(): number { return this.humans.size; }
+
+  seatRecord(id: string): ChessSeatRecordData | null {
+    const seat = ChessRoomRules.seatList(this.live).find((s) => s.id === id);
+    return (seat && seat.rec) || null;
+  }
 
   get hosting(): boolean { return this.session.isHost(); }
 
@@ -419,15 +436,21 @@ class ChessRoomCard {
     for (const seat of view.seats) this.seats.appendChild(ChessRoomCard.seat(seat));
     this.opts.querySelectorAll<HTMLButtonElement>("[data-level]").forEach((button) => {
       button.classList.toggle("on", button.dataset.level === view.level);
-      button.disabled = !view.host;
+      button.disabled = !view.host || view.matched;
     });
-    this.start.hidden = !view.host;
-    this.note.textContent = view.note || (view.spectator ? "관전으로 들어왔어요. 자리가 나면 다음 판에 함께해요" : view.host ? "" : "방장이 시작하면 바로 시작해요");
+    this.start.hidden = !view.host || view.matched;
+    this.note.textContent = view.note || ChessRoomCard.hint(view);
     this.root.hidden = false;
   }
 
   hide(): void {
     this.root.hidden = true;
+  }
+
+  private static hint(view: ChessRoomView): string {
+    if (view.matched) return "매칭됐어요! 모두 들어오면 시작해요";
+    if (view.spectator) return "관전으로 들어왔어요. 자리가 나면 다음 판에 함께해요";
+    return view.host ? "" : "방장이 시작하면 바로 시작해요";
   }
 
   private static seat(seat: ChessRoomSeatView): HTMLElement {
@@ -448,8 +471,8 @@ class ChessRoomPresence {
     ref.on("value", this.listener);
   }
 
-  present(players: ReadonlyMap<string, RkPlayerRecord>): Map<string, RkPlayerRecord> {
-    const ids = this.ids, kept = new Map<string, RkPlayerRecord>();
+  present(players: ReadonlyMap<string, ChessPlayerRecord>): Map<string, ChessPlayerRecord> {
+    const ids = this.ids, kept = new Map<string, ChessPlayerRecord>();
     players.forEach((record, id) => { if (!ids || ids.has(id)) kept.set(id, record); });
     return kept;
   }
@@ -465,25 +488,31 @@ class ChessRoomPresence {
 }
 
 class ChessRoomController {
+  static readonly RANKED_HUMANS = 2;
+  static readonly LEAVE_QUESTION = "방에서 나갈까요?";
   private readonly backend = new RkBackend();
-  private readonly directory = new RkDirectory<RkPlayerRecord>(this.backend, ChessRoomRules.RULES);
+  private readonly directory = new RkDirectory<ChessPlayerRecord>(this.backend, ChessRoomRules.RULES);
   private readonly plan = new RkSeatPlan(ChessRoomRules.RULES);
   private readonly myId = RkReloadResume.identity(ChessRoomRules.RULES);
   private readonly card: ChessRoomCard;
   private readonly hudCode = ChessDom.byId("hudRoomCode");
   private readonly startNote = ChessDom.byId("startNote");
   private readonly joinInput = ChessDom.byId<HTMLInputElement>("joinCode");
-  private session: RkSession<RkPlayerRecord> | null = null;
+  private session: RkSession<ChessPlayerRecord> | null = null;
   private director: ChessNetDirector | null = null;
   private presence: ChessRoomPresence | null = null;
   private doneMatch = 0;
   private note = "";
   private busy = false;
   private readonly classroom: Promise<void>;
+  private readonly partyScreen = ChessDom.byId("partyScreen");
+  private readonly randomRecord = new ChessRandomRecord();
+  private randomFlow: MkRandomFlow | null = null;
 
   constructor(private readonly app: ChessSoloApp, private readonly soloLevel: () => ChessBotLevel) {
     this.card = new ChessRoomCard({ start: () => this.launch(), leave: () => this.leave(""), level: (level) => this.setLevel(level) });
     ChessDom.byId("btnCreate").addEventListener("click", () => { void this.create(); });
+    ChessDom.byId("btnRandom").addEventListener("click", () => { void this.createParty(); });
     ChessDom.byId("btnJoin").addEventListener("click", () => { void this.join(); });
     this.joinInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void this.join();
@@ -491,6 +520,7 @@ class ChessRoomController {
     window.addEventListener("pagehide", () => { if (this.session) this.session.removeMineOnUnload(); });
     this.classroom = new ChessClassroomRoute({
       inRoom: () => !!this.session,
+      inParty: () => !!this.randomFlow && this.randomFlow.inParty(),
       playing: () => !!this.director,
       code: () => this.session ? this.session.code : "",
       connectionLost: () => { if (this.session) this.leave("연결이 끊겼어요"); }
@@ -516,17 +546,108 @@ class ChessRoomController {
   }
 
   leave(message: string): void {
+    this.forfeitRandom();
     this.quit();
+    const flow = this.randomFlow;
+    if (flow && flow.inParty()) {
+      flow.backToParty(message);
+      return;
+    }
+    this.partyScreen.hidden = true;
     this.app.toMenu(true);
     this.say(message);
+  }
+
+  private flow(): MkRandomFlow {
+    if (!this.randomFlow) this.randomFlow = ChessRandomSetup.create(this.backend, this.directory, this.myId, this.port());
+    return this.randomFlow;
+  }
+
+  private port(): RkMatchPort<ChessPlayerRecord> {
+    return {
+      myRecord: () => this.record(),
+      enterTicketRoom: (code, hosting) => this.enterTicketRoom(code, hosting),
+      leaveRoomQuietly: () => this.quit(),
+      startMatch: () => this.launch(),
+      showParty: () => this.showParty(),
+      showStart: (message) => this.showStart(message),
+      presentIds: () => this.session ? RkMatchHooks.humanIds(this.players(this.session)) : [],
+      memberExtra: () => ({ place: this.randomRecord.place() })
+    };
+  }
+
+  private async createParty(): Promise<void> {
+    if (this.busy) return;
+    await this.classroom;
+    if (!this.backend.database) {
+      this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+      return;
+    }
+    this.busy = true;
+    try {
+      this.say(await this.flow().create());
+    } catch (error) {
+      this.say("랜덤 매칭 방을 만들지 못했어요. (데이터베이스 규칙을 확인해 주세요)");
+    }
+    this.busy = false;
+  }
+
+  private async enterTicketRoom(code: string, hosting: boolean): Promise<boolean> {
+    if (!hosting) {
+      const outcome = await this.directory.join(code, this.myId, this.record(), false, true).catch(() => null);
+      if (!outcome || !outcome.ok) return false;
+    }
+    this.enter(code, hosting, "");
+    return true;
+  }
+
+  private showParty(): void {
+    this.app.toMenu(false);
+    this.partyScreen.hidden = false;
+    this.flow().render();
+  }
+
+  private showStart(message: string): void {
+    this.partyScreen.hidden = true;
+    this.app.toMenu(true);
+    this.say(message);
+  }
+
+  private matched(): boolean {
+    return !!this.randomFlow && this.randomFlow.hasTicket();
+  }
+
+  private question(): string {
+    return this.randomFlow && this.director && this.randomFlow.forfeitApplies() ? MkForfeit.QUESTION : ChessRoomController.LEAVE_QUESTION;
+  }
+
+  private forfeitRandom(): void {
+    const flow = this.randomFlow, director = this.director;
+    if (!flow || !director || !flow.forfeitApplies()) return;
+    if (!director.spectating && !director.game.over && director.game.player(director.myId).alive) {
+      this.keepPlace(director.game.players.filter((p) => p.alive).length, director.humanCount, []);
+    }
+    flow.forfeitIfLate();
+  }
+
+  private placed(rank: number, units: readonly ChessUnitId[]): void {
+    const flow = this.randomFlow, director = this.director;
+    if (!flow || !director || !flow.hasTicket()) return;
+    this.keepPlace(rank, director.humanCount, units);
+    flow.matchEnded({ result: rank === 1 ? "win" : "lose", rank, of: ChessRoomRules.RULES.seatCount });
+    flow.updateMe();
+  }
+
+  private keepPlace(rank: number, humans: number, units: readonly ChessUnitId[]): void {
+    if (humans >= ChessRoomController.RANKED_HUMANS) this.randomRecord.add(rank, units);
   }
 
   private say(message: string): void {
     this.startNote.textContent = message;
   }
 
-  private record(): RkPlayerRecord {
-    return { nick: PlayerProfile.storedNick() || "플레이어", isBot: false, joinedAt: this.backend.now(), slot: 0, look: new PlayerProfile().look, spectator: false };
+  private record(): ChessPlayerRecord {
+    return { nick: PlayerProfile.storedNick() || "플레이어", isBot: false, joinedAt: this.backend.now(), slot: 0, look: new PlayerProfile().look, spectator: false, rec: this.randomRecord.toSeat() };
   }
 
   private async create(): Promise<void> {
@@ -538,7 +659,7 @@ class ChessRoomController {
     }
     this.busy = true;
     try {
-      const code = await this.directory.create(this.myId, this.record(), { level: this.soloLevel() });
+      const code = await this.directory.create(this.myId, this.record(), { level: this.soloLevel() }, (taken) => this.flow().codeTaken(taken));
       if (code) this.enter(code, true, "");
       else this.say("방을 만들지 못했어요. 다시 눌러 주세요");
     } catch (error) {
@@ -572,10 +693,11 @@ class ChessRoomController {
 
   private enter(code: string, hosting: boolean, note: string): void {
     this.quit();
-    const session = new RkSession<RkPlayerRecord>(this.backend, ChessRoomRules.RULES, code, this.myId, hosting, ChessRoomRules.VALUES);
+    const session = new RkSession<ChessPlayerRecord>(this.backend, ChessRoomRules.RULES, code, this.myId, hosting, ChessRoomRules.VALUES);
     this.session = session;
     this.note = note;
     this.doneMatch = 0;
+    this.partyScreen.hidden = true;
     this.joinInput.value = code;
     this.hudCode.textContent = "방 코드 " + code;
     this.say("");
@@ -591,6 +713,9 @@ class ChessRoomController {
   private changed(kind: string): void {
     const session = this.session;
     if (!session) return;
+    if (this.randomFlow && (kind === "players" || kind === "host" || kind === "status")) {
+      this.randomFlow.roomChanged(this.plan.humanSeats(this.players(session)).filter((id) => !!id).length, session.isHost(), session.status === "lobby");
+    }
     const match = session.value<ChessRoomMatch>("match");
     const fresh = !!match && match.id !== this.doneMatch && (!this.director || this.director.live.id !== match.id);
     if (session.status === "play" && match && fresh) {
@@ -600,7 +725,7 @@ class ChessRoomController {
     if (!this.director && kind !== "st" && kind !== "in") this.draw();
   }
 
-  private players(session: RkSession<RkPlayerRecord>): Map<string, RkPlayerRecord> {
+  private players(session: RkSession<ChessPlayerRecord>): Map<string, ChessPlayerRecord> {
     return this.presence ? this.presence.present(session.players) : new Map(session.players);
   }
 
@@ -621,7 +746,8 @@ class ChessRoomController {
       host: session.isHost(),
       spectator: session.isSpectator(),
       level: ChessRoomRules.level(session.value("level")),
-      note: this.note
+      note: this.note,
+      matched: this.matched()
     });
   }
 
@@ -636,7 +762,7 @@ class ChessRoomController {
     const seats: Record<string, ChessNetSeat> = {};
     this.plan.humanSeats(this.players(session)).forEach((id, i) => {
       const record = id ? session.players.get(id) : undefined;
-      seats[ChessRoomRules.seatKey(i)] = id && record ? { id, name: record.nick || "플레이어", bot: false, look: record.look } : ChessRoomRules.botSeat(i);
+      seats[ChessRoomRules.seatKey(i)] = id && record ? ChessRoomController.humanSeat(id, record) : ChessRoomRules.botSeat(i);
     });
     const now = this.backend.now(), seed = (Math.random() * 0x7fffffff) >>> 0;
     const match: ChessRoomMatch = { id: now, seed, level: ChessRoomRules.level(session.value("level")), seats };
@@ -645,12 +771,23 @@ class ChessRoomController {
     void session.ref.update({ match, status: "play", log: { [ChessNetLogKey.of(0)]: first }, req: null, quits: null });
   }
 
-  private startOnline(session: RkSession<RkPlayerRecord>, match: ChessRoomMatch): void {
+  private static humanSeat(id: string, record: ChessPlayerRecord): ChessNetSeat {
+    const seat = { id, name: record.nick || "플레이어", bot: false, look: record.look };
+    return record.rec ? Object.assign(seat, { rec: record.rec }) : seat;
+  }
+
+  private startOnline(session: RkSession<ChessPlayerRecord>, match: ChessRoomMatch): void {
     const seats = ChessRoomRules.seatList(match);
     if (seats.length !== ChessRoomRules.RULES.seatCount) return;
     this.card.hide();
     seats.forEach((seat, i) => { if (seat.look) this.app.dressSeat(i, seat.look); });
-    const director = new ChessNetDirector({ again: () => this.again(), leave: () => this.leave("") }, session, this.backend, match);
+    const director = new ChessNetDirector({
+      again: () => this.again(),
+      leave: () => this.leave(""),
+      placed: (rank, units) => this.placed(rank, units),
+      question: () => this.question(),
+      matched: () => this.matched()
+    }, session, this.backend, match);
     this.director = director;
     this.note = "";
     this.app.play(director);
@@ -663,6 +800,10 @@ class ChessRoomController {
       this.app.closeRank();
       return;
     }
+    if (this.matched()) {
+      this.leave("");
+      return;
+    }
     this.backToRoom();
   }
 
@@ -671,5 +812,31 @@ class ChessRoomController {
     this.director = null;
     this.app.toMenu(false);
     this.draw();
+  }
+}
+
+class ChessRandomSetup {
+  static readonly WAIT_MS = 20000;
+  static readonly AI_MS = 60000;
+
+  static create(backend: RkBackend, directory: RkDirectory<ChessPlayerRecord>, myId: string, port: RkMatchPort<ChessPlayerRecord>): MkRandomFlow {
+    const seats = ChessRoomRules.RULES.seatCount, wait = ChessRandomSetup.WAIT_MS;
+    return RkRandomSetup.create<ChessPlayerRecord>({
+      backend, directory, myId, port,
+      rules: ChessRoomRules.RULES,
+      options: {
+        gameRoot: "arenachess",
+        queue: "arenachess",
+        partyLimit: 1,
+        matcher: new MkRankBandRoomMatcher(1, seats, 2, { 2: wait, 3: wait }),
+        intro: "매칭 시작을 누르면 비슷한 실력의 친구 4명이 모여 개인전을 해요.",
+        solo: true,
+        showRank: true,
+        aiFallbackMs: ChessRandomSetup.AI_MS
+      },
+      assign: (plan) => MkSeatAssign.bySide(plan, 1),
+      screen: ChessDom.byId("partyScreen"),
+      mount: ChessDom.byId("partyMount")
+    });
   }
 }
