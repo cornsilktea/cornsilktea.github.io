@@ -2,6 +2,7 @@
 // 실행: node tools/chess-sim.js [--games 300] [--seed 1] [--duel 40] [--workers 1|auto|N] [--set 이름=값 ...]
 //   --set 은 ChessBalance 수치를 이번 실행에서만 바꿔 비교한다(예: --set OVERTIME_SOFT_START=8).
 //   --workers 는 판과 맞대결을 여러 일꾼(worker_threads)에게 나눠 돌린다. auto 는 (코어 수 - 2).
+//   --json 파일.json 은 표에 쓰는 합계를 파일로도 남긴다(tools/chess-sim-report.js 가 HTML 보고서로 만든다).
 //   판마다 씨앗이 정해져 있어 일꾼 수와 상관없이 결과가 똑같다(일꾼 1명과 여러 명의 출력이 글자까지 같음을 확인함).
 const { Worker, isMainThread, parentPort, workerData } = require("worker_threads");
 const os = require("os");
@@ -14,6 +15,7 @@ class SimOptions {
     this.duel = this.number("duel", 40);
     const w = this.text("workers", "1");
     this.workers = w === "auto" ? Math.max(1, os.cpus().length - 2) : Math.max(1, Number(w) || 1);
+    this.json = this.text("json", "");
     this.sets = [];
     args.forEach((a, i) => { if (a === "--set") this.sets.push(String(args[i + 1])); });
   }
@@ -47,18 +49,20 @@ class SimSheet {
     };
   }
 
-  static bump(map, key, rank) {
-    const e = map.get(key) ?? { n: 0, top: 0, sum: 0 };
+  static bump(map, key, rank, star = 0) {
+    const e = map.get(key) ?? { n: 0, top: 0, sum: 0, top2: 0, stars: 0 };
     e.n++;
     if (rank === 1) e.top++;
+    if (rank <= 2) e.top2++;
     e.sum += rank;
+    e.stars += star;
     map.set(key, e);
   }
 
   static mergeTally(into, from) {
     for (const [k, e] of from) {
-      const t = into.get(k) ?? { n: 0, top: 0, sum: 0 };
-      t.n += e.n; t.top += e.top; t.sum += e.sum;
+      const t = into.get(k) ?? { n: 0, top: 0, sum: 0, top2: 0, stars: 0 };
+      t.n += e.n; t.top += e.top; t.sum += e.sum; t.top2 += e.top2; t.stars += e.stars;
       into.set(k, t);
     }
   }
@@ -124,7 +128,9 @@ class SimPlayer {
         }
         const fin = p.stats.final;
         SimSheet.bump(sheet.style, bots[i].style.name, p.rank);
-        for (const id of new Set(fin.units.map((u) => u.unit))) SimSheet.bump(sheet.unit, id, p.rank);
+        const bestStar = new Map();
+        for (const u of fin.units) bestStar.set(u.unit, Math.max(bestStar.get(u.unit) ?? 0, u.star));
+        for (const [id, star] of bestStar) SimSheet.bump(sheet.unit, id, p.rank, star);
         for (const u of fin.units) for (const item of u.items) SimSheet.bump(sheet.item, item, p.rank);
         const active = fin.traits.filter(([, t]) => t > 0).sort((a, b) => b[1] - a[1] || ChessTraitBook.get(b[0]).steps[b[1] - 1] - ChessTraitBook.get(a[0]).steps[a[1] - 1]);
         for (const [id, tier] of active) SimSheet.bump(sheet.trait, traitName(id) + " " + ChessTraitBook.get(id).steps[tier - 1], p.rank);
@@ -247,6 +253,7 @@ class SimCrew {
       parts.forEach((part) => SimSheet.merge(sheet, part));
     }
     new SimReport(K, this.opt, sheet).print();
+    if (this.opt.json) SimJson.save(this.opt, sheet);
     console.error("(일꾼 " + n + "명, " + ((Date.now() - started) / 1000).toFixed(1) + "초)");
   }
 
@@ -260,6 +267,17 @@ class SimCrew {
       worker.once("error", reject);
       worker.once("exit", (code) => { if (code !== 0) reject(new Error("일꾼 " + i + " 종료 코드 " + code)); });
     });
+  }
+}
+
+class SimJson {
+  static save(opt, sheet) {
+    const plain = {};
+    for (const [k, v] of Object.entries(sheet)) plain[k] = v instanceof Map ? [...v] : v;
+    plain.duelTimes = sheet.duelTimes.map((t) => (Number.isFinite(t) ? Math.round(t * 10) / 10 : -1));
+    const meta = { games: opt.games, seed: opt.seed, duel: opt.duel, sets: opt.sets, at: new Date().toISOString() };
+    require("fs").writeFileSync(opt.json, JSON.stringify({ meta, sheet: plain }));
+    console.error("(합계 저장: " + opt.json + ")");
   }
 }
 

@@ -396,7 +396,7 @@ class ChessPrayerSkill extends ChessSkill {
     }
 }
 ChessPrayerSkill.SECONDS = 4;
-ChessPrayerSkill.HEAL = [28, 42, 63];
+ChessPrayerSkill.HEAL = [34, 51, 77];
 class ChessRageChannel extends ChessTimedChannel {
 }
 class ChessRageSkill extends ChessSkill {
@@ -508,7 +508,7 @@ class ChessFogSkill extends ChessSkill {
         });
     }
 }
-ChessFogSkill.DAMAGE = [26, 39, 59];
+ChessFogSkill.DAMAGE = [22, 33, 50];
 ChessFogSkill.MEND = [9, 14, 20];
 ChessFogSkill.FLIGHT = 0.45;
 class ChessFlurrySkill extends ChessSkill {
@@ -679,7 +679,7 @@ class ChessPierceSkill extends ChessSkill {
     }
 }
 ChessPierceSkill.LENGTH = 4;
-ChessPierceSkill.DAMAGE = [220, 330, 500];
+ChessPierceSkill.DAMAGE = [250, 375, 560];
 ChessPierceSkill.STUN = 1.5;
 class ChessTurretSkill extends ChessSkill {
     constructor(mark) {
@@ -911,7 +911,7 @@ class ChessGargantuaSkill extends ChessSkill {
         c.zones.push(new ChessGargantuaZone(me, spot, captured, ChessStarScale.pick(ChessGargantuaSkill.DAMAGE, me.star), ChessStarScale.pick(ChessGargantuaSkill.STUN, me.star)));
     }
 }
-ChessGargantuaSkill.DAMAGE = [170, 255, 1000];
+ChessGargantuaSkill.DAMAGE = [150, 225, 1000];
 ChessGargantuaSkill.STUN = [1.5, 2, 4];
 class ChessWaveSkill extends ChessSkill {
     constructor() { super("해일"); }

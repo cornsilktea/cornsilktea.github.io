@@ -174,8 +174,8 @@ class ChessUndeadRise extends ChessTeamPerk {
 }
 
 class ChessUndeadGolem extends ChessTeamPerk {
-  static readonly HP_SHARE = 0.3;
-  static readonly MIN_HP = 900;
+  static readonly HP_SHARE = 0.22;
+  static readonly MIN_HP = 700;
   static readonly ATK = 60;
   begin(c: ChessCombat, team: ChessTeam): void {
     let hp = 0;
@@ -205,7 +205,7 @@ class ChessTeamPerkPair extends ChessTeamPerk {
 }
 
 class ChessMercTrait extends ChessTrait {
-  static readonly WIN_GOLD: readonly number[] = [0, 3, 6];
+  static readonly WIN_GOLD: readonly number[] = [0, 4, 8];
   constructor() { super("merc"); }
   static winGold(tier: number): number {
     return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
@@ -232,7 +232,7 @@ class ChessTrophyPerk extends ChessPerk {
 }
 
 class ChessFighterTrait extends ChessTrait {
-  static readonly KILL_ATK: readonly number[] = [0, 0.2, 0.45];
+  static readonly KILL_ATK: readonly number[] = [0, 0.25, 0.55];
   constructor() { super("fighter"); }
   grant(tier: number, f: ChessFighter): ChessPerk | null {
     return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
@@ -261,7 +261,7 @@ class ChessMarksmanTrait extends ChessTrait {
 }
 
 class ChessMageTrait extends ChessTrait {
-  static readonly SKILL: readonly number[] = [0, 0.2, 0.5];
+  static readonly SKILL: readonly number[] = [0, 0.2, 0.4];
   constructor() { super("mage"); }
   grant(tier: number, f: ChessFighter): ChessPerk | null {
     return this.isMember(f) ? new ChessStatPerk((s) => { s.skillDmgPct += ChessMageTrait.SKILL[tier]; }) : null;

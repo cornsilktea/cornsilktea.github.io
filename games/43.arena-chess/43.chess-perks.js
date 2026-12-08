@@ -200,8 +200,8 @@ class ChessUndeadGolem extends ChessTeamPerk {
         c.summon(team, spec, cell, ChessKitBook.monster("golem"));
     }
 }
-ChessUndeadGolem.HP_SHARE = 0.3;
-ChessUndeadGolem.MIN_HP = 900;
+ChessUndeadGolem.HP_SHARE = 0.22;
+ChessUndeadGolem.MIN_HP = 700;
 ChessUndeadGolem.ATK = 60;
 class ChessUndeadTrait extends ChessTrait {
     constructor() { super("undead"); }
@@ -224,7 +224,7 @@ class ChessMercTrait extends ChessTrait {
         return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
     }
 }
-ChessMercTrait.WIN_GOLD = [0, 3, 6];
+ChessMercTrait.WIN_GOLD = [0, 4, 8];
 class ChessGuardianTrait extends ChessTrait {
     constructor() { super("guardian"); }
     grant(tier, f) {
@@ -250,7 +250,7 @@ class ChessFighterTrait extends ChessTrait {
         return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
     }
 }
-ChessFighterTrait.KILL_ATK = [0, 0.2, 0.45];
+ChessFighterTrait.KILL_ATK = [0, 0.25, 0.55];
 class ChessFocusPerk extends ChessPerk {
     constructor(step) {
         super();
@@ -279,7 +279,7 @@ class ChessMageTrait extends ChessTrait {
         return this.isMember(f) ? new ChessStatPerk((s) => { s.skillDmgPct += ChessMageTrait.SKILL[tier]; }) : null;
     }
 }
-ChessMageTrait.SKILL = [0, 0.2, 0.5];
+ChessMageTrait.SKILL = [0, 0.2, 0.4];
 class ChessAssassinTrait extends ChessTrait {
     constructor() { super("assassin"); }
     grant(tier, f) {
