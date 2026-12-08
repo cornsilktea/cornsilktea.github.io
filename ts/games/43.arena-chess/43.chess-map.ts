@@ -136,6 +136,7 @@ class ChessMapLandmarks {
 
 class ChessMapZoning {
   static readonly WALK = 1.2;
+  static readonly BENCH_CLEAR = 2;
   static readonly CAMP = 2.3;
   static readonly TOWN = 4.4;
   static readonly GLADE = 2.2;
@@ -163,7 +164,7 @@ class ChessMapZoning {
 
   region(cell: ChessMapCell): ChessMapRegion {
     const Z = ChessMapZoning, jitter = ChessMapNoise.at(cell.col, cell.row, 7) * Z.COAST_JITTER;
-    if (cell.d < Z.WALK) return this.walk;
+    if (cell.d < Z.WALK || (cell.side === "front" && cell.d < Z.BENCH_CLEAR)) return this.walk;
     if (cell.d > Z.COAST + jitter) return this.sea;
     if (cell.side === "left" && cell.d > Z.LAKE + jitter * 0.6) return this.lake;
     return this.bySide[cell.side](cell.d);

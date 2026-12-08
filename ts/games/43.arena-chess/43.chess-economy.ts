@@ -87,6 +87,7 @@ class ChessPiece {
 }
 
 class ChessPool {
+  static readonly NONE: ReadonlySet<ChessUnitId> = new Set<ChessUnitId>();
   private readonly counts = new Map<ChessUnitId, number>();
 
   constructor() {
@@ -107,7 +108,7 @@ class ChessPool {
     this.counts.set(id, this.left(id) + n);
   }
 
-  draw(rng: ChessRng, level: number): ChessUnitId | null {
+  draw(rng: ChessRng, level: number, banned: ReadonlySet<ChessUnitId> = ChessPool.NONE): ChessUnitId | null {
     const odds = ChessBalance.SHOP_ODDS[Math.min(level, ChessBalance.MAX_LEVEL)];
     let roll = rng.next(), cost = 1;
     for (let i = 0; i < odds.length; i++) {
@@ -116,7 +117,7 @@ class ChessPool {
       cost = i + 1;
     }
     for (const tryCost of ChessPool.fallbackOrder(cost)) {
-      const pick = this.drawCost(rng, tryCost);
+      const pick = this.drawCost(rng, tryCost, banned);
       if (pick) return pick;
     }
     return null;
@@ -128,8 +129,8 @@ class ChessPool {
     return n;
   }
 
-  private drawCost(rng: ChessRng, cost: number): ChessUnitId | null {
-    const units = ChessUnitBook.ofCost(cost);
+  private drawCost(rng: ChessRng, cost: number, banned: ReadonlySet<ChessUnitId>): ChessUnitId | null {
+    const units = ChessUnitBook.ofCost(cost).filter((u) => !banned.has(u.id));
     let sum = 0;
     for (const u of units) sum += this.left(u.id);
     if (sum <= 0) return null;
@@ -155,9 +156,9 @@ class ChessShop {
   slots: (ChessUnitId | null)[] = new Array(ChessBalance.SHOP_SLOTS).fill(null);
   locked = false;
 
-  refill(pool: ChessPool, rng: ChessRng, level: number): void {
+  refill(pool: ChessPool, rng: ChessRng, level: number, banned: ReadonlySet<ChessUnitId> = ChessPool.NONE): void {
     this.release(pool);
-    for (let i = 0; i < this.slots.length; i++) this.slots[i] = pool.draw(rng, level);
+    for (let i = 0; i < this.slots.length; i++) this.slots[i] = pool.draw(rng, level, banned);
   }
 
   release(pool: ChessPool): void {
@@ -224,6 +225,10 @@ class ChessPlayer {
     const out: number[] = [];
     for (let i = 0; i < ChessHex.SIDE_CELLS; i++) if (!used.has(i)) out.push(i);
     return out;
+  }
+
+  maxedUnits(): Set<ChessUnitId> {
+    return new Set(this.pieces.filter((p) => p.star >= 3).map((p) => p.unit));
   }
 
   boardFull(): boolean {
@@ -322,7 +327,7 @@ class ChessGame {
     const starters = this.rng.shuffle(ChessUnitBook.ofCost(1).map((u) => u.id)).slice(0, this.players.length);
     this.players.forEach((p, i) => {
       this.pool.take(starters[i]);
-      p.pieces.push(new ChessPiece(this.nextKey++, starters[i], 1, "bench", 0));
+      p.pieces.push(new ChessPiece(this.nextKey++, starters[i], 1, "board", ChessFormation.openCell(p, ChessUnitBook.isFrontline(starters[i]))));
     });
     this.beginRound();
   }
@@ -344,7 +349,7 @@ class ChessGame {
     this.phase = "prep";
     for (const p of this.alive()) {
       p.roundStartHp = p.hp;
-      if (!p.shop.locked) p.shop.refill(this.pool, this.rng, p.level);
+      if (!p.shop.locked) p.shop.refill(this.pool, this.rng, p.level, p.maxedUnits());
       p.shop.locked = false;
     }
   }
@@ -361,7 +366,7 @@ class ChessGame {
       case "lock": p.shop.locked = req.on; return ChessGame.yes();
       case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
       case "craft": return this.craft(p, req.a, req.b);
-      case "equip": return this.equip(p, req.gear, req.key, fighting);
+      case "equip": return this.equip(p, req.gear, req.key);
       case "orb": return this.takeOrb(p, req.index, req.choice);
     }
   }
@@ -516,8 +521,8 @@ class ChessGame {
     p.pieces.push(piece);
     this.mergeAll(p, fighting);
     if (piece.zone === "limbo" && p.pieces.includes(piece)) {
-      if (bench >= 0) { piece.zone = "bench"; piece.spot = p.freeBench(); }
-      else { piece.zone = "board"; piece.spot = ChessFormation.openCell(p, ChessUnitBook.isFrontline(id)); }
+      if (bench >= 0) { piece.spot = p.freeBench(); piece.zone = "bench"; }
+      else { piece.spot = ChessFormation.openCell(p, ChessUnitBook.isFrontline(id)); piece.zone = "board"; }
     }
     return ChessGame.yes();
   }
@@ -541,7 +546,7 @@ class ChessGame {
     if (p.gold < ChessBalance.REROLL_COST) return ChessGame.no("gold");
     p.gold -= ChessBalance.REROLL_COST;
     p.stats.rerolls++;
-    p.shop.refill(this.pool, this.rng, p.level);
+    p.shop.refill(this.pool, this.rng, p.level, p.maxedUnits());
     return ChessGame.yes();
   }
 
@@ -577,11 +582,10 @@ class ChessGame {
     return ChessGame.yes();
   }
 
-  private equip(p: ChessPlayer, gearIndex: number, key: number, fighting: boolean): ChessReply {
+  private equip(p: ChessPlayer, gearIndex: number, key: number): ChessReply {
     const gear = p.gears[gearIndex];
     const piece = p.find(key);
     if (!gear || !piece) return ChessGame.no("missing");
-    if (fighting && piece.zone === "board") return ChessGame.no("fighting");
     if (piece.items.length >= ChessBalance.MAX_ITEMS) return ChessGame.no("items-full");
     piece.items.push(gear);
     p.gears.splice(gearIndex, 1);

@@ -46,7 +46,7 @@ class ChessPool {
     give(id, n = 1) {
         this.counts.set(id, this.left(id) + n);
     }
-    draw(rng, level) {
+    draw(rng, level, banned = ChessPool.NONE) {
         const odds = ChessBalance.SHOP_ODDS[Math.min(level, ChessBalance.MAX_LEVEL)];
         let roll = rng.next(), cost = 1;
         for (let i = 0; i < odds.length; i++) {
@@ -58,7 +58,7 @@ class ChessPool {
             cost = i + 1;
         }
         for (const tryCost of ChessPool.fallbackOrder(cost)) {
-            const pick = this.drawCost(rng, tryCost);
+            const pick = this.drawCost(rng, tryCost, banned);
             if (pick)
                 return pick;
         }
@@ -70,8 +70,8 @@ class ChessPool {
             n += v;
         return n;
     }
-    drawCost(rng, cost) {
-        const units = ChessUnitBook.ofCost(cost);
+    drawCost(rng, cost, banned) {
+        const units = ChessUnitBook.ofCost(cost).filter((u) => !banned.has(u.id));
         let sum = 0;
         for (const u of units)
             sum += this.left(u.id);
@@ -98,15 +98,16 @@ class ChessPool {
         return order;
     }
 }
+ChessPool.NONE = new Set();
 class ChessShop {
     constructor() {
         this.slots = new Array(ChessBalance.SHOP_SLOTS).fill(null);
         this.locked = false;
     }
-    refill(pool, rng, level) {
+    refill(pool, rng, level, banned = ChessPool.NONE) {
         this.release(pool);
         for (let i = 0; i < this.slots.length; i++)
-            this.slots[i] = pool.draw(rng, level);
+            this.slots[i] = pool.draw(rng, level, banned);
     }
     release(pool) {
         for (let i = 0; i < this.slots.length; i++) {
@@ -171,6 +172,9 @@ class ChessPlayer {
             if (!used.has(i))
                 out.push(i);
         return out;
+    }
+    maxedUnits() {
+        return new Set(this.pieces.filter((p) => p.star >= 3).map((p) => p.unit));
     }
     boardFull() {
         return this.board().length >= this.level;
@@ -261,7 +265,7 @@ class ChessGame {
         const starters = this.rng.shuffle(ChessUnitBook.ofCost(1).map((u) => u.id)).slice(0, this.players.length);
         this.players.forEach((p, i) => {
             this.pool.take(starters[i]);
-            p.pieces.push(new ChessPiece(this.nextKey++, starters[i], 1, "bench", 0));
+            p.pieces.push(new ChessPiece(this.nextKey++, starters[i], 1, "board", ChessFormation.openCell(p, ChessUnitBook.isFrontline(starters[i]))));
         });
         this.beginRound();
     }
@@ -281,7 +285,7 @@ class ChessGame {
         for (const p of this.alive()) {
             p.roundStartHp = p.hp;
             if (!p.shop.locked)
-                p.shop.refill(this.pool, this.rng, p.level);
+                p.shop.refill(this.pool, this.rng, p.level, p.maxedUnits());
             p.shop.locked = false;
         }
     }
@@ -300,7 +304,7 @@ class ChessGame {
                 return ChessGame.yes();
             case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
             case "craft": return this.craft(p, req.a, req.b);
-            case "equip": return this.equip(p, req.gear, req.key, fighting);
+            case "equip": return this.equip(p, req.gear, req.key);
             case "orb": return this.takeOrb(p, req.index, req.choice);
         }
     }
@@ -466,12 +470,12 @@ class ChessGame {
         this.mergeAll(p, fighting);
         if (piece.zone === "limbo" && p.pieces.includes(piece)) {
             if (bench >= 0) {
-                piece.zone = "bench";
                 piece.spot = p.freeBench();
+                piece.zone = "bench";
             }
             else {
-                piece.zone = "board";
                 piece.spot = ChessFormation.openCell(p, ChessUnitBook.isFrontline(id));
+                piece.zone = "board";
             }
         }
         return ChessGame.yes();
@@ -496,7 +500,7 @@ class ChessGame {
             return ChessGame.no("gold");
         p.gold -= ChessBalance.REROLL_COST;
         p.stats.rerolls++;
-        p.shop.refill(this.pool, this.rng, p.level);
+        p.shop.refill(this.pool, this.rng, p.level, p.maxedUnits());
         return ChessGame.yes();
     }
     buyXp(p) {
@@ -540,13 +544,11 @@ class ChessGame {
         p.gears.push(gear);
         return ChessGame.yes();
     }
-    equip(p, gearIndex, key, fighting) {
+    equip(p, gearIndex, key) {
         const gear = p.gears[gearIndex];
         const piece = p.find(key);
         if (!gear || !piece)
             return ChessGame.no("missing");
-        if (fighting && piece.zone === "board")
-            return ChessGame.no("fighting");
         if (piece.items.length >= ChessBalance.MAX_ITEMS)
             return ChessGame.no("items-full");
         piece.items.push(gear);
