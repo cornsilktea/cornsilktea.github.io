@@ -276,6 +276,67 @@ class ChessHitFlash {
   }
 }
 
+class ChessStrikeTiming {
+  static readonly CONTACT: Readonly<Partial<Record<string, number>>> = {
+    Melee_1H_Attack_Chop: 0.667, Melee_1H_Attack_Jump_Chop: 0.744, Melee_1H_Attack_Slice_Horizontal: 0.251, Melee_1H_Attack_Stab: 0.48,
+    Melee_2H_Attack_Slice: 0.44, Melee_2H_Attack_Stab: 0.76, Melee_Dualwield_Attack_Slice: 0.671, Melee_Dualwield_Attack_Stab: 0.76,
+    Ranged_2H_Shoot: 0.258, Ranged_Bow_Release: 0, Ranged_Magic_Shoot: 0.296, Throw: 0.786
+  };
+  static readonly FALLBACK_SHARE = 0.45;
+  static readonly MIN_CONTACT = 0.05;
+  static readonly INSTANT_LEAD = 0.06;
+  static readonly MIN_SPEED = 0.5;
+  static readonly MAX_SPEED = 4;
+
+  static contact(name: string, duration: number): number {
+    const known = ChessStrikeTiming.CONTACT[name];
+    return known === undefined ? duration * ChessStrikeTiming.FALLBACK_SHARE : Math.min(known, duration);
+  }
+
+  static speed(contact: number, seconds: number): number {
+    return Math.max(ChessStrikeTiming.MIN_SPEED, Math.min(ChessStrikeTiming.MAX_SPEED, contact / seconds));
+  }
+}
+
+class ChessLunge {
+  static readonly MAX_REACH = 42;
+  static readonly BODY_GAP = 68;
+  static readonly MIN_OUT = 0.08;
+  static readonly HOLD = 0.06;
+  static readonly BACK = 0.18;
+  private dx = 0;
+  private dz = 0;
+  private out = 0;
+  private age = Infinity;
+
+  start(from: ChessWorldSpot, to: ChessWorldSpot, seconds: number): void {
+    const x = to.x - from.x, z = to.z - from.z, d = Math.hypot(x, z);
+    const reach = Math.min(ChessLunge.MAX_REACH, Math.max(0, d - ChessLunge.BODY_GAP));
+    if (d < 1 || reach <= 0) { this.stop(); return; }
+    this.dx = (x / d) * reach;
+    this.dz = (z / d) * reach;
+    this.out = Math.max(ChessLunge.MIN_OUT, seconds);
+    this.age = 0;
+  }
+
+  stop(): void { this.age = Infinity; }
+
+  get active(): boolean { return this.age < this.out + ChessLunge.HOLD + ChessLunge.BACK; }
+
+  step(dt: number): number {
+    if (!this.active) return 0;
+    this.age += dt;
+    if (this.age < this.out) return Math.sin((this.age / this.out) * Math.PI / 2);
+    const back = this.age - this.out - ChessLunge.HOLD;
+    if (back <= 0) return 1;
+    const k = Math.min(1, back / ChessLunge.BACK);
+    return 1 - k * k * (3 - 2 * k);
+  }
+
+  get x(): number { return this.dx; }
+  get z(): number { return this.dz; }
+}
+
 abstract class ChessPieceView {
   static readonly LEAP_HEIGHT = 90;
   static readonly QUICK_STEP = 0.15;
@@ -390,7 +451,8 @@ abstract class ChessPieceView {
   get spot(): ChessWorldSpot { return { x: this.root.position.x, z: this.root.position.z }; }
 
   abstract face(angle: number): void;
-  abstract strike(clip: "attack" | "cast"): void;
+  abstract strike(clip: "attack" | "cast", contactIn?: number): void;
+  lunge(_toward: ChessWorldSpot, _seconds: number): void {}
   abstract flinch(): void;
   protected abstract rest(now: number): void;
   protected abstract run(): void;
@@ -404,11 +466,15 @@ class ChessActorView extends ChessPieceView {
   private current: Three<"AnimationAction"> | null = null;
   private busyUntil = 0;
   private clock = 0;
+  private normalSpeedAt = Infinity;
+  private readonly step = new ChessLunge();
+  private readonly home: Three<"Vector3">;
 
   constructor(THREE: ThreeModule, ringShape: ArenaFxShape, readonly model: Three<"Object3D">, private readonly look: ChessUnitLook, clips: Record<string, Three<"AnimationClip">>) {
     super(THREE, ringShape);
     this.root.add(model);
     this.glow.watch(model);
+    this.home = model.position.clone();
     this.mixer = new THREE.AnimationMixer(model);
     const names = [ChessModelMap.IDLE, ChessModelMap.RUN, ChessModelMap.HIT, ChessModelMap.DEATH, ChessModelMap.RISE, look.attack, look.cast];
     for (const name of names) {
@@ -429,8 +495,13 @@ class ChessActorView extends ChessPieceView {
     this.model.rotation.y = Math.PI / 2 - angle;
   }
 
-  strike(clip: "attack" | "cast"): void {
-    this.playOnce(clip === "attack" ? this.look.attack : this.look.cast);
+  strike(clip: "attack" | "cast", contactIn: number = -1): void {
+    if (clip === "cast" || contactIn < 0) { this.playOnce(clip === "attack" ? this.look.attack : this.look.cast); return; }
+    this.playTimed(this.look.attack, contactIn);
+  }
+
+  lunge(toward: ChessWorldSpot, seconds: number): void {
+    if (this.alive) this.step.start(this.spot, toward, seconds);
   }
 
   flinch(): void {
@@ -447,6 +518,8 @@ class ChessActorView extends ChessPieceView {
   }
 
   protected run(): void {
+    this.step.stop();
+    this.placeBody(0);
     this.loop(ChessModelMap.RUN);
   }
 
@@ -456,8 +529,36 @@ class ChessActorView extends ChessPieceView {
 
   protected animate(dt: number): void {
     this.clock += dt;
+    if (this.clock >= this.normalSpeedAt) this.restoreSpeed();
+    if (this.step.active) this.placeBody(this.step.step(dt));
     if (this.current && this.clock >= this.busyUntil && this.alive && this.moveLeft === 0 && !this.current.loop) this.loop(ChessModelMap.IDLE);
     if (this.root.visible) this.mixer.update(dt);
+  }
+
+  private placeBody(k: number): void {
+    const scale = this.root.scale.x || 1;
+    this.model.position.set(this.home.x + (this.step.x * k) / scale, this.home.y, this.home.z + (this.step.z * k) / scale);
+  }
+
+  private playTimed(name: string, contactIn: number): void {
+    const action = this.actions.get(name);
+    if (!action) return;
+    const T = ChessStrikeTiming, duration = action.getClip().duration, contact = T.contact(name, duration);
+    this.switchTo(action);
+    if (contact < T.MIN_CONTACT) { this.busyUntil = this.clock + duration * 0.9; return; }
+    if (contactIn < T.MIN_CONTACT) {
+      action.time = Math.max(0, contact - T.INSTANT_LEAD);
+      this.busyUntil = this.clock + (duration - action.time) * 0.9;
+      return;
+    }
+    action.setEffectiveTimeScale(T.speed(contact, contactIn));
+    this.normalSpeedAt = this.clock + contactIn;
+    this.busyUntil = this.clock + contactIn + (duration - contact) * 0.9;
+  }
+
+  private restoreSpeed(): void {
+    this.normalSpeedAt = Infinity;
+    if (this.current) this.current.setEffectiveTimeScale(1);
   }
 
   private get loopNow(): boolean { return this.current !== null && this.current.loop !== this.THREE.LoopOnce; }
@@ -477,7 +578,9 @@ class ChessActorView extends ChessPieceView {
 
   private switchTo(action: Three<"AnimationAction">): void {
     const previous = this.current;
-    action.reset().setEffectiveWeight(1).play();
+    this.normalSpeedAt = Infinity;
+    if (previous) previous.setEffectiveTimeScale(1);
+    action.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
     if (previous && previous !== action) previous.crossFadeTo(action, 0.12, false);
     this.current = action;
   }
@@ -1872,7 +1975,7 @@ class ChessReplay {
     switch (e.t) {
       case "move": if (view) view.walk(this.spotOf(e.to), e.seconds, e.leap === true); break;
       case "blink": if (view) view.jump(this.spotOf(e.to)); break;
-      case "attack": this.attack(e.uid, e.target); break;
+      case "attack": this.attack(e.uid, e.target, e.seconds, e.melee); break;
       case "cast": if (view) view.strike("cast"); break;
       case "fx": if (view) this.cue(view, e); break;
       case "damage": if (view) { view.flinch(); if (e.kind !== "dot" && e.amount > 0) view.flash(); if (this.numbers) this.numbers.damage(e.uid, view, e.amount, e.kind); } break;
@@ -1884,11 +1987,12 @@ class ChessReplay {
     }
   }
 
-  private attack(uid: number, targetUid: number): void {
+  private attack(uid: number, targetUid: number, seconds: number, melee: boolean): void {
     const view = this.views.get(uid), target = this.views.get(targetUid), f = this.fighter(uid);
     if (!view || !target || !f) return;
     view.faceSpot(target.spot);
-    view.strike("attack");
+    view.strike("attack", seconds);
+    if (melee) view.lunge(target.spot, seconds);
   }
 
   private cue(view: ChessPieceView, e: Extract<ChessCombatEvent, { t: "fx" }>): void {
