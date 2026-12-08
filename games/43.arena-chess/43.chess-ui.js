@@ -524,19 +524,9 @@ class ChessSoloRecord {
 }
 ChessSoloRecord.KEY = "arenachess_solo_v1";
 class ChessStartScreen {
-    constructor(start) {
+    constructor() {
         this.root = ChessDom.byId("startScreen");
-        this.level = "normal";
-        ChessDom.byId("startOpts").addEventListener("click", (e) => {
-            const button = e.target.closest("[data-level]");
-            if (!button)
-                return;
-            this.level = button.dataset.level === "easy" ? "easy" : "normal";
-            this.mark();
-        });
-        ChessDom.byId("btnStart").addEventListener("click", () => start(this.level));
         ChessDom.byId("btnList").addEventListener("click", () => { location.href = "index.html" + location.search.replace(/[&?]lab\b/, ""); });
-        this.mark();
     }
     show(record) {
         ChessDom.byId("recGames").textContent = String(record.games);
@@ -546,9 +536,6 @@ class ChessStartScreen {
     }
     hide() {
         this.root.hidden = true;
-    }
-    mark() {
-        this.root.querySelectorAll("[data-level]").forEach((button) => button.classList.toggle("on", button.dataset.level === this.level));
     }
 }
 class ChessRankScreen {

@@ -479,35 +479,6 @@ class ChessMatchDirector {
     get canFastForward() { return false; }
     get exitQuestion() { return "게임을 그만두고 처음 화면으로 갈까요?"; }
 }
-class ChessSoloDirector extends ChessMatchDirector {
-    constructor(exits, level) {
-        super(exits);
-        this.myId = ChessSoloDirector.ME;
-        this.keepsRecord = true;
-        this.mine = new ChessRandomRecord().toSeat();
-        const seed = (Math.random() * 0x7fffffff) >>> 0;
-        const seats = [{ id: ChessSoloDirector.ME, name: PlayerProfile.storedNick() || "나", bot: false }];
-        ChessSoloDirector.BOT_NAMES.forEach((name, i) => seats.push({ id: "ai" + (i + 1), name, bot: true }));
-        this.game = new ChessGame(seed, seats);
-        this.bots = ChessBotRoster.build(seed, seats, level);
-    }
-    firstState(match) {
-        return new ChessPrepState(match);
-    }
-    seatRecord(id) {
-        return id === this.myId ? this.mine : null;
-    }
-    submit(req) {
-        return this.game.apply(this.myId, req);
-    }
-    rankButtons(game) {
-        return { again: "다시 하기", leave: "처음 화면으로", fast: !game.over };
-    }
-    get skippable() { return true; }
-    get canFastForward() { return true; }
-}
-ChessSoloDirector.ME = "me";
-ChessSoloDirector.BOT_NAMES = ["AI 1", "AI 2", "AI 3"];
 class ChessBotRoster {
     static build(seed, seats, level) {
         const rng = new ChessRng(seed ^ ChessBotRoster.SALT);
@@ -1105,7 +1076,6 @@ class ChessSoloApp {
         this.match = null;
         this.room = null;
         this.versus = new ChessVersusCurtain();
-        this.level = "normal";
         this.turn = 0;
         this.last = 0;
         this.lower = -1;
@@ -1119,7 +1089,7 @@ class ChessSoloApp {
         await this.world.build(this.gauge);
         const relay = new ChessCommandRelay(() => this.live);
         this.panels = new ChessSoloPanels(relay, (id) => this.world.faces.of(id));
-        this.start = new ChessStartScreen((level) => this.begin(level));
+        this.start = new ChessStartScreen();
         this.rank = new ChessRankScreen(() => this.match && this.match.fastForward(), () => this.match && this.match.director.exits.again(), () => this.match && this.match.director.exits.leave());
         new ChessPointerDesk(ChessDom.byId("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId("view")), () => this.live);
         new ChessSoloKeys(() => this.live);
@@ -1129,20 +1099,12 @@ class ChessSoloApp {
             if (match && confirm(match.director.exitQuestion))
                 match.director.exits.leave();
         });
-        this.room = new ChessRoomController(this, () => this.start.level);
+        this.room = new ChessRoomController(this);
         this.toMenu();
         this.gauge.finish();
         this.room.resume();
         this.last = performance.now();
         requestAnimationFrame((t) => this.frame(t));
-    }
-    begin(level) {
-        this.level = level;
-        if (this.room)
-            this.room.quit();
-        this.world.soloLooks[0] = new PlayerProfile().look;
-        this.world.soloLooks.forEach((look, i) => this.world.players.dress(i, look));
-        this.play(new ChessSoloDirector({ again: () => this.begin(this.level), leave: () => this.toMenu() }, level));
     }
     play(director) {
         if (this.match)
@@ -1238,7 +1200,7 @@ class ChessFullscreenDoor {
         }, true);
     }
 }
-ChessFullscreenDoor.OPENERS = "#btnStart, #btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
+ChessFullscreenDoor.OPENERS = "#btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
 class ChessCommandRelay {
     constructor(match) {
         this.match = match;

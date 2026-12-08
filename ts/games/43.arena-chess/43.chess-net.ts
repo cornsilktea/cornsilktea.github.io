@@ -208,6 +208,7 @@ class ChessNetDirector extends ChessMatchDirector {
   readonly bots: readonly ChessBot[];
   readonly myId: string;
   readonly spectating: boolean;
+  readonly keepsRecord: boolean;
   readonly timeline = new ChessNetTimeline();
   private readonly book: ChessNetBook;
   private readonly seen = new Set<string>();
@@ -228,6 +229,7 @@ class ChessNetDirector extends ChessMatchDirector {
     this.humans = new Set(plain.filter((s) => !s.bot).map((s) => s.id));
     const mine = this.humans.has(session.myId);
     this.spectating = !mine;
+    this.keepsRecord = mine;
     this.myId = mine ? session.myId : (plain.find((s) => !s.bot) || plain[0]).id;
     this.game = new ChessGame(live.seed, plain);
     this.bots = ChessBotRoster.build(live.seed, plain, live.level);
@@ -511,7 +513,7 @@ class ChessRoomController {
   private readonly account = new ChessAccount();
   private readonly recorder = new ChessMatchRecorder(this.account);
 
-  constructor(private readonly app: ChessSoloApp, private readonly soloLevel: () => ChessBotLevel) {
+  constructor(private readonly app: ChessSoloApp) {
     this.card = new ChessRoomCard({ start: () => this.launch(), leave: () => this.leave(""), level: (level) => this.setLevel(level) });
     ChessDom.byId("btnCreate").addEventListener("click", () => { void this.create(); });
     ChessDom.byId("btnRandom").addEventListener("click", () => { void this.createParty(); });
@@ -589,7 +591,7 @@ class ChessRoomController {
     if (this.busy) return;
     await this.classroom;
     if (!this.backend.database) {
-      this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+      this.say("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요");
       return;
     }
     this.busy = true;
@@ -664,12 +666,12 @@ class ChessRoomController {
     if (this.busy) return;
     await this.classroom;
     if (!this.backend.database) {
-      this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+      this.say("서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요");
       return;
     }
     this.busy = true;
     try {
-      const code = await this.directory.create(this.myId, this.record(), { level: this.soloLevel() }, (taken) => this.flow().codeTaken(taken));
+      const code = await this.directory.create(this.myId, this.record(), { level: ChessRoomRules.level(undefined) }, (taken) => this.flow().codeTaken(taken));
       if (code) this.enter(code, true, "");
       else this.say("방을 만들지 못했어요. 다시 눌러 주세요");
     } catch (error) {

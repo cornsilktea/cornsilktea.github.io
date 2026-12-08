@@ -560,18 +560,9 @@ class ChessSoloRecord {
 
 class ChessStartScreen {
   private readonly root = ChessDom.byId("startScreen");
-  level: ChessBotLevel = "normal";
 
-  constructor(start: (level: ChessBotLevel) => void) {
-    ChessDom.byId("startOpts").addEventListener("click", (e) => {
-      const button = (e.target as HTMLElement).closest<HTMLElement>("[data-level]");
-      if (!button) return;
-      this.level = button.dataset.level === "easy" ? "easy" : "normal";
-      this.mark();
-    });
-    ChessDom.byId("btnStart").addEventListener("click", () => start(this.level));
+  constructor() {
     ChessDom.byId("btnList").addEventListener("click", () => { location.href = "index.html" + location.search.replace(/[&?]lab\b/, ""); });
-    this.mark();
   }
 
   show(record: ChessSoloRecord): void {
@@ -583,10 +574,6 @@ class ChessStartScreen {
 
   hide(): void {
     this.root.hidden = true;
-  }
-
-  private mark(): void {
-    this.root.querySelectorAll<HTMLElement>("[data-level]").forEach((button) => button.classList.toggle("on", button.dataset.level === this.level));
   }
 }
 
