@@ -22,6 +22,7 @@ class ChessTwinArrow extends ChessBasicAttack {
         super(...arguments);
         this.bonus = 0;
     }
+    missileLook() { return "twin"; }
     strike(c, me, target) {
         for (let i = 0; i < 2 && target.alive; i++) {
             if (c.dealDamage(me, target, me.attackPower(c), "attack") > 0 && this.bonus < ChessTwinArrow.CAP - 1e-9) {
@@ -51,21 +52,35 @@ class ChessAmbushStrike extends ChessBasicAttack {
     }
 }
 class ChessDashStab extends ChessBasicAttack {
+    ranged() { return false; }
+    meleeLook() { return "thrust"; }
+    lead(c, me, target) {
+        if (ChessHex.dist(me.cell, target.cell) <= 1)
+            return 0;
+        const spot = c.freeCellNear(target.cell, me.cell);
+        return spot >= 0 && ChessHex.dist(spot, target.cell) === 1 ? c.dash(me, spot) : 0;
+    }
     strike(c, me, target) {
-        if (ChessHex.dist(me.cell, target.cell) > 1) {
-            const spot = c.freeCellNear(target.cell, me.cell);
-            if (spot >= 0 && ChessHex.dist(spot, target.cell) === 1)
-                c.blink(me, spot);
-        }
         if (c.dealDamage(me, target, me.attackPower(c), "attack") > 0)
             c.heal(me, me, ChessStarScale.pick(ChessDashStab.HEAL, me.star));
     }
 }
 ChessDashStab.HEAL = [12, 18, 27];
 class ChessPoisonFlask extends ChessBasicAttack {
-    strike(c, me, target) {
+    constructor() {
+        super(...arguments);
+        this.spot = -1;
+    }
+    missileLook() { return "flask"; }
+    aim(c, me, target) {
         const spot = c.bestSpot(me, me.range, 1, ChessFoe.of(me));
-        for (const foe of c.around(spot >= 0 ? spot : target.cell, 1, ChessFoe.of(me))) {
+        this.spot = spot >= 0 ? spot : target.cell;
+        return this.spot;
+    }
+    strike(c, me, target) {
+        const spot = this.spot >= 0 ? this.spot : target.cell;
+        c.cue(me, "splash", spot, 1, 0.8);
+        for (const foe of c.around(spot, 1, ChessFoe.of(me))) {
             c.dealDamage(me, foe, me.attackPower(c), "attack");
             foe.status.poison.apply(me, c.time + ChessPoisonFlask.SECONDS);
         }
@@ -227,20 +242,19 @@ ChessCurseWave.DOMAIN_SHARE = [0.12, 0.15, 0.18];
 ChessCurseWave.DOMAIN_STUN = 0.5;
 ChessCurseWave.CURSE_STACKS = 3;
 class ChessDelayedSlam extends ChessBasicAttack {
+    windup() { return ChessDelayedSlam.DELAY; }
+    meleeLook() { return "shock"; }
     strike(c, me, target) {
-        c.later(ChessDelayedSlam.DELAY, () => {
-            if (!me.alive || !target.alive || me.status.stunned(c.time))
-                return;
-            if (ChessHex.dist(me.cell, target.cell) > this.reach(me) + 1)
-                return;
-            c.dealDamage(me, target, me.attackPower(c), "attack");
-            c.stun(target, ChessDelayedSlam.STUN);
-        });
+        c.dealDamage(me, target, me.attackPower(c), "attack");
+        c.stun(target, ChessDelayedSlam.STUN);
     }
 }
 ChessDelayedSlam.DELAY = 0.5;
 ChessDelayedSlam.STUN = 0.5;
 class ChessMonsterSmash extends ChessBasicAttack {
+    meleeLook(c, me) { return me.transformed(c) ? "shock" : "slash"; }
+    meleeRadius(c, me) { return me.transformed(c) ? ChessMonsterSmash.AWAKE_RADIUS : 0; }
+    meleeEnd(c, me, target) { return me.transformed(c) ? me.cell : target.cell; }
     strike(c, me, target) {
         if (!me.transformed(c)) {
             c.dealDamage(me, target, me.attackPower(c), "attack");
@@ -252,6 +266,7 @@ class ChessMonsterSmash extends ChessBasicAttack {
 }
 ChessMonsterSmash.AWAKE_RADIUS = 2;
 class ChessDaggerSpin extends ChessBasicAttack {
+    missileLook() { return "blade"; }
     strike(c, me, target) {
         const spot = target.cell;
         c.dealDamage(me, target, me.attackPower(c), "attack");
@@ -266,6 +281,8 @@ class ChessStarfall extends ChessBasicAttack {
         super(...arguments);
         this.count = 0;
     }
+    missileLook() { return "star"; }
+    travel() { return ChessStarfall.FALL; }
     strike(c, me, target) {
         this.count++;
         const stun = this.count % ChessStarfall.EVERY === 0;
@@ -278,7 +295,14 @@ class ChessStarfall extends ChessBasicAttack {
 }
 ChessStarfall.EVERY = 4;
 ChessStarfall.STUN = 1;
+ChessStarfall.FALL = 0.45;
 class ChessPiercingSlash extends ChessBasicAttack {
+    ranged() { return false; }
+    meleeLook() { return "pierce"; }
+    meleeEnd(_c, me, target) {
+        const line = ChessHex.line(me.cell, ChessHex.directionToward(me.cell, target.cell), me.range);
+        return line.length ? line[line.length - 1] : target.cell;
+    }
     strike(c, me, target) {
         const dir = ChessHex.directionToward(me.cell, target.cell);
         const victims = c.onCells(ChessHex.line(me.cell, dir, me.range), ChessFoe.of(me));
@@ -309,6 +333,9 @@ class ChessGolemStrike extends ChessBasicAttack {
 ChessGolemStrike.EVERY = 4;
 ChessGolemStrike.STUN = 1;
 class ChessBruteSweep extends ChessBasicAttack {
+    meleeLook() { return "spin"; }
+    meleeRadius() { return 1; }
+    meleeEnd(_c, me) { return me.cell; }
     strike(c, me, target) {
         const victims = c.around(me.cell, 1, ChessFoe.of(me));
         if (!victims.includes(target))
@@ -345,9 +372,11 @@ class ChessGuardSkill extends ChessSkill {
     constructor() { super("방어태세", 0); }
     fire(c, me) {
         me.status.taken.add(0.5, c.time + ChessGuardSkill.SECONDS);
+        c.cue(me, "guard", me.cell, 0, ChessGuardSkill.SECONDS);
         me.channel = new ChessTimedChannel(ChessGuardSkill.SECONDS, () => {
             if (!me.alive)
                 return;
+            c.cue(me, "shock", me.cell, 1);
             for (const foe of c.around(me.cell, 1, ChessFoe.of(me)))
                 c.stun(foe, ChessStarScale.pick(ChessGuardSkill.STUN, me.star));
         });
@@ -359,6 +388,7 @@ class ChessPrayerSkill extends ChessSkill {
     constructor() { super("성역의 기도"); }
     fire(c, me) {
         me.channel = new ChessPulseChannel(ChessPrayerSkill.SECONDS, true, true, 1, () => {
+            c.cue(me, "ring", me.cell, 3);
             for (const ally of c.alliesOf(me))
                 if (!ally.summon)
                     c.heal(me, ally, ChessStarScale.pick(ChessPrayerSkill.HEAL, me.star));
@@ -375,6 +405,7 @@ class ChessRageSkill extends ChessSkill {
         me.status.atk.add(ChessStarScale.pick(ChessRageSkill.ATK, me.star), c.time + ChessRageSkill.SECONDS);
         me.status.haste.add(ChessRageSkill.HASTE, c.time + ChessRageSkill.SECONDS);
         me.channel = new ChessRageChannel(ChessRageSkill.SECONDS);
+        c.cue(me, "rage", me.cell, 0, ChessRageSkill.SECONDS);
     }
 }
 ChessRageSkill.SECONDS = 5;
@@ -412,10 +443,13 @@ class ChessVolleySkill extends ChessSkill {
             left--;
             const kept = me.target && c.targetable(me.target) && me.target.team !== me.team ? me.target : null;
             const target = kept ?? c.nearestEnemy(me, me.range + 1);
-            if (target) {
-                me.target = target;
-                c.dealDamage(me, target, ChessStarScale.pick(ChessVolleySkill.ARROW, me.star), "skill");
-            }
+            if (!target)
+                return;
+            me.target = target;
+            const seconds = me.basic.travel(me.cell, target.cell);
+            c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+            c.cue(me, "shot", target.cell, 0, seconds);
+            c.later(seconds, () => { c.dealDamage(me, target, ChessStarScale.pick(ChessVolleySkill.ARROW, me.star), "skill"); });
         });
     }
 }
@@ -429,6 +463,7 @@ class ChessVanishSkill extends ChessSkill {
     }
     fire(c, me) {
         c.hide(me, ChessVanishSkill.SECONDS);
+        c.cue(me, "veil", me.cell, 0, ChessVanishSkill.SECONDS);
         this.state.bonus = ChessStarScale.pick(ChessVanishSkill.BONUS, me.star);
     }
 }
@@ -436,7 +471,7 @@ ChessVanishSkill.SECONDS = 2;
 ChessVanishSkill.BONUS = [120, 180, 270];
 class ChessFogZone extends ChessZone {
     constructor(owner, cell, damage, mend) {
-        super(owner.team, cell, 5);
+        super(owner.team, cell, ChessFogZone.SECONDS);
         this.owner = owner;
         this.damage = damage;
         this.mend = mend;
@@ -458,17 +493,24 @@ class ChessFogZone extends ChessZone {
 }
 ChessFogZone.RADIUS = 2;
 ChessFogZone.SLOW = 0.3;
+ChessFogZone.SECONDS = 5;
 class ChessFogSkill extends ChessSkill {
     constructor() { super("독안개"); }
     fire(c, me) {
         const spot = c.bestSpot(me, me.range, ChessFogZone.RADIUS, ChessFoe.of(me));
         if (spot < 0)
             return;
-        c.zones.push(new ChessFogZone(me, spot, ChessStarScale.pick(ChessFogSkill.DAMAGE, me.star), ChessStarScale.pick(ChessFogSkill.MEND, me.star)));
+        const seconds = ChessFogSkill.FLIGHT;
+        c.cue(me, "flask", spot, 0, seconds);
+        c.later(seconds, () => {
+            c.cue(me, "fog", spot, ChessFogZone.RADIUS, ChessFogZone.SECONDS);
+            c.zones.push(new ChessFogZone(me, spot, ChessStarScale.pick(ChessFogSkill.DAMAGE, me.star), ChessStarScale.pick(ChessFogSkill.MEND, me.star)));
+        });
     }
 }
 ChessFogSkill.DAMAGE = [30, 45, 68];
 ChessFogSkill.MEND = [9, 14, 20];
+ChessFogSkill.FLIGHT = 0.45;
 class ChessFlurrySkill extends ChessSkill {
     constructor() { super("연속 찌르기"); }
     fire(c, me) {
@@ -480,12 +522,19 @@ class ChessFlurrySkill extends ChessSkill {
             const target = c.nearestEnemy(me, me.range);
             if (!target)
                 return;
+            let dash = 0;
             if (ChessHex.dist(me.cell, target.cell) > 1) {
                 const spot = c.freeCellNear(target.cell, me.cell);
                 if (spot >= 0 && ChessHex.dist(spot, target.cell) === 1)
-                    c.blink(me, spot);
+                    dash = c.dash(me, spot);
             }
-            c.dealDamage(me, target, ChessStarScale.pick(ChessFlurrySkill.STAB, me.star), "skill");
+            c.later(dash, () => {
+                if (!me.alive || !target.alive)
+                    return;
+                c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+                c.cue(me, "thrust", target.cell);
+                c.dealDamage(me, target, ChessStarScale.pick(ChessFlurrySkill.STAB, me.star), "skill");
+            });
         });
     }
 }
@@ -496,6 +545,7 @@ class ChessPushSkill extends ChessSkill {
     constructor() { super("밀어내기"); }
     ready(c, me) { return c.around(me.cell, 1, ChessFoe.of(me)).length > 0; }
     fire(c, me) {
+        c.cue(me, "shock", me.cell, 1);
         for (const foe of c.around(me.cell, 1, ChessFoe.of(me))) {
             c.dealDamage(me, foe, ChessStarScale.pick(ChessPushSkill.DAMAGE, me.star), "skill");
             if (!foe.alive)
@@ -517,11 +567,16 @@ class ChessExecuteSkill extends ChessSkill {
         if (!target)
             return;
         const spot = c.freeCellNear(target.cell, me.cell);
-        if (spot >= 0 && ChessHex.dist(spot, target.cell) <= 1)
-            c.blink(me, spot);
+        const dash = spot >= 0 && ChessHex.dist(spot, target.cell) <= 1 ? c.dash(me, spot) : 0;
         me.target = target;
-        c.dealDamage(me, target, ChessStarScale.pick(ChessExecuteSkill.DAMAGE, me.star), "skill");
-        c.stun(target, ChessExecuteSkill.STUN);
+        c.later(dash, () => {
+            if (!me.alive || !target.alive)
+                return;
+            c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+            c.cue(me, "spin", target.cell);
+            c.dealDamage(me, target, ChessStarScale.pick(ChessExecuteSkill.DAMAGE, me.star), "skill");
+            c.stun(target, ChessExecuteSkill.STUN);
+        });
     }
 }
 ChessExecuteSkill.RANGE = 4;
@@ -529,7 +584,7 @@ ChessExecuteSkill.DAMAGE = [150, 225, 340];
 ChessExecuteSkill.STUN = 1.5;
 class ChessGroveZone extends ChessZone {
     constructor(owner, cell, mend) {
-        super(owner.team, cell, 6);
+        super(owner.team, cell, ChessGroveZone.SECONDS);
         this.owner = owner;
         this.mend = mend;
         this.clock = 0;
@@ -544,11 +599,13 @@ class ChessGroveZone extends ChessZone {
                 c.heal(this.owner, ally, this.mend);
     }
 }
+ChessGroveZone.SECONDS = 6;
 class ChessGroveSkill extends ChessSkill {
     constructor() { super("생명의 숲"); }
     fire(c, me) {
-        const spot = c.bestSpot(me, me.range, 1, me.team);
-        c.zones.push(new ChessGroveZone(me, spot >= 0 ? spot : me.cell, ChessStarScale.pick(ChessGroveSkill.MEND, me.star)));
+        const spot = c.bestSpot(me, me.range, 1, me.team), cell = spot >= 0 ? spot : me.cell;
+        c.cue(me, "grove", cell, 1, ChessGroveZone.SECONDS);
+        c.zones.push(new ChessGroveZone(me, cell, ChessStarScale.pick(ChessGroveSkill.MEND, me.star)));
     }
 }
 ChessGroveSkill.MEND = [36, 54, 81];
@@ -558,6 +615,10 @@ class ChessMeteorSkill extends ChessSkill {
         const spot = c.bestSpot(me, me.range, 1, ChessFoe.of(me));
         if (spot < 0)
             return;
+        c.cue(me, "meteor", spot, 1, ChessMeteorSkill.FALL);
+        c.later(ChessMeteorSkill.FALL, () => this.impact(c, me, spot));
+    }
+    impact(c, me, spot) {
         for (const foe of c.around(spot, 1, ChessFoe.of(me))) {
             const table = foe.cell === spot ? ChessMeteorSkill.CORE : ChessMeteorSkill.EDGE;
             c.dealDamage(me, foe, ChessStarScale.pick(table, me.star), "skill");
@@ -568,12 +629,17 @@ class ChessMeteorSkill extends ChessSkill {
 ChessMeteorSkill.CORE = [300, 450, 675];
 ChessMeteorSkill.EDGE = [200, 300, 450];
 ChessMeteorSkill.STUN = 1.5;
+ChessMeteorSkill.FALL = 0.6;
 class ChessBlizzardSkill extends ChessSkill {
     constructor() { super("얼음 폭풍"); }
     fire(c, me) {
         const spot = c.bestSpot(me, me.range, 2, ChessFoe.of(me));
         if (spot < 0)
             return;
+        c.cue(me, "blizzard", spot, 2, ChessBlizzardSkill.FALL);
+        c.later(ChessBlizzardSkill.FALL, () => this.impact(c, me, spot));
+    }
+    impact(c, me, spot) {
         for (const foe of c.around(spot, 2, ChessFoe.of(me))) {
             c.dealDamage(me, foe, ChessStarScale.pick(ChessBlizzardSkill.DAMAGE, me.star), "skill");
             c.stun(foe, ChessStarScale.pick(ChessBlizzardSkill.STUN, me.star));
@@ -582,6 +648,7 @@ class ChessBlizzardSkill extends ChessSkill {
 }
 ChessBlizzardSkill.DAMAGE = [120, 180, 270];
 ChessBlizzardSkill.STUN = [1.5, 1.75, 2];
+ChessBlizzardSkill.FALL = 0.5;
 class ChessLancerPerk extends ChessPerk {
     begin(_c, me) { me.status.blockOnce = true; }
 }
@@ -603,6 +670,8 @@ class ChessPierceSkill extends ChessSkill {
         }
         if (bestCount < 0)
             cells = c.bestLine(me, ChessPierceSkill.LENGTH, false).cells;
+        if (cells.length)
+            c.cue(me, "pierce", cells[cells.length - 1]);
         for (const foe of c.onCells(cells, ChessFoe.of(me))) {
             c.dealDamage(me, foe, ChessStarScale.pick(ChessPierceSkill.DAMAGE, me.star), "skill");
             c.stun(foe, ChessPierceSkill.STUN);
@@ -634,6 +703,7 @@ class ChessTurretSkill extends ChessSkill {
         if (!turret)
             return;
         turret.untouchable = true;
+        c.cue(me, "ring", spot, 0);
         turret.expiresAt = c.time + ChessTurretSkill.SECONDS;
         this.turrets.push(turret);
     }
@@ -646,11 +716,15 @@ class ChessSnipeSkill extends ChessSkill {
     ready(c, me) { return c.farthestEnemy(me, me.range) !== null; }
     fire(c, me) {
         const target = c.farthestEnemy(me, me.range);
-        if (target)
-            c.dealDamage(me, target, ChessStarScale.pick(ChessSnipeSkill.DAMAGE, me.star), "skill");
+        if (!target)
+            return;
+        const seconds = Math.max(ChessBalance.SHOT_MIN_SECONDS, ChessHex.dist(me.cell, target.cell) * ChessSnipeSkill.SECONDS_PER_CELL);
+        c.cue(me, "snipe", target.cell, 0, seconds);
+        c.later(seconds, () => { c.dealDamage(me, target, ChessStarScale.pick(ChessSnipeSkill.DAMAGE, me.star), "skill"); });
     }
 }
 ChessSnipeSkill.DAMAGE = [450, 675, 1000];
+ChessSnipeSkill.SECONDS_PER_CELL = 0.04;
 class ChessDomainChannel extends ChessChannel {
     constructor(center, owner, burst) {
         super(6, false, false);
@@ -686,6 +760,7 @@ class ChessDomainSkill extends ChessSkill {
         const domain = new ChessDomainChannel(me.cell, me, ChessStarScale.pick(ChessDomainSkill.BURST, me.star));
         this.state.domain = domain;
         me.channel = domain;
+        c.cue(me, "domain", me.cell, ChessDomainChannel.MAX_RADIUS, domain.duration);
         domain.step(c);
     }
 }
@@ -703,8 +778,13 @@ class ChessLeapSkill extends ChessSkill {
         const spot = this.landing(c, me);
         if (spot < 0)
             return;
-        c.blink(me, c.freeCellNear(spot, me.cell));
-        this.land(c, me, spot);
+        const flight = c.dash(me, c.freeCellNear(spot, me.cell), true);
+        c.later(flight, () => {
+            if (!me.alive)
+                return;
+            c.cue(me, "shock", spot, 1);
+            this.land(c, me, spot);
+        });
     }
     land(_c, _me, _spot) { }
 }
@@ -723,6 +803,7 @@ class ChessGolemFormSkill extends ChessLeapSkill {
     constructor() { super("골렘 강림", 3); }
     land(c, me) {
         me.transformedUntil = c.time + ChessGolemFormSkill.SECONDS;
+        c.cue(me, "golem", me.cell, 0, ChessGolemFormSkill.SECONDS);
         me.status.taken.add(ChessGolemFormSkill.GUARD, c.time + ChessGolemFormSkill.SECONDS);
         c.heal(me, me, ChessStarScale.pick(ChessGolemFormSkill.HEAL, me.star));
         me.channel = new ChessPulseChannel(ChessGolemFormSkill.SECONDS, false, false, 1, () => {
@@ -742,11 +823,17 @@ class ChessHookSkill extends ChessSkill {
         const target = c.farthestEnemy(me, ChessHookSkill.RANGE);
         if (!target)
             return;
-        const spot = c.freeCellNear(me.cell, target.cell);
-        if (spot >= 0 && ChessHex.dist(spot, me.cell) < ChessHex.dist(target.cell, me.cell))
-            c.blink(target, spot);
-        c.dealDamage(me, target, ChessStarScale.pick(ChessHookSkill.DAMAGE, me.star), "skill");
-        c.stun(target, ChessHookSkill.STUN);
+        const seconds = Math.max(ChessBalance.SHOT_MIN_SECONDS, ChessHex.dist(me.cell, target.cell) * ChessBalance.SHOT_SECONDS_PER_CELL);
+        c.cue(me, "chain", target.cell, 0, seconds);
+        c.later(seconds, () => {
+            if (!me.alive || !target.alive)
+                return;
+            const spot = c.freeCellNear(me.cell, target.cell);
+            if (spot >= 0 && ChessHex.dist(spot, me.cell) < ChessHex.dist(target.cell, me.cell))
+                c.dash(target, spot);
+            c.dealDamage(me, target, ChessStarScale.pick(ChessHookSkill.DAMAGE, me.star), "skill");
+            c.stun(target, ChessHookSkill.STUN);
+        });
     }
 }
 ChessHookSkill.RANGE = 5;
@@ -755,6 +842,8 @@ ChessHookSkill.STUN = 1.5;
 class ChessAwakenSkill extends ChessSkill {
     constructor() { super("각성"); }
     fire(c, me) {
+        c.cue(me, "shock", me.cell, ChessAwakenSkill.RADIUS);
+        c.cue(me, "awaken", me.cell, 0, ChessAwakenSkill.SECONDS);
         for (const foe of c.around(me.cell, ChessAwakenSkill.RADIUS, ChessFoe.of(me)))
             c.dealDamage(me, foe, ChessStarScale.pick(ChessAwakenSkill.DAMAGE, me.star), "skill");
         me.transformedUntil = c.time + ChessAwakenSkill.SECONDS;
@@ -769,6 +858,7 @@ ChessAwakenSkill.MEND = [0.5, 0.6, 0.7];
 class ChessBladeStormSkill extends ChessSkill {
     constructor() { super("칼날 폭풍"); }
     fire(c, me) {
+        c.cue(me, "storm", me.cell, 1, ChessBladeStormSkill.SECONDS);
         me.channel = new ChessPulseChannel(ChessBladeStormSkill.SECONDS, true, true, 0.5, () => {
             for (const foe of c.around(me.cell, 1, ChessFoe.of(me)))
                 c.dealDamage(me, foe, ChessStarScale.pick(ChessBladeStormSkill.SLICE, me.star), "skill");
@@ -800,6 +890,7 @@ class ChessGargantuaZone extends ChessZone {
         for (const foe of this.captured)
             if (foe.alive)
                 victims.add(foe);
+        c.cue(this.owner, "shock", this.cell, ChessGargantuaZone.RADIUS);
         for (const foe of victims) {
             c.dealDamage(this.owner.alive ? this.owner : null, foe, this.damage, "skill");
             c.stun(foe, this.stunSeconds);
@@ -816,6 +907,7 @@ class ChessGargantuaSkill extends ChessSkill {
         const captured = c.around(spot, ChessGargantuaZone.RADIUS, ChessFoe.of(me));
         for (const foe of captured)
             c.root(foe, 2.5);
+        c.cue(me, "vortex", spot, ChessGargantuaZone.RADIUS, 2.5);
         c.zones.push(new ChessGargantuaZone(me, spot, captured, ChessStarScale.pick(ChessGargantuaSkill.DAMAGE, me.star), ChessStarScale.pick(ChessGargantuaSkill.STUN, me.star)));
     }
 }
@@ -825,6 +917,8 @@ class ChessWaveSkill extends ChessSkill {
     constructor() { super("해일"); }
     fire(c, me) {
         const line = c.bestLine(me, ChessWaveSkill.LENGTH, true);
+        if (line.cells.length)
+            c.cue(me, "wave", line.cells[line.cells.length - 1], 1);
         for (const foe of c.onCells(line.cells, ChessFoe.of(me))) {
             c.dealDamage(me, foe, ChessStarScale.pick(ChessWaveSkill.DAMAGE, me.star), "skill");
             if (!foe.alive)
@@ -846,25 +940,31 @@ class ChessPhantomDashSkill extends ChessSkill {
     fire(c, me) {
         const origin = me.cell;
         const line = c.bestLine(me, ChessPhantomDashSkill.LENGTH, false);
-        for (const foe of c.onCells(line.cells, ChessFoe.of(me))) {
-            c.dealDamage(me, foe, ChessStarScale.pick(ChessPhantomDashSkill.DAMAGE, me.star), "skill");
-            if (!foe.alive)
-                continue;
-            c.push(origin, foe, 1);
-            c.stun(foe, ChessStarScale.pick(ChessPhantomDashSkill.STUN, me.star));
-        }
+        if (line.cells.length)
+            c.cue(me, "lunge", line.cells[line.cells.length - 1]);
+        const victims = c.onCells(line.cells, ChessFoe.of(me));
         let end = -1;
         for (const cell of line.cells)
             if (!c.occupant(cell))
                 end = cell;
-        if (end >= 0)
-            c.blink(me, end);
+        const dash = end >= 0 ? c.dash(me, end) : 0;
+        c.later(dash * 0.5, () => {
+            for (const foe of victims) {
+                if (!foe.alive)
+                    continue;
+                c.dealDamage(me, foe, ChessStarScale.pick(ChessPhantomDashSkill.DAMAGE, me.star), "skill");
+                if (!foe.alive)
+                    continue;
+                c.push(origin, foe, 1);
+                c.stun(foe, ChessStarScale.pick(ChessPhantomDashSkill.STUN, me.star));
+            }
+        });
         c.later(ChessPhantomDashSkill.RETURN, () => {
             if (!me.alive)
                 return;
             const home = c.occupant(origin) ? c.freeCellNear(origin, me.cell) : origin;
             if (home >= 0)
-                c.blink(me, home);
+                c.dash(me, home);
         });
     }
 }

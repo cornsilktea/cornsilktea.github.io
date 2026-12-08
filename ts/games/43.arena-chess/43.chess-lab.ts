@@ -1,5 +1,5 @@
 type ChessLabStep = "library" | "models" | "players" | "board" | "warm";
-type ChessShotKind = "arrow" | "necro" | "frost" | "none";
+type ChessShotKind = "arrow" | "necro" | "frost" | "flask" | "fire" | "vine" | "blade" | "wrench" | "chain" | "snipe" | "none";
 
 interface ChessUnitLook {
   readonly model: string;
@@ -54,21 +54,21 @@ class ChessModelMap {
     berserker: { model: "warrior", attack: "Melee_1H_Attack_Slice_Horizontal", cast: "Melee_2H_Attack_Spinning", shot: "none" },
     archer: { model: "ranger", attack: "Ranged_Bow_Release", cast: "Ranged_Bow_Draw", shot: "arrow" },
     lurker: { model: "rogue", attack: "Melee_Dualwield_Attack_Stab", cast: "Melee_Dualwield_Attack_Slice", shot: "none" },
-    thrower: { model: "thrower", attack: "Throw", cast: "Throw", shot: "necro" },
+    thrower: { model: "thrower", attack: "Throw", cast: "Throw", shot: "flask" },
     duelist: { model: "duelist", attack: "Melee_1H_Attack_Stab", cast: "Melee_1H_Attack_Slice_Diagonal", shot: "none" },
     warden: { model: "guardian", attack: "Melee_2H_Attack_Slice", cast: "Melee_2H_Attack_Stab", shot: "none" },
     assassin: { model: "hitman", attack: "Melee_Dualwield_Attack_Slice", cast: "Melee_Dualwield_Attack_Chop", shot: "none" },
-    druid: { model: "druid", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Summon", shot: "necro" },
-    pyro: { model: "mage", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Raise", shot: "necro" },
+    druid: { model: "druid", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Summon", shot: "vine" },
+    pyro: { model: "mage", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Raise", shot: "fire" },
     cryo: { model: "frost", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting_Long", shot: "frost" },
     lancer: { model: "lancer", attack: "Melee_2H_Attack_Stab", cast: "Melee_2H_Attack_Slice", shot: "none" },
-    engineer: { model: "engineer", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "arrow" },
+    engineer: { model: "engineer", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "wrench" },
     sniper: { model: "sniper", attack: "Ranged_2H_Shoot", cast: "Ranged_2H_Aiming", shot: "arrow" },
     shaman: { model: "shaman", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Raise", shot: "necro" },
-    smith: { model: "blacksmith", attack: "Melee_1H_Attack_Jump_Chop", cast: "Melee_2H_Slam", shot: "none" },
-    chainwraith: { model: "wraith", attack: "Throw", cast: "Ranged_Magic_Summon", shot: "arrow" },
+    smith: { model: "blacksmith", attack: "Melee_2H_Attack_Slice", cast: "Melee_1H_Attack_Jump_Chop", shot: "none" },
+    chainwraith: { model: "wraith", attack: "Throw", cast: "Throw", shot: "chain" },
     victor: { model: "victor", attack: "Melee_1H_Attack_Jump_Chop", cast: "Ranged_Magic_Raise", shot: "none" },
-    bladedancer: { model: "dancer", attack: "Throw", cast: "Melee_2H_Attack_Spinning", shot: "arrow" },
+    bladedancer: { model: "dancer", attack: "Throw", cast: "Melee_2H_Attack_Spinning", shot: "blade" },
     astrologer: { model: "astrologer", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting_Long", shot: "necro" },
     colossus: { model: "giant", attack: "Melee_1H_Slash", cast: "Melee_2H_Slam", shot: "none", large: true },
     marina: { model: "marina", attack: "Ranged_Magic_Shoot", cast: "Ranged_Magic_Spellcasting", shot: "frost" },
@@ -76,10 +76,11 @@ class ChessModelMap {
   };
 
   static readonly MINION_LOOK: ChessUnitLook = { model: ChessModelMap.MINION, attack: "Melee_1H_Attack_Chop", cast: "Melee_1H_Attack_Chop", shot: "none" };
+  static readonly TURRET_LOOK: ChessUnitLook = { model: ChessModelMap.TURRET, attack: "Melee_1H_Attack_Chop", cast: "Melee_1H_Attack_Chop", shot: "arrow" };
 
   static lookOf(id: string): ChessUnitLook {
     if (ChessUnitBook.isUnit(id)) return ChessModelMap.UNITS[id];
-    return ChessModelMap.MINION_LOOK;
+    return id === "turret" ? ChessModelMap.TURRET_LOOK : ChessModelMap.MINION_LOOK;
   }
 
   static specOf(model: string): ArenaModelSpec | undefined {
@@ -213,6 +214,8 @@ class ChessAssetShelf {
 }
 
 abstract class ChessPieceView {
+  static readonly LEAP_HEIGHT = 90;
+  static readonly QUICK_STEP = 0.15;
   readonly root: Three<"Group">;
   readonly ring: Three<"Mesh">;
   height = 90;
@@ -222,6 +225,7 @@ abstract class ChessPieceView {
   to: ChessWorldSpot = { x: 0, z: 0 };
   moveLeft = 0;
   moveTotal = 0;
+  hop = 0;
   hideAt = Infinity;
   alive = false;
   baseHeight = 90;
@@ -264,7 +268,8 @@ abstract class ChessPieceView {
     this.root.position.set(spot.x, y, spot.z);
   }
 
-  walk(to: ChessWorldSpot, seconds: number): void {
+  walk(to: ChessWorldSpot, seconds: number, leap: boolean = false): void {
+    this.hop = leap ? ChessPieceView.LEAP_HEIGHT : 0;
     this.from = { x: this.root.position.x, z: this.root.position.z };
     this.to = to;
     this.moveTotal = this.moveLeft = Math.max(0.05, seconds);
@@ -273,9 +278,7 @@ abstract class ChessPieceView {
   }
 
   jump(to: ChessWorldSpot): void {
-    this.from = this.to = to;
-    this.moveLeft = 0;
-    this.root.position.set(to.x, 0, to.z);
+    this.walk(to, ChessPieceView.QUICK_STEP);
   }
 
   faceSpot(spot: ChessWorldSpot): void {
@@ -292,7 +295,7 @@ abstract class ChessPieceView {
     if (this.moveLeft > 0) {
       this.moveLeft = Math.max(0, this.moveLeft - dt);
       const k = 1 - this.moveLeft / this.moveTotal;
-      this.root.position.set(this.from.x + (this.to.x - this.from.x) * k, 0, this.from.z + (this.to.z - this.from.z) * k);
+      this.root.position.set(this.from.x + (this.to.x - this.from.x) * k, Math.sin(k * Math.PI) * this.hop, this.from.z + (this.to.z - this.from.z) * k);
       if (this.moveLeft === 0) this.rest(now);
     }
     if (now >= this.hideAt) this.root.visible = false;
@@ -562,6 +565,7 @@ interface ChessBarSource {
   readonly maxHp: number;
   readonly mana: number;
   readonly manaMax: number;
+  readonly shield: number;
   readonly team: ChessTeam;
 }
 
@@ -589,13 +593,25 @@ class ChessBarBatch {
   static readonly WIDTH = 60;
   static readonly HP_H = 7;
   static readonly MANA_H = 3.5;
+  static readonly GAP = 1;
+  static readonly PAD = 1.5;
   static readonly LIFT = 18;
   static readonly STAR_R = 8.5;
   static readonly STAR_GAP = 14;
   static readonly STAR_BACK = 0x2A1E0C;
+  static readonly SHIELD_OPACITY = 0.85;
+  static readonly SMALL_TICK = 100;
+  static readonly BIG_TICK = 1000;
+  static readonly TICK_SLOTS = 2400;
+  static readonly SMALL_TICK_W = 0.5;
+  static readonly BIG_TICK_W = 1;
+  static readonly SMALL_TICK_SHARE = 0.45;
   private readonly back: Three<"InstancedMesh">;
   private readonly hp: Three<"InstancedMesh">;
+  private readonly shield: Three<"InstancedMesh">;
   private readonly mana: Three<"InstancedMesh">;
+  private readonly smallTick: Three<"InstancedMesh">;
+  private readonly bigTick: Three<"InstancedMesh">;
   private readonly starBack: Three<"InstancedMesh">;
   private readonly star: Three<"InstancedMesh">;
   private readonly matrix: Three<"Matrix4">;
@@ -606,9 +622,9 @@ class ChessBarBatch {
 
   constructor(private readonly THREE: ThreeModule, scene: Three<"Scene">, private readonly camera: Three<"Camera">) {
     const plane = new THREE.PlaneGeometry(1, 1);
-    plane.translate(0.5, 0, 0);
-    const make = (shape: Three<"PlaneGeometry"> | Three<"ShapeGeometry">, color: number, order: number, slots: number): Three<"InstancedMesh"> => {
-      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true }), slots);
+    plane.translate(0.5, 0.5, 0);
+    const make = (shape: Three<"PlaneGeometry"> | Three<"ShapeGeometry">, color: number, order: number, slots: number, opacity = 1): Three<"InstancedMesh"> => {
+      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true, opacity }), slots);
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
       mesh.count = 0;
@@ -619,8 +635,11 @@ class ChessBarBatch {
     this.back = make(plane, ChessPalette.BAR_BACK, 20, B.SLOTS);
     this.hp = make(plane, 0xffffff, 21, B.SLOTS);
     this.mana = make(plane, ChessPalette.MANA, 21, B.SLOTS);
-    this.starBack = make(ChessStarShape.make(THREE, B.STAR_R + 2.2, (B.STAR_R + 2.2) * 0.5), B.STAR_BACK, 22, starSlots);
-    this.star = make(ChessStarShape.make(THREE, B.STAR_R, B.STAR_R * 0.48), 0xffffff, 23, starSlots);
+    this.shield = make(plane, 0xffffff, 22, B.SLOTS, B.SHIELD_OPACITY);
+    this.smallTick = make(plane, ChessPalette.BAR_BACK, 23, B.TICK_SLOTS, 0.75);
+    this.bigTick = make(plane, ChessPalette.BAR_BACK, 23, B.SLOTS * 8);
+    this.starBack = make(ChessStarShape.make(THREE, B.STAR_R + 2.2, (B.STAR_R + 2.2) * 0.5), B.STAR_BACK, 24, starSlots);
+    this.star = make(ChessStarShape.make(THREE, B.STAR_R, B.STAR_R * 0.48), 0xffffff, 25, starSlots);
     this.matrix = new THREE.Matrix4();
     this.spot = new THREE.Vector3();
     this.size = new THREE.Vector3();
@@ -631,35 +650,53 @@ class ChessBarBatch {
   draw(rows: readonly ChessBarRow[], flip: ChessTeam = 0): void {
     const B = ChessBarBatch, turn = this.camera.quaternion;
     this.right.set(1, 0, 0).applyQuaternion(turn);
-    let n = 0, s = 0;
+    let n = 0, s = 0, small = 0, big = 0, guard = 0;
     for (const { view, fighter, stars } of rows) {
       if (n >= B.SLOTS || !view.alive || !view.root.visible) continue;
-      const base = view.root.position, top = view.height + B.LIFT, left = -B.WIDTH / 2;
-      this.put(this.back, n, base, left - 1.5, top - 1, B.WIDTH + 3, B.HP_H + B.MANA_H + 3.5, turn);
-      this.put(this.hp, n, base, left, top + B.MANA_H + 0.5, B.WIDTH * Math.max(0.001, Math.min(1, fighter.hp / fighter.maxHp)), B.HP_H, turn);
+      const base = view.root.position, bottom = view.height + B.LIFT, left = -B.WIDTH / 2;
+      const hpY = bottom + B.MANA_H + B.GAP, topY = hpY + B.HP_H;
+      this.put(this.back, n, base, left - B.PAD, bottom - B.PAD, B.WIDTH + B.PAD * 2, topY - bottom + B.PAD * 2, turn);
+      this.put(this.hp, n, base, left, hpY, B.WIDTH * ChessBarBatch.share(fighter.hp, fighter.maxHp), B.HP_H, turn);
       this.hp.setColorAt(n, this.color.setHex(ChessPalette.TEAM[(fighter.team ^ flip) as ChessTeam]));
-      const mana = fighter.manaMax > 0 ? fighter.mana / fighter.manaMax : 0;
-      this.put(this.mana, n, base, left, top, B.WIDTH * Math.max(0.001, Math.min(1, mana)), B.MANA_H, turn);
+      this.put(this.mana, n, base, left, bottom, B.WIDTH * ChessBarBatch.share(fighter.mana, fighter.manaMax), B.MANA_H, turn);
       n++;
+      if (fighter.shield > 0 && fighter.maxHp > 0) this.put(this.shield, guard++, base, left, hpY, B.WIDTH * ChessBarBatch.share(fighter.shield, fighter.maxHp), B.HP_H, turn);
+      for (let mark = B.SMALL_TICK; fighter.maxHp > 0 && mark < fighter.maxHp; mark += B.SMALL_TICK) {
+        const x = left + B.WIDTH * mark / fighter.maxHp;
+        if (mark % B.BIG_TICK === 0) {
+          if (big < this.bigTick.instanceMatrix.count) this.put(this.bigTick, big++, base, x - B.BIG_TICK_W / 2, hpY, B.BIG_TICK_W, B.HP_H, turn);
+        } else if (small < B.TICK_SLOTS) {
+          this.put(this.smallTick, small++, base, x - B.SMALL_TICK_W / 2, topY - B.HP_H * B.SMALL_TICK_SHARE, B.SMALL_TICK_W, B.HP_H * B.SMALL_TICK_SHARE, turn);
+        }
+      }
       const tint = ChessStarRank.COLOR[stars] ?? 0xffffff;
       for (let i = 0; i < stars; i++) {
-        const x = left + B.STAR_R + i * B.STAR_GAP, y = top + B.MANA_H + B.HP_H + B.STAR_R + 2.5;
+        const x = left + B.STAR_R + i * B.STAR_GAP, y = topY + B.PAD + B.STAR_R + 3.5;
         this.put(this.starBack, s, base, x, y, 1, 1, turn);
         this.put(this.star, s, base, x, y, 1, 1, turn);
         this.star.setColorAt(s, this.color.setHex(tint));
         s++;
       }
     }
-    for (const mesh of [this.back, this.hp, this.mana]) {
-      mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-    for (const mesh of [this.starBack, this.star]) {
-      mesh.count = s;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    this.finish(this.back, n);
+    this.finish(this.hp, n);
+    this.finish(this.mana, n);
+    this.finish(this.shield, guard);
+    this.finish(this.smallTick, small);
+    this.finish(this.bigTick, big);
+    this.finish(this.starBack, s);
+    this.finish(this.star, s);
     if (this.hp.instanceColor) this.hp.instanceColor.needsUpdate = true;
     if (this.star.instanceColor) this.star.instanceColor.needsUpdate = true;
+  }
+
+  static share(value: number, max: number): number {
+    return max > 0 ? Math.max(0.001, Math.min(1, value / max)) : 0.001;
+  }
+
+  private finish(mesh: Three<"InstancedMesh">, count: number): void {
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   private put(mesh: Three<"InstancedMesh">, i: number, base: Three<"Vector3">, dx: number, y: number, w: number, h: number, turn: Three<"Quaternion">): void {
@@ -759,6 +796,107 @@ class ChessRankUpFx {
   }
 }
 
+class ChessFinisherFx {
+  static readonly SPARKS = 10;
+  static readonly GATHER = 0.55;
+  static readonly THROW = 0.45;
+  static readonly FLASH = 0.35;
+  static readonly CHEST = 70;
+  static readonly SPARK_LIFT = 40;
+  static readonly ARC = 120;
+  static readonly COLOR = 0xFFD45C;
+  private readonly sparks: Three<"Mesh">[] = [];
+  private readonly origins: { x: number; z: number }[] = [];
+  private readonly orb: Three<"Mesh">;
+  private readonly flash: Three<"Mesh">;
+  private readonly from: Three<"Vector3">;
+  private readonly to: Three<"Vector3">;
+  private count = 0;
+  private power = 1;
+  private age = Infinity;
+  private landed = true;
+  private onThrow: (() => void) | null = null;
+  private onHit: (() => void) | null = null;
+
+  constructor(THREE: ThreeModule, scene: Three<"Scene">) {
+    const additive = (): Three<"MeshBasicMaterial"> => new THREE.MeshBasicMaterial({ color: ChessFinisherFx.COLOR, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ball = new THREE.SphereGeometry(1, 12, 8);
+    const sparkLook = additive();
+    for (let i = 0; i < ChessFinisherFx.SPARKS; i++) {
+      const spark = new THREE.Mesh(ball, sparkLook);
+      spark.scale.setScalar(9);
+      spark.visible = false;
+      scene.add(spark);
+      this.sparks.push(spark);
+      this.origins.push({ x: 0, z: 0 });
+    }
+    this.orb = new THREE.Mesh(ball, additive());
+    this.flash = new THREE.Mesh(ball, additive());
+    this.orb.visible = this.flash.visible = false;
+    scene.add(this.orb, this.flash);
+    this.from = new THREE.Vector3();
+    this.to = new THREE.Vector3();
+  }
+
+  get busy(): boolean { return this.age < ChessFinisherFx.GATHER + ChessFinisherFx.THROW + ChessFinisherFx.FLASH; }
+  get spots(): { x: number; z: number }[] { return this.origins; }
+
+  start(count: number, from: Three<"Vector3">, to: Three<"Vector3">, damage: number, onThrow: () => void, onHit: () => void): void {
+    this.count = Math.min(count, ChessFinisherFx.SPARKS);
+    this.from.copy(from).setY(from.y + ChessFinisherFx.CHEST);
+    this.to.copy(to).setY(to.y + ChessFinisherFx.CHEST);
+    this.power = Math.min(2.2, 0.8 + damage * 0.08);
+    this.onThrow = onThrow;
+    this.onHit = onHit;
+    this.landed = false;
+    this.age = 0;
+  }
+
+  update(dt: number): void {
+    if (!this.busy) return;
+    const F = ChessFinisherFx;
+    const before = this.age;
+    this.age += dt;
+    const gather = Math.min(1, this.age / F.GATHER);
+    for (let i = 0; i < this.sparks.length; i++) {
+      const spark = this.sparks[i];
+      spark.visible = i < this.count && gather < 1;
+      if (!spark.visible) continue;
+      const o = this.origins[i], k = gather * gather;
+      spark.position.set(o.x + (this.from.x - o.x) * k, F.SPARK_LIFT + (this.from.y - F.SPARK_LIFT) * k + Math.sin(gather * Math.PI) * F.ARC * 0.5, o.z + (this.from.z - o.z) * k);
+    }
+    const held = this.age < F.GATHER ? gather : 1;
+    const flight = Math.max(0, Math.min(1, (this.age - F.GATHER) / F.THROW));
+    if (before < F.GATHER && this.age >= F.GATHER && this.onThrow) this.onThrow();
+    this.orb.visible = flight < 1 && this.count > 0;
+    this.orb.scale.setScalar((6 + 12 * held) * this.power);
+    if (flight <= 0) this.orb.position.copy(this.from);
+    else this.orb.position.set(this.from.x + (this.to.x - this.from.x) * flight, this.from.y + (this.to.y - this.from.y) * flight + Math.sin(flight * Math.PI) * F.ARC, this.from.z + (this.to.z - this.from.z) * flight);
+    const flashAge = this.age - F.GATHER - F.THROW;
+    if (flashAge >= 0 && !this.landed) {
+      this.landed = true;
+      if (this.onHit) this.onHit();
+    }
+    this.flash.visible = flashAge >= 0 && flashAge < F.FLASH;
+    if (this.flash.visible) {
+      const k = flashAge / F.FLASH;
+      this.flash.position.copy(this.to);
+      this.flash.scale.setScalar((20 + 50 * k) * this.power);
+      (this.flash.material as Three<"MeshBasicMaterial">).opacity = 1 - k;
+    }
+  }
+
+  showForWarm(): void {
+    this.orb.visible = this.flash.visible = this.sparks[0].visible = true;
+  }
+
+  settle(): void {
+    this.age = Infinity;
+    this.orb.visible = this.flash.visible = false;
+    for (const spark of this.sparks) spark.visible = false;
+  }
+}
+
 class ChessBoardView {
   static readonly TILE_SCALE = ChessBoardGeometry.CELL / 2 * 0.97;
   static readonly BENCH_WIDE = 0.8;
@@ -849,46 +987,85 @@ abstract class ChessFxCue {
 }
 
 class ChessSwingCue extends ChessFxCue {
-  constructor(private readonly pool: ArcBladePool, private readonly vis: BladeTrailVis) {
-    super(0.45);
+  constructor(private readonly pool: ArcBladePool | ThrustBladePool, private readonly vis: BladeTrailVis, seconds: number) {
+    super(seconds);
   }
   protected paint(k: number): void { this.pool.paint(this.vis, k * 0.9); }
   finish(): void { this.pool.give(this.vis); }
 }
 
 class ChessPoolCue extends ChessFxCue {
-  constructor(private readonly pool: ToxicPoolPool, private readonly vis: ToxicPoolVis) {
-    super(3);
+  static readonly GROW = 0.3;
+  static readonly FADE = 0.45;
+  constructor(private readonly pool: ToxicPoolPool, private readonly vis: ToxicPoolVis, seconds: number) {
+    super(seconds);
   }
-  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, Math.min(1, k * 6), k > 0.8 ? (1 - k) * 5 : 1, nowMs); }
+  protected paint(k: number, nowMs: number): void {
+    const left = (1 - k) * this.seconds;
+    this.pool.paint(this.vis, Math.min(1, this.age / ChessPoolCue.GROW), Math.min(1, left / ChessPoolCue.FADE), nowMs);
+  }
   finish(): void { this.pool.give(this.vis); }
 }
 
 class ChessStarCue extends ChessFxCue {
-  constructor(private readonly pool: StarfallPool, private readonly vis: StarfallVis) {
-    super(0.9);
+  static readonly LINGER = 0.4;
+  constructor(private readonly pool: StarfallPool, private readonly vis: StarfallVis, private readonly fall: number) {
+    super(fall + ChessStarCue.LINGER);
+  }
+  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, Math.min(1, this.age / this.fall), nowMs); }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessDomainCue extends ChessFxCue {
+  static readonly GROW = 0.25;
+  static readonly FADE = 0.4;
+  constructor(private readonly pool: DomainPool, private readonly vis: DomainVis, private readonly spot: ChessWorldSpot, private readonly radius: number, seconds: number) {
+    super(seconds);
+  }
+  protected paint(k: number, nowMs: number): void {
+    const left = (1 - k) * this.seconds, fade = Math.min(1, this.age / ChessDomainCue.GROW, left / ChessDomainCue.FADE);
+    this.pool.paint(this.vis, this.spot.x, this.spot.z, this.radius, fade, nowMs);
+  }
+  finish(): void { this.pool.give(this.vis); }
+}
+
+class ChessLungeCue extends ChessFxCue {
+  constructor(private readonly pool: LungeBandPool, private readonly vis: LungeBandVis) {
+    super(0.55);
   }
   protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, k, nowMs); }
   finish(): void { this.pool.give(this.vis); }
 }
 
-class ChessDomainCue extends ChessFxCue {
-  constructor(private readonly pool: DomainPool, private readonly vis: DomainVis, private readonly spot: ChessWorldSpot, private readonly radius: number) {
-    super(3);
+class ChessAuraCue extends ChessFxCue {
+  static readonly FADE = 0.25;
+  private lastMs = 0;
+  constructor(private readonly handle: SkillAuraHandle, seconds: number) {
+    super(seconds);
   }
-  protected paint(k: number, nowMs: number): void { this.pool.paint(this.vis, this.spot.x, this.spot.z, this.radius, k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k * 8), nowMs); }
-  finish(): void { this.pool.give(this.vis); }
+  protected paint(k: number, nowMs: number): void {
+    this.lastMs = nowMs;
+    this.handle.update(this.age < this.seconds - ChessAuraCue.FADE, nowMs);
+  }
+  finish(): void {
+    this.handle.update(false, this.lastMs);
+    this.handle.release();
+  }
 }
 
 class ChessShotCue extends ChessFxCue {
-  constructor(private readonly shot: Three<"Group">, private readonly shelf: Three<"Group">[], private readonly from: ChessWorldSpot, private readonly to: ChessWorldSpot, private readonly scene: Three<"Scene">) {
-    super(0.28);
+  static readonly HEIGHT = 55;
+  static readonly SPIN = 18;
+  constructor(private readonly shot: Three<"Group">, private readonly shelf: Three<"Group">[], private readonly from: ChessWorldSpot, private readonly to: ChessWorldSpot, scene: Three<"Scene">, seconds: number, private readonly arc: number, private readonly spins: boolean) {
+    super(Math.max(0.05, seconds));
     shot.rotation.y = -ChessBoardGeometry.angle(from, to);
     shot.visible = true;
     scene.add(shot);
+    this.paint(0);
   }
   protected paint(k: number): void {
-    this.shot.position.set(this.from.x + (this.to.x - this.from.x) * k, 55 + Math.sin(k * Math.PI) * 30, this.from.z + (this.to.z - this.from.z) * k);
+    this.shot.position.set(this.from.x + (this.to.x - this.from.x) * k, ChessShotCue.HEIGHT + Math.sin(k * Math.PI) * this.arc, this.from.z + (this.to.z - this.from.z) * k);
+    if (this.spins && this.shot.children[0]) this.shot.children[0].rotation.y = this.age * ChessShotCue.SPIN;
   }
   finish(): void {
     this.shot.removeFromParent();
@@ -896,22 +1073,64 @@ class ChessShotCue extends ChessFxCue {
   }
 }
 
+class ChessShotModels {
+  static readonly SPINNING: readonly ChessShotKind[] = ["blade", "wrench", "flask"];
+
+  constructor(private readonly THREE: ThreeModule, private readonly orbs: OrbShotMaker) {}
+
+  private solid(shape: ArenaFxShape, color: number): Three<"Mesh"> {
+    return new this.THREE.Mesh(shape, new this.THREE.MeshBasicMaterial({ color }));
+  }
+
+  private glow(shape: ArenaFxShape, color: number, opacity: number): Three<"Mesh"> {
+    return new this.THREE.Mesh(shape, new this.THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  }
+
+  build(kind: ChessShotKind): Three<"Group"> {
+    const T = this.THREE, group = new T.Group(), body = new T.Group();
+    group.add(body);
+    switch (kind) {
+      case "arrow": body.add(this.solid(new T.BoxGeometry(46, 2.4, 2.4), 0xFFF2C8)); break;
+      case "snipe":
+        body.add(this.solid(new T.BoxGeometry(70, 3, 3), 0xFFFFFF));
+        body.add(this.glow(new T.BoxGeometry(140, 9, 9), 0xFFE7A0, 0.35));
+        break;
+      case "flask":
+        body.add(this.solid(new T.SphereGeometry(9, 10, 8), 0x7CD957));
+        body.add(this.solid(new T.CylinderGeometry(3, 3, 8, 6), 0xC9B48A).translateY(10));
+        break;
+      case "fire":
+        body.add(this.solid(new T.SphereGeometry(10, 10, 8), 0xFFD36B));
+        body.add(this.glow(new T.SphereGeometry(20, 10, 8), 0xFF6A2B, 0.55));
+        break;
+      case "vine":
+        body.add(this.solid(new T.BoxGeometry(34, 4, 4), 0x4E9E3A));
+        body.add(this.solid(new T.SphereGeometry(7, 8, 6), 0x8FE36A).translateX(16));
+        break;
+      case "blade": body.add(this.solid(new T.BoxGeometry(30, 2, 9), 0xDDE6F0)); break;
+      case "wrench":
+        body.add(this.solid(new T.BoxGeometry(30, 5, 5), 0xB0B6BC));
+        body.add(this.solid(new T.BoxGeometry(8, 5, 14), 0xB0B6BC).translateX(14));
+        break;
+      case "chain":
+        body.add(this.solid(new T.BoxGeometry(60, 3, 3), 0x8A8F99));
+        body.add(this.solid(new T.BoxGeometry(10, 4, 12), 0x5D626B).translateX(30));
+        break;
+      case "necro": case "frost": this.orbs.attachTo(body, kind); break;
+      default: break;
+    }
+    return group;
+  }
+}
+
 class ChessShotShelf {
   static readonly EACH = 10;
-  private readonly free: Record<ChessShotKind, Three<"Group">[]> = { arrow: [], necro: [], frost: [], none: [] };
+  static readonly KINDS: readonly ChessShotKind[] = ["arrow", "necro", "frost", "flask", "fire", "vine", "blade", "wrench", "chain", "snipe"];
+  private readonly free: Record<ChessShotKind, Three<"Group">[]> = { arrow: [], necro: [], frost: [], flask: [], fire: [], vine: [], blade: [], wrench: [], chain: [], snipe: [], none: [] };
 
   constructor(THREE: ThreeModule, orbs: OrbShotMaker) {
-    const arrowShape = new THREE.BoxGeometry(46, 2.4, 2.4), arrowMat = new THREE.MeshBasicMaterial({ color: 0xFFF2C8 });
-    for (let i = 0; i < ChessShotShelf.EACH; i++) {
-      const arrow = new THREE.Group();
-      arrow.add(new THREE.Mesh(arrowShape, arrowMat));
-      this.free.arrow.push(arrow);
-      for (const kind of ["necro", "frost"] as const) {
-        const orb = new THREE.Group();
-        orbs.attachTo(orb, kind);
-        this.free[kind].push(orb);
-      }
-    }
+    const models = new ChessShotModels(THREE, orbs);
+    for (const kind of ChessShotShelf.KINDS) for (let i = 0; i < ChessShotShelf.EACH; i++) this.free[kind].push(models.build(kind));
   }
 
   take(kind: ChessShotKind): { shot: Three<"Group">; shelf: Three<"Group">[] } | null {
@@ -920,11 +1139,12 @@ class ChessShotShelf {
   }
 
   samples(): Three<"Group">[] {
-    return [this.free.arrow[0], this.free.necro[0], this.free.frost[0]];
+    return ChessShotShelf.KINDS.map((kind) => this.free[kind][0]);
   }
 }
 
 class ChessFxDirector {
+  static readonly PREFILL = { arcBlades: 16, thrustBlades: 10, auras: 4 };
   enabled = true;
   readonly views: ArenaFxViews;
   private readonly shots: ChessShotShelf;
@@ -932,9 +1152,12 @@ class ChessFxDirector {
   private seed = 0;
 
   constructor(private readonly THREE: ThreeModule, private readonly scene: Three<"Scene">, host: ChessFxHost) {
-    this.views = new ArenaFxViews(host);
-    this.views.prefillForMatch({ toxicPools: 4, domains: 2, starfalls: 6, stealthBursts: 0 });
-    this.shots = new ChessShotShelf(THREE, this.views.orbs);
+    const views = this.views = new ArenaFxViews(host), P = ChessFxDirector.PREFILL;
+    views.prefillForMatch({ toxicPools: 6, domains: 2, starfalls: 8, stealthBursts: 2 });
+    views.arcBlades.prefill(P.arcBlades);
+    views.thrustBlades.prefill(P.thrustBlades);
+    for (const pool of [views.guardAuras, views.berserkAuras, views.bladeStormAuras, views.stealthVeils]) pool.prefill(P.auras);
+    this.shots = new ChessShotShelf(THREE, views.orbs);
   }
 
   get active(): number { return this.cues.length; }
@@ -943,35 +1166,59 @@ class ChessFxDirector {
     return this.views.warmSamples().concat(this.shots.samples());
   }
 
-  swing(at: ChessWorldSpot, toward: ChessWorldSpot, team: ChessTeam, wide: boolean): void {
+  private nextSeed(): number { return (this.seed++ % 17) / 17; }
+
+  swing(at: ChessWorldSpot, toward: ChessWorldSpot, team: ChessTeam, radius: number, arc: number): void {
     if (!this.enabled) return;
     const pool = this.views.arcBlades;
-    const vis = pool.swing(at.x, at.z, ChessBoardGeometry.angle(at, toward), wide ? 150 : 95, wide ? Math.PI * 2 : 1.7, { blade: ChessPalette.TEAM[team], trail: 34 }, (this.seed++ % 17) / 17);
-    this.cues.push(new ChessSwingCue(pool, vis));
+    const vis = pool.swing(at.x, at.z, ChessBoardGeometry.angle(at, toward), radius, arc, { blade: ChessPalette.TEAM[team], trail: 34 }, this.nextSeed());
+    this.cues.push(new ChessSwingCue(pool, vis, 0.45));
   }
 
-  shoot(kind: ChessShotKind, from: ChessWorldSpot, to: ChessWorldSpot): void {
+  thrust(at: ChessWorldSpot, toward: ChessWorldSpot, blade: number, length: number, width: number): void {
+    if (!this.enabled) return;
+    const pool = this.views.thrustBlades;
+    const vis = pool.thrust(at.x, at.z, ChessBoardGeometry.angle(at, toward), length, width, { blade, trail: 26 }, this.nextSeed());
+    this.cues.push(new ChessSwingCue(pool, vis, 0.4));
+  }
+
+  shoot(kind: ChessShotKind, from: ChessWorldSpot, to: ChessWorldSpot, seconds: number, arc: number): void {
     if (!this.enabled || kind === "none") return;
     const got = this.shots.take(kind);
-    if (got) this.cues.push(new ChessShotCue(got.shot, got.shelf, from, to, this.scene));
+    if (got) this.cues.push(new ChessShotCue(got.shot, got.shelf, from, to, this.scene, seconds, arc, ChessShotModels.SPINNING.indexOf(kind) >= 0));
   }
 
-  fog(at: ChessWorldSpot, team: ChessTeam): void {
+  pool(at: ChessWorldSpot, radius: number, fog: boolean, hex: number, seconds: number): void {
     if (!this.enabled) return;
     const pool = this.views.toxicPools;
-    this.cues.push(new ChessPoolCue(pool, pool.spawn(at.x, at.z, 150, true, ChessPalette.TEAM[team])));
+    this.cues.push(new ChessPoolCue(pool, pool.spawn(at.x, at.z, radius, fog, hex), seconds));
   }
 
-  star(at: ChessWorldSpot, team: ChessTeam, stuns: boolean): void {
+  star(at: ChessWorldSpot, team: ChessTeam, stuns: boolean, radius: number, fall: number): void {
     if (!this.enabled) return;
     const pool = this.views.starfalls;
-    this.cues.push(new ChessStarCue(pool, pool.spawn(at.x, at.z, 120, stuns, ChessPalette.TEAM[team])));
+    this.cues.push(new ChessStarCue(pool, pool.spawn(at.x, at.z, radius, stuns, ChessPalette.TEAM[team]), Math.max(0.2, fall)));
   }
 
-  domain(at: ChessWorldSpot): void {
+  domain(at: ChessWorldSpot, radius: number, seconds: number): void {
     if (!this.enabled) return;
     const pool = this.views.domains;
-    this.cues.push(new ChessDomainCue(pool, pool.spawn(), at, 200));
+    this.cues.push(new ChessDomainCue(pool, pool.spawn(), at, radius, Math.max(0.6, seconds)));
+  }
+
+  lunge(at: ChessWorldSpot, toward: ChessWorldSpot): void {
+    if (!this.enabled) return;
+    const pool = this.views.lungeBands, length = Math.hypot(toward.x - at.x, toward.z - at.z) + ChessBoardGeometry.CELL * 0.5;
+    this.cues.push(new ChessLungeCue(pool, pool.spawn(at.x, at.z, ChessBoardGeometry.angle(at, toward), length, 70)));
+  }
+
+  aura(pool: SkillAuraPool, root: Three<"Object3D">, seconds: number): void {
+    if (!this.enabled) return;
+    this.cues.push(new ChessAuraCue(pool.attachTo(root), Math.max(0.5, seconds)));
+  }
+
+  burst(at: ChessWorldSpot): void {
+    if (this.enabled) this.views.stealthBursts.burst(at.x, at.z);
   }
 
   update(dt: number, nowMs: number): void {
@@ -984,39 +1231,125 @@ class ChessFxDirector {
   }
 }
 
-abstract class ChessSkillLook {
-  abstract show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void;
+interface ChessCueStage {
+  readonly fx: ChessFxDirector;
+  readonly from: ChessWorldSpot;
+  readonly to: ChessWorldSpot;
+  readonly radius: number;
+  readonly seconds: number;
+  readonly team: ChessTeam;
+  readonly shot: ChessShotKind;
+  readonly root: Three<"Object3D">;
 }
 
-class ChessFogLook extends ChessSkillLook {
-  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.fog(target, team); }
+abstract class ChessCueLook {
+  static readonly SMALL_RING = 75;
+  abstract show(s: ChessCueStage): void;
+  protected reach(s: ChessCueStage): number { return Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z); }
 }
 
-class ChessStarLook extends ChessSkillLook {
-  constructor(private readonly stuns: boolean) { super(); }
-  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.star(target, team, this.stuns); }
+class ChessMissileLook extends ChessCueLook {
+  constructor(private readonly kind: ChessShotKind | null, private readonly arc: number) { super(); }
+  show(s: ChessCueStage): void { s.fx.shoot(this.kind ?? s.shot, s.from, s.to, s.seconds, this.arc); }
 }
 
-class ChessDomainLook extends ChessSkillLook {
-  show(fx: ChessFxDirector, me: ChessWorldSpot): void { fx.domain(me); }
+class ChessTwinLook extends ChessCueLook {
+  static readonly GAP = 12;
+  show(s: ChessCueStage): void {
+    const angle = ChessBoardGeometry.angle(s.from, s.to), ox = -Math.sin(angle) * ChessTwinLook.GAP, oz = Math.cos(angle) * ChessTwinLook.GAP;
+    for (const side of [1, -1]) s.fx.shoot("arrow", { x: s.from.x + ox * side, z: s.from.z + oz * side }, { x: s.to.x + ox * side, z: s.to.z + oz * side }, s.seconds, 10);
+  }
 }
 
-class ChessSpinLook extends ChessSkillLook {
-  show(fx: ChessFxDirector, me: ChessWorldSpot, target: ChessWorldSpot, team: ChessTeam): void { fx.swing(me, target, team, true); }
+class ChessFallLook extends ChessCueLook {
+  constructor(private readonly stuns: boolean, private readonly smallest: number) { super(); }
+  show(s: ChessCueStage): void { s.fx.star(s.to, s.team, this.stuns, Math.max(this.smallest, s.radius), s.seconds); }
 }
 
-class ChessSkillLooks {
-  private static readonly BY_UNIT: Partial<Record<ChessUnitId, ChessSkillLook>> = {
-    thrower: new ChessFogLook(),
-    astrologer: new ChessStarLook(false),
-    pyro: new ChessStarLook(true),
-    shaman: new ChessDomainLook(),
-    druid: new ChessDomainLook()
+class ChessSlashLook extends ChessCueLook {
+  show(s: ChessCueStage): void { s.fx.swing(s.from, s.to, s.team, 95, 1.7); }
+}
+
+class ChessRingLook extends ChessCueLook {
+  show(s: ChessCueStage): void { s.fx.swing(s.to, s.from, s.team, Math.max(ChessCueLook.SMALL_RING, s.radius), Math.PI * 2); }
+}
+
+class ChessThrustLook extends ChessCueLook {
+  constructor(private readonly blade: number | null, private readonly width: number) { super(); }
+  show(s: ChessCueStage): void {
+    s.fx.thrust(s.from, s.to, this.blade ?? ChessPalette.TEAM[s.team], this.reach(s) + ChessBoardGeometry.CELL * 0.5, Math.max(this.width, s.radius > 0 ? ChessBoardGeometry.CELL : 0));
+  }
+}
+
+class ChessLungeLook extends ChessCueLook {
+  show(s: ChessCueStage): void { s.fx.lunge(s.from, s.to); }
+}
+
+class ChessGroundLook extends ChessCueLook {
+  constructor(private readonly fog: boolean, private readonly hex: number | null, private readonly shortest: number) { super(); }
+  show(s: ChessCueStage): void {
+    s.fx.pool(s.to, Math.max(ChessCueLook.SMALL_RING, s.radius), this.fog, this.hex ?? ChessPalette.TEAM[s.team], Math.max(this.shortest, s.seconds));
+  }
+}
+
+class ChessBlizzardLook extends ChessCueLook {
+  static readonly ICE = 0x9FE3FF;
+  show(s: ChessCueStage): void {
+    s.fx.pool(s.to, s.radius, true, ChessBlizzardLook.ICE, s.seconds + 1);
+    s.fx.star(s.to, s.team, true, s.radius, s.seconds);
+  }
+}
+
+class ChessDomainLook extends ChessCueLook {
+  show(s: ChessCueStage): void { s.fx.domain(s.to, s.radius, s.seconds); }
+}
+
+class ChessAuraLook extends ChessCueLook {
+  constructor(private readonly pick: (views: ArenaFxViews) => SkillAuraPool, private readonly bursts: boolean) { super(); }
+  show(s: ChessCueStage): void {
+    s.fx.aura(this.pick(s.fx.views), s.root, s.seconds);
+    if (this.bursts) s.fx.burst(s.from);
+  }
+}
+
+class ChessCueLooks {
+  static readonly WATER = 0x4FB8E8;
+  static readonly LEAF = 0x6FD15A;
+  static readonly BY_LOOK: Readonly<Record<ChessFxLook, ChessCueLook>> = {
+    shot: new ChessMissileLook(null, 22),
+    twin: new ChessTwinLook(),
+    flask: new ChessMissileLook("flask", 70),
+    blade: new ChessMissileLook("blade", 8),
+    chain: new ChessMissileLook("chain", 4),
+    snipe: new ChessMissileLook("snipe", 0),
+    star: new ChessFallLook(false, 70),
+    slash: new ChessSlashLook(),
+    thrust: new ChessThrustLook(null, 40),
+    spin: new ChessRingLook(),
+    pierce: new ChessThrustLook(null, 60),
+    lunge: new ChessLungeLook(),
+    wave: new ChessThrustLook(ChessCueLooks.WATER, 120),
+    fog: new ChessGroundLook(true, null, 1),
+    splash: new ChessGroundLook(true, null, 0.8),
+    grove: new ChessGroundLook(false, ChessCueLooks.LEAF, 1),
+    meteor: new ChessFallLook(true, 120),
+    blizzard: new ChessBlizzardLook(),
+    vortex: new ChessDomainLook(),
+    domain: new ChessDomainLook(),
+    shock: new ChessRingLook(),
+    ring: new ChessRingLook(),
+    guard: new ChessAuraLook((v) => v.guardAuras, false),
+    rage: new ChessAuraLook((v) => v.berserkAuras, false),
+    storm: new ChessAuraLook((v) => v.bladeStormAuras, false),
+    veil: new ChessAuraLook((v) => v.stealthVeils, true),
+    golem: new ChessAuraLook((v) => v.guardAuras, false),
+    awaken: new ChessAuraLook((v) => v.berserkAuras, false)
   };
-  private static readonly FALLBACK = new ChessSpinLook();
 
-  static of(id: string): ChessSkillLook {
-    return (ChessUnitBook.isUnit(id) && ChessSkillLooks.BY_UNIT[id]) || ChessSkillLooks.FALLBACK;
+  static of(look: ChessFxLook): ChessCueLook { return ChessCueLooks.BY_LOOK[look]; }
+
+  static radius(cells: number): number {
+    return cells > 0 ? cells * ChessBoardGeometry.CELL + ChessBoardGeometry.CELL * 0.5 : 0;
   }
 }
 
@@ -1038,6 +1371,18 @@ class ChessReplay {
   get ended(): boolean { return this.combat !== null && this.combat.ended; }
   get waiting(): boolean { return this.hold > 0; }
   get pieces(): number { return this.rows.filter((row) => row.view.alive).length; }
+
+  survivors(team: ChessTeam, out: { x: number; z: number }[]): number {
+    let n = 0;
+    for (const row of this.rows) {
+      if (n >= out.length) break;
+      if (!row.view.alive || !row.fighter.alive || row.fighter.team !== team) continue;
+      out[n].x = row.view.spot.x;
+      out[n].z = row.view.spot.z;
+      n++;
+    }
+    return n;
+  }
 
   alive(team: ChessTeam): number {
     return this.combat ? this.combat.fighters.filter((f) => f.alive && f.team === team).length : 0;
@@ -1144,11 +1489,11 @@ class ChessReplay {
   private show(e: ChessCombatEvent): void {
     const view = this.views.get(e.uid);
     switch (e.t) {
-      case "move": if (view) view.walk(this.spotOf(e.to), e.seconds); break;
+      case "move": if (view) view.walk(this.spotOf(e.to), e.seconds, e.leap === true); break;
       case "blink": if (view) view.jump(this.spotOf(e.to)); break;
       case "attack": this.attack(e.uid, e.target); break;
       case "cast": if (view) view.strike("cast"); break;
-      case "fire": this.fire(e.uid); break;
+      case "fx": if (view) this.cue(view, e); break;
       case "damage": if (view) view.flinch(); break;
       case "death": if (view) view.fall(this.now); break;
       case "summon": this.summoned(e.uid); break;
@@ -1161,16 +1506,17 @@ class ChessReplay {
     if (!view || !target || !f) return;
     view.faceSpot(target.spot);
     view.strike("attack");
-    const look = ChessModelMap.lookOf(f.spec.id);
-    if (look.shot !== "none") this.fx.shoot(look.shot, view.spot, target.spot);
-    else this.fx.swing(view.spot, target.spot, this.teamColor(f.team), false);
   }
 
-  private fire(uid: number): void {
-    const view = this.views.get(uid), f = this.fighter(uid);
-    if (!view || !f) return;
-    const target = f.target ? this.views.get(f.target.uid) : undefined;
-    ChessSkillLooks.of(f.spec.id).show(this.fx, view.spot, target ? target.spot : view.spot, this.teamColor(f.team));
+  private cue(view: ChessPieceView, e: Extract<ChessCombatEvent, { t: "fx" }>): void {
+    const f = this.fighter(e.uid);
+    if (!f) return;
+    const to = this.spotOf(e.to);
+    if (e.to !== e.from) view.faceSpot(to);
+    ChessCueLooks.of(e.look).show({
+      fx: this.fx, from: view.spot, to, radius: ChessCueLooks.radius(e.radius), seconds: e.seconds,
+      team: this.teamColor(f.team), shot: ChessModelMap.lookOf(f.spec.id).shot, root: view.root
+    });
   }
 
   private summoned(uid: number): void {
@@ -1277,6 +1623,7 @@ class ChessLabPlayers {
   private readonly animators: CharacterAnimator[] = [];
   private readonly holders: Three<"Group">[] = [];
   private readonly strolls: ChessAvatarStroll[] = [];
+  private readonly actLeft: number[] = [];
 
   constructor(private readonly libs: ThreeLibs, private readonly assets: CharacterAssets, scene: Three<"Scene">, portraits: CharacterPortraitStudio, looks: readonly CharacterLook[]) {
     const factory = new CharacterModelFactory(libs, assets);
@@ -1293,6 +1640,7 @@ class ChessLabPlayers {
       const animator = new CharacterAnimator(libs, model, assets.clips);
       animator.play(ChessModelMap.IDLE);
       this.animators.push(animator);
+      this.actLeft.push(0);
       this.strolls.push(new ChessAvatarStroll(holder, animator, ChessLabPlayers.WALK.find((name) => assets.clips.has(name)) || ChessModelMap.IDLE));
       this.faces.push(portraits.shoot("player" + i + JSON.stringify(look), () => factory.build(look)) || "");
       this.stand(i, i < ChessLabPlayers.SPOTS.length ? i : -1);
@@ -1316,6 +1664,20 @@ class ChessLabPlayers {
     animator.play(on ? cheer : ChessModelMap.IDLE);
   }
 
+  spotOf(index: number): Three<"Vector3"> | null {
+    const holder = this.holders[index];
+    return holder && holder.visible ? holder.position : null;
+  }
+
+  act(index: number, clip: string, seconds: number, toward: Three<"Vector3"> | null): void {
+    const animator = this.animators[index], holder = this.holders[index];
+    if (!animator || !holder) return;
+    this.strolls[index].hold(true);
+    if (toward) holder.rotation.y = Math.atan2(toward.x - holder.position.x, toward.z - holder.position.z);
+    animator.play(this.assets.clips.has(clip) ? clip : ChessModelMap.IDLE, { once: true });
+    this.actLeft[index] = seconds;
+  }
+
   celebrate(winner: ChessTeam | -1): void {
     this.animators.forEach((_, i) => this.cheer(i, i === winner));
   }
@@ -1323,6 +1685,10 @@ class ChessLabPlayers {
   update(dt: number): void {
     this.animators.forEach((animator, i) => {
       if (!this.holders[i].visible) return;
+      if (this.actLeft[i] > 0) {
+        this.actLeft[i] -= dt;
+        if (this.actLeft[i] <= 0) this.cheer(i, false);
+      }
       this.strolls[i].update(dt);
       animator.update(dt);
     });

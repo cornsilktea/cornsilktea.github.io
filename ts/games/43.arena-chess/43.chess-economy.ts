@@ -7,6 +7,7 @@ type ChessRequest =
   | { t: "sell"; key: number }
   | { t: "reroll" }
   | { t: "xp" }
+  | { t: "level" }
   | { t: "lock"; on: boolean }
   | { t: "move"; key: number; zone: "board" | "bench"; spot: number }
   | { t: "craft"; a: number; b: number }
@@ -239,6 +240,14 @@ class ChessPlayer {
     return ChessBalance.LEVEL_XP[this.level] ?? 0;
   }
 
+  xpLeft(): number {
+    return this.level >= ChessBalance.MAX_LEVEL ? 0 : Math.max(0, this.xpToNext() - this.xp);
+  }
+
+  levelCost(): number {
+    return Math.ceil(this.xpLeft() * ChessBalance.XP_COST / ChessBalance.XP_BUY);
+  }
+
   gainXp(amount: number): void {
     if (this.level >= ChessBalance.MAX_LEVEL) return;
     this.xp += amount;
@@ -311,6 +320,8 @@ class ChessPairing {
 }
 
 class ChessGame {
+  static readonly TRIO = 3;
+  static readonly TRIO_BUY = 2;
   round = 0;
   phase: ChessPhase = "prep";
   readonly rng: ChessRng;
@@ -363,6 +374,7 @@ class ChessGame {
       case "sell": return this.sell(p, req.key, fighting);
       case "reroll": return this.reroll(p);
       case "xp": return this.buyXp(p);
+      case "level": return this.levelUp(p);
       case "lock": p.shop.locked = req.on; return ChessGame.yes();
       case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
       case "craft": return this.craft(p, req.a, req.b);
@@ -514,7 +526,7 @@ class ChessGame {
     const bench = p.freeBench();
     const boardCells = !fighting && !p.boardFull() ? p.freeBoardCells() : [];
     const merges = this.wouldMerge(p, id, fighting);
-    if (bench < 0 && boardCells.length === 0 && !merges) return ChessGame.no("full");
+    if (bench < 0 && boardCells.length === 0 && !merges) return this.buyTrio(p, slot, fighting);
     p.gold -= cost;
     p.shop.slots[slot] = null;
     const piece = new ChessPiece(this.nextKey++, id, 1, "limbo", 0);
@@ -527,8 +539,29 @@ class ChessGame {
     return ChessGame.yes();
   }
 
+  private buyTrio(p: ChessPlayer, slot: number, fighting: boolean): ChessReply {
+    const id = p.shop.slots[slot];
+    if (!id) return ChessGame.no("empty");
+    const cost = ChessUnitBook.get(id).cost, owned = this.mergeable(p, id, fighting);
+    const slots = p.shop.slots.map((x, i) => (x === id ? i : -1)).filter((i) => i >= 0).sort((a, b) => (a === slot ? -1 : b === slot ? 1 : a - b));
+    const need = ChessGame.TRIO - owned;
+    if (need !== ChessGame.TRIO_BUY || slots.length < need) return ChessGame.no("full");
+    if (p.gold < cost * need) return ChessGame.no("gold");
+    for (const i of slots.slice(0, need)) {
+      p.gold -= cost;
+      p.shop.slots[i] = null;
+      p.pieces.push(new ChessPiece(this.nextKey++, id, 1, "limbo", 0));
+    }
+    this.mergeAll(p, fighting);
+    return ChessGame.yes();
+  }
+
+  private mergeable(p: ChessPlayer, id: ChessUnitId, fighting: boolean): number {
+    return p.pieces.filter((x) => x.unit === id && x.star === 1 && (!fighting || x.zone !== "board")).length;
+  }
+
   private wouldMerge(p: ChessPlayer, id: ChessUnitId, fighting: boolean): boolean {
-    return p.pieces.filter((x) => x.unit === id && x.star === 1 && (!fighting || x.zone !== "board")).length >= 2;
+    return this.mergeable(p, id, fighting) >= ChessGame.TRIO - 1;
   }
 
   private sell(p: ChessPlayer, key: number, fighting: boolean): ChessReply {
@@ -556,6 +589,16 @@ class ChessGame {
     p.gold -= ChessBalance.XP_COST;
     p.stats.xpBought++;
     p.gainXp(ChessBalance.XP_BUY);
+    return ChessGame.yes();
+  }
+
+  private levelUp(p: ChessPlayer): ChessReply {
+    if (p.level >= ChessBalance.MAX_LEVEL) return ChessGame.no("max");
+    const cost = p.levelCost();
+    if (p.gold < cost) return ChessGame.no("gold");
+    p.gold -= cost;
+    p.stats.xpBought++;
+    p.gainXp(p.xpLeft());
     return ChessGame.yes();
   }
 

@@ -1,4 +1,9 @@
 type ChessHitKind = "attack" | "skill" | "dot";
+type ChessFxLook =
+  | "shot" | "twin" | "flask" | "blade" | "chain" | "snipe" | "star"
+  | "slash" | "thrust" | "spin" | "pierce" | "lunge" | "wave"
+  | "fog" | "splash" | "grove" | "meteor" | "blizzard" | "vortex" | "domain" | "shock" | "ring"
+  | "guard" | "rage" | "storm" | "veil" | "golem" | "awaken";
 type ChessTeam = 0 | 1;
 
 type ChessCombatEvent =
@@ -7,8 +12,9 @@ type ChessCombatEvent =
   | { t: "fire"; time: number; uid: number; skill: string; cell: number }
   | { t: "damage"; time: number; uid: number; source: number; amount: number; kind: ChessHitKind }
   | { t: "heal"; time: number; uid: number; source: number; amount: number }
-  | { t: "move"; time: number; uid: number; from: number; to: number; seconds: number }
+  | { t: "move"; time: number; uid: number; from: number; to: number; seconds: number; leap?: boolean }
   | { t: "blink"; time: number; uid: number; from: number; to: number }
+  | { t: "fx"; time: number; uid: number; look: ChessFxLook; from: number; to: number; radius: number; seconds: number }
   | { t: "death"; time: number; uid: number }
   | { t: "summon"; time: number; uid: number; kind: string; cell: number };
 
@@ -197,6 +203,16 @@ abstract class ChessBasicAttack {
     return c.nearestEnemy(me);
   }
 
+  windup(): number { return ChessBalance.ATTACK_WINDUP; }
+  ranged(me: ChessFighter): boolean { return me.range > 1; }
+  lead(_c: ChessCombat, _me: ChessFighter, _target: ChessFighter): number { return 0; }
+  aim(_c: ChessCombat, _me: ChessFighter, target: ChessFighter): number { return target.cell; }
+  travel(from: number, to: number): number { return Math.max(ChessBalance.SHOT_MIN_SECONDS, ChessHex.dist(from, to) * ChessBalance.SHOT_SECONDS_PER_CELL); }
+  missileLook(): ChessFxLook { return "shot"; }
+  meleeLook(_c: ChessCombat, _me: ChessFighter): ChessFxLook { return "slash"; }
+  meleeRadius(_c: ChessCombat, _me: ChessFighter): number { return 0; }
+  meleeEnd(_c: ChessCombat, _me: ChessFighter, target: ChessFighter): number { return target.cell; }
+
   abstract strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void;
 }
 
@@ -234,7 +250,9 @@ class ChessFighter {
   attackClock: number = ChessBalance.FIRST_ATTACK_SHARE;
   stepLeft = 0;
   stepFrom = -1;
+  windLeft = 0;
   castLeft = -1;
+  private swing = 0;
   channel: ChessChannel | null = null;
   basic: ChessBasicAttack;
   skill: ChessSkill | null;
@@ -264,6 +282,10 @@ class ChessFighter {
     this.basic = kit.basic;
     this.skill = kit.skill;
     this.perks.push(...kit.perks);
+  }
+
+  get shield(): number {
+    return this.status.shield;
   }
 
   get unitId(): ChessUnitId | null {
@@ -326,6 +348,11 @@ class ChessFighter {
     if (this.status.stunned(c.time)) { this.interrupt(c); return; }
     if (this.sheet.manaRegen > 0) this.gainMana(this.sheet.manaRegen * dt);
     if (this.stepLeft > 0) { this.stepLeft -= dt; return; }
+    if (this.windLeft > 0) {
+      this.windLeft -= dt;
+      this.attackClock = Math.min(1, this.attackClock + dt * this.attackRate(c));
+      return;
+    }
     if (this.castLeft >= 0) {
       this.castLeft -= dt;
       if (this.castLeft <= 0) { this.castLeft = -1; this.release(c); }
@@ -353,10 +380,7 @@ class ChessFighter {
       if (this.attackClock >= 1) {
         this.attackClock -= 1;
         this.attacks++;
-        c.emit({ t: "attack", time: c.time, uid: this.uid, target: target.uid });
-        this.basic.strike(c, this, target);
-        this.gainMana(ChessBalance.MANA_PER_ATTACK + this.sheet.manaOnAttack);
-        for (const perk of this.perks) perk.attacked(c, this, target);
+        this.beginAttack(c, target);
       }
     } else {
       this.attackClock = Math.min(this.attackClock, 1);
@@ -379,7 +403,42 @@ class ChessFighter {
     c.emit({ t: "move", time: c.time, uid: this.uid, from, to: next, seconds: this.stepLeft });
   }
 
+  private beginAttack(c: ChessCombat, target: ChessFighter): void {
+    const swing = ++this.swing;
+    const windup = Math.min(this.basic.windup(), ChessBalance.WINDUP_SHARE / Math.max(0.1, this.attackRate(c)));
+    const lead = this.basic.lead(c, this, target);
+    const pose = () => c.emit({ t: "attack", time: c.time, uid: this.uid, target: target.uid });
+    this.windLeft = windup;
+    if (lead > 0) c.later(lead, () => { if (swing === this.swing && this.alive) pose(); });
+    else pose();
+    c.later(lead + windup, () => { if (swing === this.swing && this.alive) this.releaseAttack(c, target); });
+  }
+
+  private releaseAttack(c: ChessCombat, target: ChessFighter): void {
+    if (!target.alive) return;
+    const basic = this.basic;
+    if (basic.ranged(this)) {
+      const aim = basic.aim(c, this, target), seconds = basic.travel(this.cell, aim);
+      c.emit({ t: "fx", time: c.time, uid: this.uid, look: basic.missileLook(), from: this.cell, to: aim, radius: 0, seconds });
+      c.later(seconds, () => this.land(c, target));
+      return;
+    }
+    if (ChessHex.dist(this.cell, target.cell) > basic.reach(this) + 1) return;
+    c.emit({ t: "fx", time: c.time, uid: this.uid, look: basic.meleeLook(c, this), from: this.cell, to: basic.meleeEnd(c, this, target), radius: basic.meleeRadius(c, this), seconds: 0 });
+    this.land(c, target);
+  }
+
+  private land(c: ChessCombat, target: ChessFighter): void {
+    if (!target.alive || c.ended) return;
+    this.basic.strike(c, this, target);
+    if (!this.alive) return;
+    this.gainMana(ChessBalance.MANA_PER_ATTACK + this.sheet.manaOnAttack);
+    for (const perk of this.perks) perk.attacked(c, this, target);
+  }
+
   interrupt(c: ChessCombat): void {
+    this.swing++;
+    this.windLeft = 0;
     this.castLeft = -1;
     if (this.channel && this.channel.interruptible) {
       this.channel.cancel(c, this);
@@ -518,6 +577,20 @@ class ChessCombat {
     this.emit({ t: "blink", time: this.time, uid: f.uid, from, to: cell });
   }
 
+  dash(f: ChessFighter, cell: number, leap: boolean = false): number {
+    if (cell < 0 || cell === f.cell) return 0;
+    const from = f.cell, seconds = (leap ? ChessBalance.LEAP_SECONDS : ChessBalance.DASH_BASE) + ChessBalance.DASH_PER_CELL * ChessHex.dist(from, cell);
+    this.place(f, cell);
+    f.stepFrom = from;
+    f.stepLeft = Math.max(f.stepLeft, seconds);
+    this.emit({ t: "move", time: this.time, uid: f.uid, from, to: cell, seconds, leap });
+    return seconds;
+  }
+
+  cue(me: ChessFighter, look: ChessFxLook, to: number, radius: number = 0, seconds: number = 0): void {
+    this.emit({ t: "fx", time: this.time, uid: me.uid, look, from: me.cell, to, radius, seconds });
+  }
+
   targetable(f: ChessFighter): boolean {
     return f.alive && !f.untouchable && !f.status.hidden(this.time);
   }
@@ -645,7 +718,7 @@ class ChessCombat {
         if (d > bestD) { best = n; bestD = d; }
       }
       if (best < 0) return;
-      this.blink(target, best);
+      this.dash(target, best);
     }
   }
 
@@ -656,7 +729,7 @@ class ChessCombat {
       const d = ChessHex.dist(center, n);
       if (d < bestD) { best = n; bestD = d; }
     }
-    if (best >= 0) this.blink(target, best);
+    if (best >= 0) this.dash(target, best);
   }
 
   stun(target: ChessFighter, seconds: number): void {
