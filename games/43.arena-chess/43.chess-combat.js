@@ -218,6 +218,7 @@ class ChessFighter {
         this.attacks = 0;
         this.hasteStacks = 0;
         this.transformedUntil = 0;
+        this.seenAt = 0;
         this.manaMax = spec.manaMax;
         this.range = spec.range;
         this.move = spec.move;
@@ -242,12 +243,21 @@ class ChessFighter {
         this.mana = Math.min(this.manaMax, this.spec.mana0 + this.sheet.bonusMana);
     }
     attackPower(c) {
-        return this.baseAtk * (1 + this.sheet.atkPct + this.status.atk.sum(c.time));
+        return this.powerAt(c.time);
     }
     attackRate(c) {
-        const haste = this.sheet.asPct + this.status.haste.sum(c.time);
-        return this.aps * (1 + haste) * (1 - this.status.slow.strongest(c.time));
+        return this.rateAt(c.time);
     }
+    powerAt(time) {
+        return this.baseAtk * (1 + this.sheet.atkPct + this.status.atk.sum(time));
+    }
+    rateAt(time) {
+        const haste = this.sheet.asPct + this.status.haste.sum(time);
+        return this.aps * (1 + haste) * (1 - this.status.slow.strongest(time));
+    }
+    get liveAttack() { return this.powerAt(this.seenAt); }
+    get liveRate() { return this.rateAt(this.seenAt); }
+    get liveGuard() { return 1 - (1 - this.armor) * this.sheet.takenMult * this.status.taken.product(this.seenAt); }
     moveRate(c) {
         return this.move * (1 - this.status.slow.strongest(c.time)) * (1 + 0.05 * this.hasteStacks);
     }
@@ -270,6 +280,7 @@ class ChessFighter {
         return { uid: this.uid, team: this.team, id: this.spec.id, star: this.star, alive: this.alive, dealt: Math.round(this.dealt), taken: Math.round(this.taken), healed: Math.round(this.healed), casts: this.casts, summon: this.summon };
     }
     update(c, dt) {
+        this.seenAt = c.time;
         if (!this.alive)
             return;
         if (c.time >= this.expiresAt) {
@@ -437,6 +448,7 @@ class ChessOvertime {
     }
 }
 class ChessSide {
+    get timeLimit() { return ChessBalance.COMBAT_SECONDS; }
 }
 class ChessCombat {
     constructor(sides, seed, record = false) {
@@ -455,6 +467,7 @@ class ChessCombat {
         this.nextUid = 1;
         this.nextSeq = 0;
         this.rng = new ChessRng(seed);
+        this.limit = Math.max(sides[0].timeLimit, sides[1].timeLimit);
         sides[0].deploy(this, 0);
         sides[1].deploy(this, 1);
         for (const f of this.fighters)
@@ -493,12 +506,13 @@ class ChessCombat {
         this.schedule.push({ at: this.time + delay, seq: this.nextSeq++, run });
         this.schedule.sort((a, b) => a.at - b.at || a.seq - b.seq);
     }
-    run(limit = ChessBalance.COMBAT_SECONDS) {
+    get timed() { return this.limit <= ChessBalance.COMBAT_SECONDS; }
+    run(limit = this.limit) {
         while (!this.ended)
             this.tick(ChessBalance.TICK, limit);
         return this.result();
     }
-    tick(dt, limit = ChessBalance.COMBAT_SECONDS) {
+    tick(dt, limit = this.limit) {
         if (this.ended)
             return;
         this.time += dt;

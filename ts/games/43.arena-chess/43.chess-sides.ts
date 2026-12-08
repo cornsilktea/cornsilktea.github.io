@@ -45,6 +45,8 @@ class ChessMonsterSide extends ChessSide {
     super();
   }
 
+  get timeLimit(): number { return ChessBalance.MONSTER_SAFETY_SECONDS; }
+
   label(): string {
     return "몬스터";
   }

@@ -86,6 +86,10 @@ class ChessBoardGeometry {
         const C = ChessBoardGeometry;
         return { x: (slot - (ChessBalance.BENCH_SLOTS - 1) / 2) * C.BENCH_GAP, z: (C.MID_Y + C.BENCH_AHEAD) * C.CELL };
     }
+    static foeBenchSpot(slot) {
+        const C = ChessBoardGeometry;
+        return { x: ((ChessBalance.BENCH_SLOTS - 1) / 2 - slot) * C.BENCH_GAP, z: -(C.MID_Y + C.FOE_BENCH_AHEAD) * C.CELL };
+    }
     static zoneSpot(zone, spot) {
         return zone === "board" ? ChessBoardGeometry.spot(spot) : ChessBoardGeometry.benchSpot(spot);
     }
@@ -98,6 +102,7 @@ ChessBoardGeometry.MID_X = (ChessHex.COLS - 0.5) / 2;
 ChessBoardGeometry.MID_Y = (ChessHex.ROWS - 1) * 0.8660254 / 2;
 ChessBoardGeometry.BENCH_GAP = 92;
 ChessBoardGeometry.BENCH_AHEAD = 1.18;
+ChessBoardGeometry.FOE_BENCH_AHEAD = 0.9;
 class ChessLineup {
     static units() {
         return ChessLineup.BLUE.concat(ChessLineup.RED).map((piece) => piece.unit);
@@ -229,6 +234,13 @@ class ChessPieceView {
     }
     jump(to) {
         this.walk(to, ChessPieceView.QUICK_STEP);
+    }
+    settle(to) {
+        const sameTarget = Math.abs(this.to.x - to.x) < 0.01 && Math.abs(this.to.z - to.z) < 0.01;
+        const grounded = this.moveLeft > 0 || this.root.position.y < 0.01;
+        if (sameTarget && grounded)
+            return;
+        this.jump(to);
     }
     faceSpot(spot) {
         this.face(ChessBoardGeometry.angle({ x: this.root.position.x, z: this.root.position.z }, spot));
@@ -521,16 +533,22 @@ class ChessBarBatch {
         this.spot = new THREE.Vector3();
         this.size = new THREE.Vector3();
         this.right = new THREE.Vector3();
+        this.up = new THREE.Vector3();
+        this.anchor = new THREE.Vector3();
         this.color = new THREE.Color();
     }
     draw(rows, flip = 0) {
         const B = ChessBarBatch, turn = this.camera.quaternion;
         this.right.set(1, 0, 0).applyQuaternion(turn);
+        this.up.set(0, 1, 0).applyQuaternion(turn);
+        const base = this.anchor;
         let n = 0, s = 0, small = 0, big = 0, guard = 0;
         for (const { view, fighter, stars } of rows) {
             if (n >= B.SLOTS || !view.alive || !view.root.visible)
                 continue;
-            const base = view.root.position, bottom = view.height + B.LIFT, left = -B.WIDTH / 2;
+            base.copy(view.root.position);
+            base.y += view.height + B.LIFT;
+            const bottom = 0, left = -B.WIDTH / 2;
             const hpY = bottom + B.MANA_H + B.GAP, topY = hpY + B.HP_H;
             this.put(this.back, n, base, left - B.PAD, bottom - B.PAD, B.WIDTH + B.PAD * 2, topY - bottom + B.PAD * 2, turn);
             this.put(this.hp, n, base, left, hpY, B.WIDTH * ChessBarBatch.share(fighter.hp, fighter.maxHp), B.HP_H, turn);
@@ -551,7 +569,7 @@ class ChessBarBatch {
             }
             const tint = ChessStarRank.COLOR[stars] ?? 0xffffff;
             for (let i = 0; i < stars; i++) {
-                const x = left + B.STAR_R + i * B.STAR_GAP, y = topY + B.PAD + B.STAR_R + 3.5;
+                const x = left + B.STAR_R + i * B.STAR_GAP, y = topY + B.PAD + B.STAR_R + B.STAR_LIFT;
                 this.put(this.starBack, s, base, x, y, 1, 1, turn);
                 this.put(this.star, s, base, x, y, 1, 1, turn);
                 this.star.setColorAt(s, this.color.setHex(tint));
@@ -579,8 +597,7 @@ class ChessBarBatch {
         mesh.instanceMatrix.needsUpdate = true;
     }
     put(mesh, i, base, dx, y, w, h, turn) {
-        this.spot.copy(base).addScaledVector(this.right, dx);
-        this.spot.y += y;
+        this.spot.copy(base).addScaledVector(this.right, dx).addScaledVector(this.up, y);
         this.matrix.compose(this.spot, turn, this.size.set(w, h, 1));
         mesh.setMatrixAt(i, this.matrix);
     }
@@ -591,10 +608,11 @@ ChessBarBatch.HP_H = 7;
 ChessBarBatch.MANA_H = 3.5;
 ChessBarBatch.GAP = 1;
 ChessBarBatch.PAD = 1.5;
-ChessBarBatch.LIFT = 18;
+ChessBarBatch.LIFT = 26;
 ChessBarBatch.STAR_R = 8.5;
 ChessBarBatch.STAR_GAP = 14;
 ChessBarBatch.STAR_BACK = 0x2A1E0C;
+ChessBarBatch.STAR_LIFT = 2.5;
 ChessBarBatch.SHIELD_OPACITY = 0.85;
 ChessBarBatch.SMALL_TICK = 100;
 ChessBarBatch.BIG_TICK = 1000;

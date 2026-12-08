@@ -37,6 +37,7 @@ class ChessMonsterSide extends ChessSide {
         super();
         this.wave = wave;
     }
+    get timeLimit() { return ChessBalance.MONSTER_SAFETY_SECONDS; }
     label() {
         return "몬스터";
     }

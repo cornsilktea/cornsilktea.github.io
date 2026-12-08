@@ -263,6 +263,7 @@ class ChessFighter {
   attacks = 0;
   hasteStacks = 0;
   transformedUntil = 0;
+  private seenAt = 0;
 
   constructor(
     readonly uid: number,
@@ -301,13 +302,25 @@ class ChessFighter {
   }
 
   attackPower(c: ChessCombat): number {
-    return this.baseAtk * (1 + this.sheet.atkPct + this.status.atk.sum(c.time));
+    return this.powerAt(c.time);
   }
 
   attackRate(c: ChessCombat): number {
-    const haste = this.sheet.asPct + this.status.haste.sum(c.time);
-    return this.aps * (1 + haste) * (1 - this.status.slow.strongest(c.time));
+    return this.rateAt(c.time);
   }
+
+  private powerAt(time: number): number {
+    return this.baseAtk * (1 + this.sheet.atkPct + this.status.atk.sum(time));
+  }
+
+  private rateAt(time: number): number {
+    const haste = this.sheet.asPct + this.status.haste.sum(time);
+    return this.aps * (1 + haste) * (1 - this.status.slow.strongest(time));
+  }
+
+  get liveAttack(): number { return this.powerAt(this.seenAt); }
+  get liveRate(): number { return this.rateAt(this.seenAt); }
+  get liveGuard(): number { return 1 - (1 - this.armor) * this.sheet.takenMult * this.status.taken.product(this.seenAt); }
 
   moveRate(c: ChessCombat): number {
     return this.move * (1 - this.status.slow.strongest(c.time)) * (1 + 0.05 * this.hasteStacks);
@@ -333,6 +346,7 @@ class ChessFighter {
   }
 
   update(c: ChessCombat, dt: number): void {
+    this.seenAt = c.time;
     if (!this.alive) return;
     if (c.time >= this.expiresAt) { c.kill(this, null); return; }
     this.status.burn.tick(c, this, dt);
@@ -473,6 +487,7 @@ interface ChessScheduled { readonly at: number; readonly seq: number; readonly r
 abstract class ChessSide {
   abstract deploy(c: ChessCombat, team: ChessTeam): void;
   abstract label(): string;
+  get timeLimit(): number { return ChessBalance.COMBAT_SECONDS; }
 }
 
 class ChessCombat {
@@ -490,8 +505,11 @@ class ChessCombat {
   private nextUid = 1;
   private nextSeq = 0;
 
+  readonly limit: number;
+
   constructor(readonly sides: readonly [ChessSide, ChessSide], seed: number, readonly record: boolean = false) {
     this.rng = new ChessRng(seed);
+    this.limit = Math.max(sides[0].timeLimit, sides[1].timeLimit);
     sides[0].deploy(this, 0);
     sides[1].deploy(this, 1);
     for (const f of this.fighters) f.finalize();
@@ -526,12 +544,14 @@ class ChessCombat {
     this.schedule.sort((a, b) => a.at - b.at || a.seq - b.seq);
   }
 
-  run(limit: number = ChessBalance.COMBAT_SECONDS): ChessCombatResult {
+  get timed(): boolean { return this.limit <= ChessBalance.COMBAT_SECONDS; }
+
+  run(limit: number = this.limit): ChessCombatResult {
     while (!this.ended) this.tick(ChessBalance.TICK, limit);
     return this.result();
   }
 
-  tick(dt: number, limit: number = ChessBalance.COMBAT_SECONDS): void {
+  tick(dt: number, limit: number = this.limit): void {
     if (this.ended) return;
     this.time += dt;
     while (this.schedule.length && this.schedule[0].at <= this.time + 1e-9) this.schedule.shift()!.run();
