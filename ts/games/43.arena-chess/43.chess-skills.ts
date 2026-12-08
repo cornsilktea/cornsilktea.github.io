@@ -337,7 +337,7 @@ class ChessGuardSkill extends ChessSkill {
 
 class ChessPrayerSkill extends ChessSkill {
   static readonly SECONDS = 4;
-  static readonly HEAL: ChessTriple = [34, 51, 77];
+  static readonly HEAL: ChessTriple = [40, 60, 90];
   constructor() { super("성역의 기도"); }
   fire(c: ChessCombat, me: ChessFighter): void {
     me.channel = new ChessPulseChannel(ChessPrayerSkill.SECONDS, true, true, 1, () => {
@@ -433,7 +433,7 @@ class ChessFogZone extends ChessZone {
 }
 
 class ChessFogSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [22, 33, 50];
+  static readonly DAMAGE: ChessTriple = [19, 28, 43];
   static readonly MEND: ChessTriple = [9, 14, 20];
   static readonly FLIGHT = 0.45;
   constructor() { super("독안개"); }
@@ -452,7 +452,7 @@ class ChessFogSkill extends ChessSkill {
 class ChessFlurrySkill extends ChessSkill {
   static readonly STABS = 5;
   static readonly GAP = 0.25;
-  static readonly STAB: ChessTriple = [55, 83, 124];
+  static readonly STAB: ChessTriple = [48, 72, 108];
   constructor() { super("연속 찌르기"); }
   fire(c: ChessCombat, me: ChessFighter): void {
     let left = ChessFlurrySkill.STABS;
@@ -496,7 +496,7 @@ class ChessPushSkill extends ChessSkill {
 
 class ChessExecuteSkill extends ChessSkill {
   static readonly RANGE = 4;
-  static readonly DAMAGE: ChessTriple = [150, 225, 340];
+  static readonly DAMAGE: ChessTriple = [170, 255, 385];
   static readonly STUN = 1.5;
   constructor() { super("처형 칼날"); }
   ready(c: ChessCombat, me: ChessFighter): boolean { return c.farthestEnemy(me, ChessExecuteSkill.RANGE) !== null; }
@@ -541,7 +541,7 @@ class ChessGroveSkill extends ChessSkill {
 }
 
 class ChessMeteorSkill extends ChessSkill {
-  static readonly CORE: ChessTriple = [300, 450, 675];
+  static readonly CORE: ChessTriple = [270, 405, 610];
   static readonly EDGE: ChessTriple = [200, 300, 450];
   static readonly STUN = 1.5;
   static readonly FALL = 0.6;
@@ -586,7 +586,7 @@ class ChessLancerPerk extends ChessPerk {
 
 class ChessPierceSkill extends ChessSkill {
   static readonly LENGTH = 4;
-  static readonly DAMAGE: ChessTriple = [250, 375, 560];
+  static readonly DAMAGE: ChessTriple = [220, 330, 495];
   static readonly STUN = 1.5;
   constructor() { super("꿰뚫기"); }
   fire(c: ChessCombat, me: ChessFighter): void {
@@ -766,7 +766,7 @@ class ChessAwakenSkill extends ChessSkill {
 
 class ChessBladeStormSkill extends ChessSkill {
   static readonly SECONDS = 4;
-  static readonly SLICE: ChessTriple = [60, 90, 135];
+  static readonly SLICE: ChessTriple = [70, 105, 160];
   constructor() { super("칼날 폭풍"); }
   fire(c: ChessCombat, me: ChessFighter): void {
     c.cue(me, "storm", me.cell, 1, ChessBladeStormSkill.SECONDS);
@@ -800,7 +800,7 @@ class ChessGargantuaZone extends ChessZone {
 }
 
 class ChessGargantuaSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [150, 225, 1000];
+  static readonly DAMAGE: ChessTriple = [135, 205, 1000];
   static readonly STUN: ChessTriple = [1.5, 2, 4];
   constructor() { super("가르강튀아"); }
   fire(c: ChessCombat, me: ChessFighter): void {
@@ -815,7 +815,7 @@ class ChessGargantuaSkill extends ChessSkill {
 
 class ChessWaveSkill extends ChessSkill {
   static readonly LENGTH = 4;
-  static readonly DAMAGE: ChessTriple = [300, 450, 1500];
+  static readonly DAMAGE: ChessTriple = [340, 510, 1500];
   static readonly STUN: ChessTriple = [1, 1, 2.5];
   static readonly MEND: ChessTriple = [60, 90, 300];
   constructor() { super("해일"); }

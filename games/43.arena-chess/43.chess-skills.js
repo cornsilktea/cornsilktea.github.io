@@ -396,7 +396,7 @@ class ChessPrayerSkill extends ChessSkill {
     }
 }
 ChessPrayerSkill.SECONDS = 4;
-ChessPrayerSkill.HEAL = [34, 51, 77];
+ChessPrayerSkill.HEAL = [40, 60, 90];
 class ChessRageChannel extends ChessTimedChannel {
 }
 class ChessRageSkill extends ChessSkill {
@@ -508,7 +508,7 @@ class ChessFogSkill extends ChessSkill {
         });
     }
 }
-ChessFogSkill.DAMAGE = [22, 33, 50];
+ChessFogSkill.DAMAGE = [19, 28, 43];
 ChessFogSkill.MEND = [9, 14, 20];
 ChessFogSkill.FLIGHT = 0.45;
 class ChessFlurrySkill extends ChessSkill {
@@ -540,7 +540,7 @@ class ChessFlurrySkill extends ChessSkill {
 }
 ChessFlurrySkill.STABS = 5;
 ChessFlurrySkill.GAP = 0.25;
-ChessFlurrySkill.STAB = [55, 83, 124];
+ChessFlurrySkill.STAB = [48, 72, 108];
 class ChessPushSkill extends ChessSkill {
     constructor() { super("밀어내기"); }
     ready(c, me) { return c.around(me.cell, 1, ChessFoe.of(me)).length > 0; }
@@ -580,7 +580,7 @@ class ChessExecuteSkill extends ChessSkill {
     }
 }
 ChessExecuteSkill.RANGE = 4;
-ChessExecuteSkill.DAMAGE = [150, 225, 340];
+ChessExecuteSkill.DAMAGE = [170, 255, 385];
 ChessExecuteSkill.STUN = 1.5;
 class ChessGroveZone extends ChessZone {
     constructor(owner, cell, mend) {
@@ -626,7 +626,7 @@ class ChessMeteorSkill extends ChessSkill {
         }
     }
 }
-ChessMeteorSkill.CORE = [300, 450, 675];
+ChessMeteorSkill.CORE = [270, 405, 610];
 ChessMeteorSkill.EDGE = [200, 300, 450];
 ChessMeteorSkill.STUN = 1.5;
 ChessMeteorSkill.FALL = 0.6;
@@ -679,7 +679,7 @@ class ChessPierceSkill extends ChessSkill {
     }
 }
 ChessPierceSkill.LENGTH = 4;
-ChessPierceSkill.DAMAGE = [250, 375, 560];
+ChessPierceSkill.DAMAGE = [220, 330, 495];
 ChessPierceSkill.STUN = 1.5;
 class ChessTurretSkill extends ChessSkill {
     constructor(mark) {
@@ -866,7 +866,7 @@ class ChessBladeStormSkill extends ChessSkill {
     }
 }
 ChessBladeStormSkill.SECONDS = 4;
-ChessBladeStormSkill.SLICE = [60, 90, 135];
+ChessBladeStormSkill.SLICE = [70, 105, 160];
 class ChessGargantuaZone extends ChessZone {
     constructor(owner, cell, captured, damage, stunSeconds) {
         super(owner.team, cell, 2.5);
@@ -911,7 +911,7 @@ class ChessGargantuaSkill extends ChessSkill {
         c.zones.push(new ChessGargantuaZone(me, spot, captured, ChessStarScale.pick(ChessGargantuaSkill.DAMAGE, me.star), ChessStarScale.pick(ChessGargantuaSkill.STUN, me.star)));
     }
 }
-ChessGargantuaSkill.DAMAGE = [150, 225, 1000];
+ChessGargantuaSkill.DAMAGE = [135, 205, 1000];
 ChessGargantuaSkill.STUN = [1.5, 2, 4];
 class ChessWaveSkill extends ChessSkill {
     constructor() { super("해일"); }
@@ -932,7 +932,7 @@ class ChessWaveSkill extends ChessSkill {
     }
 }
 ChessWaveSkill.LENGTH = 4;
-ChessWaveSkill.DAMAGE = [300, 450, 1500];
+ChessWaveSkill.DAMAGE = [340, 510, 1500];
 ChessWaveSkill.STUN = [1, 1, 2.5];
 ChessWaveSkill.MEND = [60, 90, 300];
 class ChessPhantomDashSkill extends ChessSkill {

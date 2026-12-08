@@ -224,7 +224,7 @@ class ChessMercTrait extends ChessTrait {
         return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
     }
 }
-ChessMercTrait.WIN_GOLD = [0, 4, 8];
+ChessMercTrait.WIN_GOLD = [0, 5, 10];
 class ChessGuardianTrait extends ChessTrait {
     constructor() { super("guardian"); }
     grant(tier, f) {
@@ -250,7 +250,7 @@ class ChessFighterTrait extends ChessTrait {
         return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
     }
 }
-ChessFighterTrait.KILL_ATK = [0, 0.25, 0.55];
+ChessFighterTrait.KILL_ATK = [0, 0.3, 0.7];
 class ChessFocusPerk extends ChessPerk {
     constructor(step) {
         super();
@@ -279,7 +279,7 @@ class ChessMageTrait extends ChessTrait {
         return this.isMember(f) ? new ChessStatPerk((s) => { s.skillDmgPct += ChessMageTrait.SKILL[tier]; }) : null;
     }
 }
-ChessMageTrait.SKILL = [0, 0.2, 0.4];
+ChessMageTrait.SKILL = [0, 0.2, 0.35];
 class ChessAssassinTrait extends ChessTrait {
     constructor() { super("assassin"); }
     grant(tier, f) {
