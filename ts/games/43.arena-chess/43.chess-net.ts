@@ -186,7 +186,15 @@ class ChessNetPrepState extends ChessMatchState {
 }
 
 class ChessNetCombatState extends ChessCombatState {
+  constructor(match: ChessSoloMatch, report: ChessRoundReport, private readonly director: ChessNetDirector) {
+    super(match, report);
+  }
+
   update(): void {}
+
+  protected fightSeconds(): number {
+    return Math.max(0, (this.director.now() - this.director.timeline.at) / 1000);
+  }
 }
 
 class ChessNetResultState extends ChessResultState {
@@ -387,7 +395,7 @@ class ChessNetDirector extends ChessMatchDirector {
     const match = this.match, t = this.timeline;
     if (!match) return;
     if (this.game.over && t.kind !== "fight") match.goTo(new ChessOverState(match));
-    else if (t.kind === "fight" && t.report) match.goTo(new ChessNetCombatState(match, t.report));
+    else if (t.kind === "fight" && t.report) match.goTo(new ChessNetCombatState(match, t.report, this));
     else if (t.kind === "settle" && t.report) match.goTo(this.game.over ? new ChessOverState(match) : new ChessNetResultState(match, t.report));
     else match.goTo(new ChessNetPrepState(match, this));
   }

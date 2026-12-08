@@ -305,6 +305,13 @@ abstract class ChessPieceView {
     this.die();
   }
 
+  vanish(): void {
+    this.alive = false;
+    this.moveLeft = 0;
+    this.hideAt = -Infinity;
+    this.root.visible = false;
+  }
+
   update(dt: number, now: number): void {
     if (this.moveLeft > 0) {
       this.moveLeft = Math.max(0, this.moveLeft - dt);
@@ -1287,7 +1294,7 @@ class ChessFxDirector {
 
   constructor(private readonly THREE: ThreeModule, private readonly scene: Three<"Scene">, host: ChessFxHost) {
     const views = this.views = new ArenaFxViews(host), P = ChessFxDirector.PREFILL;
-    views.prefillForMatch({ toxicPools: 6, domains: 2, starfalls: 8, stealthBursts: 2 });
+    views.prefillForMatch({ toxicPools: 10, domains: 2, starfalls: 8, stealthBursts: 2 });
     views.arcBlades.prefill(P.arcBlades);
     views.thrustBlades.prefill(P.thrustBlades);
     for (const pool of [views.guardAuras, views.berserkAuras, views.bladeStormAuras, views.stealthVeils]) pool.prefill(P.auras);
@@ -1487,6 +1494,142 @@ class ChessCueLooks {
   }
 }
 
+type ChessHitTone = "damage" | "skill" | "heal" | "shield";
+
+class ChessHitLabel {
+  readonly el: HTMLDivElement;
+  readonly at = { x: 0, y: 0, z: 0 };
+  age = Infinity;
+  drift = 0;
+  scale = 1;
+
+  constructor(layer: HTMLElement) {
+    this.el = document.createElement("div");
+    this.el.className = "hit-num";
+    this.el.style.opacity = "0";
+    layer.appendChild(this.el);
+  }
+
+  get busy(): boolean { return this.age < ChessHitNumbers.LIFE; }
+
+  start(view: ChessPieceView, text: string, tone: ChessHitTone, drift: number): void {
+    const p = view.root.position;
+    this.at.x = p.x;
+    this.at.y = p.y + view.height + ChessHitNumbers.LIFT;
+    this.at.z = p.z;
+    this.age = 0;
+    this.drift = drift;
+    this.scale = tone === "skill" ? ChessHitNumbers.SKILL_SCALE : 1;
+    this.el.textContent = text;
+    this.el.dataset.tone = tone;
+  }
+
+  hide(): void {
+    this.age = Infinity;
+    this.el.style.opacity = "0";
+  }
+}
+
+class ChessHitBucket {
+  dot = 0;
+  heal = 0;
+  shield = 0;
+  wait = 0;
+
+  constructor(readonly view: ChessPieceView) {}
+}
+
+class ChessHitNumbers {
+  static readonly SLOTS = 48;
+  static readonly LIFE = 0.85;
+  static readonly RISE_PX = 30;
+  static readonly POP = 0.12;
+  static readonly LIFT = 34;
+  static readonly SKILL_SCALE = 1.2;
+  static readonly GATHER = 0.45;
+  static readonly MIN = 1;
+  static readonly SPREAD_PX = 14;
+  private readonly layer: HTMLDivElement;
+  private readonly labels: ChessHitLabel[] = [];
+  private readonly buckets = new Map<number, ChessHitBucket>();
+  private readonly point: Three<"Vector3">;
+  private next = 0;
+  private turn = 0;
+
+  constructor(THREE: ThreeModule, private readonly camera: Three<"Camera">, canvas: HTMLCanvasElement) {
+    this.point = new THREE.Vector3();
+    this.layer = document.createElement("div");
+    this.layer.className = "hit-layer";
+    canvas.insertAdjacentElement("afterend", this.layer);
+    for (let i = 0; i < ChessHitNumbers.SLOTS; i++) this.labels.push(new ChessHitLabel(this.layer));
+  }
+
+  damage(uid: number, view: ChessPieceView, amount: number, kind: ChessHitKind): void {
+    if (kind === "dot") this.bucket(uid, view).dot += amount;
+    else this.pop(view, amount, kind === "skill" ? "skill" : "damage");
+  }
+
+  heal(uid: number, view: ChessPieceView, amount: number): void {
+    this.bucket(uid, view).heal += amount;
+  }
+
+  shield(uid: number, view: ChessPieceView, amount: number): void {
+    this.bucket(uid, view).shield += amount;
+  }
+
+  clear(): void {
+    this.buckets.clear();
+    for (const label of this.labels) label.hide();
+  }
+
+  update(dt: number): void {
+    this.buckets.forEach((b) => this.flushIfDue(b, dt));
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const label of this.labels) {
+      if (!label.busy) continue;
+      label.age += dt;
+      if (!label.busy) { label.hide(); continue; }
+      this.point.set(label.at.x, label.at.y, label.at.z).project(this.camera);
+      const k = label.age / ChessHitNumbers.LIFE;
+      const x = (this.point.x + 1) / 2 * w + label.drift, y = (1 - this.point.y) / 2 * h - ChessHitNumbers.RISE_PX * Math.sqrt(k);
+      const pop = label.age < ChessHitNumbers.POP ? 1.35 - 0.35 * label.age / ChessHitNumbers.POP : 1;
+      label.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%) scale(" + (pop * label.scale).toFixed(2) + ")";
+      label.el.style.opacity = (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4).toFixed(2);
+    }
+  }
+
+  private bucket(uid: number, view: ChessPieceView): ChessHitBucket {
+    let b = this.buckets.get(uid);
+    if (!b || b.view !== view) {
+      b = new ChessHitBucket(view);
+      this.buckets.set(uid, b);
+    }
+    return b;
+  }
+
+  private flushIfDue(b: ChessHitBucket, dt: number): void {
+    if (b.dot + b.heal + b.shield <= 0) return;
+    b.wait += dt;
+    if (b.wait < ChessHitNumbers.GATHER) return;
+    b.wait = 0;
+    if (b.view.alive && b.view.root.visible) {
+      this.pop(b.view, b.dot, "damage");
+      this.pop(b.view, b.shield, "shield");
+      this.pop(b.view, b.heal, "heal");
+    }
+    b.dot = b.heal = b.shield = 0;
+  }
+
+  private pop(view: ChessPieceView, amount: number, tone: ChessHitTone): void {
+    const n = Math.round(amount);
+    if (n < ChessHitNumbers.MIN) return;
+    const label = this.labels[this.next];
+    this.next = (this.next + 1) % this.labels.length;
+    this.turn = (this.turn + 1) % 5;
+    label.start(view, (tone === "heal" ? "+" : "") + n, tone, (this.turn - 2) * ChessHitNumbers.SPREAD_PX * 0.5);
+  }
+}
+
 class ChessReplay {
   static readonly RESERVE: Readonly<Record<string, number>> = { minion: 4, turret: 2 };
   combat: ChessCombat | null = null;
@@ -1499,7 +1642,7 @@ class ChessReplay {
   private readonly starts = new Map<number, number>();
   private readonly rows: { view: ChessPieceView; fighter: ChessFighter; stars: number; items: readonly ChessGearId[] }[] = [];
 
-  constructor(protected readonly shelf: ChessPieceShelf, protected readonly fx: ChessFxDirector, private readonly bars: ChessBarBatch) {}
+  constructor(protected readonly shelf: ChessPieceShelf, protected readonly fx: ChessFxDirector, private readonly bars: ChessBarBatch, private readonly numbers: ChessHitNumbers | null = null) {}
 
   get playing(): boolean { return this.combat !== null && !this.combat.ended; }
   get ended(): boolean { return this.combat !== null && this.combat.ended; }
@@ -1527,6 +1670,7 @@ class ChessReplay {
     this.flip = flip;
     this.hold = hold;
     this.fx.clear();
+    if (this.numbers) this.numbers.clear();
     this.giveBack();
     this.starts.clear();
     this.stockFor(combat);
@@ -1536,9 +1680,34 @@ class ChessReplay {
     for (const f of combat.fighters) this.place(f);
   }
 
+  seek(seconds: number): void {
+    const combat = this.combat;
+    if (!combat || seconds <= 0) return;
+    if (seconds <= this.hold) {
+      this.hold -= seconds;
+      return;
+    }
+    let left = seconds - this.hold;
+    this.hold = 0;
+    while (left >= ChessBalance.TICK && !combat.ended) {
+      left -= ChessBalance.TICK;
+      combat.tick(ChessBalance.TICK);
+    }
+    this.carry = combat.ended ? 0 : left;
+    this.skipEvents();
+    this.fx.clear();
+    if (this.numbers) this.numbers.clear();
+    for (const row of this.rows) {
+      if (row.fighter.alive) row.view.lift(this.spotOf(row.fighter.cell), 0);
+      else row.view.vanish();
+    }
+    this.bars.draw(this.rows, this.flip);
+  }
+
   stop(): void {
     this.combat = null;
     this.fx.clear();
+    if (this.numbers) this.numbers.clear();
     this.giveBack();
     this.bars.draw(this.rows);
   }
@@ -1578,6 +1747,7 @@ class ChessReplay {
     }
     for (const row of this.rows) row.view.update(dt, this.now);
     this.bars.draw(this.rows, this.flip);
+    if (this.numbers) this.numbers.update(dt);
   }
 
   private stockFor(combat: ChessCombat): void {
@@ -1614,6 +1784,17 @@ class ChessReplay {
     return this.combat ? this.combat.fighters.find((f) => f.uid === uid) : undefined;
   }
 
+  private skipEvents(): void {
+    if (!this.combat) return;
+    const events = this.combat.events;
+    for (; this.read < events.length; this.read++) {
+      const e = events[this.read];
+      if (e.t !== "summon") continue;
+      const f = this.fighter(e.uid);
+      if (f) this.place(f);
+    }
+  }
+
   private readEvents(): void {
     if (!this.combat) return;
     const events = this.combat.events;
@@ -1628,7 +1809,9 @@ class ChessReplay {
       case "attack": this.attack(e.uid, e.target); break;
       case "cast": if (view) view.strike("cast"); break;
       case "fx": if (view) this.cue(view, e); break;
-      case "damage": if (view) view.flinch(); break;
+      case "damage": if (view) { view.flinch(); if (this.numbers) this.numbers.damage(e.uid, view, e.amount, e.kind); } break;
+      case "heal": if (view && this.numbers) this.numbers.heal(e.uid, view, e.amount); break;
+      case "shield": if (view && this.numbers) this.numbers.shield(e.uid, view, e.amount); break;
       case "death": if (view) view.fall(this.now); break;
       case "summon": this.summoned(e.uid); break;
       default: break;

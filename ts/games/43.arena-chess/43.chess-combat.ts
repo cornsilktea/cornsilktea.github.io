@@ -12,6 +12,7 @@ type ChessCombatEvent =
   | { t: "fire"; time: number; uid: number; skill: string; cell: number }
   | { t: "damage"; time: number; uid: number; source: number; amount: number; kind: ChessHitKind }
   | { t: "heal"; time: number; uid: number; source: number; amount: number }
+  | { t: "shield"; time: number; uid: number; amount: number }
   | { t: "move"; time: number; uid: number; from: number; to: number; seconds: number; leap?: boolean }
   | { t: "blink"; time: number; uid: number; from: number; to: number }
   | { t: "fx"; time: number; uid: number; look: ChessFxLook; from: number; to: number; radius: number; seconds: number }
@@ -832,7 +833,9 @@ class ChessCombat {
   }
 
   shield(target: ChessFighter, amount: number): void {
-    if (target.alive) target.status.shield += amount;
+    if (!target.alive || amount <= 0) return;
+    target.status.shield += amount;
+    this.emit({ t: "shield", time: this.time, uid: target.uid, amount });
   }
 
   kill(target: ChessFighter, src: ChessFighter | null): void {

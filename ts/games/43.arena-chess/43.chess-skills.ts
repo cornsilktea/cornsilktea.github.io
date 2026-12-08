@@ -171,6 +171,7 @@ class ChessCurseWave extends ChessBasicAttack {
   static readonly DOMAIN_SHARE: ChessTriple = [0.12, 0.15, 0.18];
   static readonly DOMAIN_STUN = 0.5;
   static readonly CURSE_STACKS = 3;
+  static readonly BURST_SECONDS = 0.6;
   constructor(private readonly state: ChessShamanState) { super(); }
 
   pickTarget(c: ChessCombat, me: ChessFighter): ChessFighter | null {
@@ -190,6 +191,7 @@ class ChessCurseWave extends ChessBasicAttack {
   strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void {
     const domain = this.state.domain;
     if (domain && domain.active(c) && ChessHex.dist(domain.center, target.cell) <= domain.radius()) {
+      c.cue(me, "shock", target.cell);
       c.dealDamage(me, target, target.maxHp * ChessStarScale.pick(ChessCurseWave.DOMAIN_SHARE, me.star), "attack");
       c.stun(target, ChessCurseWave.DOMAIN_STUN);
       return;
@@ -203,6 +205,7 @@ class ChessCurseWave extends ChessBasicAttack {
       const stacks = (this.state.curses.get(foe.uid) ?? 0) + 1;
       if (stacks >= ChessCurseWave.CURSE_STACKS && foe.alive) {
         this.state.curses.set(foe.uid, 0);
+        c.cue(me, "splash", foe.cell, 0, ChessCurseWave.BURST_SECONDS);
         c.dealDamage(me, foe, ChessStarScale.pick(ChessCurseWave.BURST, me.star), "skill");
       } else this.state.curses.set(foe.uid, stacks);
     }
@@ -632,7 +635,7 @@ class ChessTurretSkill extends ChessSkill {
 }
 
 class ChessSnipeSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [450, 675, 1000];
+  static readonly DAMAGE: ChessTriple = [400, 600, 900];
   static readonly SECONDS_PER_CELL = 0.04;
   constructor() { super("강궁"); }
   ready(c: ChessCombat, me: ChessFighter): boolean { return c.farthestEnemy(me, me.range) !== null; }
@@ -662,7 +665,12 @@ class ChessDomainChannel extends ChessChannel {
       if (this.touched.has(foe.uid)) continue;
       this.touched.add(foe.uid);
       c.stun(foe, ChessDomainChannel.TOUCH_STUN);
-      c.later(ChessDomainChannel.TOUCH_STUN, () => { if (this.owner.alive) c.dealDamage(this.owner, foe, this.burst, "skill"); });
+      c.cue(this.owner, "shock", foe.cell);
+      c.later(ChessDomainChannel.TOUCH_STUN, () => {
+        if (!this.owner.alive) return;
+        c.cue(this.owner, "splash", foe.cell, 0, ChessCurseWave.BURST_SECONDS);
+        c.dealDamage(this.owner, foe, this.burst, "skill");
+      });
     }
   }
 }

@@ -106,7 +106,7 @@ class ChessSoloWorld {
         this.faces = new ChessUnitFaces(this.libs, assets.kit, studio, new ChessCardStudio(THREE, this.stage.renderer));
         void gauge.phase("warm");
         this.warm();
-        this.replay = new ChessReplay(this.shelf, this.fx, this.bars);
+        this.replay = new ChessReplay(this.shelf, this.fx, this.bars, new ChessHitNumbers(THREE, this.stage.camera, this.stage.renderer.domElement));
         this.backdrop = new ChessLoopReplay(this.shelf, this.fx, this.bars);
         this.quality.restore();
     }
@@ -536,11 +536,14 @@ class ChessCombatState extends ChessMatchState {
         super(match);
         this.report = report;
         this.after = ChessCombatState.AFTER;
+        this.elapsed = 0;
     }
     enter() {
         this.match.startFights(this.report);
+        this.catchUp();
     }
     update(dt) {
+        this.elapsed += dt;
         const replay = this.match.world.replay;
         if (replay.combat && !replay.ended)
             return;
@@ -556,6 +559,13 @@ class ChessCombatState extends ChessMatchState {
     }
     rewatch() {
         this.match.playFightOf(this.match.shown.id, this.report);
+        this.catchUp();
+    }
+    fightSeconds() {
+        return this.elapsed;
+    }
+    catchUp() {
+        this.match.world.replay.seek(this.fightSeconds());
     }
 }
 ChessCombatState.AFTER = 1.4;
