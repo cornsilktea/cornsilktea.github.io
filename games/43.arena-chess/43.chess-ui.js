@@ -509,7 +509,9 @@ ChessToast.MESSAGES = {
     "not-mine": "내 말에만 장착 가능",
     "items-full": "아이템은 말 하나에 3개까지",
     max: "최고 레벨",
-    materials: "재료 두 개 선택"
+    materials: "재료 두 개 선택",
+    watching: "관전 중에는 조작할 수 없어요",
+    out: "탈락해서 조작할 수 없어요"
 };
 class ChessSoloRecord {
     constructor() {
@@ -582,11 +584,13 @@ class ChessRankScreen {
         this.title = ChessDom.byId("rankTitle");
         this.table = ChessDom.byId("rankTable");
         this.fast = ChessDom.byId("btnFast");
+        this.again = ChessDom.byId("btnAgain");
+        this.leave = ChessDom.byId("btnLeave");
         this.fast.addEventListener("click", fast);
-        ChessDom.byId("btnAgain").addEventListener("click", again);
-        ChessDom.byId("btnLeave").addEventListener("click", leave);
+        this.again.addEventListener("click", again);
+        this.leave.addEventListener("click", leave);
     }
-    show(view, fresh) {
+    show(view, fresh, buttons) {
         const me = view.me;
         this.title.innerHTML = "";
         this.title.appendChild(document.createTextNode(me.rank + "등"));
@@ -604,7 +608,9 @@ class ChessRankScreen {
             row.appendChild(this.units(view, p));
             this.table.appendChild(row);
         }
-        this.fast.hidden = view.game.over;
+        this.fast.hidden = !buttons.fast;
+        this.again.textContent = buttons.again;
+        this.leave.textContent = buttons.leave;
         this.root.hidden = false;
     }
     units(view, p) {

@@ -535,7 +535,9 @@ class ChessToast {
     "not-mine": "내 말에만 장착 가능",
     "items-full": "아이템은 말 하나에 3개까지",
     max: "최고 레벨",
-    materials: "재료 두 개 선택"
+    materials: "재료 두 개 선택",
+    watching: "관전 중에는 조작할 수 없어요",
+    out: "탈락해서 조작할 수 없어요"
   };
   private readonly root = ChessDom.byId("toast");
   private left = 0;
@@ -593,7 +595,7 @@ class ChessSoloRecord {
 
 class ChessStartScreen {
   private readonly root = ChessDom.byId("startScreen");
-  private level: ChessBotLevel = "normal";
+  level: ChessBotLevel = "normal";
 
   constructor(start: (level: ChessBotLevel) => void) {
     ChessDom.byId("startOpts").addEventListener("click", (e) => {
@@ -628,14 +630,16 @@ class ChessRankScreen {
   private readonly title = ChessDom.byId("rankTitle");
   private readonly table = ChessDom.byId("rankTable");
   private readonly fast = ChessDom.byId<HTMLButtonElement>("btnFast");
+  private readonly again = ChessDom.byId<HTMLButtonElement>("btnAgain");
+  private readonly leave = ChessDom.byId<HTMLButtonElement>("btnLeave");
 
   constructor(fast: () => void, again: () => void, leave: () => void) {
     this.fast.addEventListener("click", fast);
-    ChessDom.byId("btnAgain").addEventListener("click", again);
-    ChessDom.byId("btnLeave").addEventListener("click", leave);
+    this.again.addEventListener("click", again);
+    this.leave.addEventListener("click", leave);
   }
 
-  show(view: ChessSoloView, fresh: boolean): void {
+  show(view: ChessSoloView, fresh: boolean, buttons: ChessRankButtons): void {
     const me = view.me;
     this.title.innerHTML = "";
     this.title.appendChild(document.createTextNode(me.rank + "등"));
@@ -653,7 +657,9 @@ class ChessRankScreen {
       row.appendChild(this.units(view, p));
       this.table.appendChild(row);
     }
-    this.fast.hidden = view.game.over;
+    this.fast.hidden = !buttons.fast;
+    this.again.textContent = buttons.again;
+    this.leave.textContent = buttons.leave;
     this.root.hidden = false;
   }
 

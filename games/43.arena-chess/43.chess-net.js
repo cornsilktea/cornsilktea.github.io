@@ -1,0 +1,571 @@
+"use strict";
+class ChessRoomRules {
+    static seatKey(index) {
+        return ChessRoomRules.SEAT_KEY + index;
+    }
+    static seatList(match) {
+        const list = [];
+        for (let i = 0; i < ChessRoomRules.RULES.seatCount; i++) {
+            const seat = match.seats ? match.seats[ChessRoomRules.seatKey(i)] : undefined;
+            if (seat)
+                list.push(seat);
+        }
+        return list;
+    }
+    static botSeat(index) {
+        return { id: ChessRoomRules.BOT_ID + (index + 1), name: ChessRoomRules.BOT_NAME + (index + 1), bot: true };
+    }
+    static level(raw) {
+        return raw === "easy" ? "easy" : "normal";
+    }
+}
+ChessRoomRules.RULES = { root: "arenachess/rooms", seatCount: 4, spectatorSlot: 9, seatOrder: [0, 1, 2, 3], spectatorLimit: 4 };
+ChessRoomRules.VALUES = ["match", "level"];
+ChessRoomRules.SEAT_KEY = "s";
+ChessRoomRules.BOT_ID = "ai";
+ChessRoomRules.BOT_NAME = "AI ";
+class ChessNetLogKey {
+    static of(index) {
+        return ChessNetLogKey.PREFIX + String(index).padStart(ChessNetLogKey.WIDTH, "0");
+    }
+    static index(key) {
+        return /^e\d+$/.test(key) ? Number(key.slice(1)) : -1;
+    }
+}
+ChessNetLogKey.PREFIX = "e";
+ChessNetLogKey.WIDTH = 6;
+class ChessNetBook {
+    constructor(ref, take, caughtUp) {
+        this.ref = ref;
+        this.take = take;
+        this.caughtUp = caughtUp;
+        this.pending = new Map();
+        this.next = 0;
+        this.listener = null;
+        this.closed = false;
+    }
+    async open() {
+        const snapshot = await this.ref.once("value");
+        if (this.closed)
+            return;
+        const all = snapshot.val() || {};
+        Object.keys(all).forEach((key) => this.hold(key, all[key]));
+        this.drain(true);
+        this.caughtUp();
+        this.listener = this.ref.on("child_added", (child) => {
+            this.hold(child.key, child.val());
+            this.drain(false);
+        });
+    }
+    write(entry) {
+        const index = this.next++;
+        void this.ref.child(ChessNetLogKey.of(index)).set(entry);
+        this.take(entry, false, true);
+    }
+    close() {
+        this.closed = true;
+        if (this.listener)
+            this.ref.off("child_added", this.listener);
+        this.listener = null;
+    }
+    hold(key, entry) {
+        const index = ChessNetLogKey.index(key);
+        if (index >= this.next && entry)
+            this.pending.set(index, entry);
+    }
+    drain(quiet) {
+        let entry = this.pending.get(this.next);
+        while (entry) {
+            this.pending.delete(this.next);
+            this.next++;
+            this.take(entry, quiet, false);
+            entry = this.pending.get(this.next);
+        }
+    }
+}
+class ChessNetTimeline {
+    constructor() {
+        this.kind = "prep";
+        this.at = 0;
+        this.until = 0;
+        this.botsDone = false;
+        this.fightEnd = 0;
+        this.report = null;
+    }
+    prep(at, until) {
+        this.kind = "prep";
+        this.at = at;
+        this.until = until;
+        this.botsDone = false;
+    }
+    fight(at, report) {
+        const longest = report.fights.reduce((m, f) => Math.max(m, f.time), 0);
+        this.kind = "fight";
+        this.at = at;
+        this.report = report;
+        this.fightEnd = at + (ChessBalance.TRANSITION_SECONDS + longest + ChessCombatState.AFTER) * 1000;
+    }
+    settle(at, report) {
+        this.kind = "settle";
+        this.at = at;
+        this.report = report;
+    }
+}
+class ChessNetPrepState extends ChessMatchState {
+    constructor(match, director) {
+        super(match);
+        this.director = director;
+    }
+    enter() {
+        this.match.showPrep();
+    }
+    update() { }
+    get showsBoard() { return true; }
+    clock() {
+        const until = this.director.timeline.until, total = ChessRoundPlan.prepSeconds(this.match.game.round);
+        if (!until)
+            return { label: "준비", fraction: 1, skippable: false };
+        const left = Math.max(0, (until - this.director.now()) / 1000);
+        return { label: "준비 " + Math.ceil(left) + "초", fraction: Math.min(1, left / total), skippable: false };
+    }
+}
+class ChessNetCombatState extends ChessCombatState {
+    update() { }
+}
+class ChessNetResultState extends ChessResultState {
+    constructor() {
+        super(...arguments);
+        this.overShown = false;
+    }
+    update(dt) {
+        this.left -= dt;
+        if (this.left > 0 || this.overShown)
+            return;
+        this.overShown = true;
+        if (this.match.game.over || this.report.eliminated.includes(this.match.myId))
+            this.match.goTo(new ChessOverState(this.match));
+    }
+}
+class ChessNetDirector extends ChessMatchDirector {
+    constructor(exits, session, backend, live) {
+        super(exits);
+        this.session = session;
+        this.backend = backend;
+        this.live = live;
+        this.timeline = new ChessNetTimeline();
+        this.seen = new Set();
+        this.match = null;
+        this.serial = 0;
+        this.ready = false;
+        this.finished = false;
+        this.requests = null;
+        const seats = ChessRoomRules.seatList(live);
+        const plain = seats.map((s) => ({ id: s.id, name: s.name, bot: !!s.bot }));
+        this.humans = new Set(plain.filter((s) => !s.bot).map((s) => s.id));
+        const mine = this.humans.has(session.myId);
+        this.spectating = !mine;
+        this.myId = mine ? session.myId : (plain.find((s) => !s.bot) || plain[0]).id;
+        this.game = new ChessGame(live.seed, plain);
+        this.bots = ChessBotRoster.build(live.seed, plain, live.level);
+        this.book = new ChessNetBook(session.ref.child("log"), (entry, quiet, applied) => this.take(entry, quiet, applied), () => this.catchUp());
+    }
+    firstState(match) {
+        this.match = match;
+        return new ChessNetPrepState(match, this);
+    }
+    open() {
+        void this.book.open().catch(() => this.match && this.match.say("net"));
+    }
+    now() {
+        return this.backend.now();
+    }
+    submit(req) {
+        const q = this.session.myId + "_" + Date.now().toString(36) + "_" + this.serial++;
+        if (this.hosting)
+            return this.request(this.session.myId, req, q);
+        void this.session.ref.child("req/" + q).set({ p: this.session.myId, r: req, m: this.live.id });
+        return null;
+    }
+    request(player, req, q) {
+        if (this.seen.has(q) || !this.humans.has(player))
+            return { ok: false };
+        let reply;
+        try {
+            reply = this.game.apply(player, req);
+        }
+        catch (error) {
+            reply = undefined;
+        }
+        const ok = !!reply && reply.ok, reason = (reply && reply.reason) || "bad";
+        const entry = ok ? { k: "a", m: this.live.id, p: player, r: req, q } : { k: "a", m: this.live.id, p: player, r: req, q, x: reason };
+        this.book.write(entry);
+        return reply || { ok: false };
+    }
+    write(entry) {
+        this.book.write(entry);
+    }
+    rankButtons(game) {
+        return { again: game.over ? "방으로" : "계속 보기", leave: "방 나가기", fast: false };
+    }
+    get exitQuestion() { return "방에서 나갈까요?"; }
+    get hosting() { return this.session.isHost(); }
+    update() {
+        if (!this.ready)
+            return;
+        if (this.hosting && !this.requests)
+            this.requests = new ChessNetRequestDesk(this, this.session.ref.child("req"), this.live.id);
+        if (!this.hosting && this.requests) {
+            this.requests.close();
+            this.requests = null;
+        }
+        if (this.requests)
+            this.drive();
+    }
+    end() {
+        this.book.close();
+        if (this.requests)
+            this.requests.close();
+        this.requests = null;
+    }
+    drive() {
+        const t = this.timeline, now = this.now(), m = this.live.id;
+        if (this.game.over) {
+            this.finishRoom();
+            return;
+        }
+        if (t.kind === "prep") {
+            if (!t.botsDone && (now >= t.at + ChessNetDirector.BOT_DELAY_MS || now >= t.until))
+                this.write({ k: "bots", m, at: now });
+            if (now >= t.until)
+                this.write({ k: "fight", m, at: now });
+        }
+        else if (t.kind === "fight") {
+            if (now >= t.fightEnd)
+                this.write({ k: "settle", m, at: now });
+        }
+        else if (now >= t.at + ChessNetDirector.RESULT_MS) {
+            this.write({ k: "prep", m, at: now, until: now + ChessRoundPlan.prepSeconds(this.game.round) * 1000 });
+        }
+    }
+    finishRoom() {
+        if (this.finished)
+            return;
+        this.finished = true;
+        void this.session.ref.update({ status: "lobby" });
+    }
+    take(entry, quiet, applied) {
+        if (entry.m !== this.live.id)
+            return;
+        const t = this.timeline;
+        if (entry.k === "a") {
+            this.seen.add(entry.q);
+            if (!applied && !entry.x)
+                this.applyRemote(entry.p, entry.r);
+            if (!quiet && entry.x && entry.p === this.session.myId && this.match)
+                this.match.say(entry.x);
+        }
+        else if (entry.k === "bots") {
+            t.botsDone = true;
+            for (const bot of this.bots)
+                bot.act(this.game);
+        }
+        else if (entry.k === "fight") {
+            t.fight(entry.at, this.game.resolve());
+        }
+        else if (entry.k === "settle") {
+            if (t.report)
+                t.settle(entry.at, this.game.settle(t.report));
+        }
+        else {
+            t.prep(entry.at, entry.until);
+        }
+        if (!this.match)
+            return;
+        this.match.refresh();
+        if (!quiet && entry.k !== "a" && entry.k !== "bots")
+            this.show();
+    }
+    applyRemote(player, req) {
+        try {
+            this.game.apply(player, req);
+        }
+        catch (error) {
+            return;
+        }
+    }
+    catchUp() {
+        this.ready = true;
+        this.show();
+    }
+    show() {
+        const match = this.match, t = this.timeline;
+        if (!match)
+            return;
+        if (t.kind === "fight" && t.report)
+            match.goTo(new ChessNetCombatState(match, t.report));
+        else if (t.kind === "settle" && t.report)
+            match.goTo(this.game.over ? new ChessOverState(match) : new ChessNetResultState(match, t.report));
+        else
+            match.goTo(new ChessNetPrepState(match, this));
+    }
+}
+ChessNetDirector.BOT_DELAY_MS = ChessPrepState.BOT_DELAY * 1000;
+ChessNetDirector.RESULT_MS = ChessResultState.SECONDS * 1000;
+class ChessNetRequestDesk {
+    constructor(director, ref, matchId) {
+        this.director = director;
+        this.ref = ref;
+        this.matchId = matchId;
+        this.listener = ref.on("child_added", (snapshot) => this.take(snapshot));
+    }
+    close() {
+        this.ref.off("child_added", this.listener);
+    }
+    take(snapshot) {
+        const raw = snapshot.val();
+        void this.ref.child(snapshot.key).remove();
+        if (!raw || raw.m !== this.matchId || typeof raw.p !== "string" || !raw.r || typeof raw.r !== "object")
+            return;
+        this.director.request(raw.p, raw.r, snapshot.key);
+    }
+}
+class ChessRoomCard {
+    constructor(actions) {
+        this.root = ChessDom.byId("roomScreen");
+        this.code = ChessDom.byId("roomCode");
+        this.seats = ChessDom.byId("roomSeats");
+        this.opts = ChessDom.byId("roomOpts");
+        this.note = ChessDom.byId("roomNote");
+        this.start = ChessDom.byId("btnRoomStart");
+        this.start.addEventListener("click", () => actions.start());
+        ChessDom.byId("btnRoomLeave").addEventListener("click", () => actions.leave());
+        this.opts.addEventListener("click", (e) => {
+            const button = e.target.closest("[data-level]");
+            if (button)
+                actions.level(ChessRoomRules.level(button.dataset.level));
+        });
+    }
+    get open() { return !this.root.hidden; }
+    show(view) {
+        this.code.textContent = "방 코드 " + view.code;
+        this.code.appendChild(ChessDom.make("small", "", view.watchers ? "관전 " + view.watchers + "명" : "빈자리는 AI가 채워요"));
+        this.seats.textContent = "";
+        for (const seat of view.seats)
+            this.seats.appendChild(ChessRoomCard.seat(seat));
+        this.opts.querySelectorAll("[data-level]").forEach((button) => {
+            button.classList.toggle("on", button.dataset.level === view.level);
+            button.disabled = !view.host;
+        });
+        this.start.hidden = !view.host;
+        this.note.textContent = view.note || (view.spectator ? "관전으로 들어왔어요. 자리가 나면 다음 판에 함께해요" : view.host ? "" : "방장이 시작하면 바로 시작해요");
+        this.root.hidden = false;
+    }
+    hide() {
+        this.root.hidden = true;
+    }
+    static seat(seat) {
+        const box = ChessDom.make("div", "room-seat" + (seat.me ? " me" : ""));
+        if (seat.face)
+            box.appendChild(ChessDom.img(seat.face, ""));
+        else
+            box.appendChild(ChessDom.make("div", "seat-face-empty", "🤖"));
+        box.appendChild(ChessDom.make("b", "", seat.name));
+        box.appendChild(ChessDom.make("span", "", seat.bot ? "AI" : seat.me ? "나" : "플레이어"));
+        return box;
+    }
+}
+class ChessRoomController {
+    constructor(app, soloLevel) {
+        this.app = app;
+        this.soloLevel = soloLevel;
+        this.backend = new RkBackend();
+        this.directory = new RkDirectory(this.backend, ChessRoomRules.RULES);
+        this.plan = new RkSeatPlan(ChessRoomRules.RULES);
+        this.myId = RkReloadResume.identity(ChessRoomRules.RULES);
+        this.hudCode = ChessDom.byId("hudRoomCode");
+        this.startNote = ChessDom.byId("startNote");
+        this.joinInput = ChessDom.byId("joinCode");
+        this.session = null;
+        this.director = null;
+        this.doneMatch = 0;
+        this.note = "";
+        this.busy = false;
+        this.card = new ChessRoomCard({ start: () => this.launch(), leave: () => this.leave(""), level: (level) => this.setLevel(level) });
+        ChessDom.byId("btnCreate").addEventListener("click", () => { void this.create(); });
+        ChessDom.byId("btnJoin").addEventListener("click", () => { void this.join(); });
+        this.joinInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter")
+                void this.join();
+        });
+        window.addEventListener("pagehide", () => { if (this.session)
+            this.session.removeMineOnUnload(); });
+    }
+    resume() {
+        if (this.backend.database)
+            RkReloadResume.resumeInto(this.backend, ChessRoomRules.RULES, (code) => this.enter(code, false, ""));
+    }
+    quit() {
+        const session = this.session;
+        this.session = null;
+        this.director = null;
+        this.hudCode.textContent = "";
+        this.card.hide();
+        if (session)
+            session.leave();
+    }
+    leave(message) {
+        this.quit();
+        this.app.toMenu(true);
+        this.say(message);
+    }
+    say(message) {
+        this.startNote.textContent = message;
+    }
+    record() {
+        return { nick: PlayerProfile.storedNick() || "플레이어", isBot: false, joinedAt: this.backend.now(), slot: 0, look: new PlayerProfile().look, spectator: false };
+    }
+    async create() {
+        if (this.busy)
+            return;
+        if (!this.backend.database) {
+            this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+            return;
+        }
+        this.busy = true;
+        try {
+            const code = await this.directory.create(this.myId, this.record(), { level: this.soloLevel() });
+            if (code)
+                this.enter(code, true, "");
+            else
+                this.say("방을 만들지 못했어요. 다시 눌러 주세요");
+        }
+        catch (error) {
+            this.say("서버에 연결하지 못해 혼자 하기만 돼요");
+        }
+        this.busy = false;
+    }
+    async join() {
+        const code = this.joinInput.value.replace(/\D/g, "");
+        if (this.busy)
+            return;
+        if (!this.backend.database) {
+            this.say("서버에 연결하지 못했어요");
+            return;
+        }
+        if (code.length !== 5) {
+            this.say("방 코드 5자리를 입력해 주세요");
+            return;
+        }
+        this.busy = true;
+        try {
+            const outcome = await this.directory.join(code, this.myId, this.record(), false);
+            if (outcome.ok)
+                this.enter(code, false, outcome.message);
+            else
+                this.say(outcome.message);
+        }
+        catch (error) {
+            this.say("방을 불러오지 못했어요");
+        }
+        this.busy = false;
+    }
+    enter(code, hosting, note) {
+        this.quit();
+        const session = new RkSession(this.backend, ChessRoomRules.RULES, code, this.myId, hosting, ChessRoomRules.VALUES);
+        this.session = session;
+        this.note = note;
+        this.doneMatch = 0;
+        this.joinInput.value = code;
+        this.hudCode.textContent = "방 코드 " + code;
+        this.say("");
+        session.onChange = (kind) => this.changed(kind);
+        session.onClosed = (message) => this.leave(message);
+        session.onHostTakeover = () => this.changed("host");
+        session.connect();
+        this.app.toMenu(false);
+        this.draw();
+    }
+    changed(kind) {
+        const session = this.session;
+        if (!session)
+            return;
+        const match = session.value("match");
+        const fresh = !!match && match.id !== this.doneMatch && (!this.director || this.director.live.id !== match.id);
+        if (session.status === "play" && match && fresh) {
+            this.startOnline(session, match);
+            return;
+        }
+        if (!this.director && kind !== "st" && kind !== "in")
+            this.draw();
+    }
+    draw() {
+        const session = this.session;
+        if (!session || this.director)
+            return;
+        const humans = this.plan.humanSeats(session.players);
+        const seats = humans.map((id, i) => {
+            const record = id ? session.players.get(id) : undefined;
+            if (!id || !record)
+                return { name: ChessRoomRules.botSeat(i).name, face: "", me: false, bot: true };
+            this.app.dressSeat(i, record.look);
+            return { name: record.nick || "플레이어", face: this.app.seatFace(i), me: id === this.myId, bot: false };
+        });
+        this.card.show({
+            code: session.code,
+            seats,
+            watchers: this.plan.spectators(session.players).length,
+            host: session.isHost(),
+            spectator: session.isSpectator(),
+            level: ChessRoomRules.level(session.value("level")),
+            note: this.note
+        });
+    }
+    setLevel(level) {
+        const session = this.session;
+        if (session && session.isHost())
+            session.writeValue("level", level);
+    }
+    launch() {
+        const session = this.session;
+        if (!session || !session.isHost())
+            return;
+        const seats = {};
+        this.plan.humanSeats(session.players).forEach((id, i) => {
+            const record = id ? session.players.get(id) : undefined;
+            seats[ChessRoomRules.seatKey(i)] = id && record ? { id, name: record.nick || "플레이어", bot: false, look: record.look } : ChessRoomRules.botSeat(i);
+        });
+        const now = this.backend.now(), seed = (Math.random() * 0x7fffffff) >>> 0;
+        const match = { id: now, seed, level: ChessRoomRules.level(session.value("level")), seats };
+        const until = now + (ChessVersusCurtain.SHOW_SECONDS + ChessRoundPlan.prepSeconds(1)) * 1000;
+        const first = { k: "prep", m: now, at: now, until };
+        void session.ref.update({ match, status: "play", log: { [ChessNetLogKey.of(0)]: first }, req: null });
+    }
+    startOnline(session, match) {
+        const seats = ChessRoomRules.seatList(match);
+        if (seats.length !== ChessRoomRules.RULES.seatCount)
+            return;
+        this.card.hide();
+        seats.forEach((seat, i) => { if (seat.look)
+            this.app.dressSeat(i, seat.look); });
+        const director = new ChessNetDirector({ again: () => this.again(), leave: () => this.leave("") }, session, this.backend, match);
+        this.director = director;
+        this.note = "";
+        this.app.play(director);
+        director.open();
+    }
+    again() {
+        const director = this.director;
+        if (director && !director.game.over) {
+            this.app.closeRank();
+            return;
+        }
+        this.backToRoom();
+    }
+    backToRoom() {
+        if (this.director)
+            this.doneMatch = this.director.live.id;
+        this.director = null;
+        this.app.toMenu(false);
+        this.draw();
+    }
+}
