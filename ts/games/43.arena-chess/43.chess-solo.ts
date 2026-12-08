@@ -696,6 +696,14 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   }
   get boardOpen(): boolean { return this.state.showsBoard && this.shownId === ChessSoloMatch.ME && this.game.phase === "prep" && this.me.alive; }
 
+  versusSeats(record: ChessSoloRecord): ChessVersusSeat[] {
+    const units = record.units.top().map((row) => ({ name: ChessUnitBook.get(row.unit).name, face: this.world.faces.of(row.unit), tally: row.tally }));
+    return this.game.players.map((p) => {
+      const bot = this.bots.find((b) => b.id === p.id);
+      return { name: p.seat.name, face: this.face(p.id), me: p.id === ChessSoloMatch.ME, botStyle: bot ? bot.style.name : null, tally: bot ? null : record.ranked, units: bot ? [] : units };
+    });
+  }
+
   face(id: string): string {
     return this.world.players.faces[this.indexOf(id)] || "";
   }
@@ -1050,7 +1058,8 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   private recordRank(): void {
     this.recorded = true;
-    this.showRank(this.record.add(this.me.rank));
+    const final = this.me.stats.final;
+    this.showRank(this.record.add(this.me.rank, final ? final.units.map((u) => u.unit) : []));
   }
 }
 
@@ -1089,6 +1098,7 @@ class ChessSoloApp {
   private start!: ChessStartScreen;
   private rank!: ChessRankScreen;
   private match: ChessSoloMatch | null = null;
+  private readonly versus = new ChessVersusCurtain();
   private level: ChessBotLevel = "normal";
   private turn = 0;
   private last = 0;
@@ -1101,15 +1111,17 @@ class ChessSoloApp {
   }
 
   get current(): ChessSoloMatch | null { return this.match; }
+  private get live(): ChessSoloMatch | null { return this.versus.open ? null : this.match; }
 
   private async boot(): Promise<void> {
     await this.world.build(this.gauge);
-    const relay = new ChessCommandRelay(() => this.match);
+    const relay = new ChessCommandRelay(() => this.live);
     this.panels = new ChessSoloPanels(relay, (id) => this.world.faces.of(id));
     this.start = new ChessStartScreen((level) => this.begin(level));
     this.rank = new ChessRankScreen(() => this.match && this.match.fastForward(), () => this.begin(this.level), () => this.toMenu());
-    new ChessPointerDesk(ChessDom.byId<HTMLCanvasElement>("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId<HTMLCanvasElement>("view")), () => this.match);
-    new ChessSoloKeys(() => this.match);
+    new ChessPointerDesk(ChessDom.byId<HTMLCanvasElement>("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId<HTMLCanvasElement>("view")), () => this.live);
+    new ChessSoloKeys(() => this.live);
+    new ChessFullscreenDoor();
     ChessDom.byId("btnExit").addEventListener("click", () => {
       if (confirm("게임을 그만두고 처음 화면으로 갈까요?")) this.toMenu();
     });
@@ -1130,11 +1142,13 @@ class ChessSoloApp {
     this.lower = -1;
     this.fightMix = 0;
     this.match = new ChessSoloMatch(this.world, this.panels, this.record, this.rank, level);
+    this.versus.show(this.match.versusSeats(this.record));
   }
 
   private toMenu(): void {
     if (this.match) this.match.end();
     this.match = null;
+    this.versus.close();
     this.world.playing = false;
     this.panels.visible = false;
     this.rank.hide();
@@ -1165,7 +1179,8 @@ class ChessSoloApp {
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
     this.aim(dt);
-    if (this.match) {
+    if (this.match && this.versus.open) this.versus.update(dt);
+    else if (this.match) {
       this.match.update(dt);
       this.world.replay.update(dt);
       this.panels.update(dt);
@@ -1176,6 +1191,18 @@ class ChessSoloApp {
     this.world.players.update(dt);
     this.world.stage.draw();
     this.world.quality.update(dt);
+  }
+}
+
+class ChessFullscreenDoor {
+  static readonly OPENERS = "#btnStart, #btnAgain";
+
+  constructor() {
+    const Keeper = window.FullscreenKeeper;
+    if (!Keeper || !matchMedia("(pointer: coarse)").matches) return;
+    document.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest(ChessFullscreenDoor.OPENERS)) new Keeper(document).enter();
+    }, true);
   }
 }
 
