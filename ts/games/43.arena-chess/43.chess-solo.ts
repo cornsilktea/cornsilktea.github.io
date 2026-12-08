@@ -469,7 +469,6 @@ class ChessSoloPanels {
   readonly rankUp = new ChessRankUpPop();
   readonly shop: ChessShopBar;
   readonly info: ChessInfoCard;
-  readonly orbs: ChessOrbPicker;
   readonly banner = new ChessBanner();
   readonly toast = new ChessToast();
   private readonly hud = ChessDom.byId("gameHud");
@@ -481,15 +480,11 @@ class ChessSoloPanels {
     this.inventory = new ChessInventoryPanel(commands, this.tip);
     this.shop = new ChessShopBar(commands, this.tip, face);
     this.info = new ChessInfoCard(commands, this.tip);
-    this.orbs = new ChessOrbPicker(commands);
   }
 
   set visible(on: boolean) {
     this.hud.hidden = !on;
-    if (!on) {
-      this.orbs.close();
-      this.tip.hide();
-    }
+    if (!on) this.tip.hide();
   }
 
   render(view: ChessSoloView): void {
@@ -714,7 +709,7 @@ class ChessOverState extends ChessMatchState {
 
 class ChessResultText {
   static monster(o: ChessPlayerOutcome, orbs: number): { text: string; tone: "win" | "loss" } {
-    const reward = orbs > 0 ? " · 🎁 보상 " + orbs + "개" : "";
+    const reward = orbs > 0 ? " · 🎁 재료 " + orbs + "개" : "";
     if (o.outcome === "win") return { text: "몬스터 처치!" + reward, tone: "win" };
     const hurt = o.damage > 0 ? " · 체력 −" + o.damage : "";
     return { text: "몬스터를 다 잡지 못했어요" + hurt + reward, tone: "loss" };
@@ -724,7 +719,7 @@ class ChessResultText {
     const o = report.outcomes.find((x) => x.player === me);
     if (!o) return { text: "라운드 " + report.round + " 끝", tone: "info" };
     const hurt = o.damage > 0 ? "  −" + o.damage : "";
-    const reward = orbs > 0 ? " · 🎁 보급 " + orbs + "개" : "";
+    const reward = orbs > 0 ? " · 🎁 재료 " + orbs + "개" : "";
     if (report.kind === "monster") return ChessResultText.monster(o, orbs);
     if (o.outcome === "win") return { text: "승리!" + reward, tone: "win" };
     if (o.outcome === "loss") return { text: "패배" + hurt + reward, tone: "loss" };
@@ -833,7 +828,6 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   }
 
   startFights(report: ChessRoundReport): void {
-    this.panels.orbs.close();
     this.lastFights = report;
     this.playFightOf(this.shownId, report);
   }
@@ -933,7 +927,6 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
     this.prep.clear();
     this.foeBenchBoard.clear();
     this.world.replay.stop();
-    this.panels.orbs.close();
     this.director.end();
   }
 
@@ -971,16 +964,6 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
     }
     this.pickedMaterials = [];
     this.act({ t: "craft", a, b });
-  }
-
-  openOrb(): void {
-    const offer = this.me.orbs[0];
-    if (offer) this.panels.orbs.show(offer);
-  }
-
-  chooseOrb(choice: number): void {
-    this.act({ t: "orb", index: 0, choice });
-    this.panels.orbs.close();
   }
 
   skipPrep(): void {
@@ -1354,8 +1337,6 @@ class ChessCommandRelay implements ChessSoloCommands {
   select(key: number): void { this.match()?.select(key); }
   pickMaterial(index: number): void { this.match()?.pickMaterial(index); }
   craft(): void { this.match()?.craft(); }
-  openOrb(): void { this.match()?.openOrb(); }
-  chooseOrb(choice: number): void { this.match()?.chooseOrb(choice); }
   skipPrep(): void { this.match()?.skipPrep(); }
   watch(id: string): void { this.match()?.watch(id); }
 }

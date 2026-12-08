@@ -62,7 +62,6 @@ class ChessBot {
   act(game: ChessGame): void {
     const p = game.player(this.id);
     if (!p.alive || game.phase !== "prep") return;
-    this.takeOrbs(game, p);
     this.craft(game, p);
     this.levelUp(game, p);
     this.shop(game, p);
@@ -73,14 +72,6 @@ class ChessBot {
   private focus(p: ChessPlayer): Set<ChessTraitId> {
     const counts = ChessTraitBook.count(p.pieces.map((x) => x.unit));
     return new Set([...counts].sort((a, b) => b[1] - a[1]).slice(0, this.style.name === "synergy" ? 3 : 2).map((e) => e[0]));
-  }
-
-  private takeOrbs(game: ChessGame, p: ChessPlayer): void {
-    while (p.orbs.length) {
-      const offer = p.orbs[0];
-      const pairable = offer.findIndex((m) => p.materials.includes(m));
-      game.apply(this.id, { t: "orb", index: 0, choice: pairable >= 0 ? pairable : this.rng.int(offer.length) });
-    }
   }
 
   private craft(game: ChessGame, p: ChessPlayer): void {

@@ -12,7 +12,6 @@ type ChessRequest =
   | { t: "move"; key: number; zone: "board" | "bench"; spot: number }
   | { t: "craft"; a: number; b: number }
   | { t: "equip"; gear: number; key: number }
-  | { t: "orb"; index: number; choice: number };
 
 interface ChessReply { readonly ok: boolean; readonly reason?: string }
 
@@ -171,6 +170,28 @@ class ChessShop {
   }
 }
 
+class ChessMaterialSupply {
+  static readonly SHARE_LIMIT = 0.4;
+  private readonly counts = new Map<ChessMaterialId, number>();
+  private total = 0;
+
+  draw(rng: ChessRng): ChessMaterialId {
+    const open = ChessItemBook.MATERIALS.filter((id) => this.allows(id));
+    const id = rng.pick(open.length ? open : ChessItemBook.MATERIALS);
+    this.counts.set(id, (this.counts.get(id) ?? 0) + 1);
+    this.total++;
+    return id;
+  }
+
+  count(id: ChessMaterialId): number { return this.counts.get(id) ?? 0; }
+  get received(): number { return this.total; }
+
+  private allows(id: ChessMaterialId): boolean {
+    const after = this.count(id) + 1;
+    return after <= Math.max(1, Math.floor((this.total + 1) * ChessMaterialSupply.SHARE_LIMIT));
+  }
+}
+
 class ChessPlayerStats {
   rerolls = 0;
   xpBought = 0;
@@ -191,7 +212,7 @@ class ChessPlayer {
   readonly pieces: ChessPiece[] = [];
   readonly materials: ChessMaterialId[] = [];
   readonly gears: ChessGearId[] = [];
-  readonly orbs: ChessMaterialId[][] = [];
+  readonly supply = new ChessMaterialSupply();
   readonly shop = new ChessShop();
   readonly stats = new ChessPlayerStats();
 
@@ -379,14 +400,12 @@ class ChessGame {
       case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
       case "craft": return this.craft(p, req.a, req.b);
       case "equip": return this.equip(p, req.gear, req.key);
-      case "orb": return this.takeOrb(p, req.index, req.choice);
     }
   }
 
   lockIn(): void {
     if (this.phase !== "prep") return;
     for (const p of this.alive()) {
-      while (p.orbs.length) this.takeOrb(p, 0, this.rng.int(p.orbs[0].length));
       this.autoPlace(p);
     }
     this.phase = "combat";
@@ -445,7 +464,7 @@ class ChessGame {
       p.gold += gold;
       p.stats.goldEarned += gold;
       p.gainXp(ChessBalance.XP_PER_ROUND);
-      for (let i = 0; i < ChessRoundPlan.rewards(this.round); i++) p.orbs.push(this.orbOffer());
+      for (let i = 0; i < ChessRoundPlan.rewards(this.round); i++) p.materials.push(p.supply.draw(this.rng));
       if (p.hp <= 0) fallen.push(p);
     }
     this.eliminate(fallen);
@@ -497,10 +516,6 @@ class ChessGame {
     if (r.winner === -1) return { player: me, opponent: foe, ghost, outcome: "draw", damage: stage };
     if (r.winner === side) return { player: me, opponent: foe, ghost, outcome: "win", damage: 0 };
     return { player: me, opponent: foe, ghost, outcome: "loss", damage: stage + r.survivors[side === 0 ? 1 : 0] };
-  }
-
-  private orbOffer(): ChessMaterialId[] {
-    return [0, 1, 2].map(() => this.rng.pick(ChessItemBook.MATERIALS));
   }
 
   private eliminate(fallen: ChessPlayer[]): void {
@@ -641,14 +656,6 @@ class ChessGame {
     if (piece.items.length >= ChessBalance.MAX_ITEMS) return ChessGame.no("items-full");
     piece.items.push(gear);
     p.gears.splice(gearIndex, 1);
-    return ChessGame.yes();
-  }
-
-  private takeOrb(p: ChessPlayer, index: number, choice: number): ChessReply {
-    const offer = p.orbs[index];
-    if (!offer || !offer[choice]) return ChessGame.no("orb");
-    p.materials.push(offer[choice]);
-    p.orbs.splice(index, 1);
     return ChessGame.yes();
   }
 

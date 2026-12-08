@@ -441,14 +441,11 @@ class ChessSoloPanels {
         this.inventory = new ChessInventoryPanel(commands, this.tip);
         this.shop = new ChessShopBar(commands, this.tip, face);
         this.info = new ChessInfoCard(commands, this.tip);
-        this.orbs = new ChessOrbPicker(commands);
     }
     set visible(on) {
         this.hud.hidden = !on;
-        if (!on) {
-            this.orbs.close();
+        if (!on)
             this.tip.hide();
-        }
     }
     render(view) {
         this.hp.render(view);
@@ -626,7 +623,7 @@ class ChessOverState extends ChessMatchState {
 }
 class ChessResultText {
     static monster(o, orbs) {
-        const reward = orbs > 0 ? " · 🎁 보상 " + orbs + "개" : "";
+        const reward = orbs > 0 ? " · 🎁 재료 " + orbs + "개" : "";
         if (o.outcome === "win")
             return { text: "몬스터 처치!" + reward, tone: "win" };
         const hurt = o.damage > 0 ? " · 체력 −" + o.damage : "";
@@ -637,7 +634,7 @@ class ChessResultText {
         if (!o)
             return { text: "라운드 " + report.round + " 끝", tone: "info" };
         const hurt = o.damage > 0 ? "  −" + o.damage : "";
-        const reward = orbs > 0 ? " · 🎁 보급 " + orbs + "개" : "";
+        const reward = orbs > 0 ? " · 🎁 재료 " + orbs + "개" : "";
         if (report.kind === "monster")
             return ChessResultText.monster(o, orbs);
         if (o.outcome === "win")
@@ -730,7 +727,6 @@ class ChessSoloMatch {
         this.dirty = true;
     }
     startFights(report) {
-        this.panels.orbs.close();
         this.lastFights = report;
         this.playFightOf(this.shownId, report);
     }
@@ -829,7 +825,6 @@ class ChessSoloMatch {
         this.prep.clear();
         this.foeBenchBoard.clear();
         this.world.replay.stop();
-        this.panels.orbs.close();
         this.director.end();
     }
     buy(slot) { this.act({ t: "buy", slot }); }
@@ -865,15 +860,6 @@ class ChessSoloMatch {
         }
         this.pickedMaterials = [];
         this.act({ t: "craft", a, b });
-    }
-    openOrb() {
-        const offer = this.me.orbs[0];
-        if (offer)
-            this.panels.orbs.show(offer);
-    }
-    chooseOrb(choice) {
-        this.act({ t: "orb", index: 0, choice });
-        this.panels.orbs.close();
     }
     skipPrep() {
         if (this.director.skippable)
@@ -1265,8 +1251,6 @@ class ChessCommandRelay {
     select(key) { this.match()?.select(key); }
     pickMaterial(index) { this.match()?.pickMaterial(index); }
     craft() { this.match()?.craft(); }
-    openOrb() { this.match()?.openOrb(); }
-    chooseOrb(choice) { this.match()?.chooseOrb(choice); }
     skipPrep() { this.match()?.skipPrep(); }
     watch(id) { this.match()?.watch(id); }
 }

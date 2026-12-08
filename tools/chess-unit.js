@@ -109,6 +109,20 @@ const local = (row, col) => ChessHex.index(row, col);
 }
 
 {
+  let worst = 0, firstFour = true;
+  for (let seed = 1; seed <= 300; seed++) {
+    const supply = new K.ChessMaterialSupply(), rng = new ChessRng(seed), got = [];
+    for (let n = 1; n <= 20; n++) {
+      got.push(supply.draw(rng));
+      if (n >= 5) for (const id of ChessItemBook.MATERIALS) worst = Math.max(worst, supply.count(id) / n);
+    }
+    if (new Set(got.slice(0, 4)).size !== 4) firstFour = false;
+  }
+  check("재료는 처음 4개가 모두 다른 종류", firstFour);
+  check("같은 재료는 받은 재료의 40%를 넘지 않음(5개부터)", worst <= 0.4 + 1e-9, worst);
+}
+
+{
   const pairing = new ChessPairing(new ChessRng(5));
   const ids = ["p0", "p1", "p2", "p3"];
   let fair = true, repeat = false, last = null;

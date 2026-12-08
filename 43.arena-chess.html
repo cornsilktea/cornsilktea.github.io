@@ -87,9 +87,7 @@
   .chip.gear { background: rgba(217,123,79,.25); cursor: grab; }
   .chip.picked { border-color: #D97B4F; background: rgba(217,123,79,.45); }
   .craft-line { font-size: 12px; margin-top: 5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .craft-btn, .orb-btn, .info-sell { font-size: 13px; font-weight: 800; background: #D97B4F; border: 0; border-radius: 5px; padding: 4px 10px; }
-  .orb-btn { width: 100%; padding: 7px; animation: orbPulse 1.2s ease-in-out infinite alternate; }
-  @keyframes orbPulse { from { opacity: .8; } to { opacity: 1; transform: scale(1.03); } }
+  .craft-btn, .info-sell { font-size: 13px; font-weight: 800; background: #D97B4F; border: 0; border-radius: 5px; padding: 4px 10px; }
   .inv-hint { font-size: 11px; color: #FFD7BF; margin-top: 4px; }
   #infoCard { position: fixed; left: 8px; z-index: 6; width: 290px; bottom: calc(var(--dock, 170px) + 10px); max-height: calc(100vh - var(--dock, 170px) - 64px); overflow-y: auto; }
   .info-head { display: flex; gap: 10px; align-items: center; }
@@ -189,15 +187,6 @@
   .shop-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .shop-cost { flex: none; font-size: 13px; font-weight: 800; color: #FFD45C; }
   .shop-owned { position: absolute; top: 4px; right: 4px; font-size: 10px; font-weight: 800; background: rgba(217,123,79,.92); border-radius: 4px; padding: 1px 5px; pointer-events: none; }
-  #orbPicker { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
-  #orbPicker .hud-box { text-align: center; padding: 16px 20px; }
-  #orbPicker h3 { font-size: 18px; margin-bottom: 10px; }
-  #orbChoices { display: flex; gap: 10px; margin-bottom: 10px; }
-  .orb-choice { width: 104px; padding: 12px 6px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.2); border-radius: 10px; }
-  .orb-choice:hover { border-color: #D97B4F; }
-  .orb-icon { display: block; font-size: 32px; }
-  .orb-choice b { font-size: 14px; }
-  #orbClose { font-size: 13px; background: none; border: 0; color: #C8D0DA; }
   #banner { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); z-index: 7; font-size: 40px; font-weight: 800; padding: 12px 34px; border-radius: 10px; background: rgba(16,24,38,.8); pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
   #banner.win { color: #FFD45C; border-bottom: 4px solid #FFD45C; }
   #banner.loss { color: #FF9C94; border-bottom: 4px solid #D6453D; }
@@ -207,7 +196,9 @@
   .ghost-face { width: 56px; height: 56px; border-radius: 8px; box-shadow: 0 0 0 3px #D97B4F; }
   #startScreen, #rankScreen, #roomScreen, #partyScreen { z-index: 8; }
   .join-row { display: flex; gap: 10px; margin-top: 10px; }
-  .join-row input { flex: 1 1 auto; min-width: 0; }
+  .join-row input { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 6px 12px; font-family: inherit; font-size: 18px; font-weight: 800; text-align: center; letter-spacing: .3em; border-radius: 6px; border: 2px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); color: #fff; outline: 0; -webkit-user-select: text; user-select: text; }
+  .join-row input::placeholder { color: rgba(255, 255, 255, .45); letter-spacing: .05em; font-weight: 700; }
+  .join-row input:focus { border-color: #D97B4F; }
   .join-row .st-btn { width: auto; min-width: 96px; margin-top: 0; }
   .ch-acc-star { color: #F2C94C; margin-left: 1px; }
   .ch-acc-cost { color: rgba(255,255,255,.55); }
@@ -349,13 +340,6 @@
       <div id="sellNote"></div>
     </div>
   </div>
-  <div id="orbPicker" hidden>
-    <div class="hud-box">
-      <h3>보상 하나를 고르세요</h3>
-      <div id="orbChoices"></div>
-      <button id="orbClose">나중에 고르기</button>
-    </div>
-  </div>
   <div id="banner" hidden></div>
   <div id="toast" hidden></div>
   <div id="dragGhost" hidden></div>
@@ -406,7 +390,7 @@
         <li>4명이 체력 <b>40</b>으로 시작해 매 라운드 <b>준비 20초</b> 동안 말을 사고 배치하면, 말들이 <b>저절로 싸워요</b>. 지면 남은 적 말만큼 체력이 깎이고, 마지막까지 남으면 <b>1등</b>이에요.</li>
         <li>같은 말 <b>3개</b>가 모이면 ★2, ★2 세 개면 ★3으로 합쳐져요. 판에는 <b>레벨만큼</b> 말을 놓을 수 있어요.</li>
         <li>같은 <b>출신·역할</b> 말을 모으면 시너지가 켜져요(왼쪽 목록).</li>
-        <li>몬스터 라운드에서 이기면 <b>🎁 보상</b>으로 재료를 받아요. 재료 두 개로 아이템을 만들어 말에 끌어 놓으세요.</li>
+        <li>몬스터 라운드와 보급 라운드마다 <b>🎁 재료</b>를 바로 받아요. 같은 재료는 받은 재료 수의 40%를 넘게 나오지 않아요. 재료 두 개로 아이템을 만들어 말에 끌어 놓으세요.</li>
         <li>이기면 골드를 더 받고, 3연패부터는 위로 골드가 나와요.</li>
       </ul>
     </div>
@@ -465,14 +449,14 @@
 <script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208supply"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208supply"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208supply"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208acct"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208acct"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208supply"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-account.js?v=20261208acct"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
@@ -480,7 +464,7 @@
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lan.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208acct"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208supply"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
