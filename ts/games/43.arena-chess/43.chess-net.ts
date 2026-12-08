@@ -479,6 +479,7 @@ class ChessRoomController {
   private doneMatch = 0;
   private note = "";
   private busy = false;
+  private readonly classroom: Promise<void>;
 
   constructor(private readonly app: ChessSoloApp, private readonly soloLevel: () => ChessBotLevel) {
     this.card = new ChessRoomCard({ start: () => this.launch(), leave: () => this.leave(""), level: (level) => this.setLevel(level) });
@@ -488,10 +489,18 @@ class ChessRoomController {
       if (e.key === "Enter") void this.join();
     });
     window.addEventListener("pagehide", () => { if (this.session) this.session.removeMineOnUnload(); });
+    this.classroom = new ChessClassroomRoute({
+      inRoom: () => !!this.session,
+      playing: () => !!this.director,
+      code: () => this.session ? this.session.code : "",
+      connectionLost: () => { if (this.session) this.leave("연결이 끊겼어요"); }
+    }).open(this.backend);
   }
 
   resume(): void {
-    if (this.backend.database) RkReloadResume.resumeInto(this.backend, ChessRoomRules.RULES, (code) => this.enter(code, false, ""));
+    void this.classroom.then(() => {
+      if (this.backend.database && !this.session) RkReloadResume.resumeInto(this.backend, ChessRoomRules.RULES, (code) => this.enter(code, false, ""));
+    });
   }
 
   quit(): void {
@@ -522,6 +531,7 @@ class ChessRoomController {
 
   private async create(): Promise<void> {
     if (this.busy) return;
+    await this.classroom;
     if (!this.backend.database) {
       this.say("서버에 연결하지 못해 혼자 하기만 돼요");
       return;
@@ -540,6 +550,7 @@ class ChessRoomController {
   private async join(): Promise<void> {
     const code = this.joinInput.value.replace(/\D/g, "");
     if (this.busy) return;
+    await this.classroom;
     if (!this.backend.database) {
       this.say("서버에 연결하지 못했어요");
       return;
