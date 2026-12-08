@@ -87,8 +87,15 @@ class ChessRoundPlan {
     return 12;
   }
 
+  static readonly EARLY_MONSTER_ORBS = 2;
+  static readonly MONSTER_ORBS = 4;
+  static readonly SUPPLY_ORBS = 1;
+  static readonly SUPPLY_TURN = 1;
+
   static rewards(round: number): number {
-    return round <= 2 ? 1 : 2;
+    const P = ChessRoundPlan;
+    if (P.kind(round) === "monster") return round < P.FIRST_DUEL ? P.EARLY_MONSTER_ORBS : P.MONSTER_ORBS;
+    return (round - P.FIRST_DUEL) % (P.DUEL_BLOCK + 1) === P.SUPPLY_TURN ? P.SUPPLY_ORBS : 0;
   }
 
   static prepSeconds(round: number): number {

@@ -492,6 +492,99 @@ class ChessPieceShelf {
 ChessPieceShelf.MODEL_SCALE = 38;
 ChessPieceShelf.TURRET_SCALE = 40;
 ChessPieceShelf.PARK = 4000;
+class ChessGearBadges {
+    constructor(THREE, scene, slots, put) {
+        this.put = put;
+        this.icons = new Map();
+        this.counts = new Map();
+        this.used = 0;
+        const B = ChessGearBadges, square = new THREE.PlaneGeometry(1, 1);
+        square.translate(0.5, 0.5, 0);
+        const solid = (color, order) => {
+            const mesh = new THREE.InstancedMesh(square, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true }), slots);
+            mesh.frustumCulled = false;
+            mesh.renderOrder = order;
+            mesh.count = 0;
+            scene.add(mesh);
+            return mesh;
+        };
+        this.edge = solid(B.EDGE, 26);
+        this.back = solid(B.BACK, 27);
+        const texture = new THREE.CanvasTexture(ChessGearBadges.paintAtlas());
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const look = new THREE.MeshBasicMaterial({ map: texture, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+        const rows = Math.ceil(ChessItemBook.GEARS.length / B.COLUMNS);
+        ChessItemBook.GEARS.forEach((id, i) => {
+            const shape = new THREE.PlaneGeometry(1, 1);
+            shape.translate(0.5, 0.5, 0);
+            const uv = shape.attributes.uv, col = i % B.COLUMNS, row = Math.floor(i / B.COLUMNS);
+            for (let k = 0; k < uv.count; k++)
+                uv.setXY(k, (col + uv.getX(k)) / B.COLUMNS, 1 - (row + 1 - uv.getY(k)) / rows);
+            const mesh = new THREE.InstancedMesh(shape, look, slots);
+            mesh.frustumCulled = false;
+            mesh.renderOrder = 28;
+            mesh.count = 0;
+            scene.add(mesh);
+            this.icons.set(id, mesh);
+            this.counts.set(id, 0);
+        });
+    }
+    static paintAtlas() {
+        const B = ChessGearBadges, rows = Math.ceil(ChessItemBook.GEARS.length / B.COLUMNS);
+        const canvas = document.createElement("canvas");
+        canvas.width = B.COLUMNS * B.CELL_PX;
+        canvas.height = rows * B.CELL_PX;
+        const ctx = canvas.getContext("2d");
+        if (!ctx)
+            return canvas;
+        ctx.font = B.FONT;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ChessItemBook.GEARS.forEach((id, i) => {
+            const col = i % B.COLUMNS, row = Math.floor(i / B.COLUMNS);
+            ctx.fillText(ChessItemBook.icon(id), (col + 0.5) * B.CELL_PX, (row + 0.54) * B.CELL_PX);
+        });
+        return canvas;
+    }
+    begin() {
+        this.used = 0;
+        this.counts.forEach((_, id) => this.counts.set(id, 0));
+    }
+    add(items, below) {
+        const B = ChessGearBadges, span = items.length * B.SIZE + (items.length - 1) * B.GAP;
+        const y = below - B.DROP - B.SIZE;
+        items.forEach((id, i) => {
+            const mesh = this.icons.get(id);
+            if (!mesh || this.used >= this.back.instanceMatrix.count)
+                return;
+            const x = -span / 2 + i * (B.SIZE + B.GAP);
+            this.put(this.edge, this.used, x - B.BORDER, y - B.BORDER, B.SIZE + B.BORDER * 2, B.SIZE + B.BORDER * 2);
+            this.put(this.back, this.used, x, y, B.SIZE, B.SIZE);
+            const n = this.counts.get(id) ?? 0;
+            this.put(mesh, n, x + 1, y + 1, B.SIZE - 2, B.SIZE - 2);
+            this.counts.set(id, n + 1);
+            this.used++;
+        });
+    }
+    finish() {
+        ChessGearBadges.close(this.edge, this.used);
+        ChessGearBadges.close(this.back, this.used);
+        this.icons.forEach((mesh, id) => ChessGearBadges.close(mesh, this.counts.get(id) ?? 0));
+    }
+    static close(mesh, count) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+    }
+}
+ChessGearBadges.SIZE = 15;
+ChessGearBadges.GAP = 2;
+ChessGearBadges.BORDER = 1.5;
+ChessGearBadges.DROP = 2.5;
+ChessGearBadges.CELL_PX = 64;
+ChessGearBadges.COLUMNS = 5;
+ChessGearBadges.BACK = 0x1E1A14;
+ChessGearBadges.EDGE = 0xD97B4F;
+ChessGearBadges.FONT = "48px \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif";
 class ChessStarShape {
     static make(THREE, outer, inner) {
         const shape = new THREE.Shape();
@@ -536,6 +629,9 @@ class ChessBarBatch {
         this.up = new THREE.Vector3();
         this.anchor = new THREE.Vector3();
         this.color = new THREE.Color();
+        this.badgeBase = new THREE.Vector3();
+        this.badgeTurn = new THREE.Quaternion();
+        this.badges = new ChessGearBadges(THREE, scene, B.SLOTS * 3, (mesh, i, x, y, w, h) => this.put(mesh, i, this.badgeBase, x, y, w, h, this.badgeTurn));
     }
     draw(rows, flip = 0) {
         const B = ChessBarBatch, turn = this.camera.quaternion;
@@ -543,7 +639,9 @@ class ChessBarBatch {
         this.up.set(0, 1, 0).applyQuaternion(turn);
         const base = this.anchor;
         let n = 0, s = 0, small = 0, big = 0, guard = 0;
-        for (const { view, fighter, stars } of rows) {
+        this.badgeTurn.copy(turn);
+        this.badges.begin();
+        for (const { view, fighter, stars, items } of rows) {
             if (n >= B.SLOTS || !view.alive || !view.root.visible)
                 continue;
             base.copy(view.root.position);
@@ -555,6 +653,10 @@ class ChessBarBatch {
             this.hp.setColorAt(n, this.color.setHex(ChessPalette.TEAM[(fighter.team ^ flip)]));
             this.put(this.mana, n, base, left, bottom, B.WIDTH * ChessBarBatch.share(fighter.mana, fighter.manaMax), B.MANA_H, turn);
             n++;
+            if (items.length) {
+                this.badgeBase.copy(base);
+                this.badges.add(items, bottom - B.PAD);
+            }
             if (fighter.shield > 0 && fighter.maxHp > 0)
                 this.put(this.shield, guard++, base, left, hpY, B.WIDTH * ChessBarBatch.share(fighter.shield, fighter.maxHp), B.HP_H, turn);
             for (let mark = B.SMALL_TICK; fighter.maxHp > 0 && mark < fighter.maxHp; mark += B.SMALL_TICK) {
@@ -584,6 +686,7 @@ class ChessBarBatch {
         this.finish(this.bigTick, big);
         this.finish(this.starBack, s);
         this.finish(this.star, s);
+        this.badges.finish();
         if (this.hp.instanceColor)
             this.hp.instanceColor.needsUpdate = true;
         if (this.star.instanceColor)
@@ -1380,7 +1483,7 @@ class ChessReplay {
         this.views.set(f.uid, view);
         if (!this.starts.has(f.uid))
             this.starts.set(f.uid, f.cell);
-        this.rows.push({ view, fighter: f, stars: ChessStarRank.shown(f.spec.id, f.star, f.summon) });
+        this.rows.push({ view, fighter: f, stars: ChessStarRank.shown(f.spec.id, f.star, f.summon), items: f.items });
         return view;
     }
     fighter(uid) {

@@ -119,9 +119,8 @@ class ChessTopBar {
 class ChessHpBoard {
   private readonly root = ChessDom.byId("hpBoard");
 
-  static tags(p: ChessPlayer): string {
-    const streak = Math.abs(p.streak) >= 2 ? (p.streak > 0 ? " 🔥" : " 💧") + Math.abs(p.streak) : "";
-    return "Lv" + p.level + streak;
+  static streak(p: ChessPlayer): string {
+    return Math.abs(p.streak) >= 2 ? (p.streak > 0 ? "🔥" : "💧") + Math.abs(p.streak) : "";
   }
 
   constructor(private readonly commands: ChessSoloCommands) {}
@@ -139,7 +138,8 @@ class ChessHpBoard {
       const body = ChessDom.make("div", "hp-body");
       const head = ChessDom.make("div", "hp-head");
       head.appendChild(ChessDom.make("span", "hp-name", (view.opponent === p.id ? "⚔ " : "") + p.seat.name));
-      head.appendChild(ChessDom.make("span", "hp-tags", p.alive ? ChessHpBoard.tags(p) : p.rank + "등"));
+      head.appendChild(ChessDom.make("span", "hp-tags", p.alive ? ChessHpBoard.streak(p) : ""));
+      head.appendChild(ChessDom.make("span", "hp-level", p.alive ? "Lv" + p.level : p.rank + "등"));
       const bar = ChessDom.make("div", "hp-bar");
       const fill = ChessDom.make("i");
       fill.style.width = Math.max(0, p.hp / ChessBalance.START_HP * 100) + "%";

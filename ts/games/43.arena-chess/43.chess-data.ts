@@ -339,4 +339,8 @@ class ChessItemBook {
   static label(id: ChessItemId): string {
     return ChessItemBook.LIST.find((spec) => spec.id === id)?.name ?? id;
   }
+
+  static icon(id: ChessItemId): string {
+    return ChessItemBook.LIST.find((spec) => spec.id === id)?.icon ?? "?";
+  }
 }

@@ -445,7 +445,7 @@ class ChessGame {
       p.gold += gold;
       p.stats.goldEarned += gold;
       p.gainXp(ChessBalance.XP_PER_ROUND);
-      if (report.kind === "monster") for (let i = 0; i < ChessRoundPlan.rewards(this.round); i++) p.orbs.push(this.orbOffer());
+      for (let i = 0; i < ChessRoundPlan.rewards(this.round); i++) p.orbs.push(this.orbOffer());
       if (p.hp <= 0) fallen.push(p);
     }
     this.eliminate(fallen);

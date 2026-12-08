@@ -52,8 +52,10 @@
   .hp-face { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.12); flex: none; }
   .hp-body { flex: 1; min-width: 0; }
   .hp-head { display: flex; align-items: baseline; gap: 6px; }
-  .hp-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hp-name { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hp-tags { flex: none; font-size: 12px; font-weight: 800; color: #FFD7BF; white-space: nowrap; }
+  .hp-tags:empty { display: none; }
+  .hp-level { flex: none; margin-left: auto; font-size: 12px; font-weight: 800; color: #fff; opacity: .85; white-space: nowrap; }
   .hp-bar { position: relative; height: 15px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
   .hp-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4FBF6A; }
   .hp-row.foe .hp-bar i { background: #E5675A; }
@@ -69,7 +71,7 @@
   .trait-body small { font-size: 10px; color: #C8D0DA; }
   .trait-count { font-size: 15px; font-weight: 800; }
   .trait-empty { font-size: 12px; color: #DDE3EA; background: rgba(16,24,38,.6); border-radius: 6px; padding: 5px 8px; }
-  #invPanel { position: fixed; right: 8px; bottom: calc(var(--dock, 170px) + 10px); z-index: 6; width: 196px; }
+  #invPanel { position: fixed; right: 8px; top: 40vh; z-index: 6; width: 196px; max-height: calc(60vh - var(--dock, 170px) - 10px); overflow-y: auto; }
   .inv-title { font-size: 11px; color: #FFD7BF; margin: 4px 0 3px; }
   .inv-line { display: flex; flex-wrap: wrap; gap: 4px; }
   .chip { width: 30px; height: 30px; border-radius: 7px; background: rgba(255,255,255,.12); border: 2px solid transparent; font-size: 19px; display: flex; align-items: center; justify-content: center; touch-action: none; }
@@ -216,7 +218,7 @@
     .hp-face { width: 24px; height: 24px; }
     .hp-row { padding: 2px 6px 2px 3px; gap: 5px; }
     .hp-name { font-size: 12px; }
-    .hp-tags { font-size: 11px; }
+    .hp-tags, .hp-level { font-size: 11px; }
     .hp-bar { height: 13px; }
     .hp-num { font-size: 11px; line-height: 13px; }
     #infoCard { width: 250px; }
@@ -233,7 +235,7 @@
     .shop-art { bottom: 22px; height: calc(100% - 24px); }
     .shop-traits { bottom: 25px; }
     #traitPanel { max-height: calc(100% - 230px); }
-    #invPanel { right: 186px; }
+    #invPanel { right: 186px; top: 60px; max-height: calc(100vh - var(--dock, 170px) - 70px); }
   }
 </style>
 </head>
@@ -351,19 +353,19 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208fb3"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208fb3"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208items"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208items"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
