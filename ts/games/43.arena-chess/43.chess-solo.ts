@@ -131,7 +131,7 @@ class ChessSoloWorld {
     this.faces = new ChessUnitFaces(this.libs, assets.kit, studio, new ChessCardStudio(THREE, this.stage.renderer));
     void gauge.phase("warm");
     this.warm();
-    this.replay = new ChessReplay(this.shelf, this.fx, this.bars);
+    this.replay = new ChessReplay(this.shelf, this.fx, this.bars, new ChessHitNumbers(THREE, this.stage.camera, this.stage.renderer.domElement));
     this.backdrop = new ChessLoopReplay(this.shelf, this.fx, this.bars);
     this.quality.restore();
   }
@@ -603,6 +603,7 @@ class ChessPrepState extends ChessMatchState {
 class ChessCombatState extends ChessMatchState {
   static readonly AFTER = 1.4;
   protected after = ChessCombatState.AFTER;
+  private elapsed = 0;
 
   constructor(match: ChessSoloMatch, protected readonly report: ChessRoundReport) {
     super(match);
@@ -610,9 +611,11 @@ class ChessCombatState extends ChessMatchState {
 
   enter(): void {
     this.match.startFights(this.report);
+    this.catchUp();
   }
 
   update(dt: number): void {
+    this.elapsed += dt;
     const replay = this.match.world.replay;
     if (replay.combat && !replay.ended) return;
     this.after -= dt;
@@ -628,6 +631,15 @@ class ChessCombatState extends ChessMatchState {
 
   rewatch(): void {
     this.match.playFightOf(this.match.shown.id, this.report);
+    this.catchUp();
+  }
+
+  protected fightSeconds(): number {
+    return this.elapsed;
+  }
+
+  private catchUp(): void {
+    this.match.world.replay.seek(this.fightSeconds());
   }
 }
 

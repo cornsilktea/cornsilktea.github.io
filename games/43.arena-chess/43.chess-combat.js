@@ -842,8 +842,10 @@ class ChessCombat {
         return amount;
     }
     shield(target, amount) {
-        if (target.alive)
-            target.status.shield += amount;
+        if (!target.alive || amount <= 0)
+            return;
+        target.status.shield += amount;
+        this.emit({ t: "shield", time: this.time, uid: target.uid, amount });
     }
     kill(target, src) {
         if (!target.alive)

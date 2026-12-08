@@ -250,6 +250,12 @@ class ChessPieceView {
         this.hideAt = now + 1.6;
         this.die();
     }
+    vanish() {
+        this.alive = false;
+        this.moveLeft = 0;
+        this.hideAt = -Infinity;
+        this.root.visible = false;
+    }
     update(dt, now) {
         if (this.moveLeft > 0) {
             this.moveLeft = Math.max(0, this.moveLeft - dt);
@@ -1165,7 +1171,7 @@ class ChessFxDirector {
         this.cues = [];
         this.seed = 0;
         const views = this.views = new ArenaFxViews(host), P = ChessFxDirector.PREFILL;
-        views.prefillForMatch({ toxicPools: 6, domains: 2, starfalls: 8, stealthBursts: 2 });
+        views.prefillForMatch({ toxicPools: 10, domains: 2, starfalls: 8, stealthBursts: 2 });
         views.arcBlades.prefill(P.arcBlades);
         views.thrustBlades.prefill(P.thrustBlades);
         for (const pool of [views.guardAuras, views.berserkAuras, views.bladeStormAuras, views.stealthVeils])
@@ -1361,11 +1367,140 @@ ChessCueLooks.BY_LOOK = {
     golem: new ChessAuraLook((v) => v.guardAuras, false),
     awaken: new ChessAuraLook((v) => v.berserkAuras, false)
 };
+class ChessHitLabel {
+    constructor(layer) {
+        this.at = { x: 0, y: 0, z: 0 };
+        this.age = Infinity;
+        this.drift = 0;
+        this.scale = 1;
+        this.el = document.createElement("div");
+        this.el.className = "hit-num";
+        this.el.style.opacity = "0";
+        layer.appendChild(this.el);
+    }
+    get busy() { return this.age < ChessHitNumbers.LIFE; }
+    start(view, text, tone, drift) {
+        const p = view.root.position;
+        this.at.x = p.x;
+        this.at.y = p.y + view.height + ChessHitNumbers.LIFT;
+        this.at.z = p.z;
+        this.age = 0;
+        this.drift = drift;
+        this.scale = tone === "skill" ? ChessHitNumbers.SKILL_SCALE : 1;
+        this.el.textContent = text;
+        this.el.dataset.tone = tone;
+    }
+    hide() {
+        this.age = Infinity;
+        this.el.style.opacity = "0";
+    }
+}
+class ChessHitBucket {
+    constructor(view) {
+        this.view = view;
+        this.dot = 0;
+        this.heal = 0;
+        this.shield = 0;
+        this.wait = 0;
+    }
+}
+class ChessHitNumbers {
+    constructor(THREE, camera, canvas) {
+        this.camera = camera;
+        this.labels = [];
+        this.buckets = new Map();
+        this.next = 0;
+        this.turn = 0;
+        this.point = new THREE.Vector3();
+        this.layer = document.createElement("div");
+        this.layer.className = "hit-layer";
+        canvas.insertAdjacentElement("afterend", this.layer);
+        for (let i = 0; i < ChessHitNumbers.SLOTS; i++)
+            this.labels.push(new ChessHitLabel(this.layer));
+    }
+    damage(uid, view, amount, kind) {
+        if (kind === "dot")
+            this.bucket(uid, view).dot += amount;
+        else
+            this.pop(view, amount, kind === "skill" ? "skill" : "damage");
+    }
+    heal(uid, view, amount) {
+        this.bucket(uid, view).heal += amount;
+    }
+    shield(uid, view, amount) {
+        this.bucket(uid, view).shield += amount;
+    }
+    clear() {
+        this.buckets.clear();
+        for (const label of this.labels)
+            label.hide();
+    }
+    update(dt) {
+        this.buckets.forEach((b) => this.flushIfDue(b, dt));
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const label of this.labels) {
+            if (!label.busy)
+                continue;
+            label.age += dt;
+            if (!label.busy) {
+                label.hide();
+                continue;
+            }
+            this.point.set(label.at.x, label.at.y, label.at.z).project(this.camera);
+            const k = label.age / ChessHitNumbers.LIFE;
+            const x = (this.point.x + 1) / 2 * w + label.drift, y = (1 - this.point.y) / 2 * h - ChessHitNumbers.RISE_PX * Math.sqrt(k);
+            const pop = label.age < ChessHitNumbers.POP ? 1.35 - 0.35 * label.age / ChessHitNumbers.POP : 1;
+            label.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%) scale(" + (pop * label.scale).toFixed(2) + ")";
+            label.el.style.opacity = (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4).toFixed(2);
+        }
+    }
+    bucket(uid, view) {
+        let b = this.buckets.get(uid);
+        if (!b || b.view !== view) {
+            b = new ChessHitBucket(view);
+            this.buckets.set(uid, b);
+        }
+        return b;
+    }
+    flushIfDue(b, dt) {
+        if (b.dot + b.heal + b.shield <= 0)
+            return;
+        b.wait += dt;
+        if (b.wait < ChessHitNumbers.GATHER)
+            return;
+        b.wait = 0;
+        if (b.view.alive && b.view.root.visible) {
+            this.pop(b.view, b.dot, "damage");
+            this.pop(b.view, b.shield, "shield");
+            this.pop(b.view, b.heal, "heal");
+        }
+        b.dot = b.heal = b.shield = 0;
+    }
+    pop(view, amount, tone) {
+        const n = Math.round(amount);
+        if (n < ChessHitNumbers.MIN)
+            return;
+        const label = this.labels[this.next];
+        this.next = (this.next + 1) % this.labels.length;
+        this.turn = (this.turn + 1) % 5;
+        label.start(view, (tone === "heal" ? "+" : "") + n, tone, (this.turn - 2) * ChessHitNumbers.SPREAD_PX * 0.5);
+    }
+}
+ChessHitNumbers.SLOTS = 48;
+ChessHitNumbers.LIFE = 0.85;
+ChessHitNumbers.RISE_PX = 30;
+ChessHitNumbers.POP = 0.12;
+ChessHitNumbers.LIFT = 34;
+ChessHitNumbers.SKILL_SCALE = 1.2;
+ChessHitNumbers.GATHER = 0.45;
+ChessHitNumbers.MIN = 1;
+ChessHitNumbers.SPREAD_PX = 14;
 class ChessReplay {
-    constructor(shelf, fx, bars) {
+    constructor(shelf, fx, bars, numbers = null) {
         this.shelf = shelf;
         this.fx = fx;
         this.bars = bars;
+        this.numbers = numbers;
         this.combat = null;
         this.flip = 0;
         this.carry = 0;
@@ -1401,6 +1536,8 @@ class ChessReplay {
         this.flip = flip;
         this.hold = hold;
         this.fx.clear();
+        if (this.numbers)
+            this.numbers.clear();
         this.giveBack();
         this.starts.clear();
         this.stockFor(combat);
@@ -1410,9 +1547,38 @@ class ChessReplay {
         for (const f of combat.fighters)
             this.place(f);
     }
+    seek(seconds) {
+        const combat = this.combat;
+        if (!combat || seconds <= 0)
+            return;
+        if (seconds <= this.hold) {
+            this.hold -= seconds;
+            return;
+        }
+        let left = seconds - this.hold;
+        this.hold = 0;
+        while (left >= ChessBalance.TICK && !combat.ended) {
+            left -= ChessBalance.TICK;
+            combat.tick(ChessBalance.TICK);
+        }
+        this.carry = combat.ended ? 0 : left;
+        this.skipEvents();
+        this.fx.clear();
+        if (this.numbers)
+            this.numbers.clear();
+        for (const row of this.rows) {
+            if (row.fighter.alive)
+                row.view.lift(this.spotOf(row.fighter.cell), 0);
+            else
+                row.view.vanish();
+        }
+        this.bars.draw(this.rows, this.flip);
+    }
     stop() {
         this.combat = null;
         this.fx.clear();
+        if (this.numbers)
+            this.numbers.clear();
         this.giveBack();
         this.bars.draw(this.rows);
     }
@@ -1456,6 +1622,8 @@ class ChessReplay {
         for (const row of this.rows)
             row.view.update(dt, this.now);
         this.bars.draw(this.rows, this.flip);
+        if (this.numbers)
+            this.numbers.update(dt);
     }
     stockFor(combat) {
         const need = new Map();
@@ -1489,6 +1657,19 @@ class ChessReplay {
     fighter(uid) {
         return this.combat ? this.combat.fighters.find((f) => f.uid === uid) : undefined;
     }
+    skipEvents() {
+        if (!this.combat)
+            return;
+        const events = this.combat.events;
+        for (; this.read < events.length; this.read++) {
+            const e = events[this.read];
+            if (e.t !== "summon")
+                continue;
+            const f = this.fighter(e.uid);
+            if (f)
+                this.place(f);
+        }
+    }
     readEvents() {
         if (!this.combat)
             return;
@@ -1519,8 +1700,19 @@ class ChessReplay {
                     this.cue(view, e);
                 break;
             case "damage":
-                if (view)
+                if (view) {
                     view.flinch();
+                    if (this.numbers)
+                        this.numbers.damage(e.uid, view, e.amount, e.kind);
+                }
+                break;
+            case "heal":
+                if (view && this.numbers)
+                    this.numbers.heal(e.uid, view, e.amount);
+                break;
+            case "shield":
+                if (view && this.numbers)
+                    this.numbers.shield(e.uid, view, e.amount);
                 break;
             case "death":
                 if (view)

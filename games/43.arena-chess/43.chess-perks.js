@@ -201,8 +201,8 @@ class ChessUndeadGolem extends ChessTeamPerk {
     }
 }
 ChessUndeadGolem.HP_SHARE = 0.22;
-ChessUndeadGolem.MIN_HP = 700;
-ChessUndeadGolem.ATK = 60;
+ChessUndeadGolem.MIN_HP = 550;
+ChessUndeadGolem.ATK = 50;
 class ChessUndeadTrait extends ChessTrait {
     constructor() { super("undead"); }
     teamPerk(tier) { return tier >= 2 ? new ChessTeamPerkPair(new ChessUndeadRise(), new ChessUndeadGolem()) : new ChessUndeadRise(); }
@@ -224,7 +224,7 @@ class ChessMercTrait extends ChessTrait {
         return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
     }
 }
-ChessMercTrait.WIN_GOLD = [0, 5, 10];
+ChessMercTrait.WIN_GOLD = [0, 7, 16];
 class ChessGuardianTrait extends ChessTrait {
     constructor() { super("guardian"); }
     grant(tier, f) {
@@ -250,7 +250,7 @@ class ChessFighterTrait extends ChessTrait {
         return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
     }
 }
-ChessFighterTrait.KILL_ATK = [0, 0.3, 0.7];
+ChessFighterTrait.KILL_ATK = [0, 0.5, 1.1];
 class ChessFocusPerk extends ChessPerk {
     constructor(step) {
         super();
@@ -279,7 +279,7 @@ class ChessMageTrait extends ChessTrait {
         return this.isMember(f) ? new ChessStatPerk((s) => { s.skillDmgPct += ChessMageTrait.SKILL[tier]; }) : null;
     }
 }
-ChessMageTrait.SKILL = [0, 0.2, 0.35];
+ChessMageTrait.SKILL = [0, 0.15, 0.3];
 class ChessAssassinTrait extends ChessTrait {
     constructor() { super("assassin"); }
     grant(tier, f) {
