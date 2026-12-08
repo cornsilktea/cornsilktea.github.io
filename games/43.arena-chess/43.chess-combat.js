@@ -384,7 +384,7 @@ class ChessFighter {
         const swing = ++this.swing;
         const windup = Math.min(this.basic.windup(), ChessBalance.WINDUP_SHARE / Math.max(0.1, this.attackRate(c)));
         const lead = this.basic.lead(c, this, target);
-        const pose = () => c.emit({ t: "attack", time: c.time, uid: this.uid, target: target.uid });
+        const pose = () => c.emit({ t: "attack", time: c.time, uid: this.uid, target: target.uid, seconds: windup, melee: !this.basic.ranged(this) });
         this.windLeft = windup;
         if (lead > 0)
             c.later(lead, () => { if (swing === this.swing && this.alive)

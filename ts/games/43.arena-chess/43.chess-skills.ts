@@ -401,7 +401,7 @@ class ChessVolleySkill extends ChessSkill {
       if (!target) return;
       me.target = target;
       const seconds = me.basic.travel(me.cell, target.cell);
-      c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+      c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid, seconds: 0, melee: false });
       c.cue(me, "shot", target.cell, 0, seconds);
       c.later(seconds, () => { c.dealDamage(me, target, ChessStarScale.pick(ChessVolleySkill.ARROW, me.star), "skill"); });
     });
@@ -475,7 +475,7 @@ class ChessFlurrySkill extends ChessSkill {
       }
       c.later(dash, () => {
         if (!me.alive || !target.alive) return;
-        c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+        c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid, seconds: 0, melee: true });
         c.cue(me, "thrust", target.cell);
         c.dealDamage(me, target, ChessStarScale.pick(ChessFlurrySkill.STAB, me.star), "skill");
       });
@@ -515,7 +515,7 @@ class ChessExecuteSkill extends ChessSkill {
     me.target = target;
     c.later(dash, () => {
       if (!me.alive || !target.alive) return;
-      c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid });
+      c.emit({ t: "attack", time: c.time, uid: me.uid, target: target.uid, seconds: 0, melee: true });
       c.cue(me, "spin", target.cell);
       c.dealDamage(me, target, ChessStarScale.pick(ChessExecuteSkill.DAMAGE, me.star), "skill");
       c.stun(target, ChessExecuteSkill.STUN);
