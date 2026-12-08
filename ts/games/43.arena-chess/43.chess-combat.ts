@@ -215,6 +215,7 @@ abstract class ChessBasicAttack {
   meleeLook(_c: ChessCombat, _me: ChessFighter): ChessFxLook { return "slash"; }
   meleeRadius(_c: ChessCombat, _me: ChessFighter): number { return 0; }
   meleeEnd(_c: ChessCombat, _me: ChessFighter, target: ChessFighter): number { return target.cell; }
+  meleeShowsArea(_c: ChessCombat, _me: ChessFighter): boolean { return false; }
 
   abstract strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void;
 }
@@ -441,7 +442,7 @@ class ChessFighter {
       return;
     }
     if (ChessHex.dist(this.cell, target.cell) > basic.reach(this) + 1) return;
-    c.emit({ t: "fx", time: c.time, uid: this.uid, look: basic.meleeLook(c, this), from: this.cell, to: basic.meleeEnd(c, this, target), radius: basic.meleeRadius(c, this), seconds: 0 });
+    if (basic.meleeShowsArea(c, this)) c.emit({ t: "fx", time: c.time, uid: this.uid, look: basic.meleeLook(c, this), from: this.cell, to: basic.meleeEnd(c, this, target), radius: basic.meleeRadius(c, this), seconds: 0 });
     this.land(c, target);
   }
 

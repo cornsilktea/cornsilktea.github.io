@@ -217,6 +217,7 @@ class ChessDelayedSlam extends ChessBasicAttack {
   static readonly STUN = 0.5;
   windup(): number { return ChessDelayedSlam.DELAY; }
   meleeLook(): ChessFxLook { return "shock"; }
+  meleeShowsArea(): boolean { return true; }
   strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void {
     c.dealDamage(me, target, me.attackPower(c), "attack");
     c.stun(target, ChessDelayedSlam.STUN);
@@ -228,6 +229,7 @@ class ChessMonsterSmash extends ChessBasicAttack {
   meleeLook(c: ChessCombat, me: ChessFighter): ChessFxLook { return me.transformed(c) ? "shock" : "slash"; }
   meleeRadius(c: ChessCombat, me: ChessFighter): number { return me.transformed(c) ? ChessMonsterSmash.AWAKE_RADIUS : 0; }
   meleeEnd(c: ChessCombat, me: ChessFighter, target: ChessFighter): number { return me.transformed(c) ? me.cell : target.cell; }
+  meleeShowsArea(c: ChessCombat, me: ChessFighter): boolean { return me.transformed(c); }
   strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void {
     if (!me.transformed(c)) { c.dealDamage(me, target, me.attackPower(c), "attack"); return; }
     for (const foe of c.around(me.cell, ChessMonsterSmash.AWAKE_RADIUS, ChessFoe.of(me))) c.dealDamage(me, foe, me.attackPower(c), "attack");
@@ -265,6 +267,7 @@ class ChessPiercingSlash extends ChessBasicAttack {
   static readonly MAX_STACKS = 10;
   ranged(): boolean { return false; }
   meleeLook(): ChessFxLook { return "pierce"; }
+  meleeShowsArea(): boolean { return true; }
   meleeEnd(_c: ChessCombat, me: ChessFighter, target: ChessFighter): number {
     const line = ChessHex.line(me.cell, ChessHex.directionToward(me.cell, target.cell), me.range);
     return line.length ? line[line.length - 1] : target.cell;
@@ -292,6 +295,7 @@ class ChessGolemStrike extends ChessBasicAttack {
 
 class ChessBruteSweep extends ChessBasicAttack {
   meleeLook(): ChessFxLook { return "spin"; }
+  meleeShowsArea(): boolean { return true; }
   meleeRadius(): number { return 1; }
   meleeEnd(_c: ChessCombat, me: ChessFighter): number { return me.cell; }
   strike(c: ChessCombat, me: ChessFighter, target: ChessFighter): void {

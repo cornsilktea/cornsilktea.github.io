@@ -220,6 +220,62 @@ class ChessAssetShelf {
   }
 }
 
+interface ChessGlowMaterial {
+  readonly emissive: Three<"Color">;
+  emissiveIntensity: number;
+}
+
+class ChessHitFlash {
+  static readonly SECONDS = 0.08;
+  private readonly materials: ChessGlowMaterial[] = [];
+  private readonly baseColors: number[] = [];
+  private readonly baseIntensity: number[] = [];
+  private readonly white: Three<"Color">;
+  private left = 0;
+
+  constructor(THREE: ThreeModule) {
+    this.white = new THREE.Color(0xffffff);
+  }
+
+  watch(model: Three<"Object3D">): void {
+    model.traverse((node) => {
+      const mesh = node as Three<"Mesh">;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const copy = (mesh.material as Three<"Material">).clone();
+      if (!(copy as unknown as Partial<ChessGlowMaterial>).emissive) return;
+      mesh.material = copy;
+      const material = copy as unknown as ChessGlowMaterial;
+      this.materials.push(material);
+      this.baseColors.push(material.emissive.getHex());
+      this.baseIntensity.push(material.emissiveIntensity);
+    });
+  }
+
+  trigger(): void {
+    this.left = ChessHitFlash.SECONDS;
+    this.paint(1);
+  }
+
+  clear(): void {
+    if (this.left <= 0) return;
+    this.left = 0;
+    this.paint(0);
+  }
+
+  update(dt: number): void {
+    if (this.left <= 0) return;
+    this.left = Math.max(0, this.left - dt);
+    this.paint(Math.min(1, (this.left / ChessHitFlash.SECONDS) * 2));
+  }
+
+  private paint(k: number): void {
+    this.materials.forEach((material, i) => {
+      material.emissive.setHex(this.baseColors[i]).lerp(this.white, k);
+      material.emissiveIntensity = this.baseIntensity[i] + (1 - this.baseIntensity[i]) * k;
+    });
+  }
+}
+
 abstract class ChessPieceView {
   static readonly LEAP_HEIGHT = 90;
   static readonly QUICK_STEP = 0.15;
@@ -236,9 +292,11 @@ abstract class ChessPieceView {
   hideAt = Infinity;
   alive = false;
   baseHeight = 90;
+  protected readonly glow: ChessHitFlash;
 
   constructor(protected readonly THREE: ThreeModule, ringShape: ArenaFxShape) {
     this.root = new THREE.Group();
+    this.glow = new ChessHitFlash(THREE);
     this.ring = new THREE.Mesh(ringShape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 1.5;
@@ -251,6 +309,7 @@ abstract class ChessPieceView {
     this.alive = true;
     this.hideAt = Infinity;
     this.moveLeft = 0;
+    this.glow.clear();
     this.from = this.to = spot;
     this.root.position.set(spot.x, 0, spot.z);
     this.root.visible = true;
@@ -320,7 +379,12 @@ abstract class ChessPieceView {
       if (this.moveLeft === 0) this.rest(now);
     }
     if (now >= this.hideAt) this.root.visible = false;
+    this.glow.update(dt);
     this.animate(dt);
+  }
+
+  flash(): void {
+    if (this.alive) this.glow.trigger();
   }
 
   get spot(): ChessWorldSpot { return { x: this.root.position.x, z: this.root.position.z }; }
@@ -344,6 +408,7 @@ class ChessActorView extends ChessPieceView {
   constructor(THREE: ThreeModule, ringShape: ArenaFxShape, readonly model: Three<"Object3D">, private readonly look: ChessUnitLook, clips: Record<string, Three<"AnimationClip">>) {
     super(THREE, ringShape);
     this.root.add(model);
+    this.glow.watch(model);
     this.mixer = new THREE.AnimationMixer(model);
     const names = [ChessModelMap.IDLE, ChessModelMap.RUN, ChessModelMap.HIT, ChessModelMap.DEATH, ChessModelMap.RISE, look.attack, look.cast];
     for (const name of names) {
@@ -424,6 +489,7 @@ class ChessTurretView extends ChessPieceView {
   constructor(THREE: ThreeModule, ringShape: ArenaFxShape, private readonly model: Three<"Object3D">) {
     super(THREE, ringShape);
     this.root.add(model);
+    this.glow.watch(model);
     this.height = this.baseHeight = 70;
   }
 
@@ -1809,7 +1875,7 @@ class ChessReplay {
       case "attack": this.attack(e.uid, e.target); break;
       case "cast": if (view) view.strike("cast"); break;
       case "fx": if (view) this.cue(view, e); break;
-      case "damage": if (view) { view.flinch(); if (this.numbers) this.numbers.damage(e.uid, view, e.amount, e.kind); } break;
+      case "damage": if (view) { view.flinch(); if (e.kind !== "dot" && e.amount > 0) view.flash(); if (this.numbers) this.numbers.damage(e.uid, view, e.amount, e.kind); } break;
       case "heal": if (view && this.numbers) this.numbers.heal(e.uid, view, e.amount); break;
       case "shield": if (view && this.numbers) this.numbers.shield(e.uid, view, e.amount); break;
       case "death": if (view) view.fall(this.now); break;
