@@ -340,6 +340,18 @@ const local = (row, col) => ChessHex.index(row, col);
   check("빈칸 없을 때 같은 말 두 장 자동 구매·합성", r.ok && knights.length === 1 && knights[0].star === 2 && p.gold === 8 && p.shop.slots[0] === null && p.shop.slots[2] === null, { r, knights: knights.length, gold: p.gold });
 }
 
+{
+  const game = new ChessGame(15, seats(4));
+  const [a, b, c, d] = game.players;
+  check("기권하면 남은 등수 중 꼴찌", game.forfeit(b.id) && b.rank === 4 && b.hp === 0 && b.pieces.length === 0 && !game.over, { rank: b.rank });
+  check("탈락한 사람은 다시 기권 못 함", !game.forfeit(b.id));
+  check("탈락한 사람은 조작 못 함", !game.apply(b.id, { t: "reroll" }).ok);
+  game.forfeit(a.id);
+  check("둘째 기권은 3등", a.rank === 3 && !game.over, { rank: a.rank });
+  game.forfeit(d.id);
+  check("한 명 남으면 끝나고 1등", game.over && c.rank === 1 && d.rank === 2, { c: c.rank, d: d.rank });
+}
+
 console.log("통과 " + passed + " / " + (passed + failures.length));
 for (const f of failures) console.log("  실패: " + f);
 process.exit(failures.length ? 1 : 0);

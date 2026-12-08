@@ -872,7 +872,12 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   showOver(): void {
     if (!this.recorded) this.recordRank();
     this.world.replay.stop();
-    this.watch(this.myId);
+    this.watch(this.game.over || this.me.alive ? this.myId : this.leaderId());
+  }
+
+  private leaderId(): string {
+    const alive = this.game.alive().sort((a, b) => b.hp - a.hp);
+    return alive.length ? alive[0].id : this.myId;
   }
 
   fastForward(): void {
@@ -1118,7 +1123,14 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
       this.panels.toast.say("watching");
       return false;
     }
-    if (this.shownId !== this.myId) this.watch(this.myId);
+    if (!this.me.alive) {
+      this.panels.toast.say("out");
+      return false;
+    }
+    if (this.shownId !== this.myId) {
+      this.watch(this.myId);
+      return false;
+    }
     const reply = this.director.submit(req);
     this.dirty = true;
     if (!reply) return true;

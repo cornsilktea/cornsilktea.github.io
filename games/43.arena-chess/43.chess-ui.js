@@ -152,10 +152,11 @@ class ChessInventoryPanel {
         this.root = ChessDom.byId("invPanel");
     }
     render(view) {
-        const p = view.me;
+        const p = view.shown, mine = p === view.me;
         this.root.textContent = "";
-        this.root.hidden = !p.materials.length && !p.gears.length && !p.orbs.length;
-        if (p.orbs.length) {
+        this.root.classList.toggle("watching", !mine);
+        this.root.hidden = !p.materials.length && !p.gears.length && !(mine && p.orbs.length);
+        if (mine && p.orbs.length) {
             const orb = ChessDom.make("button", "orb-btn", "🎁 보상 고르기 ×" + p.orbs.length);
             orb.addEventListener("click", () => this.commands.openOrb());
             this.root.appendChild(orb);
@@ -164,30 +165,32 @@ class ChessInventoryPanel {
             this.root.appendChild(ChessDom.make("div", "inv-title", "재료 (두 개를 눌러 조합)"));
             const line = ChessDom.make("div", "inv-line");
             p.materials.forEach((id, i) => {
-                const chip = ChessDom.make("button", "chip" + (view.pickedMaterials.includes(i) ? " picked" : ""), ChessUnitText.icon(id));
+                const chip = ChessDom.make("button", "chip" + (mine && view.pickedMaterials.includes(i) ? " picked" : ""), ChessUnitText.icon(id));
                 chip.dataset.tip = "";
                 chip.addEventListener("click", () => {
-                    this.commands.pickMaterial(i);
+                    if (mine)
+                        this.commands.pickMaterial(i);
                     this.tip.show(chip, ChessCodexCard.item(id));
                 });
                 line.appendChild(chip);
             });
             this.root.appendChild(line);
-            const recipe = this.recipe(view);
+            const recipe = mine ? this.recipe(view) : null;
             if (recipe)
                 this.root.appendChild(recipe);
         }
         if (p.gears.length) {
-            this.root.appendChild(ChessDom.make("div", "inv-title", "완성 아이템 (말에 끌어 놓기)"));
+            this.root.appendChild(ChessDom.make("div", "inv-title", mine ? "완성 아이템 (말에 끌어 놓기)" : "완성 아이템"));
             const line = ChessDom.make("div", "inv-line");
             p.gears.forEach((id, i) => {
-                const chip = ChessDom.make("div", "chip gear" + (view.armedGear === i ? " picked" : ""), ChessUnitText.icon(id));
-                chip.dataset.gear = String(i);
+                const chip = ChessDom.make("div", "chip gear" + (mine && view.armedGear === i ? " picked" : ""), ChessUnitText.icon(id));
+                if (mine)
+                    chip.dataset.gear = String(i);
                 chip.dataset.tip = "";
                 line.appendChild(chip);
             });
             this.root.appendChild(line);
-            if (view.armedGear >= 0 && p.gears[view.armedGear])
+            if (mine && view.armedGear >= 0 && p.gears[view.armedGear])
                 this.root.appendChild(ChessDom.make("div", "inv-hint", ChessItemBook.label(p.gears[view.armedGear]) + " → 장착할 말 선택"));
         }
     }
@@ -246,7 +249,8 @@ class ChessShopBar {
         }
     }
     render(view) {
-        const p = view.me;
+        const p = view.shown, mine = p === view.me;
+        this.bar.classList.toggle("watching", !mine);
         this.offer = p.shop.slots.slice();
         this.shownLevel = p.level;
         this.gold.textContent = String(p.gold);
@@ -257,8 +261,9 @@ class ChessShopBar {
         this.xpFill.style.width = (maxed ? 100 : p.xp / need * 100) + "%";
         this.xpText.textContent = maxed ? "최고 레벨" : p.xp + " / " + need;
         this.xpBtn.textContent = maxed ? "레벨업 끝" : "레벨업 " + cost + "골드";
-        this.xpBtn.disabled = maxed || p.gold < cost;
-        this.rerollBtn.disabled = p.gold < ChessBalance.REROLL_COST;
+        this.xpBtn.disabled = !mine || maxed || p.gold < cost;
+        this.rerollBtn.disabled = !mine || p.gold < ChessBalance.REROLL_COST;
+        this.lockBtn.disabled = !mine;
         this.lockBtn.classList.toggle("on", p.shop.locked);
         this.lockBtn.textContent = p.shop.locked ? "🔒 잠김" : "🔓 잠금";
         p.shop.slots.forEach((id, i) => this.card(this.cards.children[i], id, p, view));
