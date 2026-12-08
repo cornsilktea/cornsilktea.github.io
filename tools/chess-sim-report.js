@@ -87,7 +87,7 @@ class ReportTab {
 
   static table(head, rows, note) {
     const th = head.map((h, i) => '<th data-col="' + i + '">' + Html.esc(h) + "</th>").join("");
-    return (note ? '<p class="note">' + note + "</p>" : "") + '<table class="sort"><thead><tr>' + th + "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r + "</tr>").join("") + "</tbody></table>";
+    return (note ? '<p class="note">' + note + "</p>" : "") + '<div class="wrap"><table class="sort"><thead><tr>' + th + "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r + "</tr>").join("") + "</tbody></table></div>";
   }
 }
 
@@ -205,15 +205,16 @@ main{padding:16px 24px 40px}.tab{display:none}.tab.on{display:block}h2{margin:4p
 .card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px}
 .lbl{color:var(--dim);font-size:12px}.val{font-size:22px;font-weight:bold;margin-top:4px}.was{color:var(--dim);font-size:12px;margin-top:2px}
 .note{color:var(--dim);margin:6px 0 10px}
-table{border-collapse:collapse;width:100%;background:var(--panel);border-radius:10px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;background:var(--panel)}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
-th{background:#2e3a34;cursor:pointer;user-select:none;position:sticky;top:52px}th.asc::after{content:" ▲"}th.desc::after{content:" ▼"}
+.wrap{overflow-x:auto;margin-bottom:8px;border-radius:10px}th{background:#2e3a34;cursor:pointer;user-select:none}th.asc::after{content:" ▲"}th.desc::after{content:" ▼"}
 tr:hover td{background:#2c3832}td.good{color:var(--good);font-weight:bold}td.bad{color:var(--bad);font-weight:bold}
 td.up{color:var(--good)}td.down{color:var(--bad)}
 .patch{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin-bottom:10px}
 .patch h3{margin:4px 0}.patch small{color:var(--dim);font-weight:normal}.patch ul{margin:6px 0;padding-left:20px}.patch li{margin:3px 0}
 .buff{color:#ff6b6b}.nerf{color:#5aa0ff}.why{color:var(--dim);margin:4px 0 2px}
-.legend span{display:inline-block;margin-right:14px}`;
+.legend span{display:inline-block;margin-right:14px}
+@media(max-width:600px){header,main{padding-left:12px;padding-right:12px}nav{padding:8px 12px}th,td{padding:5px 7px;font-size:13px}.val{font-size:19px}}`;
 
   static SCRIPT = `
 class ReportTabs{constructor(){this.buttons=[...document.querySelectorAll("nav button")];this.buttons.forEach(b=>b.addEventListener("click",()=>this.show(b.dataset.tab)));this.show(this.buttons[0].dataset.tab)}
@@ -263,7 +264,7 @@ new ReportTabs();document.querySelectorAll("table.sort").forEach(t=>new Sortable
     const tabs = this.tabs();
     const m = this.after.meta;
     const sub = "조정 후 " + m.games.toLocaleString() + "판" + (this.before ? " · 조정 전 " + this.before.games.toLocaleString() + "판" : "") + " · 씨앗 " + m.seed + " · 맞대결 상대마다 " + m.duel + "판 · " + new Date(m.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
-    return "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>43번 아레나 체스 밸런스 보고서</title><style>" + ChessSimReportPage.STYLE + "</style></head><body>" +
+    return "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>43번 아레나 체스 밸런스 보고서</title><meta name=\"claude:search\" content=\"자동 대국 전략 게임의 밸런스 시뮬레이션 보고서입니다. 수치 조정 전후 각 만 판의 결과를 기물·시너지·조합·아이템·봇 성향·같은 코스트 맞대결 탭으로 나눠 보여 줍니다. 어두운 초록 바탕에 주황 강조선, 머리를 눌러 정렬하는 표와 초록·빨강 판정 색이 있습니다. 패치 노트 탭은 바뀐 수치를 이전에서 새 값으로 적습니다.\"><style>" + ChessSimReportPage.STYLE + "</style></head><body>" +
       "<header><h1>43번 아레나 체스 · 밸런스 시뮬레이션 보고서</h1><p>" + Html.esc(sub) + "</p><p class=\"legend\"><span>표 머리를 누르면 정렬</span><span style=\"color:#4caf6e\">초록: 강함·좋아짐</span><span style=\"color:#e05a5a\">빨강: 약함·나빠짐</span></p></header>" +
       "<nav>" + tabs.map((t) => '<button data-tab="' + t.id + '">' + Html.esc(t.title.replace(/\(.*\)/, "").trim()) + "</button>").join("") + "</nav>" +
       "<main>" + tabs.map((t) => t.render()).join("") + "</main><script>" + ChessSimReportPage.SCRIPT + "</script></body></html>";
