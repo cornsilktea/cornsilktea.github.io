@@ -52,6 +52,7 @@ class ChessStatSheet {
   manaOnAttack = 0;
   manaRegen = 0;
   healRecvPct = 0;
+  healPowerPct = 0;
   lifesteal = 0;
   regenPct = 0;
 }
@@ -151,6 +152,7 @@ abstract class ChessPerk {
   attacked(_c: ChessCombat, _me: ChessFighter, _target: ChessFighter): void {}
   hit(_c: ChessCombat, _me: ChessFighter, _target: ChessFighter, _kind: ChessHitKind, _amount: number): void {}
   hurt(_c: ChessCombat, _me: ChessFighter, _source: ChessFighter | null): void {}
+  slew(_c: ChessCombat, _me: ChessFighter, _victim: ChessFighter): void {}
 }
 
 abstract class ChessTeamPerk {
@@ -819,7 +821,7 @@ class ChessCombat {
 
   heal(src: ChessFighter, target: ChessFighter, raw: number): number {
     if (!target.alive || this.ended) return 0;
-    let amount = raw * (1 + target.sheet.healRecvPct) * ChessOvertime.heal(this.time);
+    let amount = raw * (1 + src.sheet.healPowerPct) * (1 + target.sheet.healRecvPct) * ChessOvertime.heal(this.time);
     if (target.status.wounded(this.time)) amount *= 0.5;
     amount = Math.min(amount, target.maxHp - target.hp);
     if (amount <= 0) return 0;
@@ -833,7 +835,7 @@ class ChessCombat {
     if (target.alive) target.status.shield += amount;
   }
 
-  kill(target: ChessFighter, _src: ChessFighter | null): void {
+  kill(target: ChessFighter, src: ChessFighter | null): void {
     if (!target.alive) return;
     target.alive = false;
     target.hp = 0;
@@ -843,6 +845,7 @@ class ChessCombat {
     for (const f of this.fighters) if (f.target === target) f.target = null;
     this.emit({ t: "death", time: this.time, uid: target.uid });
     for (const perk of this.teamPerks[target.team]) perk.allyDied(this, target);
+    if (src && src.alive && src.team !== target.team) for (const perk of src.perks) perk.slew(this, src, target);
   }
 
   announceCast(caster: ChessFighter): void {

@@ -337,7 +337,7 @@ class ChessGuardSkill extends ChessSkill {
 
 class ChessPrayerSkill extends ChessSkill {
   static readonly SECONDS = 4;
-  static readonly HEAL: ChessTriple = [24, 36, 54];
+  static readonly HEAL: ChessTriple = [28, 42, 63];
   constructor() { super("성역의 기도"); }
   fire(c: ChessCombat, me: ChessFighter): void {
     me.channel = new ChessPulseChannel(ChessPrayerSkill.SECONDS, true, true, 1, () => {
@@ -433,7 +433,7 @@ class ChessFogZone extends ChessZone {
 }
 
 class ChessFogSkill extends ChessSkill {
-  static readonly DAMAGE: ChessTriple = [30, 45, 68];
+  static readonly DAMAGE: ChessTriple = [26, 39, 59];
   static readonly MEND: ChessTriple = [9, 14, 20];
   static readonly FLIGHT = 0.45;
   constructor() { super("독안개"); }
@@ -609,7 +609,7 @@ class ChessPierceSkill extends ChessSkill {
 }
 
 class ChessTurretSkill extends ChessSkill {
-  static readonly SHOT: ChessTriple = [38, 56, 84];
+  static readonly SHOT: ChessTriple = [32, 48, 72];
   static readonly SECONDS = 8;
   static readonly MAX = 2;
   private readonly turrets: ChessFighter[] = [];

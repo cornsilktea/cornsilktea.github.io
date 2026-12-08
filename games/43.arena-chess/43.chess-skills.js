@@ -396,7 +396,7 @@ class ChessPrayerSkill extends ChessSkill {
     }
 }
 ChessPrayerSkill.SECONDS = 4;
-ChessPrayerSkill.HEAL = [24, 36, 54];
+ChessPrayerSkill.HEAL = [28, 42, 63];
 class ChessRageChannel extends ChessTimedChannel {
 }
 class ChessRageSkill extends ChessSkill {
@@ -508,7 +508,7 @@ class ChessFogSkill extends ChessSkill {
         });
     }
 }
-ChessFogSkill.DAMAGE = [30, 45, 68];
+ChessFogSkill.DAMAGE = [26, 39, 59];
 ChessFogSkill.MEND = [9, 14, 20];
 ChessFogSkill.FLIGHT = 0.45;
 class ChessFlurrySkill extends ChessSkill {
@@ -708,7 +708,7 @@ class ChessTurretSkill extends ChessSkill {
         this.turrets.push(turret);
     }
 }
-ChessTurretSkill.SHOT = [38, 56, 84];
+ChessTurretSkill.SHOT = [32, 48, 72];
 ChessTurretSkill.SECONDS = 8;
 ChessTurretSkill.MAX = 2;
 class ChessSnipeSkill extends ChessSkill {

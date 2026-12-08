@@ -130,59 +130,85 @@ class ChessKingdomShield extends ChessTeamPerk {
 }
 
 class ChessKingdomTrait extends ChessTrait {
+  static readonly DAMAGE: readonly number[] = [0, 0, 0.1, 0.25];
   constructor() { super("kingdom"); }
+  grant(tier: number, f: ChessFighter): ChessPerk | null {
+    const bonus = ChessKingdomTrait.DAMAGE[tier];
+    return bonus > 0 && !f.summon ? new ChessStatPerk((s) => { s.dmgPct += bonus; }) : null;
+  }
   teamPerk(tier: number): ChessTeamPerk { return new ChessKingdomShield(tier); }
 }
 
 class ChessWildTrait extends ChessTrait {
   static readonly HP: readonly number[] = [0, 0.15, 0.3, 0.5];
+  static readonly HASTE: readonly number[] = [0, 0.1, 0.2, 0.35];
   constructor() { super("wild"); }
   grant(tier: number, f: ChessFighter): ChessPerk | null {
-    return this.isMember(f) ? new ChessStatPerk((s) => { s.hpPct += ChessWildTrait.HP[tier]; }) : null;
+    return this.isMember(f) ? new ChessStatPerk((s) => { s.hpPct += ChessWildTrait.HP[tier]; s.asPct += ChessWildTrait.HASTE[tier]; }) : null;
   }
 }
 
-class ChessElementalSurge extends ChessTeamPerk {
-  static readonly MANA = 10;
-  allyCast(c: ChessCombat, caster: ChessFighter): void {
-    for (const f of c.fighters) {
-      if (!f.alive || f.team !== caster.team || !f.unitId) continue;
-      if (ChessUnitBook.get(f.unitId).origin === "elemental") f.gainMana(ChessElementalSurge.MANA);
-    }
+class ChessElementalBrand extends ChessPerk {
+  constructor(private readonly seconds: number, private readonly power: number) { super(); }
+  shape(s: ChessStatSheet): void { s.skillDmgPct += this.power; }
+  hit(c: ChessCombat, me: ChessFighter, target: ChessFighter, kind: ChessHitKind): void {
+    if (kind === "skill") ChessBurnRule.apply(c, me, target, this.seconds);
   }
 }
 
 class ChessElementalTrait extends ChessTrait {
-  static readonly START_MANA = 30;
+  static readonly BURN_SECONDS: readonly number[] = [0, 5, 10];
+  static readonly SKILL: readonly number[] = [0, 0, 0.15];
   constructor() { super("elemental"); }
-  grant(_tier: number, f: ChessFighter): ChessPerk | null {
-    return this.isMember(f) ? new ChessStatPerk((s) => { s.bonusMana += ChessElementalTrait.START_MANA; }) : null;
+  grant(tier: number, f: ChessFighter): ChessPerk | null {
+    return this.isMember(f) ? new ChessElementalBrand(ChessElementalTrait.BURN_SECONDS[tier], ChessElementalTrait.SKILL[tier]) : null;
   }
-  teamPerk(tier: number): ChessTeamPerk | null { return tier >= 2 ? new ChessElementalSurge() : null; }
 }
 
 class ChessUndeadRise extends ChessTeamPerk {
-  static readonly STUN = 1;
-  constructor(private readonly tier: number) { super(); }
   allyDied(c: ChessCombat, fallen: ChessFighter): void {
     const id = fallen.unitId;
     if (!id || ChessUnitBook.get(id).origin !== "undead") return;
-    for (const foe of c.around(fallen.cell, 1, fallen.team === 0 ? 1 : 0)) c.stun(foe, ChessUndeadRise.STUN);
-    if (this.tier >= 2) c.summon(fallen.team, ChessMonsterBook.get("undeadMinion"), fallen.cell, ChessKitBook.monster("undeadMinion"));
+    c.summon(fallen.team, ChessMonsterBook.get("undeadMinion"), fallen.cell, ChessKitBook.monster("undeadMinion"));
+  }
+}
+
+class ChessUndeadGolem extends ChessTeamPerk {
+  static readonly HP_SHARE = 0.3;
+  static readonly MIN_HP = 900;
+  static readonly ATK = 60;
+  begin(c: ChessCombat, team: ChessTeam): void {
+    let hp = 0;
+    let cell = -1;
+    for (const f of c.fighters) {
+      if (f.team !== team || !f.unitId || ChessUnitBook.get(f.unitId).origin !== "undead") continue;
+      hp += f.maxHp;
+      if (cell < 0) cell = f.cell;
+    }
+    if (cell < 0) return;
+    const spec = ChessMonsterBook.scaled("golem", Math.max(ChessUndeadGolem.MIN_HP, hp * ChessUndeadGolem.HP_SHARE), ChessUndeadGolem.ATK);
+    c.summon(team, spec, cell, ChessKitBook.monster("golem"));
   }
 }
 
 class ChessUndeadTrait extends ChessTrait {
   constructor() { super("undead"); }
-  teamPerk(tier: number): ChessTeamPerk { return new ChessUndeadRise(tier); }
+  teamPerk(tier: number): ChessTeamPerk { return tier >= 2 ? new ChessTeamPerkPair(new ChessUndeadRise(), new ChessUndeadGolem()) : new ChessUndeadRise(); }
+}
+
+class ChessTeamPerkPair extends ChessTeamPerk {
+  constructor(private readonly first: ChessTeamPerk, private readonly second: ChessTeamPerk) { super(); }
+  begin(c: ChessCombat, team: ChessTeam): void { this.first.begin(c, team); this.second.begin(c, team); }
+  tick(c: ChessCombat, team: ChessTeam, dt: number): void { this.first.tick(c, team, dt); this.second.tick(c, team, dt); }
+  allyCast(c: ChessCombat, caster: ChessFighter): void { this.first.allyCast(c, caster); this.second.allyCast(c, caster); }
+  allyDied(c: ChessCombat, fallen: ChessFighter): void { this.first.allyDied(c, fallen); this.second.allyDied(c, fallen); }
 }
 
 class ChessMercTrait extends ChessTrait {
-  static readonly ATK: readonly number[] = [0, 0.15, 0.45];
-  static readonly WIN_GOLD = 2;
+  static readonly WIN_GOLD: readonly number[] = [0, 3, 6];
   constructor() { super("merc"); }
-  grant(tier: number, f: ChessFighter): ChessPerk | null {
-    return tier >= 1 && this.isMember(f) ? new ChessStatPerk((s) => { s.atkPct += ChessMercTrait.ATK[tier]; }) : null;
+  static winGold(tier: number): number {
+    return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
   }
 }
 
@@ -200,19 +226,37 @@ class ChessGuardAura extends ChessTeamPerk {
   begin(c: ChessCombat, team: ChessTeam): void { c.guardAura[team] = ChessGuardianTrait.AURA; }
 }
 
+class ChessTrophyPerk extends ChessPerk {
+  constructor(private readonly step: number) { super(); }
+  slew(_c: ChessCombat, me: ChessFighter): void { me.sheet.atkPct += this.step; }
+}
+
 class ChessFighterTrait extends ChessTrait {
-  static readonly STEAL: readonly number[] = [0, 0.2, 0.4];
+  static readonly KILL_ATK: readonly number[] = [0, 0.2, 0.45];
   constructor() { super("fighter"); }
   grant(tier: number, f: ChessFighter): ChessPerk | null {
-    return this.isMember(f) ? new ChessStatPerk((s) => { s.lifesteal += ChessFighterTrait.STEAL[tier]; }) : null;
+    return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
+  }
+}
+
+class ChessFocusPerk extends ChessPerk {
+  static readonly MAX_STACKS = 5;
+  private last: ChessFighter | null = null;
+  private stacks = 0;
+  constructor(private readonly step: number) { super(); }
+  attacked(_c: ChessCombat, me: ChessFighter, target: ChessFighter): void {
+    const next = target === this.last ? Math.min(ChessFocusPerk.MAX_STACKS, this.stacks + 1) : 0;
+    me.sheet.asPct += (next - this.stacks) * this.step;
+    this.stacks = next;
+    this.last = target;
   }
 }
 
 class ChessMarksmanTrait extends ChessTrait {
-  static readonly HASTE: readonly number[] = [0, 0.2, 0.45];
+  static readonly STEP: readonly number[] = [0, 0.06, 0.1];
   constructor() { super("marksman"); }
   grant(tier: number, f: ChessFighter): ChessPerk | null {
-    return this.isMember(f) ? new ChessStatPerk((s) => { s.asPct += ChessMarksmanTrait.HASTE[tier]; }) : null;
+    return this.isMember(f) ? new ChessFocusPerk(ChessMarksmanTrait.STEP[tier]) : null;
   }
 }
 
@@ -232,25 +276,12 @@ class ChessAssassinTrait extends ChessTrait {
   }
 }
 
-class ChessHealerPulse extends ChessTeamPerk {
-  static readonly PERIOD = 5;
-  static readonly SHARE = 0.05;
-  private clock = 0;
-  tick(c: ChessCombat, team: ChessTeam, dt: number): void {
-    this.clock += dt;
-    if (this.clock < ChessHealerPulse.PERIOD) return;
-    this.clock -= ChessHealerPulse.PERIOD;
-    for (const f of c.fighters) if (f.alive && f.team === team && !f.summon) c.heal(f, f, f.maxHp * ChessHealerPulse.SHARE);
-  }
-}
-
 class ChessHealerTrait extends ChessTrait {
-  static readonly RECEIVED = 0.3;
+  static readonly POWER: readonly number[] = [0, 0.35, 0.7];
   constructor() { super("healer"); }
-  grant(_tier: number, f: ChessFighter): ChessPerk | null {
-    return f.summon ? null : new ChessStatPerk((s) => { s.healRecvPct += ChessHealerTrait.RECEIVED; });
+  grant(tier: number, f: ChessFighter): ChessPerk | null {
+    return this.isMember(f) ? new ChessStatPerk((s) => { s.healPowerPct += ChessHealerTrait.POWER[tier]; }) : null;
   }
-  teamPerk(tier: number): ChessTeamPerk | null { return tier >= 2 ? new ChessHealerPulse() : null; }
 }
 
 class ChessTraitRules {
