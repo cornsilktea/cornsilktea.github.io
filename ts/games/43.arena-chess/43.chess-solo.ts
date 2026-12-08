@@ -704,6 +704,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   private dirty = true;
   private lastFights: ChessRoundReport | null = null;
   private recorded = false;
+  private finalRankShown = false;
   private starSeen = 0;
   private inspectClock = 0;
   inspected: ChessFighter | null = null;
@@ -836,6 +837,8 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   showOver(): void {
     if (!this.recorded) this.recordRank();
+    else if (this.game.over && !this.finalRankShown) this.showRank(false);
+    if (this.game.over) this.finalRankShown = true;
     if (this.game.over && !this.director.spectating && this.director.exits.finished) this.director.exits.finished();
     this.world.replay.stop();
     this.watch(this.game.over || this.me.alive ? this.myId : this.leaderId());
@@ -1078,8 +1081,8 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
       this.panels.toast.say("watching");
       return false;
     }
-    if (!this.me.alive) {
-      this.panels.toast.say("out");
+    if (this.game.over || !this.me.alive) {
+      this.panels.toast.say(this.game.over ? "over" : "out");
       return false;
     }
     if (this.shownId !== this.myId) {

@@ -625,6 +625,7 @@ class ChessSoloMatch {
         this.dirty = true;
         this.lastFights = null;
         this.recorded = false;
+        this.finalRankShown = false;
         this.starSeen = 0;
         this.inspectClock = 0;
         this.inspected = null;
@@ -745,6 +746,10 @@ class ChessSoloMatch {
     showOver() {
         if (!this.recorded)
             this.recordRank();
+        else if (this.game.over && !this.finalRankShown)
+            this.showRank(false);
+        if (this.game.over)
+            this.finalRankShown = true;
         if (this.game.over && !this.director.spectating && this.director.exits.finished)
             this.director.exits.finished();
         this.world.replay.stop();
@@ -983,8 +988,8 @@ class ChessSoloMatch {
             this.panels.toast.say("watching");
             return false;
         }
-        if (!this.me.alive) {
-            this.panels.toast.say("out");
+        if (this.game.over || !this.me.alive) {
+            this.panels.toast.say(this.game.over ? "over" : "out");
             return false;
         }
         if (this.shownId !== this.myId) {

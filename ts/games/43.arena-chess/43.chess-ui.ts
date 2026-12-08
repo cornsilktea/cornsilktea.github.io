@@ -502,7 +502,8 @@ class ChessToast {
     max: "최고 레벨",
     materials: "재료 두 개 선택",
     watching: "관전 중에는 조작할 수 없어요",
-    out: "탈락해서 조작할 수 없어요"
+    out: "탈락해서 조작할 수 없어요",
+    over: "게임이 끝났어요"
   };
   private readonly root = ChessDom.byId("toast");
   private left = 0;
