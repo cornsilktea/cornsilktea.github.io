@@ -1646,36 +1646,51 @@ class ChessLabPlayers {
     constructor(libs, assets, scene, portraits, looks) {
         this.libs = libs;
         this.assets = assets;
+        this.portraits = portraits;
         this.faces = [];
         this.animators = [];
         this.holders = [];
         this.strolls = [];
         this.actLeft = [];
-        const factory = new CharacterModelFactory(libs, assets);
+        this.worn = [];
+        this.spots = [];
+        this.factory = new CharacterModelFactory(libs, assets);
         looks.forEach((look, i) => {
-            const holder = new libs.THREE.Group(), model = factory.build(look);
-            holder.add(model);
+            const holder = new libs.THREE.Group();
             holder.scale.setScalar(ChessLabPlayers.SCALE);
-            model.traverse((node) => {
-                const mesh = node;
-                if (mesh.isMesh)
-                    mesh.castShadow = true;
-            });
             scene.add(holder);
             this.holders.push(holder);
-            const animator = new CharacterAnimator(libs, model, assets.clips);
-            animator.play(ChessModelMap.IDLE);
-            this.animators.push(animator);
             this.actLeft.push(0);
-            this.strolls.push(new ChessAvatarStroll(holder, animator, ChessLabPlayers.WALK.find((name) => assets.clips.has(name)) || ChessModelMap.IDLE));
-            this.faces.push(portraits.shoot("player" + i + JSON.stringify(look), () => factory.build(look)) || "");
+            this.dress(i, look);
             this.stand(i, i < ChessLabPlayers.SPOTS.length ? i : -1);
         });
+    }
+    dress(index, look) {
+        const holder = this.holders[index], key = JSON.stringify(look);
+        if (!holder || this.worn[index] === key)
+            return;
+        this.worn[index] = key;
+        holder.clear();
+        const model = this.factory.build(look);
+        holder.add(model);
+        model.traverse((node) => {
+            const mesh = node;
+            if (mesh.isMesh)
+                mesh.castShadow = true;
+        });
+        const animator = new CharacterAnimator(this.libs, model, this.assets.clips);
+        animator.play(ChessModelMap.IDLE);
+        this.animators[index] = animator;
+        this.strolls[index] = new ChessAvatarStroll(holder, animator, ChessLabPlayers.WALK.find((name) => this.assets.clips.has(name)) || ChessModelMap.IDLE);
+        this.faces[index] = this.portraits.shoot("player" + index + key, () => this.factory.build(look)) || "";
+        if (this.spots[index] !== undefined)
+            this.stand(index, this.spots[index]);
     }
     stand(index, spotIndex) {
         const holder = this.holders[index], spot = ChessLabPlayers.SPOTS[spotIndex];
         if (!holder)
             return;
+        this.spots[index] = spotIndex;
         holder.visible = !!spot;
         if (!spot)
             return;

@@ -109,6 +109,12 @@
         }
       }
     },
+    "arenachess": {
+      ".read": true,
+      "rooms": {
+        "$room": { ".write": "$room.matches(/^[0-9]{5}$/)" }
+      }
+    },
     "waterballoon": {
       ".read": true,
       "rooms": {
