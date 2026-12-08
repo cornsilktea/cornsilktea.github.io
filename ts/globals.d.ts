@@ -137,6 +137,13 @@ interface QualityGovernorHandle {
   readonly stepsTaken: number;
 }
 
+interface FullscreenKeeperHandle {
+  enter(): void;
+  watch(): void;
+  isOn(): boolean;
+}
+
 interface Window {
+  FullscreenKeeper?: new (doc: Document) => FullscreenKeeperHandle;
   QualityGovernor?: (options: QualityGovernorOptions) => QualityGovernorHandle;
 }

@@ -557,28 +557,33 @@ class ChessToast {
 
 class ChessSoloRecord {
   static readonly KEY = "arenachess_solo_v1";
+  readonly units = new ChessUnitLedger();
   games = 0;
   firsts = 0;
   best = 0;
+  ranked = new ChessRankTally();
 
   constructor() {
     try {
-      const raw = JSON.parse(localStorage.getItem(ChessSoloRecord.KEY) || "{}") as Partial<ChessSoloRecord>;
+      const raw = JSON.parse(localStorage.getItem(ChessSoloRecord.KEY) || "{}") as { games?: number; firsts?: number; best?: number; ranked?: Partial<ChessRankTallyData> };
       this.games = Number(raw.games) || 0;
       this.firsts = Number(raw.firsts) || 0;
       this.best = Number(raw.best) || 0;
+      this.ranked = ChessRankTally.from(raw.ranked);
     } catch (error) {
       this.games = 0;
     }
   }
 
-  add(rank: number): boolean {
+  add(rank: number, units: readonly ChessUnitId[]): boolean {
     const improved = this.best === 0 || rank < this.best;
     this.games++;
     if (rank === 1) this.firsts++;
     if (improved) this.best = rank;
+    this.ranked.add(rank);
+    this.units.add(units, rank);
     try {
-      localStorage.setItem(ChessSoloRecord.KEY, JSON.stringify({ games: this.games, firsts: this.firsts, best: this.best }));
+      localStorage.setItem(ChessSoloRecord.KEY, JSON.stringify({ games: this.games, firsts: this.firsts, best: this.best, ranked: this.ranked.toData() }));
     } catch (error) {
       return improved;
     }
