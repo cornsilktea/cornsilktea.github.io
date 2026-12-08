@@ -159,6 +159,8 @@ class ChessNetDirector extends ChessMatchDirector {
         this.ready = false;
         this.finished = false;
         this.requests = null;
+        this.quitters = new Set();
+        this.onQuits = (snapshot) => this.readQuits(snapshot);
         const seats = ChessRoomRules.seatList(live);
         const plain = seats.map((s) => ({ id: s.id, name: s.name, bot: !!s.bot }));
         this.humans = new Set(plain.filter((s) => !s.bot).map((s) => s.id));
@@ -168,6 +170,7 @@ class ChessNetDirector extends ChessMatchDirector {
         this.game = new ChessGame(live.seed, plain);
         this.bots = ChessBotRoster.build(live.seed, plain, live.level);
         this.book = new ChessNetBook(session.ref.child("log"), (entry, quiet, applied) => this.take(entry, quiet, applied), () => this.catchUp());
+        this.quitRef = session.ref.child("quits");
     }
     firstState(match) {
         this.match = match;
@@ -175,6 +178,18 @@ class ChessNetDirector extends ChessMatchDirector {
     }
     open() {
         void this.book.open().catch(() => this.match && this.match.say("net"));
+        this.quitRef.on("value", this.onQuits);
+    }
+    forfeit() {
+        if (this.spectating || this.game.over || !this.game.player(this.myId).alive)
+            return;
+        void this.quitRef.child(this.myId).set(this.live.id);
+    }
+    readQuits(snapshot) {
+        const all = (snapshot.val() || {});
+        for (const id of Object.keys(all))
+            if (all[id] === this.live.id && this.humans.has(id))
+                this.quitters.add(id);
     }
     now() {
         return this.backend.now();
@@ -205,7 +220,7 @@ class ChessNetDirector extends ChessMatchDirector {
         this.book.write(entry);
     }
     rankButtons(game) {
-        return { again: game.over ? "방으로" : "계속 보기", leave: "방 나가기", fast: false };
+        return { again: game.over ? "방으로" : "관전", leave: "방 나가기", fast: false };
     }
     get exitQuestion() { return "방에서 나갈까요?"; }
     get hosting() { return this.session.isHost(); }
@@ -223,6 +238,7 @@ class ChessNetDirector extends ChessMatchDirector {
     }
     end() {
         this.book.close();
+        this.quitRef.off("value", this.onQuits);
         if (this.requests)
             this.requests.close();
         this.requests = null;
@@ -232,6 +248,13 @@ class ChessNetDirector extends ChessMatchDirector {
         if (this.game.over) {
             this.finishRoom();
             return;
+        }
+        if (t.kind !== "fight") {
+            for (const id of this.quitters)
+                if (this.game.player(id).alive)
+                    this.write({ k: "quit", m, p: id });
+            if (this.game.over)
+                return;
         }
         if (t.kind === "prep") {
             if (!t.botsDone && (now >= t.at + ChessNetDirector.BOT_DELAY_MS || now >= t.until))
@@ -276,13 +299,18 @@ class ChessNetDirector extends ChessMatchDirector {
             if (t.report)
                 t.settle(entry.at, this.game.settle(t.report));
         }
+        else if (entry.k === "quit") {
+            this.game.forfeit(entry.p);
+        }
         else {
             t.prep(entry.at, entry.until);
         }
         if (!this.match)
             return;
         this.match.refresh();
-        if (!quiet && entry.k !== "a" && entry.k !== "bots")
+        if (quiet || entry.k === "a" || entry.k === "bots")
+            return;
+        if (entry.k !== "quit" || this.game.over)
             this.show();
     }
     applyRemote(player, req) {
@@ -301,7 +329,9 @@ class ChessNetDirector extends ChessMatchDirector {
         const match = this.match, t = this.timeline;
         if (!match)
             return;
-        if (t.kind === "fight" && t.report)
+        if (this.game.over && t.kind !== "fight")
+            match.goTo(new ChessOverState(match));
+        else if (t.kind === "fight" && t.report)
             match.goTo(new ChessNetCombatState(match, t.report));
         else if (t.kind === "settle" && t.report)
             match.goTo(this.game.over ? new ChessOverState(match) : new ChessNetResultState(match, t.report));
@@ -374,6 +404,28 @@ class ChessRoomCard {
         return box;
     }
 }
+class ChessRoomPresence {
+    constructor(ref, changed) {
+        this.ref = ref;
+        this.changed = changed;
+        this.ids = null;
+        this.listener = (snapshot) => this.read(snapshot);
+        ref.on("value", this.listener);
+    }
+    present(players) {
+        const ids = this.ids, kept = new Map();
+        players.forEach((record, id) => { if (!ids || ids.has(id))
+            kept.set(id, record); });
+        return kept;
+    }
+    close() {
+        this.ref.off("value", this.listener);
+    }
+    read(snapshot) {
+        this.ids = new Set(Object.keys(snapshot.val() || {}));
+        this.changed();
+    }
+}
 class ChessRoomController {
     constructor(app, soloLevel) {
         this.app = app;
@@ -387,6 +439,7 @@ class ChessRoomController {
         this.joinInput = ChessDom.byId("joinCode");
         this.session = null;
         this.director = null;
+        this.presence = null;
         this.doneMatch = 0;
         this.note = "";
         this.busy = false;
@@ -405,9 +458,14 @@ class ChessRoomController {
             RkReloadResume.resumeInto(this.backend, ChessRoomRules.RULES, (code) => this.enter(code, false, ""));
     }
     quit() {
+        if (this.director)
+            this.director.forfeit();
         const session = this.session;
         this.session = null;
         this.director = null;
+        if (this.presence)
+            this.presence.close();
+        this.presence = null;
         this.hudCode.textContent = "";
         this.card.hide();
         if (session)
@@ -482,6 +540,7 @@ class ChessRoomController {
         session.onClosed = (message) => this.leave(message);
         session.onHostTakeover = () => this.changed("host");
         session.connect();
+        this.presence = new ChessRoomPresence(session.ref.child("players"), () => this.changed("players"));
         this.app.toMenu(false);
         this.draw();
     }
@@ -498,11 +557,14 @@ class ChessRoomController {
         if (!this.director && kind !== "st" && kind !== "in")
             this.draw();
     }
+    players(session) {
+        return this.presence ? this.presence.present(session.players) : new Map(session.players);
+    }
     draw() {
         const session = this.session;
         if (!session || this.director)
             return;
-        const humans = this.plan.humanSeats(session.players);
+        const humans = this.plan.humanSeats(this.players(session));
         const seats = humans.map((id, i) => {
             const record = id ? session.players.get(id) : undefined;
             if (!id || !record)
@@ -513,7 +575,7 @@ class ChessRoomController {
         this.card.show({
             code: session.code,
             seats,
-            watchers: this.plan.spectators(session.players).length,
+            watchers: this.plan.spectators(this.players(session)).length,
             host: session.isHost(),
             spectator: session.isSpectator(),
             level: ChessRoomRules.level(session.value("level")),
@@ -530,7 +592,7 @@ class ChessRoomController {
         if (!session || !session.isHost())
             return;
         const seats = {};
-        this.plan.humanSeats(session.players).forEach((id, i) => {
+        this.plan.humanSeats(this.players(session)).forEach((id, i) => {
             const record = id ? session.players.get(id) : undefined;
             seats[ChessRoomRules.seatKey(i)] = id && record ? { id, name: record.nick || "플레이어", bot: false, look: record.look } : ChessRoomRules.botSeat(i);
         });
@@ -538,7 +600,7 @@ class ChessRoomController {
         const match = { id: now, seed, level: ChessRoomRules.level(session.value("level")), seats };
         const until = now + (ChessVersusCurtain.SHOW_SECONDS + ChessRoundPlan.prepSeconds(1)) * 1000;
         const first = { k: "prep", m: now, at: now, until };
-        void session.ref.update({ match, status: "play", log: { [ChessNetLogKey.of(0)]: first }, req: null });
+        void session.ref.update({ match, status: "play", log: { [ChessNetLogKey.of(0)]: first }, req: null, quits: null });
     }
     startOnline(session, match) {
         const seats = ChessRoomRules.seatList(match);

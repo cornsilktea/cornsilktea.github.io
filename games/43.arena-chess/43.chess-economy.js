@@ -400,6 +400,16 @@ class ChessGame {
     playRound() {
         return this.settle(this.resolve());
     }
+    forfeit(id) {
+        const p = this.players.find((x) => x.id === id);
+        if (!p || !p.alive || this.over)
+            return false;
+        p.hp = 0;
+        this.eliminate([p]);
+        if (this.alive().length <= 1)
+            this.finish();
+        return true;
+    }
     autoPlace(p) {
         while (!p.boardFull()) {
             const bench = p.bench();
