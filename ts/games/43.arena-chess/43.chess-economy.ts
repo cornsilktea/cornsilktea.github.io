@@ -388,7 +388,8 @@ class ChessGame {
 
   apply(id: string, req: ChessRequest): ChessReply {
     const p = this.player(id);
-    if (!p.alive || this.phase === "done") return ChessGame.no("out");
+    if (this.phase === "done") return ChessGame.no("over");
+    if (!p.alive) return ChessGame.no("out");
     const fighting = this.phase === "combat";
     switch (req.t) {
       case "buy": return this.buy(p, req.slot, fighting);

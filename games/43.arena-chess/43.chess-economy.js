@@ -317,7 +317,9 @@ class ChessGame {
     }
     apply(id, req) {
         const p = this.player(id);
-        if (!p.alive || this.phase === "done")
+        if (this.phase === "done")
+            return ChessGame.no("over");
+        if (!p.alive)
             return ChessGame.no("out");
         const fighting = this.phase === "combat";
         switch (req.t) {
