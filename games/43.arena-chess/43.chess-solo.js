@@ -94,6 +94,7 @@ class ChessSoloWorld {
         this.bars = new ChessBarBatch(THREE, scene, this.stage.camera);
         this.prepBars = new ChessBarBatch(THREE, scene, this.stage.camera);
         this.rankUp = new ChessRankUpFx(THREE, scene);
+        this.finisher = new ChessFinisherFx(THREE, scene);
         const studio = new CharacterPortraitStudio(THREE, this.stage.renderer);
         const looks = [new PlayerProfile().look];
         while (looks.length < ChessSoloWorld.LOOK_COUNT)
@@ -110,6 +111,7 @@ class ChessSoloWorld {
         const scene = this.stage.scene, roots = [...this.fx.warmRoots(), ...this.rankUp.warmRoots()], views = this.shelf.all();
         roots.forEach((root, i) => { root.position.set((i % 6 - 2.5) * 120, 0, Math.floor(i / 6) * 120); scene.add(root); });
         views.forEach((view, i) => { view.root.visible = true; view.root.position.set((i % 10 - 4.5) * 90, 0, (Math.floor(i / 10) - 3) * 90); scene.add(view.root); });
+        this.finisher.showForWarm();
         this.stage.draw();
         for (const root of roots)
             root.removeFromParent();
@@ -118,19 +120,51 @@ class ChessSoloWorld {
             view.root.removeFromParent();
         }
         this.rankUp.settle();
+        this.finisher.settle();
     }
 }
 ChessSoloWorld.LOOK_COUNT = 4;
+class ChessStatPreview {
+    constructor() {
+        this.byKey = new Map();
+    }
+    get(key) {
+        return this.byKey.get(key) ?? null;
+    }
+    refresh(p) {
+        this.byKey.clear();
+        const board = p.board().sort((a, b) => a.spot - b.spot);
+        const bench = p.pieces.filter((x) => x.zone === "bench");
+        this.read(board, new ChessSquadSide(board.map((x) => ChessStatPreview.army(x, x.spot)), ""));
+        this.read(bench, new ChessBenchSide(bench.map((x, i) => ChessStatPreview.army(x, i)), ""));
+    }
+    read(pieces, side) {
+        if (!pieces.length)
+            return;
+        const combat = new ChessCombat([side, new ChessBenchSide([], "")], ChessStatPreview.SEED);
+        pieces.forEach((piece, i) => {
+            const f = combat.fighters[i];
+            if (f)
+                this.byKey.set(piece.key, f);
+        });
+    }
+    static army(piece, cell) {
+        return { unit: piece.unit, star: piece.star, items: [...piece.items], cell };
+    }
+}
+ChessStatPreview.SEED = 1;
 class ChessPrepBoard {
     constructor(shelf, bars) {
         this.shelf = shelf;
         this.bars = bars;
+        this.preview = new ChessStatPreview();
         this.views = new Map();
         this.rows = [];
         this.now = 0;
         this.dragKey = -1;
     }
     sync(p, selected, benchOnly) {
+        this.preview.refresh(p);
         const keep = new Set();
         for (const piece of p.pieces) {
             if (piece.zone === "limbo" || (benchOnly && piece.zone === "board"))
@@ -152,7 +186,7 @@ class ChessPrepBoard {
             this.views.delete(key);
         });
         this.rows.length = 0;
-        this.views.forEach((entry) => this.rows.push({ view: entry.view, fighter: ChessPrepBoard.STILL, stars: entry.star }));
+        this.views.forEach((entry, key) => this.rows.push({ view: entry.view, fighter: this.preview.get(key) ?? ChessPrepBoard.STILL, stars: entry.star }));
     }
     spotOf(key) {
         const entry = this.views.get(key);
@@ -196,7 +230,7 @@ class ChessPrepBoard {
 }
 ChessPrepBoard.PICKED = 0xD97B4F;
 ChessPrepBoard.LIFT = 34;
-ChessPrepBoard.STILL = { hp: 1, maxHp: 1, mana: 0, manaMax: 1, team: 0 };
+ChessPrepBoard.STILL = { hp: 1, maxHp: 1, mana: 0, manaMax: 1, shield: 0, team: 0 };
 class ChessGroundPicker {
     constructor(THREE, camera, canvas) {
         this.THREE = THREE;
@@ -364,6 +398,7 @@ class ChessSoloPanels {
         this.rankUp = new ChessRankUpPop();
         this.banner = new ChessBanner();
         this.toast = new ChessToast();
+        this.foeBench = new ChessFoeBenchStrip();
         this.hud = ChessDom.byId("gameHud");
         this.top = new ChessTopBar(commands);
         this.hp = new ChessHpBoard(commands);
@@ -385,6 +420,7 @@ class ChessSoloPanels {
         this.traits.render(view.shown, view);
         this.inventory.render(view);
         this.shop.render(view);
+        this.foeBench.render(view);
         this.showInfo(view);
     }
     showInfo(view) {
@@ -512,7 +548,7 @@ class ChessResultText {
         const hurt = o.damage > 0 ? "  −" + o.damage : "";
         const reward = orbs > 0 ? "  🎁" + orbs : "";
         if (report.kind === "monster")
-            return o.outcome === "win" ? { text: "몬스터 처치!" + reward, tone: "win" } : { text: "몬스터에게 밀렸어요" + hurt + reward, tone: "loss" };
+            return o.outcome === "win" ? { text: "몬스터 처치!" + reward, tone: "win" } : { text: "몬스터에게 패배" + hurt + reward, tone: "loss" };
         if (o.outcome === "win")
             return { text: "승리!", tone: "win" };
         if (o.outcome === "loss")
@@ -551,12 +587,19 @@ class ChessSoloMatch {
     get shown() { return this.game.player(this.shownId); }
     get fighting() { return this.game.phase === "combat"; }
     get boardShown() { return this.state.showsBoard; }
+    get foeBench() {
+        const id = this.opponent;
+        return id && !this.state.showsBoard && this.game.players.some((p) => p.id === id) ? this.game.player(id) : null;
+    }
     get boardOpen() { return this.state.showsBoard && this.shownId === ChessSoloMatch.ME && this.game.phase === "prep" && this.me.alive; }
     face(id) {
         return this.world.players.faces[this.indexOf(id)] || "";
     }
     unitFace(id) {
         return this.world.faces.of(id);
+    }
+    preview(key) {
+        return this.prep.preview.get(key);
     }
     unitArt(id) {
         return this.world.faces.art(id);
@@ -584,7 +627,6 @@ class ChessSoloMatch {
     startFights(report) {
         this.panels.orbs.close();
         this.lastFights = report;
-        this.prep.sync(this.shown, -1, true);
         this.playFightOf(this.shownId, report);
     }
     playFightOf(id, report) {
@@ -606,12 +648,27 @@ class ChessSoloMatch {
         const line = ChessResultText.line(report, ChessSoloMatch.ME, fresh);
         this.panels.banner.flash(line.text, line.tone, ChessResultState.SECONDS);
         const o = report.outcomes.find((x) => x.player === this.shownId);
-        const shownIndex = this.indexOf(this.shownId);
-        if (o)
-            this.world.players.cheer(shownIndex, o.outcome === "win");
+        if (o && !this.throwFinisher(o, report))
+            this.world.players.cheer(this.indexOf(this.shownId), o.outcome === "win");
         if (!this.me.alive && !this.recorded)
             this.recordRank();
         this.dirty = true;
+    }
+    throwFinisher(o, report) {
+        const foeId = this.opponent;
+        if (report.kind === "monster" || !foeId || (o.outcome !== "win" && o.outcome !== "loss"))
+            return false;
+        const won = o.outcome === "win", flip = this.world.replay.flip;
+        const me = this.indexOf(this.shownId), foe = this.indexOf(foeId);
+        const thrower = won ? me : foe, target = won ? foe : me;
+        const players = this.world.players, from = players.spotOf(thrower), to = players.spotOf(target);
+        if (!from || !to)
+            return false;
+        const fx = this.world.finisher, count = this.world.replay.survivors((won ? flip : 1 - flip), fx.spots);
+        const foeOutcome = report.outcomes.find((x) => x.player === foeId);
+        const damage = won ? (o.ghost || !foeOutcome ? count : foeOutcome.damage) : o.damage;
+        fx.start(count, from, to, damage, () => players.act(thrower, ChessSoloMatch.THROW_CLIP, ChessSoloMatch.THROW_SECONDS, to), () => players.act(target, ChessModelMap.HIT, ChessSoloMatch.HIT_SECONDS, from));
+        return true;
     }
     showOver() {
         if (!this.recorded)
@@ -659,7 +716,7 @@ class ChessSoloMatch {
     }
     buy(slot) { this.act({ t: "buy", slot }); }
     reroll() { this.act({ t: "reroll" }); }
-    levelUp() { this.act({ t: "xp" }); }
+    levelUp() { this.act({ t: "level" }); }
     lock() { this.act({ t: "lock", on: !this.me.shop.locked }); }
     sell(key) {
         if (this.act({ t: "sell", key }) && this.selected === key)
@@ -880,6 +937,9 @@ ChessSoloMatch.ME = "me";
 ChessSoloMatch.BOT_NAMES = ["AI 1", "AI 2", "AI 3"];
 ChessSoloMatch.SPOT_ME = 0;
 ChessSoloMatch.SPOT_FOE = 1;
+ChessSoloMatch.THROW_CLIP = "Throw";
+ChessSoloMatch.THROW_SECONDS = 1.0;
+ChessSoloMatch.HIT_SECONDS = 0.8;
 ChessSoloMatch.INSPECT_SECONDS = 0.25;
 class ChessSoloKeys {
     constructor(match) {
@@ -998,6 +1058,7 @@ class ChessSoloApp {
             this.world.backdrop.update(dt);
         this.world.fx.update(dt, t);
         this.world.rankUp.update(dt);
+        this.world.finisher.update(dt);
         this.world.players.update(dt);
         this.world.stage.draw();
         this.world.quality.update(dt);

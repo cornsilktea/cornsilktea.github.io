@@ -98,6 +98,13 @@ class ChessBalance {
   static readonly MANA_PER_ATTACK = 10;
   static readonly MANA_PER_HURT = 2;
   static readonly CAST_SECONDS = 0.5;
+  static readonly ATTACK_WINDUP = 0.22;
+  static readonly WINDUP_SHARE = 0.4;
+  static readonly SHOT_SECONDS_PER_CELL = 0.09;
+  static readonly SHOT_MIN_SECONDS = 0.12;
+  static readonly DASH_BASE = 0.1;
+  static readonly DASH_PER_CELL = 0.07;
+  static readonly LEAP_SECONDS = 0.35;
   static readonly FIRST_ATTACK_SHARE = 0.5;
   static readonly STAR_HP: readonly number[] = [0, 1, 1.8, 3.24];
   static readonly STAR_ATK: readonly number[] = [0, 1, 1.5, 2.25];

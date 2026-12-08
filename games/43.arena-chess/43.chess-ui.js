@@ -118,7 +118,7 @@ class ChessTraitPanel {
         const rows = [...counts].map(([id, count]) => ({ spec: ChessTraitBook.get(id), count, tier: ChessTraitBook.tier(id, count) }));
         rows.sort((a, b) => b.tier - a.tier || b.count - a.count);
         if (!rows.length)
-            this.root.appendChild(ChessDom.make("div", "trait-empty", "말을 판에 놓으면 시너지가 보여요"));
+            this.root.appendChild(ChessDom.make("div", "trait-empty", "판에 말을 놓으면 시너지 표시"));
         for (const row of rows) {
             const item = ChessDom.make("button", "trait" + (row.tier > 0 ? " on tier" + row.tier : ""));
             item.dataset.trait = row.spec.id;
@@ -178,7 +178,7 @@ class ChessInventoryPanel {
             });
             this.root.appendChild(line);
             if (view.armedGear >= 0 && p.gears[view.armedGear])
-                this.root.appendChild(ChessDom.make("div", "inv-hint", ChessItemBook.label(p.gears[view.armedGear]) + " → 장착할 말을 누르세요"));
+                this.root.appendChild(ChessDom.make("div", "inv-hint", ChessItemBook.label(p.gears[view.armedGear]) + " → 장착할 말 선택"));
         }
     }
     recipe(view) {
@@ -207,6 +207,7 @@ class ChessShopBar {
         this.gold = ChessDom.byId("shopGold");
         this.level = ChessDom.byId("shopLevel");
         this.xpFill = ChessDom.byId("shopXp");
+        this.xpText = ChessDom.byId("shopXpText");
         this.xpBtn = ChessDom.byId("btnXp");
         this.rerollBtn = ChessDom.byId("btnReroll");
         this.lockBtn = ChessDom.byId("btnLock");
@@ -241,8 +242,12 @@ class ChessShopBar {
         this.gold.textContent = String(p.gold);
         this.level.textContent = "Lv " + p.level + " · 말 " + p.board().length + "/" + p.level;
         const need = p.xpToNext();
-        this.xpFill.style.width = (need > 0 ? p.xp / need * 100 : 100) + "%";
-        this.xpBtn.disabled = p.level >= ChessBalance.MAX_LEVEL || p.gold < ChessBalance.XP_COST;
+        const maxed = p.level >= ChessBalance.MAX_LEVEL || need <= 0;
+        const cost = p.levelCost();
+        this.xpFill.style.width = (maxed ? 100 : p.xp / need * 100) + "%";
+        this.xpText.textContent = maxed ? "최고 레벨" : p.xp + " / " + need;
+        this.xpBtn.textContent = maxed ? "레벨업 끝" : "레벨업 " + cost + "골드";
+        this.xpBtn.disabled = maxed || p.gold < cost;
         this.rerollBtn.disabled = p.gold < ChessBalance.REROLL_COST;
         this.lockBtn.classList.toggle("on", p.shop.locked);
         this.lockBtn.textContent = p.shop.locked ? "🔒 잠김" : "🔓 잠금";
@@ -318,7 +323,7 @@ class ChessInfoCard {
         title.appendChild(ChessDom.make("small", "", spec.cost + "골드 · " + ChessUnitText.traits(unit)));
         head.appendChild(title);
         this.root.appendChild(head);
-        this.root.appendChild(this.stats(spec, star, live));
+        this.root.appendChild(this.stats(spec, star, live ?? (piece ? view.preview(piece.key) : null)));
         const items = piece ? piece.items : live ? live.items : [];
         if (items.length) {
             const line = ChessDom.make("div", "info-items");
@@ -337,14 +342,19 @@ class ChessInfoCard {
             this.root.appendChild(sell);
         }
     }
-    stats(spec, star, live) {
+    stats(spec, star, f) {
         const box = ChessDom.make("div", "info-stats");
-        const hp = Math.round(spec.hp * ChessStarScale.hp(spec.cost, star)), atk = Math.round(spec.atk * ChessStarScale.atk(spec.cost, star));
-        if (live) {
-            box.appendChild(this.bar("info-hp", live.hp, live.maxHp, "체력 " + Math.max(0, Math.round(live.hp)) + " / " + Math.round(live.maxHp)));
-            box.appendChild(this.bar("info-mana", live.mana, live.manaMax, "마나 " + Math.round(live.mana) + " / " + live.manaMax));
+        if (!f) {
+            const hp = Math.round(spec.hp * ChessStarScale.hp(spec.cost, star)), atk = Math.round(spec.atk * ChessStarScale.atk(spec.cost, star));
+            box.appendChild(ChessDom.make("div", "", "체력 " + hp + " · 공격 " + atk + " · 공속 " + spec.aps + " · 사거리 " + spec.range + " · 방어 " + Math.round(spec.armor * 100) + "%"));
+            return box;
         }
-        box.appendChild(ChessDom.make("div", "", (live ? "" : "체력 " + hp + " · ") + "공격 " + atk + " · 공속 " + spec.aps + " · 사거리 " + spec.range + " · 방어 " + Math.round(spec.armor * 100) + "%"));
+        const shield = f.shield > 0 ? " (+" + Math.round(f.shield) + ")" : "";
+        box.appendChild(this.bar("info-hp", f.hp, f.maxHp, "체력 " + Math.max(0, Math.round(f.hp)) + " / " + Math.round(f.maxHp) + shield));
+        box.appendChild(this.bar("info-mana", f.mana, f.manaMax, "마나 " + Math.round(f.mana) + " / " + f.manaMax));
+        const atk = Math.round(f.baseAtk * (1 + f.sheet.atkPct)), aps = (f.aps * (1 + f.sheet.asPct)).toFixed(2);
+        const guard = Math.round((1 - (1 - f.armor) * f.sheet.takenMult) * 100);
+        box.appendChild(ChessDom.make("div", "", "공격 " + atk + " · 공속 " + aps + " · 사거리 " + f.range + " · 방어 " + guard + "%"));
         return box;
     }
     bar(cls, value, max, text) {
@@ -456,15 +466,15 @@ class ChessToast {
     }
 }
 ChessToast.MESSAGES = {
-    gold: "골드가 부족해요",
-    full: "대기석이 가득 찼어요",
-    "board-full": "레벨만큼만 판에 놓을 수 있어요",
-    fighting: "전투 중에는 판의 말을 옮기거나 팔 수 없어요",
-    "next-fight": "장착했어요 · 다음 전투부터 적용돼요",
-    "not-mine": "내 말에만 아이템을 줄 수 있어요",
-    "items-full": "아이템은 말 하나에 3개까지예요",
-    max: "이미 최고 레벨이에요",
-    materials: "재료 두 개를 골라 주세요"
+    gold: "골드 부족",
+    full: "대기석 가득 참",
+    "board-full": "판에는 레벨 수만큼",
+    fighting: "전투 중에는 판의 말 이동·판매 불가",
+    "next-fight": "장착 · 다음 전투부터 적용",
+    "not-mine": "내 말에만 장착 가능",
+    "items-full": "아이템은 말 하나에 3개까지",
+    max: "최고 레벨",
+    materials: "재료 두 개 선택"
 };
 class ChessSoloRecord {
     constructor() {
@@ -526,6 +536,38 @@ class ChessStartScreen {
         this.root.querySelectorAll("[data-level]").forEach((button) => button.classList.toggle("on", button.dataset.level === this.level));
     }
 }
+class ChessFoeBenchStrip {
+    constructor() {
+        this.root = ChessDom.byId("foeBench");
+        this.title = ChessDom.byId("foeBenchName");
+        this.cards = ChessDom.byId("foeBenchCards");
+        this.shownKey = "";
+    }
+    render(view) {
+        const foe = view.foeBench;
+        const key = foe ? foe.id + "|" + foe.bench().map((p) => p.unit + p.star).join(",") : "";
+        if (key === this.shownKey)
+            return;
+        this.shownKey = key;
+        this.root.hidden = !foe;
+        if (!foe)
+            return;
+        this.title.textContent = foe.seat.name + ChessFoeBenchStrip.SUFFIX;
+        this.cards.textContent = "";
+        const bench = foe.bench();
+        if (!bench.length)
+            this.cards.appendChild(ChessDom.make("span", "foe-bench-empty", "비어 있음"));
+        for (const piece of bench) {
+            const unit = ChessDom.make("span", "rank-unit foe-bench-unit");
+            unit.style.setProperty("--cost", ChessCostLook.color(piece.cost));
+            unit.title = ChessUnitBook.get(piece.unit).name;
+            unit.appendChild(ChessDom.img(view.unitArt(piece.unit), "rank-unit-art"));
+            unit.appendChild(ChessDom.make("i", "rank-stars", ChessDom.stars(piece.star)));
+            this.cards.appendChild(unit);
+        }
+    }
+}
+ChessFoeBenchStrip.SUFFIX = " 대기석";
 class ChessRankScreen {
     constructor(fast, again, leave) {
         this.root = ChessDom.byId("rankScreen");
@@ -551,7 +593,6 @@ class ChessRankScreen {
             who.appendChild(ChessDom.img(view.face(p.id), "rank-face"));
             who.appendChild(document.createTextNode(p.seat.name));
             row.appendChild(who);
-            const final = p.stats.final;
             row.appendChild(this.units(view, p));
             this.table.appendChild(row);
         }
@@ -559,19 +600,21 @@ class ChessRankScreen {
         this.root.hidden = false;
     }
     units(view, p) {
-        const cell = ChessDom.make("td", "rank-units"), final = p.stats.final;
+        const cell = ChessDom.make("td", "rank-units-cell"), final = p.stats.final;
         if (!final || !final.units.length) {
             cell.textContent = "-";
             return cell;
         }
+        const strip = ChessDom.make("div", "rank-units");
+        cell.appendChild(strip);
         const list = final.units.slice().sort((a, b) => b.star - a.star || ChessUnitBook.get(b.unit).cost - ChessUnitBook.get(a.unit).cost);
         for (const u of list) {
             const unit = ChessDom.make("span", "rank-unit");
             unit.style.setProperty("--cost", ChessCostLook.color(ChessUnitBook.get(u.unit).cost));
             unit.title = ChessUnitBook.get(u.unit).name;
-            unit.appendChild(ChessDom.img(view.unitFace(u.unit), "rank-unit-face"));
+            unit.appendChild(ChessDom.img(view.unitArt(u.unit), "rank-unit-art"));
             unit.appendChild(ChessDom.make("i", "rank-stars", ChessDom.stars(u.star)));
-            cell.appendChild(unit);
+            strip.appendChild(unit);
         }
         return cell;
     }

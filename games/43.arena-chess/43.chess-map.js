@@ -245,6 +245,10 @@ class ChessArenaMap {
             const size = tileScale * (prop.scale ?? 1);
             this.addModel(merger, prop.model, matrix.compose(new THREE.Vector3(cell.x, base + (prop.lift ?? 0) * tileScale, cell.z), turn.setFromAxisAngle(up, angle), new THREE.Vector3().setScalar(size)));
         }
+        for (let cell = 0; cell < ChessHex.CELLS; cell++) {
+            const spot = ChessBoardGeometry.spot(cell);
+            mergers.front.add(grass.geometry, matrix.compose(new THREE.Vector3(spot.x, land, spot.z), turn.identity(), new THREE.Vector3().setScalar(tileScale)));
+        }
         for (const cloud of ChessArenaMap.CLOUDS) {
             this.addModel(mergers.back, "cloud_big", matrix.compose(new THREE.Vector3(cloud.x * C, cloud.y * C, cloud.z * C), turn.identity(), new THREE.Vector3().setScalar(tileScale * cloud.k)));
         }

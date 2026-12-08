@@ -15,6 +15,10 @@ class ChessSquadSide extends ChessSide {
   }
 
   deploy(c: ChessCombat, team: ChessTeam): void {
+    ChessTraitRules.apply(c, team, ChessTraitBook.tiers(this.pieces.map((p) => p.unit)), this.spawnAll(c, team));
+  }
+
+  protected spawnAll(c: ChessCombat, team: ChessTeam): ChessFighter[] {
     const fighters: ChessFighter[] = [];
     for (const piece of this.pieces) {
       const spec = ChessUnitBook.get(piece.unit);
@@ -26,7 +30,13 @@ class ChessSquadSide extends ChessSide {
       }
       fighters.push(f);
     }
-    ChessTraitRules.apply(c, team, ChessTraitBook.tiers(this.pieces.map((p) => p.unit)), fighters);
+    return fighters;
+  }
+}
+
+class ChessBenchSide extends ChessSquadSide {
+  deploy(c: ChessCombat, team: ChessTeam): void {
+    this.spawnAll(c, team);
   }
 }
 

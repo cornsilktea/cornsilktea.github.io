@@ -9,6 +9,9 @@ class ChessSquadSide extends ChessSide {
         return this.name;
     }
     deploy(c, team) {
+        ChessTraitRules.apply(c, team, ChessTraitBook.tiers(this.pieces.map((p) => p.unit)), this.spawnAll(c, team));
+    }
+    spawnAll(c, team) {
         const fighters = [];
         for (const piece of this.pieces) {
             const spec = ChessUnitBook.get(piece.unit);
@@ -21,7 +24,12 @@ class ChessSquadSide extends ChessSide {
             }
             fighters.push(f);
         }
-        ChessTraitRules.apply(c, team, ChessTraitBook.tiers(this.pieces.map((p) => p.unit)), fighters);
+        return fighters;
+    }
+}
+class ChessBenchSide extends ChessSquadSide {
+    deploy(c, team) {
+        this.spawnAll(c, team);
     }
 }
 class ChessMonsterSide extends ChessSide {

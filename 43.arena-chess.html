@@ -131,10 +131,11 @@
   #rankUpPop.star3 .rankup-stars { color: #FFC93C; text-shadow: 0 0 10px rgba(255,201,60,.8); }
   #startScreen .st-card, #rankScreen .st-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(14,20,32,.9); }
   #rankScreen .st-wrap { max-width: min(96vw, 1000px); margin-left: auto; margin-right: auto; }
+  #rankTable td { vertical-align: middle; }
   .rank-units { display: flex; flex-wrap: wrap; gap: 5px; }
-  .rank-unit { --cost: #888; display: flex; flex-direction: column; align-items: center; width: 42px; }
-  .rank-unit-face { width: 40px; height: 40px; border-radius: 7px; border: 2px solid var(--cost); background: rgba(255,255,255,.1); }
-  .rank-stars { font-style: normal; font-size: 11px; line-height: 1.1; color: #FFC93C; letter-spacing: -1px; }
+  .rank-unit { --cost: #888; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 44px; height: 60px; border: 2px solid var(--cost); border-radius: 7px; overflow: hidden; background: radial-gradient(circle at 60% 38%, color-mix(in srgb, var(--cost) 55%, #2A3446) 0%, #141B27 78%); }
+  .rank-unit-art { position: absolute; left: 0; top: 1px; width: 100%; height: calc(100% - 13px); object-fit: contain; object-position: center bottom; }
+  .rank-stars { position: relative; width: 100%; text-align: center; font-style: normal; font-size: 10px; line-height: 12px; color: #FFC93C; letter-spacing: -1px; background: rgba(0,0,0,.55); }
   #bottomDock { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(98vw, 820px); }
   #shopBar { display: flex; gap: 7px; align-items: stretch; width: 100%; padding: 5px 7px; position: relative; }
   #shopBar.selling { box-shadow: 0 0 0 3px #FFC93C inset; }
@@ -143,8 +144,9 @@
   .shop-side { display: flex; flex-direction: column; gap: 3px; width: 128px; flex: none; }
   .shop-gold { font-size: 19px; font-weight: 800; color: #FFD45C; }
   .shop-level { font-size: 12px; }
-  .shop-xp { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; }
-  #shopXp { height: 100%; background: #5FC8FF; }
+  .shop-xp { position: relative; height: 14px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; }
+  #shopXp { height: 100%; background: #3E8FC4; }
+  #shopXpText { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
   .shop-side button { font-size: 12px; font-weight: 800; background: rgba(255,255,255,.12); border: 0; border-radius: 5px; padding: 4px 6px; text-align: left; white-space: nowrap; }
   .shop-side button:disabled { opacity: .4; }
   #btnLock.on { background: #D97B4F; }
@@ -176,6 +178,12 @@
   #banner.win { color: #FFD45C; border-bottom: 4px solid #FFD45C; }
   #banner.loss { color: #FF9C94; border-bottom: 4px solid #D6453D; }
   #banner.draw, #banner.info { color: #fff; border-bottom: 4px solid #D97B4F; }
+  #foeBench { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 4px 8px; pointer-events: none; max-width: calc(100vw - 340px); }
+  #foeBenchName { font-size: 12px; font-weight: 800; color: #FF9C94; white-space: nowrap; }
+  #foeBenchCards { display: flex; gap: 4px; }
+  .foe-bench-unit { width: 34px; height: 46px; }
+  .foe-bench-unit .rank-stars { font-size: 9px; line-height: 10px; }
+  .foe-bench-empty { font-size: 11px; color: #9AA6B6; }
   #toast { position: fixed; left: 50%; bottom: calc(var(--dock, 170px) + 16px); transform: translateX(-50%); z-index: 9; font-size: 15px; font-weight: 800; padding: 8px 16px; border-radius: 6px; background: rgba(60,18,14,.88); border-left: 3px solid #D97B4F; pointer-events: none; }
   #dragGhost { position: fixed; left: -28px; top: -28px; z-index: 10; pointer-events: none; }
   .ghost-face { width: 56px; height: 56px; border-radius: 8px; box-shadow: 0 0 0 3px #D97B4F; }
@@ -199,6 +207,10 @@
   }
   @media (max-width: 700px) {
     #hpBoard { top: 60px; width: 132px; }
+    #foeBench { top: 46px; flex-direction: column; gap: 2px; padding: 3px 6px; max-width: calc(100vw - 300px); }
+    #foeBenchName { font-size: 11px; }
+    #foeBenchCards { flex-wrap: wrap; justify-content: center; gap: 3px; }
+    .foe-bench-unit { width: 26px; height: 36px; }
     #invPanel { top: 220px; width: 132px; }
     .hp-face { width: 22px; height: 22px; }
     .hp-row { padding: 2px 6px 2px 3px; gap: 5px; }
@@ -243,6 +255,7 @@
     <button id="btnSkip">전투 시작</button>
   </div>
   <div id="hpBoard"></div>
+  <div id="foeBench" class="hud-box" hidden><div id="foeBenchName"></div><div id="foeBenchCards"></div></div>
   <div id="traitPanel"></div>
   <div id="invPanel" class="hud-box" hidden></div>
   <div id="infoCard" class="hud-box" hidden></div>
@@ -251,9 +264,9 @@
       <div class="shop-side">
         <div class="shop-gold">🟡 <span id="shopGold">0</span></div>
         <div class="shop-level-line"><div class="shop-level" id="shopLevel">Lv 1</div><button id="btnOdds" data-tip>확률</button></div>
-        <div class="shop-xp"><div id="shopXp"></div></div>
-        <button id="btnXp">레벨업 4골드 <b>K</b></button>
-        <button id="btnReroll">새로고침 1골드 <b>J</b></button>
+        <div class="shop-xp"><div id="shopXp"></div><span id="shopXpText"></span></div>
+        <button id="btnXp">레벨업 4골드</button>
+        <button id="btnReroll">새로고침 1골드</button>
         <button id="btnLock">🔓 잠금</button>
       </div>
       <div id="shopCards"></div>
@@ -297,7 +310,7 @@
       <div class="st-keys">
         <span><kbd>끌어 놓기</kbd></span><span>상점 카드를 눌러 사고, 판 아래 대기석 줄의 말을 판으로 끌어 옮겨요. 상점 위로 끌면 팔아요</span>
         <span><kbd>J</kbd></span><span>상점 새로고침 (1골드)</span>
-        <span><kbd>K</kbd></span><span>레벨업 경험치 사기 (4골드)</span>
+        <span><kbd>K</kbd></span><span>레벨업 (남은 경험치만큼 골드)</span>
         <span><kbd>L</kbd></span><span>고른 말 팔기</span>
         <span><kbd>Q</kbd><kbd>E</kbd> <kbd>Space</kbd></span><span>다른 플레이어 판 보기 · 내 판으로 돌아오기</span>
       </div>
@@ -333,19 +346,19 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208star"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208polish"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208polish"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

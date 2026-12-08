@@ -310,6 +310,34 @@ const local = (row, col) => ChessHex.index(row, col);
   check("전투 중 판 위 말은 못 팜", !sell.ok && sell.reason === "fighting", sell.reason);
 }
 
+{
+  const game = new ChessGame(13, seats(2));
+  const p = game.players[0];
+  p.level = 3; p.xp = 3; p.gold = 50;
+  const left = p.xpToNext() - p.xp, cost = p.levelCost();
+  check("레벨업 비용 = 남은 경험치 골드", cost === Math.ceil(left * B.XP_COST / B.XP_BUY), { left, cost });
+  const r = game.apply(p.id, { t: "level" });
+  check("레벨업 한 번에 다음 레벨", r.ok && p.level === 4 && p.xp === 0 && p.gold === 50 - cost, { level: p.level, xp: p.xp, gold: p.gold });
+  p.gold = 0;
+  check("돈이 모자라면 레벨업 못 함", !game.apply(p.id, { t: "level" }).ok && p.level === 4);
+}
+
+{
+  const game = new ChessGame(14, seats(2));
+  const p = game.players[0];
+  p.pieces.length = 0;
+  p.level = 1;
+  for (let i = 0; i < B.BENCH_SLOTS; i++) p.pieces.push(new K.ChessPiece(900 + i, i === 0 ? "knight" : "cleric", i === 0 ? 1 : 2, "bench", i));
+  p.pieces.push(new K.ChessPiece(950, "archer", 2, "board", local(0, 1)));
+  p.shop.slots = ["knight", null, "knight", null, null];
+  p.gold = 1;
+  check("두 장 살 돈이 없으면 못 삼", !game.apply(p.id, { t: "buy", slot: 2 }).ok && p.shop.slots[0] === "knight");
+  p.gold = 10;
+  const r = game.apply(p.id, { t: "buy", slot: 2 });
+  const knights = p.pieces.filter((x) => x.unit === "knight");
+  check("빈칸 없을 때 같은 말 두 장 자동 구매·합성", r.ok && knights.length === 1 && knights[0].star === 2 && p.gold === 8 && p.shop.slots[0] === null && p.shop.slots[2] === null, { r, knights: knights.length, gold: p.gold });
+}
+
 console.log("통과 " + passed + " / " + (passed + failures.length));
 for (const f of failures) console.log("  실패: " + f);
 process.exit(failures.length ? 1 : 0);
