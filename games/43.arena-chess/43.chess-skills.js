@@ -247,6 +247,7 @@ ChessCurseWave.BURST_SECONDS = 0.6;
 class ChessDelayedSlam extends ChessBasicAttack {
     windup() { return ChessDelayedSlam.DELAY; }
     meleeLook() { return "shock"; }
+    meleeShowsArea() { return true; }
     strike(c, me, target) {
         c.dealDamage(me, target, me.attackPower(c), "attack");
         c.stun(target, ChessDelayedSlam.STUN);
@@ -258,6 +259,7 @@ class ChessMonsterSmash extends ChessBasicAttack {
     meleeLook(c, me) { return me.transformed(c) ? "shock" : "slash"; }
     meleeRadius(c, me) { return me.transformed(c) ? ChessMonsterSmash.AWAKE_RADIUS : 0; }
     meleeEnd(c, me, target) { return me.transformed(c) ? me.cell : target.cell; }
+    meleeShowsArea(c, me) { return me.transformed(c); }
     strike(c, me, target) {
         if (!me.transformed(c)) {
             c.dealDamage(me, target, me.attackPower(c), "attack");
@@ -302,6 +304,7 @@ ChessStarfall.FALL = 0.45;
 class ChessPiercingSlash extends ChessBasicAttack {
     ranged() { return false; }
     meleeLook() { return "pierce"; }
+    meleeShowsArea() { return true; }
     meleeEnd(_c, me, target) {
         const line = ChessHex.line(me.cell, ChessHex.directionToward(me.cell, target.cell), me.range);
         return line.length ? line[line.length - 1] : target.cell;
@@ -337,6 +340,7 @@ ChessGolemStrike.EVERY = 4;
 ChessGolemStrike.STUN = 1;
 class ChessBruteSweep extends ChessBasicAttack {
     meleeLook() { return "spin"; }
+    meleeShowsArea() { return true; }
     meleeRadius() { return 1; }
     meleeEnd(_c, me) { return me.cell; }
     strike(c, me, target) {

@@ -178,6 +178,53 @@ class ChessAssetShelf {
 }
 ChessAssetShelf.BOARD_DIR = "assets/kaykit/medieval-hexagon/";
 ChessAssetShelf.BOARD_FILES = ["hex_grass", "cloud_big"].concat(ChessArenaMap.MODELS);
+class ChessHitFlash {
+    constructor(THREE) {
+        this.materials = [];
+        this.baseColors = [];
+        this.baseIntensity = [];
+        this.left = 0;
+        this.white = new THREE.Color(0xffffff);
+    }
+    watch(model) {
+        model.traverse((node) => {
+            const mesh = node;
+            if (!mesh.isMesh || Array.isArray(mesh.material))
+                return;
+            const copy = mesh.material.clone();
+            if (!copy.emissive)
+                return;
+            mesh.material = copy;
+            const material = copy;
+            this.materials.push(material);
+            this.baseColors.push(material.emissive.getHex());
+            this.baseIntensity.push(material.emissiveIntensity);
+        });
+    }
+    trigger() {
+        this.left = ChessHitFlash.SECONDS;
+        this.paint(1);
+    }
+    clear() {
+        if (this.left <= 0)
+            return;
+        this.left = 0;
+        this.paint(0);
+    }
+    update(dt) {
+        if (this.left <= 0)
+            return;
+        this.left = Math.max(0, this.left - dt);
+        this.paint(Math.min(1, (this.left / ChessHitFlash.SECONDS) * 2));
+    }
+    paint(k) {
+        this.materials.forEach((material, i) => {
+            material.emissive.setHex(this.baseColors[i]).lerp(this.white, k);
+            material.emissiveIntensity = this.baseIntensity[i] + (1 - this.baseIntensity[i]) * k;
+        });
+    }
+}
+ChessHitFlash.SECONDS = 0.08;
 class ChessPieceView {
     constructor(THREE, ringShape) {
         this.THREE = THREE;
@@ -193,6 +240,7 @@ class ChessPieceView {
         this.alive = false;
         this.baseHeight = 90;
         this.root = new THREE.Group();
+        this.glow = new ChessHitFlash(THREE);
         this.ring = new THREE.Mesh(ringShape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
         this.ring.rotation.x = -Math.PI / 2;
         this.ring.position.y = 1.5;
@@ -204,6 +252,7 @@ class ChessPieceView {
         this.alive = true;
         this.hideAt = Infinity;
         this.moveLeft = 0;
+        this.glow.clear();
         this.from = this.to = spot;
         this.root.position.set(spot.x, 0, spot.z);
         this.root.visible = true;
@@ -266,7 +315,12 @@ class ChessPieceView {
         }
         if (now >= this.hideAt)
             this.root.visible = false;
+        this.glow.update(dt);
         this.animate(dt);
+    }
+    flash() {
+        if (this.alive)
+            this.glow.trigger();
     }
     get spot() { return { x: this.root.position.x, z: this.root.position.z }; }
 }
@@ -282,6 +336,7 @@ class ChessActorView extends ChessPieceView {
         this.busyUntil = 0;
         this.clock = 0;
         this.root.add(model);
+        this.glow.watch(model);
         this.mixer = new THREE.AnimationMixer(model);
         const names = [ChessModelMap.IDLE, ChessModelMap.RUN, ChessModelMap.HIT, ChessModelMap.DEATH, ChessModelMap.RISE, look.attack, look.cast];
         for (const name of names) {
@@ -356,6 +411,7 @@ class ChessTurretView extends ChessPieceView {
         this.model = model;
         this.wobble = 0;
         this.root.add(model);
+        this.glow.watch(model);
         this.height = this.baseHeight = 70;
     }
     face(angle) {
@@ -1702,6 +1758,8 @@ class ChessReplay {
             case "damage":
                 if (view) {
                     view.flinch();
+                    if (e.kind !== "dot" && e.amount > 0)
+                        view.flash();
                     if (this.numbers)
                         this.numbers.damage(e.uid, view, e.amount, e.kind);
                 }
