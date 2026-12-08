@@ -519,6 +519,7 @@ interface ChessMatchExits {
   again(): void;
   leave(): void;
   placed?(rank: number, units: readonly ChessUnitId[]): void;
+  finished?(): void;
 }
 
 interface ChessRankButtons {
@@ -879,6 +880,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   showOver(): void {
     if (!this.recorded) this.recordRank();
+    if (this.game.over && !this.director.spectating && this.director.exits.finished) this.director.exits.finished();
     this.world.replay.stop();
     this.watch(this.game.over || this.me.alive ? this.myId : this.leaderId());
   }

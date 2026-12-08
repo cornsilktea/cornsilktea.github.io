@@ -56,6 +56,11 @@ class ChessUnitLedger {
     this.save();
   }
 
+  adopt(rows: Readonly<Record<string, Partial<ChessRankTallyData>>>): void {
+    this.tallies.clear();
+    for (const id of ChessUnitBook.IDS) if (rows[id]) this.tallies.set(id, ChessRankTally.from(rows[id]));
+  }
+
   top(): ChessUnitTallyRow[] {
     return [...this.tallies.entries()]
       .map(([unit, tally]) => ({ unit, tally }))
@@ -90,7 +95,7 @@ class ChessRandomRecord {
   static readonly KEY = "arenachess_random_v1";
   static readonly UNIT_KEY = "arenachess_random_units_v1";
   readonly units = new ChessUnitLedger(ChessRandomRecord.UNIT_KEY);
-  readonly tally: ChessRankTally;
+  tally: ChessRankTally;
 
   constructor() {
     let raw: Partial<ChessRankTallyData> | undefined;
@@ -110,6 +115,11 @@ class ChessRandomRecord {
     } catch (error) {
       return;
     }
+  }
+
+  adopt(data: Partial<ChessRankTallyData> & { u?: Readonly<Record<string, Partial<ChessRankTallyData>>> }): void {
+    this.tally = ChessRankTally.from(data);
+    this.units.adopt(data.u || {});
   }
 
   place(): MkPlaceRecord | null {

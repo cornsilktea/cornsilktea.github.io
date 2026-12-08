@@ -2,14 +2,21 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-lan></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="arenachess" data-lan></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>아레나 체스 (3D 시험)</title>
+<title>아레나 체스</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="정보 수업용 링크 모음">
+<meta property="og:title" content="아레나 체스">
+<meta property="og:description" content="기물을 사고 배치해 자동 전투로 겨루는 4인 3D 오토 배틀러">
+<meta property="og:url" content="https://cornsilktea.github.io/43.arena-chess.html">
+<meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="common/theme.css">
 <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
 <script type="importmap">
@@ -202,6 +209,8 @@
   .join-row { display: flex; gap: 10px; margin-top: 10px; }
   .join-row input { flex: 1 1 auto; min-width: 0; }
   .join-row .st-btn { width: auto; min-width: 96px; margin-top: 0; }
+  .ch-acc-star { color: #F2C94C; margin-left: 1px; }
+  .ch-acc-cost { color: rgba(255,255,255,.55); }
   #startNote, #roomNote { font-size: 14px; font-weight: 700; color: #F2C94C; }
   #startNote:not(:empty), #roomNote:not(:empty) { margin-top: 10px; }
   #roomCode { font-size: 22px; font-weight: 800; letter-spacing: .08em; text-align: center; margin-bottom: 10px; }
@@ -366,6 +375,8 @@
       <button type="button" class="st-btn primary" id="btnCreate">방 만들기</button>
       <button type="button" class="st-btn primary" id="btnRandom">랜덤 매칭</button>
       <div class="join-row"><input type="text" id="joinCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="방 코드 5자리"><button type="button" class="st-btn" id="btnJoin">입장</button></div>
+      <button type="button" class="st-btn" data-account-open="stats">📊 내 통계 · 최근 20매치</button>
+      <button type="button" class="st-btn" id="btnGlobalUnits">🌐 전체 기물 통계</button>
       <div id="startNote"></div>
       <button type="button" class="st-btn" id="btnList">목록으로</button>
     </div>
@@ -447,6 +458,7 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261208acct"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208rank"></script>
@@ -459,15 +471,16 @@
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208acct"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208acct"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-account.js?v=20261208acct"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lan.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208rank"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208acct"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

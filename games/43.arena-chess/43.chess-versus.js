@@ -45,6 +45,12 @@ class ChessUnitLedger {
         }
         this.save();
     }
+    adopt(rows) {
+        this.tallies.clear();
+        for (const id of ChessUnitBook.IDS)
+            if (rows[id])
+                this.tallies.set(id, ChessRankTally.from(rows[id]));
+    }
     top() {
         return [...this.tallies.entries()]
             .map(([unit, tally]) => ({ unit, tally }))
@@ -85,6 +91,10 @@ class ChessRandomRecord {
         catch (error) {
             return;
         }
+    }
+    adopt(data) {
+        this.tally = ChessRankTally.from(data);
+        this.units.adopt(data.u || {});
     }
     place() {
         return this.tally.empty ? null : { g: this.tally.games, s: this.tally.rankSum };

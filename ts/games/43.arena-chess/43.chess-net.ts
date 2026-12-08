@@ -508,6 +508,8 @@ class ChessRoomController {
   private readonly partyScreen = ChessDom.byId("partyScreen");
   private readonly randomRecord = new ChessRandomRecord();
   private randomFlow: MkRandomFlow | null = null;
+  private readonly account = new ChessAccount();
+  private readonly recorder = new ChessMatchRecorder(this.account);
 
   constructor(private readonly app: ChessSoloApp, private readonly soloLevel: () => ChessBotLevel) {
     this.card = new ChessRoomCard({ start: () => this.launch(), leave: () => this.leave(""), level: (level) => this.setLevel(level) });
@@ -517,7 +519,13 @@ class ChessRoomController {
     this.joinInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void this.join();
     });
-    window.addEventListener("pagehide", () => { if (this.session) this.session.removeMineOnUnload(); });
+    window.addEventListener("pagehide", () => {
+      this.recorder.keep();
+      if (this.session) this.session.removeMineOnUnload();
+    });
+    this.account.bind();
+    void this.account.loadStats().then((node) => { if (node) this.randomRecord.adopt(node.rm); }).catch(() => undefined);
+    new ChessGlobalBoardDialog(() => this.backend.database).bind(ChessDom.byId("btnGlobalUnits"));
     this.classroom = new ChessClassroomRoute({
       inRoom: () => !!this.session,
       inParty: () => !!this.randomFlow && this.randomFlow.inParty(),
@@ -534,6 +542,7 @@ class ChessRoomController {
   }
 
   quit(): void {
+    this.recorder.leave();
     if (this.director) this.director.forfeit();
     const session = this.session;
     this.session = null;
@@ -559,7 +568,7 @@ class ChessRoomController {
   }
 
   private flow(): MkRandomFlow {
-    if (!this.randomFlow) this.randomFlow = ChessRandomSetup.create(this.backend, this.directory, this.myId, this.port());
+    if (!this.randomFlow) this.randomFlow = ChessRandomSetup.create(this.backend, this.directory, this.myId, this.port(), new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(() => this.recorder.current())));
     return this.randomFlow;
   }
 
@@ -631,6 +640,7 @@ class ChessRoomController {
   }
 
   private placed(rank: number, units: readonly ChessUnitId[]): void {
+    this.recorder.placed();
     const flow = this.randomFlow, director = this.director;
     if (!flow || !director || !flow.hasTicket()) return;
     this.keepPlace(rank, director.humanCount, units);
@@ -785,13 +795,20 @@ class ChessRoomController {
       again: () => this.again(),
       leave: () => this.leave(""),
       placed: (rank, units) => this.placed(rank, units),
+      finished: () => this.recorder.finish(),
       question: () => this.question(),
       matched: () => this.matched()
     }, session, this.backend, match);
     this.director = director;
+    if (!director.spectating) this.recorder.begin(this.matchKey(session, match), director.game, director.myId, this.matched());
     this.note = "";
     this.app.play(director);
     director.open();
+  }
+
+  private matchKey(session: RkSession<ChessPlayerRecord>, match: ChessRoomMatch): string {
+    const ticket = this.randomFlow ? this.randomFlow.ticket() : null;
+    return ticket ? ticket.matchId : session.code + "_" + match.id + "_" + match.seed;
   }
 
   private again(): void {
@@ -819,7 +836,7 @@ class ChessRandomSetup {
   static readonly WAIT_MS = 20000;
   static readonly AI_MS = 60000;
 
-  static create(backend: RkBackend, directory: RkDirectory<ChessPlayerRecord>, myId: string, port: RkMatchPort<ChessPlayerRecord>): MkRandomFlow {
+  static create(backend: RkBackend, directory: RkDirectory<ChessPlayerRecord>, myId: string, port: RkMatchPort<ChessPlayerRecord>, stats: MkStatsLink): MkRandomFlow {
     const seats = ChessRoomRules.RULES.seatCount, wait = ChessRandomSetup.WAIT_MS;
     return RkRandomSetup.create<ChessPlayerRecord>({
       backend, directory, myId, port,
@@ -832,7 +849,8 @@ class ChessRandomSetup {
         intro: "매칭 시작을 누르면 비슷한 실력의 친구 4명이 모여 개인전을 해요.",
         solo: true,
         showRank: true,
-        aiFallbackMs: ChessRandomSetup.AI_MS
+        aiFallbackMs: ChessRandomSetup.AI_MS,
+        stats
       },
       assign: (plan) => MkSeatAssign.bySide(plan, 1),
       screen: ChessDom.byId("partyScreen"),

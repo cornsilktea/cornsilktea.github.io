@@ -778,6 +778,8 @@ class ChessSoloMatch {
     showOver() {
         if (!this.recorded)
             this.recordRank();
+        if (this.game.over && !this.director.spectating && this.director.exits.finished)
+            this.director.exits.finished();
         this.world.replay.stop();
         this.watch(this.game.over || this.me.alive ? this.myId : this.leaderId());
     }
