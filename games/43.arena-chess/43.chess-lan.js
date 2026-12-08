@@ -24,7 +24,7 @@ class ChessClassroomRoute {
             LanClassroom.shared().open(remote, {
                 routes: ChessClassroomRoute.ROUTES,
                 place: ChessClassroomRoute.LOBBY,
-                busy: () => this.view.inRoom(),
+                busy: () => this.view.inRoom() || this.view.inParty(),
                 lost: () => this.view.connectionLost()
             }, (database) => {
                 if (LanClassroom.shared().usingClassroom()) {

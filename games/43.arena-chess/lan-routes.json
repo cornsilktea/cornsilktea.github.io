@@ -1,4 +1,4 @@
 {
-  "localRoots": ["arenachess/rooms"],
+  "localRoots": ["arenachess/rooms", "arenachess/parties", "matchQueue/arenachess"],
   "teacherOnly": []
 }

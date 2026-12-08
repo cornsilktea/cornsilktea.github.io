@@ -569,6 +569,8 @@ interface RkMatchPort<P extends RkPlayerRecord> {
   showParty(): void;
   showStart(message: string): void;
   presentIds(): string[];
+  // 매칭 구간에 쓰는 내 기록(예: 43번 평균 등수 place). 없는 게임은 닉네임·외형만 대기열에 올라간다.
+  memberExtra?(): Pick<MkMember, "rate" | "place">;
 }
 
 interface RkRandomPlan<P extends RkPlayerRecord> {
@@ -590,7 +592,8 @@ class RkMatchHooks<P extends RkPlayerRecord> implements MkGameHooks {
 
   member(): MkMember {
     const record = this.plan.port.myRecord();
-    return { nick: record.nick, joinedAt: record.joinedAt, look: record.look };
+    const base: MkMember = { nick: record.nick, joinedAt: record.joinedAt, look: record.look };
+    return this.plan.port.memberExtra ? Object.assign(base, this.plan.port.memberExtra()) : base;
   }
 
   async create(match: MkMatchPlan): Promise<MkRoomMade | null> {

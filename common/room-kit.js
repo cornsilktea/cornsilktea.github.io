@@ -531,7 +531,8 @@ class RkMatchHooks {
     }
     member() {
         const record = this.plan.port.myRecord();
-        return { nick: record.nick, joinedAt: record.joinedAt, look: record.look };
+        const base = { nick: record.nick, joinedAt: record.joinedAt, look: record.look };
+        return this.plan.port.memberExtra ? Object.assign(base, this.plan.port.memberExtra()) : base;
     }
     async create(match) {
         const assign = this.plan.assign(match);

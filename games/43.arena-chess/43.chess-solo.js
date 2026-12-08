@@ -477,6 +477,7 @@ class ChessMatchDirector {
     }
     update(dt) { }
     end() { }
+    seatRecord(id) { return null; }
     get skippable() { return false; }
     get canFastForward() { return false; }
     get exitQuestion() { return "게임을 그만두고 처음 화면으로 갈까요?"; }
@@ -486,6 +487,7 @@ class ChessSoloDirector extends ChessMatchDirector {
         super(exits);
         this.myId = ChessSoloDirector.ME;
         this.keepsRecord = true;
+        this.mine = new ChessRandomRecord().toSeat();
         const seed = (Math.random() * 0x7fffffff) >>> 0;
         const seats = [{ id: ChessSoloDirector.ME, name: PlayerProfile.storedNick() || "나", bot: false }];
         ChessSoloDirector.BOT_NAMES.forEach((name, i) => seats.push({ id: "ai" + (i + 1), name, bot: true }));
@@ -494,6 +496,9 @@ class ChessSoloDirector extends ChessMatchDirector {
     }
     firstState(match) {
         return new ChessPrepState(match);
+    }
+    seatRecord(id) {
+        return id === this.myId ? this.mine : null;
     }
     submit(req) {
         return this.game.apply(this.myId, req);
@@ -678,11 +683,12 @@ class ChessSoloMatch {
         return id && !this.state.showsBoard && this.game.players.some((p) => p.id === id) ? this.game.player(id) : null;
     }
     get boardOpen() { return this.state.showsBoard && this.shownId === this.myId && this.game.phase === "prep" && this.me.alive && !this.director.spectating; }
-    versusSeats(record) {
-        const units = record.units.top().map((row) => ({ name: ChessUnitBook.get(row.unit).name, face: this.world.faces.of(row.unit), tally: row.tally }));
+    versusSeats() {
         return this.game.players.map((p) => {
             const bot = this.director.bots.find((b) => b.id === p.id), mine = p.id === this.myId && !this.director.spectating;
-            return { name: p.seat.name, face: this.face(p.id), me: mine, botStyle: bot ? bot.style.name : null, tally: mine ? record.ranked : null, units: mine ? units : [] };
+            const record = bot ? null : this.director.seatRecord(p.id);
+            const units = ChessRandomRecord.unitsOf(record).map((row) => ({ name: ChessUnitBook.get(row.unit).name, face: this.world.faces.of(row.unit), tally: row.tally }));
+            return { name: p.seat.name, face: this.face(p.id), me: mine, botStyle: bot ? bot.style.name : null, tally: bot ? null : ChessRandomRecord.tallyOf(record) || new ChessRankTally(), units };
         });
     }
     face(id) {
@@ -1055,8 +1061,10 @@ class ChessSoloMatch {
         if (this.director.spectating && !this.game.over)
             return;
         this.recorded = true;
-        const final = this.me.stats.final;
-        this.showRank(this.director.keepsRecord ? this.record.add(this.me.rank, final ? final.units.map((u) => u.unit) : []) : false);
+        const final = this.me.stats.final, units = final ? final.units.map((u) => u.unit) : [];
+        if (!this.director.spectating && this.director.exits.placed)
+            this.director.exits.placed(this.me.rank, units);
+        this.showRank(this.director.keepsRecord ? this.record.add(this.me.rank, units) : false);
     }
 }
 ChessSoloMatch.SPOT_ME = 0;
@@ -1159,7 +1167,7 @@ class ChessSoloApp {
         this.lower = -1;
         this.fightMix = 0;
         this.match = new ChessSoloMatch(this.world, this.panels, this.record, this.rank, director);
-        this.versus.show(this.match.versusSeats(this.record));
+        this.versus.show(this.match.versusSeats());
     }
     dressSeat(index, look) {
         this.world.players.dress(index, look);
@@ -1242,7 +1250,7 @@ class ChessFullscreenDoor {
         }, true);
     }
 }
-ChessFullscreenDoor.OPENERS = "#btnStart, #btnAgain, #btnCreate, #btnJoin, #btnRoomStart";
+ChessFullscreenDoor.OPENERS = "#btnStart, #btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
 class ChessCommandRelay {
     constructor(match) {
         this.match = match;

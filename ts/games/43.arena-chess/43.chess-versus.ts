@@ -38,9 +38,9 @@ class ChessUnitLedger {
   static readonly TOP = 3;
   private readonly tallies = new Map<ChessUnitId, ChessRankTally>();
 
-  constructor() {
+  constructor(private readonly key: string = ChessUnitLedger.KEY) {
     try {
-      const raw = JSON.parse(localStorage.getItem(ChessUnitLedger.KEY) || "{}") as Record<string, Partial<ChessRankTallyData>>;
+      const raw = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, Partial<ChessRankTallyData>>;
       for (const id of ChessUnitBook.IDS) if (raw[id]) this.tallies.set(id, ChessRankTally.from(raw[id]));
     } catch (error) {
       this.tallies.clear();
@@ -67,10 +67,69 @@ class ChessUnitLedger {
     const data: Record<string, ChessRankTallyData> = {};
     this.tallies.forEach((tally, unit) => { data[unit] = tally.toData(); });
     try {
-      localStorage.setItem(ChessUnitLedger.KEY, JSON.stringify(data));
+      localStorage.setItem(this.key, JSON.stringify(data));
     } catch (error) {
       return;
     }
+  }
+}
+
+interface ChessUnitRecordData {
+  readonly id: string;
+  readonly g: number;
+  readonly f: number;
+  readonly s: number;
+}
+
+interface ChessSeatRecordData {
+  readonly t: ChessRankTallyData;
+  readonly u?: readonly ChessUnitRecordData[];
+}
+
+class ChessRandomRecord {
+  static readonly KEY = "arenachess_random_v1";
+  static readonly UNIT_KEY = "arenachess_random_units_v1";
+  readonly units = new ChessUnitLedger(ChessRandomRecord.UNIT_KEY);
+  readonly tally: ChessRankTally;
+
+  constructor() {
+    let raw: Partial<ChessRankTallyData> | undefined;
+    try {
+      raw = JSON.parse(localStorage.getItem(ChessRandomRecord.KEY) || "{}") as Partial<ChessRankTallyData>;
+    } catch (error) {
+      raw = undefined;
+    }
+    this.tally = ChessRankTally.from(raw);
+  }
+
+  add(rank: number, units: readonly ChessUnitId[]): void {
+    this.tally.add(rank);
+    this.units.add(units, rank);
+    try {
+      localStorage.setItem(ChessRandomRecord.KEY, JSON.stringify(this.tally.toData()));
+    } catch (error) {
+      return;
+    }
+  }
+
+  place(): MkPlaceRecord | null {
+    return this.tally.empty ? null : { g: this.tally.games, s: this.tally.rankSum };
+  }
+
+  toSeat(): ChessSeatRecordData {
+    return { t: this.tally.toData(), u: this.units.top().map((row) => ({ id: row.unit, ...row.tally.toData() })) };
+  }
+
+  static tallyOf(data: ChessSeatRecordData | null): ChessRankTally | null {
+    return data ? ChessRankTally.from(data.t) : null;
+  }
+
+  static unitsOf(data: ChessSeatRecordData | null): ChessUnitTallyRow[] {
+    const rows = data && Array.isArray(data.u) ? data.u : [];
+    return rows
+      .filter((row) => (ChessUnitBook.IDS as readonly string[]).indexOf(row.id) >= 0)
+      .slice(0, ChessUnitLedger.TOP)
+      .map((row) => ({ unit: row.id as ChessUnitId, tally: ChessRankTally.from(row) }));
   }
 }
 
