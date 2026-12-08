@@ -374,8 +374,7 @@ class ChessGame {
             let gold = ChessRoundPlan.income(this.round);
             if (report.kind === "duel" && o.outcome === "win") {
                 gold += ChessBalance.WIN_BONUS;
-                if ((p.traitTiers().get("merc") ?? 0) >= 1)
-                    gold += ChessMercTrait.WIN_GOLD;
+                gold += ChessMercTrait.winGold(p.traitTiers().get("merc") ?? 0);
             }
             if (p.streak <= -ChessBalance.LOSS_STREAK_NEED)
                 gold += ChessBalance.LOSS_STREAK_BONUS;

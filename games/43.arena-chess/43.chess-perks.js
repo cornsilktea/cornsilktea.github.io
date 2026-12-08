@@ -140,62 +140,91 @@ class ChessKingdomShield extends ChessTeamPerk {
 ChessKingdomShield.SHARE = [0, 0.1, 0.2, 0.35];
 class ChessKingdomTrait extends ChessTrait {
     constructor() { super("kingdom"); }
+    grant(tier, f) {
+        const bonus = ChessKingdomTrait.DAMAGE[tier];
+        return bonus > 0 && !f.summon ? new ChessStatPerk((s) => { s.dmgPct += bonus; }) : null;
+    }
     teamPerk(tier) { return new ChessKingdomShield(tier); }
 }
+ChessKingdomTrait.DAMAGE = [0, 0, 0.1, 0.25];
 class ChessWildTrait extends ChessTrait {
     constructor() { super("wild"); }
     grant(tier, f) {
-        return this.isMember(f) ? new ChessStatPerk((s) => { s.hpPct += ChessWildTrait.HP[tier]; }) : null;
+        return this.isMember(f) ? new ChessStatPerk((s) => { s.hpPct += ChessWildTrait.HP[tier]; s.asPct += ChessWildTrait.HASTE[tier]; }) : null;
     }
 }
 ChessWildTrait.HP = [0, 0.15, 0.3, 0.5];
-class ChessElementalSurge extends ChessTeamPerk {
-    allyCast(c, caster) {
-        for (const f of c.fighters) {
-            if (!f.alive || f.team !== caster.team || !f.unitId)
-                continue;
-            if (ChessUnitBook.get(f.unitId).origin === "elemental")
-                f.gainMana(ChessElementalSurge.MANA);
-        }
+ChessWildTrait.HASTE = [0, 0.1, 0.2, 0.35];
+class ChessElementalBrand extends ChessPerk {
+    constructor(seconds, power) {
+        super();
+        this.seconds = seconds;
+        this.power = power;
+    }
+    shape(s) { s.skillDmgPct += this.power; }
+    hit(c, me, target, kind) {
+        if (kind === "skill")
+            ChessBurnRule.apply(c, me, target, this.seconds);
     }
 }
-ChessElementalSurge.MANA = 10;
 class ChessElementalTrait extends ChessTrait {
     constructor() { super("elemental"); }
-    grant(_tier, f) {
-        return this.isMember(f) ? new ChessStatPerk((s) => { s.bonusMana += ChessElementalTrait.START_MANA; }) : null;
+    grant(tier, f) {
+        return this.isMember(f) ? new ChessElementalBrand(ChessElementalTrait.BURN_SECONDS[tier], ChessElementalTrait.SKILL[tier]) : null;
     }
-    teamPerk(tier) { return tier >= 2 ? new ChessElementalSurge() : null; }
 }
-ChessElementalTrait.START_MANA = 30;
+ChessElementalTrait.BURN_SECONDS = [0, 5, 10];
+ChessElementalTrait.SKILL = [0, 0, 0.15];
 class ChessUndeadRise extends ChessTeamPerk {
-    constructor(tier) {
-        super();
-        this.tier = tier;
-    }
     allyDied(c, fallen) {
         const id = fallen.unitId;
         if (!id || ChessUnitBook.get(id).origin !== "undead")
             return;
-        for (const foe of c.around(fallen.cell, 1, fallen.team === 0 ? 1 : 0))
-            c.stun(foe, ChessUndeadRise.STUN);
-        if (this.tier >= 2)
-            c.summon(fallen.team, ChessMonsterBook.get("undeadMinion"), fallen.cell, ChessKitBook.monster("undeadMinion"));
+        c.summon(fallen.team, ChessMonsterBook.get("undeadMinion"), fallen.cell, ChessKitBook.monster("undeadMinion"));
     }
 }
-ChessUndeadRise.STUN = 1;
+class ChessUndeadGolem extends ChessTeamPerk {
+    begin(c, team) {
+        let hp = 0;
+        let cell = -1;
+        for (const f of c.fighters) {
+            if (f.team !== team || !f.unitId || ChessUnitBook.get(f.unitId).origin !== "undead")
+                continue;
+            hp += f.maxHp;
+            if (cell < 0)
+                cell = f.cell;
+        }
+        if (cell < 0)
+            return;
+        const spec = ChessMonsterBook.scaled("golem", Math.max(ChessUndeadGolem.MIN_HP, hp * ChessUndeadGolem.HP_SHARE), ChessUndeadGolem.ATK);
+        c.summon(team, spec, cell, ChessKitBook.monster("golem"));
+    }
+}
+ChessUndeadGolem.HP_SHARE = 0.3;
+ChessUndeadGolem.MIN_HP = 900;
+ChessUndeadGolem.ATK = 60;
 class ChessUndeadTrait extends ChessTrait {
     constructor() { super("undead"); }
-    teamPerk(tier) { return new ChessUndeadRise(tier); }
+    teamPerk(tier) { return tier >= 2 ? new ChessTeamPerkPair(new ChessUndeadRise(), new ChessUndeadGolem()) : new ChessUndeadRise(); }
+}
+class ChessTeamPerkPair extends ChessTeamPerk {
+    constructor(first, second) {
+        super();
+        this.first = first;
+        this.second = second;
+    }
+    begin(c, team) { this.first.begin(c, team); this.second.begin(c, team); }
+    tick(c, team, dt) { this.first.tick(c, team, dt); this.second.tick(c, team, dt); }
+    allyCast(c, caster) { this.first.allyCast(c, caster); this.second.allyCast(c, caster); }
+    allyDied(c, fallen) { this.first.allyDied(c, fallen); this.second.allyDied(c, fallen); }
 }
 class ChessMercTrait extends ChessTrait {
     constructor() { super("merc"); }
-    grant(tier, f) {
-        return tier >= 1 && this.isMember(f) ? new ChessStatPerk((s) => { s.atkPct += ChessMercTrait.ATK[tier]; }) : null;
+    static winGold(tier) {
+        return ChessMercTrait.WIN_GOLD[Math.min(tier, ChessMercTrait.WIN_GOLD.length - 1)];
     }
 }
-ChessMercTrait.ATK = [0, 0.15, 0.45];
-ChessMercTrait.WIN_GOLD = 2;
+ChessMercTrait.WIN_GOLD = [0, 3, 6];
 class ChessGuardianTrait extends ChessTrait {
     constructor() { super("guardian"); }
     grant(tier, f) {
@@ -208,20 +237,42 @@ ChessGuardianTrait.AURA = 0.9;
 class ChessGuardAura extends ChessTeamPerk {
     begin(c, team) { c.guardAura[team] = ChessGuardianTrait.AURA; }
 }
+class ChessTrophyPerk extends ChessPerk {
+    constructor(step) {
+        super();
+        this.step = step;
+    }
+    slew(_c, me) { me.sheet.atkPct += this.step; }
+}
 class ChessFighterTrait extends ChessTrait {
     constructor() { super("fighter"); }
     grant(tier, f) {
-        return this.isMember(f) ? new ChessStatPerk((s) => { s.lifesteal += ChessFighterTrait.STEAL[tier]; }) : null;
+        return this.isMember(f) ? new ChessTrophyPerk(ChessFighterTrait.KILL_ATK[tier]) : null;
     }
 }
-ChessFighterTrait.STEAL = [0, 0.2, 0.4];
+ChessFighterTrait.KILL_ATK = [0, 0.2, 0.45];
+class ChessFocusPerk extends ChessPerk {
+    constructor(step) {
+        super();
+        this.step = step;
+        this.last = null;
+        this.stacks = 0;
+    }
+    attacked(_c, me, target) {
+        const next = target === this.last ? Math.min(ChessFocusPerk.MAX_STACKS, this.stacks + 1) : 0;
+        me.sheet.asPct += (next - this.stacks) * this.step;
+        this.stacks = next;
+        this.last = target;
+    }
+}
+ChessFocusPerk.MAX_STACKS = 5;
 class ChessMarksmanTrait extends ChessTrait {
     constructor() { super("marksman"); }
     grant(tier, f) {
-        return this.isMember(f) ? new ChessStatPerk((s) => { s.asPct += ChessMarksmanTrait.HASTE[tier]; }) : null;
+        return this.isMember(f) ? new ChessFocusPerk(ChessMarksmanTrait.STEP[tier]) : null;
     }
 }
-ChessMarksmanTrait.HASTE = [0, 0.2, 0.45];
+ChessMarksmanTrait.STEP = [0, 0.06, 0.1];
 class ChessMageTrait extends ChessTrait {
     constructor() { super("mage"); }
     grant(tier, f) {
@@ -236,31 +287,13 @@ class ChessAssassinTrait extends ChessTrait {
     }
 }
 ChessAssassinTrait.EXECUTE = [0, 0.2, 0.45];
-class ChessHealerPulse extends ChessTeamPerk {
-    constructor() {
-        super(...arguments);
-        this.clock = 0;
-    }
-    tick(c, team, dt) {
-        this.clock += dt;
-        if (this.clock < ChessHealerPulse.PERIOD)
-            return;
-        this.clock -= ChessHealerPulse.PERIOD;
-        for (const f of c.fighters)
-            if (f.alive && f.team === team && !f.summon)
-                c.heal(f, f, f.maxHp * ChessHealerPulse.SHARE);
-    }
-}
-ChessHealerPulse.PERIOD = 5;
-ChessHealerPulse.SHARE = 0.05;
 class ChessHealerTrait extends ChessTrait {
     constructor() { super("healer"); }
-    grant(_tier, f) {
-        return f.summon ? null : new ChessStatPerk((s) => { s.healRecvPct += ChessHealerTrait.RECEIVED; });
+    grant(tier, f) {
+        return this.isMember(f) ? new ChessStatPerk((s) => { s.healPowerPct += ChessHealerTrait.POWER[tier]; }) : null;
     }
-    teamPerk(tier) { return tier >= 2 ? new ChessHealerPulse() : null; }
 }
-ChessHealerTrait.RECEIVED = 0.3;
+ChessHealerTrait.POWER = [0, 0.35, 0.7];
 class ChessTraitRules {
     static apply(c, team, tiers, fighters) {
         for (const trait of ChessTraitRules.TRAITS) {
