@@ -267,6 +267,49 @@ const local = (row, col) => ChessHex.index(row, col);
   check("전투 다시 보기(기록 켬)가 결과와 같음", same && checked > 10, checked);
 }
 
+{
+  const game = new ChessGame(11, seats(4));
+  check("시작 기물은 판 위에", game.players.every((p) => p.pieces.length === 1 && p.pieces[0].zone === "board" && p.pieces[0].spot >= 0));
+  const p = game.players[0];
+  p.gold = 100;
+  const buyId = ChessUnitBook.ofCost(2)[0].id;
+  for (let i = 1; i < B.BENCH_SLOTS; i++) p.pieces.push(new K.ChessPiece(900 + i, ChessUnitBook.ofCost(3)[i % 6].id, 1 + (i % 2), "bench", i));
+  p.shop.slots[0] = buyId;
+  const gold = p.gold;
+  const reply = game.apply(p.id, { t: "buy", slot: 0 });
+  const bought = p.pieces.find((x) => x.unit === buyId);
+  check("대기석 0번 칸 하나만 비었을 때 산 말이 0번 칸에", reply.ok && !!bought && bought.zone === "bench" && bought.spot === 0 && p.gold === gold - 2, bought && bought.zone + bought.spot);
+}
+
+{
+  const game = new ChessGame(5, seats(4));
+  const p = game.players[0];
+  p.pieces.push(new K.ChessPiece(950, "knight", 3, "bench", 3));
+  let seen = 0;
+  for (let i = 0; i < 300; i++) {
+    p.shop.refill(game.pool, game.rng, 1, p.maxedUnits());
+    seen += p.shop.slots.filter((id) => id === "knight").length;
+  }
+  check("3성 찍은 말은 그 사람 상점에 안 나옴", seen === 0, seen);
+  let other = 0;
+  for (let i = 0; i < 300; i++) {
+    game.players[1].shop.refill(game.pool, game.rng, 1, game.players[1].maxedUnits());
+    other += game.players[1].shop.slots.filter((id) => id === "knight").length;
+  }
+  check("다른 사람 상점에는 나옴", other > 0, other);
+}
+
+{
+  const game = new ChessGame(12, seats(4));
+  const p = game.players[0], starter = p.pieces[0];
+  p.gears.push(ChessItemBook.combine(ChessItemBook.MATERIALS[0], ChessItemBook.MATERIALS[1]));
+  game.resolve();
+  const equip = game.apply(p.id, { t: "equip", gear: 0, key: starter.key });
+  const sell = game.apply(p.id, { t: "sell", key: starter.key });
+  check("전투 중에도 판 위 말에 아이템 장착", game.phase === "combat" && equip.ok && starter.items.length === 1, equip.reason);
+  check("전투 중 판 위 말은 못 팜", !sell.ok && sell.reason === "fighting", sell.reason);
+}
+
 console.log("통과 " + passed + " / " + (passed + failures.length));
 for (const f of failures) console.log("  실패: " + f);
 process.exit(failures.length ? 1 : 0);

@@ -57,7 +57,8 @@
   .hp-row.foe .hp-bar i { background: #FF8A7A; }
   .hp-line { font-size: 11px; color: #DDE3EA; white-space: nowrap; }
   #traitPanel { position: fixed; top: 48px; left: 8px; z-index: 5; display: flex; flex-direction: column; gap: 3px; width: 132px; max-height: calc(100% - 300px); overflow: hidden; pointer-events: none; }
-  .trait { display: flex; align-items: center; gap: 5px; background: rgba(16,24,38,.6); border-radius: 6px; padding: 2px 6px; opacity: .7; }
+  #traitPanel .trait { pointer-events: auto; }
+  .trait { width: 100%; text-align: left; border: 0; color: inherit; font: inherit; display: flex; align-items: center; gap: 5px; background: rgba(16,24,38,.6); border-radius: 6px; padding: 2px 6px; opacity: .7; }
   .trait.on { opacity: 1; border-left: 3px solid #D97B4F; background: rgba(16,24,38,.82); }
   .trait.tier2, .trait.tier3 { border-left-color: #FFC93C; }
   .trait-icon { font-size: 16px; }
@@ -84,17 +85,57 @@
   .info-head small { font-size: 11px; color: #C8D0DA; }
   .info-stats, .info-items { font-size: 12px; margin-top: 5px; }
   .info-sell { margin-top: 7px; width: 100%; }
+  .info-stars { font-size: 13px; color: #FFC93C; }
+  .info-stars.star2 { color: #DCE3EA; }
+  .info-items { display: flex; gap: 5px; }
+  .info-item { width: 30px; height: 30px; border-radius: 7px; border: 2px solid rgba(255,201,60,.6); background: rgba(255,255,255,.1); font-size: 18px; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .info-bar { position: relative; height: 15px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; margin-bottom: 3px; }
+  .info-bar i { position: absolute; inset: 0; transform-origin: left center; }
+  .info-hp i { background: #4FBF6A; }
+  .info-mana i { background: #4FA3E8; }
+  .info-bar span { position: relative; font-size: 11px; font-weight: 800; padding-left: 5px; line-height: 15px; text-shadow: 0 1px 2px #000; }
+  .info-monster { display: block; font-size: 15px; }
+  .craft-info { flex-basis: 100%; font-size: 11px; color: #DDE3EA; line-height: 1.35; }
+  .shop-info { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgba(10,14,22,.8); border: 1px solid rgba(255,255,255,.5); font-size: 12px; font-weight: 800; font-style: italic; line-height: 18px; text-align: center; }
+  .shop-level-line { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .shop-side #btnOdds { padding: 1px 6px; font-size: 11px; }
+  #tipBox { position: fixed; z-index: 11; width: max-content; max-width: min(300px, 92vw); padding: 9px 11px; font-size: 12px; line-height: 1.4; border-left: 3px solid #D97B4F; }
+  #tipBox p { margin: 3px 0 0; }
+  .tip-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .tip-head b, .tip-title { display: block; font-size: 14px; font-weight: 800; }
+  .tip-head small { color: #C8D0DA; font-size: 11px; }
+  .tip-face { width: 40px; height: 40px; border-radius: 7px; background: rgba(255,255,255,.12); }
+  .tip-skill { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.15); }
+  .tip-skill-name { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; color: #FFD7BF; font-weight: 800; }
+  .tip-mana { color: #8EC8FF; font-size: 11px; }
+  .tip-note { display: block; margin-top: 5px; color: #9AA6B4; font-size: 10px; }
+  .tip-tier { display: flex; gap: 6px; padding: 2px 4px; border-radius: 4px; color: #9AA6B4; margin-top: 2px; }
+  .tip-tier.met { color: #DDE3EA; }
+  .tip-tier.on { color: #fff; background: rgba(217,123,79,.3); }
+  .tip-step { flex: none; font-weight: 800; color: #FFC93C; }
+  .tip-members { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tip-member { --cost: #888; display: flex; flex-direction: column; align-items: center; width: 42px; }
+  .tip-member img { width: 34px; height: 34px; border-radius: 6px; border: 2px solid var(--cost); background: rgba(255,255,255,.1); }
+  .tip-member small { font-size: 9px; white-space: nowrap; }
+  .tip-stats { margin-top: 3px; color: #FFD45C; font-weight: 800; }
+  .tip-odds table { border-collapse: collapse; margin-top: 4px; }
+  .tip-odds th, .tip-odds td { padding: 2px 7px; text-align: center; font-size: 12px; }
+  .tip-odds tr.on td { background: rgba(217,123,79,.35); font-weight: 800; }
+  #rankUpPop { position: fixed; left: 50%; top: 22%; z-index: 9; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 8px; border-radius: 12px; background: rgba(16,24,38,.88); border: 2px solid #DCE3EA; pointer-events: none; opacity: 0; transform: translate(-50%, 0) scale(.6); }
+  #rankUpPop.star3 { border-color: #FFC93C; box-shadow: 0 0 24px 4px rgba(255,201,60,.55); }
+  #rankUpPop.play { animation: rankUpPop 1.8s ease-out forwards; }
+  @keyframes rankUpPop { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.12); } 22% { transform: translate(-50%, 0) scale(1); } 78% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -24px) scale(1); } }
+  .rankup-face { width: 52px; height: 52px; border-radius: 9px; background: rgba(255,255,255,.12); }
+  .rankup-text b { display: block; font-size: 19px; }
+  .rankup-stars { font-size: 22px; letter-spacing: 2px; color: #DCE3EA; text-shadow: 0 0 8px rgba(255,255,255,.6); }
+  #rankUpPop.star3 .rankup-stars { color: #FFC93C; text-shadow: 0 0 10px rgba(255,201,60,.8); }
+  #startScreen .st-card, #rankScreen .st-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(14,20,32,.9); }
+  #rankScreen .st-wrap { max-width: min(96vw, 1000px); margin-left: auto; margin-right: auto; }
+  .rank-units { display: flex; flex-wrap: wrap; gap: 5px; }
+  .rank-unit { --cost: #888; display: flex; flex-direction: column; align-items: center; width: 42px; }
+  .rank-unit-face { width: 40px; height: 40px; border-radius: 7px; border: 2px solid var(--cost); background: rgba(255,255,255,.1); }
+  .rank-stars { font-style: normal; font-size: 11px; line-height: 1.1; color: #FFC93C; letter-spacing: -1px; }
   #bottomDock { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(98vw, 820px); }
-  #benchBar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; width: min(96vw, 470px); }
-  #benchBar.other { opacity: .75; }
-  .bench-slot { position: relative; aspect-ratio: 1; max-height: 52px; background: rgba(16,24,38,.55); border: 2px dashed rgba(255,255,255,.25); border-radius: 8px; touch-action: none; }
-  .bench-slot.full { border-style: solid; background: rgba(16,24,38,.82); cursor: grab; }
-  .bench-slot.picked { box-shadow: 0 0 0 3px #D97B4F; }
-  .bench-face { width: 100%; height: 100%; border-radius: 6px; pointer-events: none; }
-  .bench-star { position: absolute; left: 0; right: 0; top: -2px; text-align: center; font-size: 11px; color: #FFC93C; text-shadow: 0 1px 2px #000; pointer-events: none; }
-  .bench-star.star2 { color: #DCE3EA; }
-  .bench-star.star3 { color: #FFC93C; font-size: 12px; }
-  .bench-items { position: absolute; bottom: 0; right: 1px; font-size: 11px; pointer-events: none; }
   #shopBar { display: flex; gap: 7px; align-items: stretch; width: 100%; padding: 5px 7px; position: relative; }
   #shopBar.selling { box-shadow: 0 0 0 3px #FFC93C inset; }
   #sellNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; color: #FFC93C; background: rgba(16,24,38,.86); border-radius: 6px; pointer-events: none; }
@@ -152,7 +193,6 @@
     .shop-name { font-size: 12px; }
     .shop-side { width: 116px; }
     .shop-side button { font-size: 11px; white-space: nowrap; padding: 3px 5px; }
-    .bench-slot { max-height: 44px; }
     #topBar { min-width: 0; gap: 6px; padding: 4px 8px; }
     #topPhase { font-size: 15px; min-width: 60px; }
     #topTrack { min-width: 40px; }
@@ -166,8 +206,6 @@
   }
   @media (max-height: 480px) {
     #bottomDock { gap: 4px; bottom: 4px; }
-    .bench-slot { max-height: 38px; }
-    #benchBar { width: min(96vw, 360px); }
     #shopBar { padding: 4px 6px; gap: 6px; }
     .shop-side { gap: 2px; }
     .shop-gold { font-size: 15px; }
@@ -209,11 +247,10 @@
   <div id="invPanel" class="hud-box" hidden></div>
   <div id="infoCard" class="hud-box" hidden></div>
   <div id="bottomDock">
-    <div id="benchBar"></div>
     <div id="shopBar" class="hud-box">
       <div class="shop-side">
         <div class="shop-gold">🟡 <span id="shopGold">0</span></div>
-        <div class="shop-level" id="shopLevel">Lv 1</div>
+        <div class="shop-level-line"><div class="shop-level" id="shopLevel">Lv 1</div><button id="btnOdds" data-tip>확률</button></div>
         <div class="shop-xp"><div id="shopXp"></div></div>
         <button id="btnXp">레벨업 4골드 <b>K</b></button>
         <button id="btnReroll">새로고침 1골드 <b>J</b></button>
@@ -233,6 +270,8 @@
   <div id="banner" hidden></div>
   <div id="toast" hidden></div>
   <div id="dragGhost" hidden></div>
+  <div id="rankUpPop" hidden></div>
+  <div id="tipBox" class="hud-box" hidden></div>
 </div>
 <div id="startScreen" class="st-screen" hidden>
   <div class="st-wrap">
@@ -256,14 +295,14 @@
     <div class="st-card">
       <h2>조작 방법</h2>
       <div class="st-keys">
-        <span><kbd>끌어 놓기</kbd></span><span>상점 카드를 눌러 사고, 말을 대기석 ↔ 판으로 끌어 옮겨요. 상점 위로 끌면 팔아요</span>
+        <span><kbd>끌어 놓기</kbd></span><span>상점 카드를 눌러 사고, 판 아래 대기석 줄의 말을 판으로 끌어 옮겨요. 상점 위로 끌면 팔아요</span>
         <span><kbd>J</kbd></span><span>상점 새로고침 (1골드)</span>
         <span><kbd>K</kbd></span><span>레벨업 경험치 사기 (4골드)</span>
         <span><kbd>L</kbd></span><span>고른 말 팔기</span>
         <span><kbd>Q</kbd><kbd>E</kbd> <kbd>Space</kbd></span><span>다른 플레이어 판 보기 · 내 판으로 돌아오기</span>
       </div>
       <div class="st-keys">
-        <span><kbd>태블릿</kbd></span><span>말을 눌러 고른 뒤 빈 칸을 눌러도 옮겨져요. 오른쪽 체력표를 누르면 그 사람 판을 봐요</span>
+        <span><kbd>태블릿</kbd></span><span>말을 눌러 고른 뒤 빈 칸을 눌러도 옮겨져요. 말·시너지·아이템·카드의 ⓘ를 누르면 설명이 나와요. 오른쪽 체력표를 누르면 그 사람 판을 봐요</span>
       </div>
     </div>
     <div class="st-card">
@@ -294,18 +333,19 @@
 <script charset="utf-8" src="common/character-portrait.js?v=20261207common"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261207card"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261207card"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-hex.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-combat.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-perks.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-skills.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-sides.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-economy.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208star"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208star"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

@@ -160,7 +160,7 @@ class ChessMapZoning {
     }
     region(cell) {
         const Z = ChessMapZoning, jitter = ChessMapNoise.at(cell.col, cell.row, 7) * Z.COAST_JITTER;
-        if (cell.d < Z.WALK)
+        if (cell.d < Z.WALK || (cell.side === "front" && cell.d < Z.BENCH_CLEAR))
             return this.walk;
         if (cell.d > Z.COAST + jitter)
             return this.sea;
@@ -170,6 +170,7 @@ class ChessMapZoning {
     }
 }
 ChessMapZoning.WALK = 1.2;
+ChessMapZoning.BENCH_CLEAR = 2;
 ChessMapZoning.CAMP = 2.3;
 ChessMapZoning.TOWN = 4.4;
 ChessMapZoning.GLADE = 2.2;
