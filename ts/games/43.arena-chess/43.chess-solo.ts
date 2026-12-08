@@ -543,44 +543,6 @@ abstract class ChessMatchDirector {
   get exitQuestion(): string { return "게임을 그만두고 처음 화면으로 갈까요?"; }
 }
 
-class ChessSoloDirector extends ChessMatchDirector {
-  static readonly ME = "me";
-  static readonly BOT_NAMES: readonly string[] = ["AI 1", "AI 2", "AI 3"];
-  readonly myId = ChessSoloDirector.ME;
-  readonly game: ChessGame;
-  readonly bots: readonly ChessBot[];
-  readonly keepsRecord = true;
-  private readonly mine = new ChessRandomRecord().toSeat();
-
-  constructor(exits: ChessMatchExits, level: ChessBotLevel) {
-    super(exits);
-    const seed = (Math.random() * 0x7fffffff) >>> 0;
-    const seats: ChessSeat[] = [{ id: ChessSoloDirector.ME, name: PlayerProfile.storedNick() || "나", bot: false }];
-    ChessSoloDirector.BOT_NAMES.forEach((name, i) => seats.push({ id: "ai" + (i + 1), name, bot: true }));
-    this.game = new ChessGame(seed, seats);
-    this.bots = ChessBotRoster.build(seed, seats, level);
-  }
-
-  firstState(match: ChessSoloMatch): ChessMatchState {
-    return new ChessPrepState(match);
-  }
-
-  seatRecord(id: string): ChessSeatRecordData | null {
-    return id === this.myId ? this.mine : null;
-  }
-
-  submit(req: ChessRequest): ChessReply {
-    return this.game.apply(this.myId, req);
-  }
-
-  rankButtons(game: ChessGame): ChessRankButtons {
-    return { again: "다시 하기", leave: "처음 화면으로", fast: !game.over };
-  }
-
-  get skippable(): boolean { return true; }
-  get canFastForward(): boolean { return true; }
-}
-
 class ChessBotRoster {
   static readonly SALT = 0x5bd1e995;
 
@@ -1195,7 +1157,6 @@ class ChessSoloApp {
   private match: ChessSoloMatch | null = null;
   private room: ChessRoomController | null = null;
   private readonly versus = new ChessVersusCurtain();
-  private level: ChessBotLevel = "normal";
   private turn = 0;
   private last = 0;
   private lower = -1;
@@ -1213,7 +1174,7 @@ class ChessSoloApp {
     await this.world.build(this.gauge);
     const relay = new ChessCommandRelay(() => this.live);
     this.panels = new ChessSoloPanels(relay, (id) => this.world.faces.of(id));
-    this.start = new ChessStartScreen((level) => this.begin(level));
+    this.start = new ChessStartScreen();
     this.rank = new ChessRankScreen(() => this.match && this.match.fastForward(), () => this.match && this.match.director.exits.again(), () => this.match && this.match.director.exits.leave());
     new ChessPointerDesk(ChessDom.byId<HTMLCanvasElement>("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId<HTMLCanvasElement>("view")), () => this.live);
     new ChessSoloKeys(() => this.live);
@@ -1222,20 +1183,12 @@ class ChessSoloApp {
       const match = this.match;
       if (match && confirm(match.director.exitQuestion)) match.director.exits.leave();
     });
-    this.room = new ChessRoomController(this, () => this.start.level);
+    this.room = new ChessRoomController(this);
     this.toMenu();
     this.gauge.finish();
     this.room.resume();
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
-  }
-
-  private begin(level: ChessBotLevel): void {
-    this.level = level;
-    if (this.room) this.room.quit();
-    this.world.soloLooks[0] = new PlayerProfile().look;
-    this.world.soloLooks.forEach((look, i) => this.world.players.dress(i, look));
-    this.play(new ChessSoloDirector({ again: () => this.begin(this.level), leave: () => this.toMenu() }, level));
   }
 
   play(director: ChessMatchDirector): void {
@@ -1315,7 +1268,7 @@ class ChessSoloApp {
 }
 
 class ChessFullscreenDoor {
-  static readonly OPENERS = "#btnStart, #btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
+  static readonly OPENERS = "#btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
 
   constructor() {
     const Keeper = window.FullscreenKeeper;

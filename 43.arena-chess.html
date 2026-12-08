@@ -350,12 +350,6 @@
   <div class="st-wrap">
     <div class="st-hero"><h1 class="st-title">아레나<span>체스</span></h1></div>
     <div class="st-card">
-      <label class="st-label">AI 난이도</label>
-      <div class="st-opts" id="startOpts">
-        <button type="button" data-level="easy">쉬움</button>
-        <button type="button" data-level="normal">보통</button>
-      </div>
-      <button type="button" class="st-btn primary" id="btnStart">혼자 하기 (AI 3명)</button>
       <button type="button" class="st-btn primary" id="btnCreate">방 만들기</button>
       <button type="button" class="st-btn primary" id="btnRandom">랜덤 매칭</button>
       <div class="join-row"><input type="text" id="joinCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="방 코드 5자리"><button type="button" class="st-btn" id="btnJoin">입장</button></div>
@@ -453,10 +447,10 @@
 <script charset="utf-8" src="games/43.arena-chess/43.chess-bot.js?v=20261208supply"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-map.js?v=20261208rank"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lab.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208supply"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-ui.js?v=20261208nosolo"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-codex.js?v=20261208balc"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-versus.js?v=20261208acct"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208supply"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-solo.js?v=20261208nosolo"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-account.js?v=20261208acct"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
@@ -464,7 +458,7 @@
 <script charset="utf-8" src="common/lan-session.js?v=6"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-lan.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208supply"></script>
+<script charset="utf-8" src="games/43.arena-chess/43.chess-net.js?v=20261208nosolo"></script>
 <script type="module">
 new ChessSoloBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
