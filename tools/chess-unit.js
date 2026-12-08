@@ -102,7 +102,9 @@ const local = (row, col) => ChessHex.index(row, col);
 {
   const rounds = Array.from({ length: 18 }, (_, i) => ChessRoundPlan.kind(i + 1)[0]).join("");
   check("라운드 순서 몬스터2 → (대결3·몬스터1)", rounds === "mmdddmdddmdddmdddm", rounds);
-  check("13라운드까지 재료 6개", [1, 2, 6, 10].reduce((s, r) => s + ChessRoundPlan.rewards(r), 0) === 6);
+  const orbsBy = (last) => Array.from({ length: last }, (_, i) => ChessRoundPlan.rewards(i + 1)).reduce((s, n) => s + n, 0);
+  check("9라운드까지 재료 10개(완성 5개)", orbsBy(9) === 10);
+  check("보급은 대전 블록 둘째 판", ChessRoundPlan.rewards(4) === 1 && ChessRoundPlan.rewards(3) === 0 && ChessRoundPlan.rewards(5) === 0);
   check("단계 피해 2·4·7·10", [3, 7, 11, 15].map((r) => ChessRoundPlan.stageDamage(r)).join() === "2,4,7,10");
 }
 

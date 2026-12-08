@@ -187,6 +187,7 @@ class ChessPrepBoard {
                 entry.view.settle(spot);
             entry.view.face(this.facing);
             entry.view.tint(this.ringOf(piece, selected));
+            entry.items = piece.items;
         }
         this.views.forEach((entry, key) => {
             if (keep.has(key))
@@ -195,7 +196,7 @@ class ChessPrepBoard {
             this.views.delete(key);
         });
         this.rows.length = 0;
-        this.views.forEach((entry, key) => this.rows.push({ view: entry.view, fighter: this.preview.get(key) ?? ChessPrepBoard.STILL, stars: entry.star }));
+        this.views.forEach((entry, key) => this.rows.push({ view: entry.view, fighter: this.preview.get(key) ?? ChessPrepBoard.STILL, stars: entry.star, items: entry.items }));
     }
     spotOf(key) {
         const entry = this.views.get(key);
@@ -232,7 +233,7 @@ class ChessPrepBoard {
             return null;
         view.enter(piece.key, 0, this.spotFor(piece), this.now);
         view.resize(ChessStarRank.size(piece.unit, piece.star));
-        const made = { view, unit: piece.unit, star: piece.star };
+        const made = { view, unit: piece.unit, star: piece.star, items: piece.items };
         this.views.set(piece.key, made);
         return made;
     }
@@ -585,14 +586,14 @@ class ChessResultText {
         if (!o)
             return { text: "라운드 " + report.round + " 끝", tone: "info" };
         const hurt = o.damage > 0 ? "  −" + o.damage : "";
-        const reward = orbs > 0 ? "  🎁" + orbs : "";
+        const reward = orbs > 0 ? " · 🎁 보급 " + orbs + "개" : "";
         if (report.kind === "monster")
             return ChessResultText.monster(o, orbs);
         if (o.outcome === "win")
-            return { text: "승리!", tone: "win" };
+            return { text: "승리!" + reward, tone: "win" };
         if (o.outcome === "loss")
-            return { text: "패배" + hurt, tone: "loss" };
-        return { text: "무승부" + hurt, tone: "draw" };
+            return { text: "패배" + hurt + reward, tone: "loss" };
+        return { text: "무승부" + hurt + reward, tone: "draw" };
     }
 }
 class ChessSoloMatch {
@@ -684,7 +685,7 @@ class ChessSoloMatch {
         this.dirty = true;
     }
     showResult(report) {
-        const fresh = report.kind === "monster" ? ChessRoundPlan.rewards(report.round) : 0;
+        const fresh = ChessRoundPlan.rewards(report.round);
         const line = ChessResultText.line(report, ChessSoloMatch.ME, fresh);
         this.panels.banner.flash(line.text, line.tone, ChessResultState.SECONDS);
         const o = report.outcomes.find((x) => x.player === this.shownId);

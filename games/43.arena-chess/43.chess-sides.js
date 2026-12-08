@@ -73,7 +73,10 @@ class ChessRoundPlan {
         return 12;
     }
     static rewards(round) {
-        return round <= 2 ? 1 : 2;
+        const P = ChessRoundPlan;
+        if (P.kind(round) === "monster")
+            return round < P.FIRST_DUEL ? P.EARLY_MONSTER_ORBS : P.MONSTER_ORBS;
+        return (round - P.FIRST_DUEL) % (P.DUEL_BLOCK + 1) === P.SUPPLY_TURN ? P.SUPPLY_ORBS : 0;
     }
     static prepSeconds(round) {
         return ChessRoundPlan.kind(round) === "monster" ? ChessBalance.PREP_MONSTER_SECONDS : ChessBalance.PREP_SECONDS;
@@ -99,3 +102,7 @@ ChessRoundPlan.CAPTAIN_HP = 3400;
 ChessRoundPlan.SKELETON_HP = 900;
 ChessRoundPlan.GOLEM_HP = 8000;
 ChessRoundPlan.BRUTE_HP = 13000;
+ChessRoundPlan.EARLY_MONSTER_ORBS = 2;
+ChessRoundPlan.MONSTER_ORBS = 4;
+ChessRoundPlan.SUPPLY_ORBS = 1;
+ChessRoundPlan.SUPPLY_TURN = 1;
