@@ -476,6 +476,7 @@ class RkSession<P extends RkPlayerRecord> {
 class RkDirectory<P extends RkPlayerRecord> {
   private static readonly STALE_EMPTY_MS = 60000;
   private static readonly STALE_OLD_MS = 6 * 3600000;
+  private static readonly NO_ROOM = "그런 방이 없어요. 코드를 확인해 주세요.";
   private readonly seats: RkSeatPlan;
 
   constructor(private readonly backend: RkBackend, private readonly rules: RkRoomRules) {
@@ -497,26 +498,39 @@ class RkDirectory<P extends RkPlayerRecord> {
 
   async join(code: string, myId: string, record: P, asSpectator: boolean, useAssigned: boolean = false): Promise<RkJoinOutcome> {
     const room = (this.backend.database as FirebaseDatabase).ref(this.rules.root + "/" + code);
-    const [playersSnapshot, statusSnapshot, assignedSnapshot] = await Promise.all([
-      room.child("players").once("value"),
+    const [statusSnapshot, assignedSnapshot] = await Promise.all([
       room.child("status").once("value"),
       useAssigned ? room.child("assign/" + myId).once("value") : Promise.resolve(null)
     ]);
-    const players = playersSnapshot.val<Record<string, P>>();
-    if (!players || !Object.keys(players).some((id) => !players[id].isBot)) return { ok: false, message: "그런 방이 없어요. 코드를 확인해 주세요." };
-    const map = new Map<string, P>(Object.keys(players).map((id) => [id, players[id]] as [string, P]));
-    const assigned = assignedSnapshot ? assignedSnapshot.val<number>() : null;
-    const seat = assigned !== null && !this.seats.humanSeats(map)[assigned] ? assigned : this.seats.freeSeat(map);
     const lobby = statusSnapshot.val<string>() === "lobby";
-    const spectate = asSpectator || !lobby || seat < 0;
-    if (spectate) {
-      if (this.seats.spectators(map).length >= (this.rules.spectatorLimit || 1)) return { ok: false, message: "관전 자리가 이미 찼어요. 다음 판에 들어와 주세요." };
-      await room.child("players/" + myId).set(Object.assign({}, record, { slot: this.rules.spectatorSlot, spectator: true }));
-      const reason = asSpectator ? "" : lobby ? "선수 자리가 가득 차서 관전으로 들어왔어요." : "경기 중이라 관전으로 들어왔어요.";
-      return { ok: true, message: reason };
-    }
-    await room.child("players/" + myId).set(Object.assign({}, record, { slot: seat, spectator: false }));
-    return { ok: true, message: "" };
+    const assigned = assignedSnapshot ? assignedSnapshot.val<number>() : null;
+    /* 자리 고르기와 쓰기를 한 transaction 으로 묶는다. 따로 하면 같은 순간 입장한 두 사람이 같은 빈자리를 골라 한 자리에 겹친다.
+       값이 null 이면 그대로 돌려준다 — Firebase 는 처음에 캐시(null 일 수 있음)로 부르므로 여기서 멈추면 서버 값으로 다시 부르지 않는다. */
+    let outcome: RkJoinOutcome = { ok: false, message: RkDirectory.NO_ROOM };
+    const result = await room.child("players").transaction((current) => {
+      const players = current as Record<string, P> | null;
+      if (!players) {
+        outcome = { ok: false, message: RkDirectory.NO_ROOM };
+        return current;
+      }
+      const map = new Map<string, P>(Object.keys(players).filter((id) => id !== myId).map((id) => [id, players[id]] as [string, P]));
+      if (![...map.values()].some((player) => !player.isBot)) {
+        outcome = { ok: false, message: RkDirectory.NO_ROOM };
+        return undefined;
+      }
+      const seat = assigned !== null && !this.seats.humanSeats(map)[assigned] ? assigned : this.seats.freeSeat(map);
+      const spectate = asSpectator || !lobby || seat < 0;
+      if (spectate && this.seats.spectators(map).length >= (this.rules.spectatorLimit || 1)) {
+        outcome = { ok: false, message: "관전 자리가 이미 찼어요. 다음 판에 들어와 주세요." };
+        return undefined;
+      }
+      const reason = !spectate || asSpectator ? "" : lobby ? "선수 자리가 가득 차서 관전으로 들어왔어요." : "경기 중이라 관전으로 들어왔어요.";
+      outcome = { ok: true, message: reason };
+      const mine = spectate ? { slot: this.rules.spectatorSlot, spectator: true } : { slot: seat, spectator: false };
+      return Object.assign({}, players, { [myId]: Object.assign({}, record, mine) });
+    });
+    if (outcome.ok && !result.committed) return { ok: false, message: RkDirectory.NO_ROOM };
+    return outcome;
   }
 
   private async sweep(): Promise<void> {
