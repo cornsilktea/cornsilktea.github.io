@@ -70,6 +70,8 @@ class ChessBalance {
   static readonly PREP_EARLY_MONSTER_SECONDS = 12;
   static readonly TRANSITION_SECONDS = 1.6;
   static readonly COMBAT_SECONDS = 30;
+  static readonly GEAR_DELAY_SECONDS = 0.5;
+  static readonly GEAR_MIN_LEAD = 0.25;
   static readonly MONSTER_SAFETY_SECONDS = 180;
   static readonly SETTLE_SECONDS = 3;
   static readonly OVERTIME_SOFT_START = 18;

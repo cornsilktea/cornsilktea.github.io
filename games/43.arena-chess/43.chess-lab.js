@@ -1739,6 +1739,51 @@ class ChessReplay {
         }
         this.bars.draw(this.rows, this.flip);
     }
+    addGear(order, rank) {
+        const combat = this.combat;
+        if (!combat || combat.ended || combat.time >= order.at - 1e-9)
+            return false;
+        combat.midGear(order, rank);
+        return true;
+    }
+    resync(fresh) {
+        const old = this.combat;
+        if (!old)
+            return;
+        while (!fresh.ended && fresh.time < old.time - 1e-9)
+            fresh.tick(ChessBalance.TICK);
+        this.combat = fresh;
+        this.read = fresh.events.length;
+        for (let i = this.rows.length - 1; i >= 0; i--) {
+            const row = this.rows[i], f = fresh.fighters.find((x) => x.uid === row.fighter.uid);
+            if (!f) {
+                this.views.delete(row.fighter.uid);
+                this.shelf.give(row.view);
+                this.rows.splice(i, 1);
+                continue;
+            }
+            row.fighter = f;
+            row.items = f.items;
+            if (!f.alive) {
+                if (row.view.alive)
+                    row.view.fall(this.now);
+            }
+            else if (!row.view.alive) {
+                this.views.delete(f.uid);
+                this.shelf.give(row.view);
+                this.rows.splice(i, 1);
+                const view = this.place(f);
+                if (view)
+                    view.lift(this.spotOf(f.cell), 0);
+            }
+            else
+                row.view.settle(this.spotOf(f.cell));
+        }
+        for (const f of fresh.fighters)
+            if (!this.views.has(f.uid) && f.alive)
+                this.place(f);
+        this.bars.draw(this.rows, this.flip);
+    }
     stop() {
         this.combat = null;
         this.fx.clear();
@@ -1887,6 +1932,10 @@ class ChessReplay {
                 break;
             case "summon":
                 this.summoned(e.uid);
+                break;
+            case "gear":
+                if (view)
+                    view.flash();
                 break;
             default: break;
         }

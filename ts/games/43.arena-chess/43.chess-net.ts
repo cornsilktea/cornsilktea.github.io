@@ -279,6 +279,7 @@ class ChessNetDirector extends ChessMatchDirector {
   request(player: string, req: ChessRequest, q: string): ChessReply {
     if (this.seen.has(q) || !this.humans.has(player)) return { ok: false };
     let reply: ChessReply | undefined;
+    req = this.timely(req);
     try {
       reply = this.game.apply(player, req);
     } catch (error) {
@@ -288,6 +289,13 @@ class ChessNetDirector extends ChessMatchDirector {
     const entry: ChessNetEntry = ok ? { k: "a", m: this.live.id, p: player, r: req, q } : { k: "a", m: this.live.id, p: player, r: req, q, x: reason };
     this.book.write(entry);
     return reply || { ok: false };
+  }
+
+  private timely(req: ChessRequest): ChessRequest {
+    const t = this.timeline;
+    if (req.t !== "equip" || req.at === undefined || t.kind !== "fight") return req;
+    const elapsed = (this.now() - t.at) / 1000 - ChessBalance.TRANSITION_SECONDS;
+    return { t: "equip", gear: req.gear, key: req.key, at: ChessMidFight.moment(Math.max(req.at, elapsed + ChessBalance.GEAR_MIN_LEAD)) };
   }
 
   write(entry: ChessNetEntry): void {
@@ -359,6 +367,8 @@ class ChessNetDirector extends ChessMatchDirector {
     if (entry.k === "a") {
       this.seen.add(entry.q);
       if (!applied && !entry.x) this.applyRemote(entry.p, entry.r);
+      const live = this.game.fightReport;
+      if (t.kind === "fight" && live && live !== t.report) t.fight(t.at, live);
       if (!quiet && entry.x && entry.p === this.session.myId && this.match) this.match.say(entry.x);
     } else if (entry.k === "bots") {
       t.botsDone = true;

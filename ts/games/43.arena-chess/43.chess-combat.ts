@@ -17,7 +17,10 @@ type ChessCombatEvent =
   | { t: "blink"; time: number; uid: number; from: number; to: number }
   | { t: "fx"; time: number; uid: number; look: ChessFxLook; from: number; to: number; radius: number; seconds: number }
   | { t: "death"; time: number; uid: number }
-  | { t: "summon"; time: number; uid: number; kind: string; cell: number };
+  | { t: "summon"; time: number; uid: number; kind: string; cell: number }
+  | { t: "gear"; time: number; uid: number; gear: ChessGearId };
+
+interface ChessMidGear { readonly team: ChessTeam; readonly key: number; readonly gear: ChessGearId; readonly at: number }
 
 interface ChessFighterReport {
   readonly uid: number;
@@ -267,6 +270,7 @@ class ChessFighter {
   attacks = 0;
   hasteStacks = 0;
   transformedUntil = 0;
+  pieceKey = -1;
   private seenAt = 0;
 
   constructor(
@@ -303,6 +307,16 @@ class ChessFighter {
     this.hp = this.maxHp;
     this.baseAtk = this.spec.atk * ChessStarScale.atk(this.cost, this.star);
     this.mana = Math.min(this.manaMax, this.spec.mana0 + this.sheet.bonusMana);
+  }
+
+  wearMidFight(gear: ChessGearId): void {
+    const perk = ChessGearBook.make(gear), before = 1 + this.sheet.hpPct;
+    this.items.push(gear);
+    this.perks.push(perk);
+    perk.shape(this.sheet, this);
+    const grow = (1 + this.sheet.hpPct) / before;
+    this.maxHp *= grow;
+    this.hp *= grow;
   }
 
   attackPower(c: ChessCombat): number {
@@ -510,6 +524,7 @@ class ChessCombat {
   private nextSeq = 0;
 
   readonly limit: number;
+  static readonly MID_GEAR_FIRST = 1e9;
 
   constructor(readonly sides: readonly [ChessSide, ChessSide], seed: number, readonly record: boolean = false) {
     this.rng = new ChessRng(seed);
@@ -539,12 +554,29 @@ class ChessCombat {
     return f;
   }
 
+  pieceFighter(team: ChessTeam, key: number): ChessFighter | null {
+    return this.fighters.find((f) => f.team === team && f.pieceKey === key && !f.summon) || null;
+  }
+
+  midGear(order: ChessMidGear, rank: number): void {
+    this.book(Math.max(this.time, order.at), rank - ChessCombat.MID_GEAR_FIRST, () => {
+      const f = this.pieceFighter(order.team, order.key);
+      if (!f || !f.alive || this.ended) return;
+      f.wearMidFight(order.gear);
+      this.emit({ t: "gear", time: this.time, uid: f.uid, gear: order.gear });
+    });
+  }
+
   emit(event: ChessCombatEvent): void {
     if (this.record) this.events.push(event);
   }
 
   later(delay: number, run: () => void): void {
-    this.schedule.push({ at: this.time + delay, seq: this.nextSeq++, run });
+    this.book(this.time + delay, this.nextSeq++, run);
+  }
+
+  private book(at: number, seq: number, run: () => void): void {
+    this.schedule.push({ at, seq, run });
     this.schedule.sort((a, b) => a.at - b.at || a.seq - b.seq);
   }
 

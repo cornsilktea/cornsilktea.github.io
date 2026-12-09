@@ -625,6 +625,32 @@ class ChessResultText {
         return { text: "무승부" + hurt + reward, tone: "draw" };
     }
 }
+class ChessMidFightSync {
+    constructor() {
+        this.recipe = null;
+        this.seen = 0;
+    }
+    watch(recipe) {
+        this.recipe = recipe;
+        this.seen = recipe.gears.length;
+    }
+    follow(replay) {
+        const recipe = this.recipe;
+        if (!recipe || this.seen >= recipe.gears.length)
+            return false;
+        if (!replay.combat) {
+            this.seen = recipe.gears.length;
+            return false;
+        }
+        let late = false;
+        for (; this.seen < recipe.gears.length; this.seen++)
+            if (!replay.addGear(recipe.gears[this.seen], this.seen))
+                late = true;
+        if (late)
+            replay.resync(recipe.combat(true));
+        return late;
+    }
+}
 class ChessSoloMatch {
     constructor(world, panels, record, rank, director) {
         this.world = world;
@@ -634,6 +660,7 @@ class ChessSoloMatch {
         this.director = director;
         this.dirty = true;
         this.lastFights = null;
+        this.midSync = new ChessMidFightSync();
         this.recorded = false;
         this.finalRankShown = false;
         this.starSeen = 0;
@@ -722,6 +749,7 @@ class ChessSoloMatch {
         const foe = flip === 0 ? fight.away : fight.home;
         this.opponent = foe;
         this.world.replay.play(fight.recipe.combat(true), flip, ChessBalance.TRANSITION_SECONDS);
+        this.midSync.watch(fight.recipe);
         this.panels.top.roundLine("라운드 " + report.round + " · " + (report.kind === "monster" ? "몬스터" : (fight.ghost && flip === 0 ? "유령 " : "") + (foe ? this.game.player(foe).seat.name : "")));
         this.placeAvatars(id, foe);
         this.dirty = true;
@@ -786,6 +814,8 @@ class ChessSoloMatch {
     }
     update(dt) {
         this.state.update(dt);
+        if (this.midSync.follow(this.world.replay))
+            this.inspected = null;
         this.watchStars();
         if (this.dirty) {
             this.prep.sync(this.shown, this.shown === this.me ? this.selected : -1, !this.state.showsBoard);
@@ -959,9 +989,16 @@ class ChessSoloMatch {
             this.equipTo(index, piece.key);
     }
     equipTo(gear, key) {
-        const piece = this.me.find(key);
-        if (this.act({ t: "equip", gear, key }) && piece && piece.zone === "board" && this.fighting)
-            this.panels.toast.say("next-fight");
+        const piece = this.me.find(key), at = this.midMoment(piece);
+        const req = at === null ? { t: "equip", gear, key } : { t: "equip", gear, key, at };
+        if (this.act(req) && piece && piece.zone === "board" && this.fighting)
+            this.panels.toast.say(at === null ? "next-fight" : "mid-fight");
+    }
+    midMoment(piece) {
+        const combat = this.world.replay.combat;
+        if (!piece || piece.zone !== "board" || !this.fighting || this.shown !== this.me || !combat || combat.ended)
+            return null;
+        return ChessMidFight.moment(combat.time + ChessBalance.GEAR_DELAY_SECONDS);
     }
     pieceOf(fighter) {
         if (this.shown !== this.me || fighter.team !== this.world.replay.flip || fighter.summon)

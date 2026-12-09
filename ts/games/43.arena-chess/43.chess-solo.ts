@@ -701,6 +701,29 @@ class ChessResultText {
   }
 }
 
+class ChessMidFightSync {
+  private recipe: ChessFightRecipe | null = null;
+  private seen = 0;
+
+  watch(recipe: ChessFightRecipe): void {
+    this.recipe = recipe;
+    this.seen = recipe.gears.length;
+  }
+
+  follow(replay: ChessReplay): boolean {
+    const recipe = this.recipe;
+    if (!recipe || this.seen >= recipe.gears.length) return false;
+    if (!replay.combat) {
+      this.seen = recipe.gears.length;
+      return false;
+    }
+    let late = false;
+    for (; this.seen < recipe.gears.length; this.seen++) if (!replay.addGear(recipe.gears[this.seen], this.seen)) late = true;
+    if (late) replay.resync(recipe.combat(true));
+    return late;
+  }
+}
+
 class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   static readonly SPOT_ME = 0;
   static readonly SPOT_FOE = 1;
@@ -715,6 +738,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   private shownId: string;
   private dirty = true;
   private lastFights: ChessRoundReport | null = null;
+  private readonly midSync = new ChessMidFightSync();
   private recorded = false;
   private finalRankShown = false;
   private starSeen = 0;
@@ -817,6 +841,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
     const foe = flip === 0 ? fight.away : fight.home;
     this.opponent = foe;
     this.world.replay.play(fight.recipe.combat(true), flip, ChessBalance.TRANSITION_SECONDS);
+    this.midSync.watch(fight.recipe);
     this.panels.top.roundLine("라운드 " + report.round + " · " + (report.kind === "monster" ? "몬스터" : (fight.ghost && flip === 0 ? "유령 " : "") + (foe ? this.game.player(foe).seat.name : "")));
     this.placeAvatars(id, foe);
     this.dirty = true;
@@ -879,6 +904,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   update(dt: number): void {
     this.state.update(dt);
+    if (this.midSync.follow(this.world.replay)) this.inspected = null;
     this.watchStars();
     if (this.dirty) {
       this.prep.sync(this.shown, this.shown === this.me ? this.selected : -1, !this.state.showsBoard);
@@ -1056,8 +1082,15 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
   }
 
   private equipTo(gear: number, key: number): void {
-    const piece = this.me.find(key);
-    if (this.act({ t: "equip", gear, key }) && piece && piece.zone === "board" && this.fighting) this.panels.toast.say("next-fight");
+    const piece = this.me.find(key), at = this.midMoment(piece);
+    const req: ChessRequest = at === null ? { t: "equip", gear, key } : { t: "equip", gear, key, at };
+    if (this.act(req) && piece && piece.zone === "board" && this.fighting) this.panels.toast.say(at === null ? "next-fight" : "mid-fight");
+  }
+
+  private midMoment(piece: ChessPiece | null): number | null {
+    const combat = this.world.replay.combat;
+    if (!piece || piece.zone !== "board" || !this.fighting || this.shown !== this.me || !combat || combat.ended) return null;
+    return ChessMidFight.moment(combat.time + ChessBalance.GEAR_DELAY_SECONDS);
   }
 
   private pieceOf(fighter: ChessFighter): ChessPiece | null {

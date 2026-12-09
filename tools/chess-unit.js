@@ -367,6 +367,96 @@ const local = (row, col) => ChessHex.index(row, col);
   check("한 명 남으면 끝나고 1등", game.over && c.rank === 1 && d.rank === 2, { c: c.rank, d: d.rank });
 }
 
+{
+  const mid = (seed) => {
+    const game = new ChessGame(seed, seats(2));
+    const p = game.players[0];
+    p.gears.push("giantheart");
+    const report = game.resolve();
+    return { game, p, report, fight: report.fights[0], seat: K.ChessMidFight.seat(report, p.id) };
+  };
+  {
+    const { game, p, report, seat } = mid(21);
+    const piece = p.pieces.find((x) => x.zone === "board");
+    const r = game.apply(p.id, { t: "equip", gear: 0, key: piece.key, at: 1 });
+    const live = game.fightReport, recipe = live.fights[seat.index].recipe;
+    check("중간 장착: 받아들이고 기록에 남음", r.ok && recipe.gears.length === 1 && recipe.gears[0].at === 1 && recipe.gears[0].key === piece.key, r.reason);
+    check("중간 장착: 보고서가 새로 만들어짐", live !== report && game.gearStamp === 1);
+    const settled = game.settle(report);
+    check("정산은 바뀐 보고서를 씀", settled.fights[seat.index].recipe.gears.length === 1 && game.fightReport === null);
+  }
+  {
+    const { game, p, report, seat } = mid(22);
+    const piece = p.pieces.find((x) => x.zone === "board");
+    const fresh = report.fights[seat.index].recipe.combat(false);
+    const f = fresh.pieceFighter(seat.team, piece.key);
+    while (!fresh.ended && fresh.time < 2) fresh.tick(B.TICK);
+    const hp = f.hp, max = f.maxHp;
+    f.wearMidFight("giantheart");
+    check("체력 아이템: 최대·현재 체력 같은 비율로 늘어남", near(f.maxHp / max, 1.5) && near(f.hp / hp, 1.5), { max: f.maxHp / max, hp: f.hp / hp });
+  }
+  {
+    let tried = 0, ok = true;
+    for (let seed = 50; seed < 80 && tried < 3; seed++) {
+      const game = new ChessGame(seed, seats(2));
+      game.round = K.ChessRoundPlan.FIRST_DUEL;
+      game.players.forEach((p, i) => { p.gears.push("giantheart"); p.level = 5; p.pieces.push(new K.ChessPiece(990 + i, "colossus", i + 1, "board", local(0, 6))); });
+      const report = game.resolve();
+      if (report.kind !== "duel") continue;
+      for (const p of game.players) {
+        const seat = K.ChessMidFight.seat(report, p.id), recipe = report.fights[seat.index].recipe, probe = recipe.combat(false);
+        const piece = p.pieces.find((x) => x.zone === "board" && x.unit !== "colossus");
+        let deadAt = -1;
+        while (!probe.ended && deadAt < 0) { probe.tick(B.TICK); const f = probe.pieceFighter(seat.team, piece.key); if (f && !f.alive) deadAt = probe.time; }
+        if (deadAt < 0 || probe.ended) continue;
+        tried++;
+        const r = game.apply(p.id, { t: "equip", gear: 0, key: piece.key, at: deadAt + 0.01 });
+        if (r.ok || r.reason !== "fallen" || piece.items.length !== 0 || p.gears.length !== 1) ok = false;
+        break;
+      }
+    }
+    check("쓰러진 말에는 이번 전투 동안 장착 불가", tried > 0 && ok, tried);
+  }
+  {
+    const { game, p, seat } = mid(24);
+    const piece = p.pieces.find((x) => x.zone === "board");
+    game.apply(p.id, { t: "equip", gear: 0, key: piece.key });
+    check("at 없는 장착은 전처럼 다음 전투부터", piece.items.length === 1 && game.fightReport.fights[seat.index].recipe.gears.length === 0 && game.gearStamp === 0);
+  }
+  {
+    let same = true, changed = 0;
+    for (let seed = 30; seed < 46; seed++) {
+      const { game, p, report, seat } = mid(seed);
+      const piece = p.pieces.find((x) => x.zone === "board");
+      const before = report.fights[seat.index].result;
+      const live = report.fights[seat.index].recipe.combat(true);
+      while (!live.ended && live.time < 1.5) live.tick(B.TICK);
+      const at = K.ChessMidFight.moment(live.time + B.GEAR_DELAY_SECONDS);
+      const r = game.apply(p.id, { t: "equip", gear: 0, key: piece.key, at });
+      if (!r.ok) continue;
+      const order = game.fightReport.fights[seat.index].recipe.gears[0];
+      live.midGear(order, 0);
+      while (!live.ended) live.tick(B.TICK);
+      const after = game.fightReport.fights[seat.index].result;
+      if (live.winner !== after.winner || !near(live.time, after.time) || live.result().survivors.join() !== after.survivors.join()) same = false;
+      if (JSON.stringify(before) !== JSON.stringify(after)) changed++;
+      if (!live.events.some((e) => e.t === "gear")) same = false;
+    }
+    check("재생 중 끼워 넣은 장착 = 새로 돌린 결과", same);
+    check("중간 장착이 전투 결과를 바꿈", changed > 0, changed);
+  }
+  {
+    const { game, p, report, seat } = mid(25);
+    const fresh = report.fights[seat.index].recipe.combat(false);
+    const before = fresh.fighters.map((f) => f.hp).join();
+    const piece = p.pieces.find((x) => x.zone === "board");
+    game.apply(p.id, { t: "equip", gear: 0, key: piece.key, at: 0.5 });
+    const again = game.fightReport.fights[seat.index].recipe.combat(false);
+    check("시작 순간 효과는 중간 장착에 없음(시작 체력 같음)", again.fighters.map((f) => f.hp).join() === before);
+  }
+  check("적용 시각은 0.001초로 맞춤", K.ChessMidFight.moment(1.23456) === 1.235 && K.ChessMidFight.moment(-1) === 0);
+}
+
 console.log("통과 " + passed + " / " + (passed + failures.length));
 for (const f of failures) console.log("  실패: " + f);
 process.exit(failures.length ? 1 : 0);
