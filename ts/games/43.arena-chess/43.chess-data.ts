@@ -67,13 +67,14 @@ class ChessBalance {
   static readonly START_GOLD = 5;
   static readonly PREP_SECONDS = 20;
   static readonly PREP_MONSTER_SECONDS = 20;
+  static readonly PREP_EARLY_MONSTER_SECONDS = 12;
   static readonly TRANSITION_SECONDS = 1.6;
-  static readonly COMBAT_SECONDS = 20;
+  static readonly COMBAT_SECONDS = 30;
   static readonly MONSTER_SAFETY_SECONDS = 180;
   static readonly SETTLE_SECONDS = 3;
-  static readonly OVERTIME_SOFT_START = 10;
+  static readonly OVERTIME_SOFT_START = 18;
   static readonly OVERTIME_SOFT_STEP = 0.15;
-  static readonly OVERTIME_HARD_START = 15;
+  static readonly OVERTIME_HARD_START = 25;
   static readonly OVERTIME_HARD_STEP = 0.6;
   static readonly WIN_BONUS = 2;
   static readonly LOSS_STREAK_BONUS = 2;

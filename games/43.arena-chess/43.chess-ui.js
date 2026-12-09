@@ -275,9 +275,11 @@ class ChessShopBar {
             return;
         }
         const spec = ChessUnitBook.get(id);
-        const owned = p.pieces.filter((x) => x.unit === id && x.star === 1).length;
+        const owned = p.pieces.some((x) => x.unit === id);
+        const upgrade = ChessShopUpgrade.of(p, id);
         card.style.borderColor = ChessCostLook.color(spec.cost);
-        card.classList.toggle("merge", owned >= 2);
+        card.classList.toggle("merge-silver", upgrade === 2);
+        card.classList.toggle("merge-gold", upgrade === 3);
         card.classList.toggle("poor", p.gold < spec.cost);
         card.style.setProperty("--cost", ChessCostLook.color(spec.cost));
         card.appendChild(ChessDom.img(view.unitArt(id), "shop-art"));
@@ -295,10 +297,18 @@ class ChessShopBar {
         foot.appendChild(ChessDom.make("span", "shop-cost", "🟡 " + spec.cost));
         card.appendChild(foot);
         if (owned)
-            card.appendChild(ChessDom.make("span", "shop-owned", "보유 " + owned));
+            card.appendChild(ChessDom.make("span", "shop-owned", "보유 중"));
         const info = ChessDom.make("span", "shop-info", "i");
         info.dataset.tip = "";
         card.appendChild(info);
+    }
+}
+class ChessShopUpgrade {
+    static of(p, id) {
+        const count = (star) => p.pieces.filter((x) => x.unit === id && x.star === star).length;
+        if (count(1) < 2)
+            return 0;
+        return count(2) >= 2 ? 3 : 2;
     }
 }
 class ChessInfoCard {

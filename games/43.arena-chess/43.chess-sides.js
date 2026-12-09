@@ -79,7 +79,9 @@ class ChessRoundPlan {
         return (round - P.FIRST_DUEL) % (P.DUEL_BLOCK + 1) === P.SUPPLY_TURN ? P.SUPPLY_ORBS : 0;
     }
     static prepSeconds(round) {
-        return ChessRoundPlan.kind(round) === "monster" ? ChessBalance.PREP_MONSTER_SECONDS : ChessBalance.PREP_SECONDS;
+        if (ChessRoundPlan.kind(round) === "duel")
+            return ChessBalance.PREP_SECONDS;
+        return round < ChessRoundPlan.FIRST_DUEL ? ChessBalance.PREP_EARLY_MONSTER_SECONDS : ChessBalance.PREP_MONSTER_SECONDS;
     }
     static wave(round) {
         const at = (kind, row, col, hp, atk) => ({ kind, cell: ChessHex.index(row, col), hp, atk });

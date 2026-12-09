@@ -41,11 +41,12 @@ const local = (row, col) => ChessHex.index(row, col);
 }
 
 {
-  check("연장 효과 10초 전 1배", near(ChessOvertime.damage(9.9), 1));
-  check("10초 +15%", near(ChessOvertime.damage(10), 1.15));
-  check("14초 +75%", near(ChessOvertime.damage(14.5), 1.75));
-  check("15초 +60% 더", near(ChessOvertime.damage(15), 2.35));
-  check("회복: 10초 절반, 15초 없음", ChessOvertime.heal(9) === 1 && ChessOvertime.heal(12) === 0.5 && ChessOvertime.heal(16) === 0);
+  const S = B.OVERTIME_SOFT_START, H = B.OVERTIME_HARD_START;
+  check("연장 효과 시작 전 1배", near(ChessOvertime.damage(S - 0.1), 1));
+  check("연장 시작 +15%", near(ChessOvertime.damage(S), 1.15));
+  check("연장 5초째 +75% 상한", near(ChessOvertime.damage(S + 4.5), 1.75) && near(ChessOvertime.damage(H - 0.1), 1.75));
+  check("강한 연장 +60% 더", near(ChessOvertime.damage(H), 2.35));
+  check("회복: 연장 절반, 강한 연장 없음", ChessOvertime.heal(S - 1) === 1 && ChessOvertime.heal(S + 1) === 0.5 && ChessOvertime.heal(H + 1) === 0);
 }
 
 {
@@ -60,7 +61,7 @@ const local = (row, col) => ChessHex.index(row, col);
   const b = [piece("berserker", local(3, 3), 2), piece("thrower", local(0, 3), 2), piece("cleric", local(0, 1))];
   const r1 = duel(a, b, 42).run(), r2 = duel(a, b, 42).run();
   check("같은 배치·씨앗이면 같은 결과", JSON.stringify(r1) === JSON.stringify(r2));
-  check("전투는 20초 안에 끝남", r1.time <= B.COMBAT_SECONDS + 1e-6, r1.time);
+  check("전투는 제한 시간 안에 끝남", r1.time <= B.COMBAT_SECONDS + 1e-6, r1.time);
 }
 
 {

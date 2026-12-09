@@ -99,7 +99,8 @@ class ChessRoundPlan {
   }
 
   static prepSeconds(round: number): number {
-    return ChessRoundPlan.kind(round) === "monster" ? ChessBalance.PREP_MONSTER_SECONDS : ChessBalance.PREP_SECONDS;
+    if (ChessRoundPlan.kind(round) === "duel") return ChessBalance.PREP_SECONDS;
+    return round < ChessRoundPlan.FIRST_DUEL ? ChessBalance.PREP_EARLY_MONSTER_SECONDS : ChessBalance.PREP_MONSTER_SECONDS;
   }
 
   static wave(round: number): ChessMonsterPlacement[] {
