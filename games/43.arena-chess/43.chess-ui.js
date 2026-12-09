@@ -493,6 +493,8 @@ ChessToast.MESSAGES = {
     "board-full": "판에는 레벨 수만큼",
     fighting: "전투 중에는 판의 말 이동·판매 불가",
     "next-fight": "장착 · 다음 전투부터 적용",
+    "mid-fight": "장착 · 0.5초 뒤 적용",
+    fallen: "쓰러진 말은 이번 전투 동안 장착 불가",
     "not-mine": "내 말에만 장착 가능",
     "items-full": "아이템은 말 하나에 3개까지",
     max: "최고 레벨",

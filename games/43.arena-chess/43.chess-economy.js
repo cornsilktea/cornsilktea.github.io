@@ -4,9 +4,34 @@ class ChessFightRecipe {
         this.home = home;
         this.away = away;
         this.seed = seed;
+        this.gears = [];
     }
     combat(record) {
-        return new ChessCombat([this.home, this.away], this.seed, record);
+        const c = new ChessCombat([this.home, this.away], this.seed, record);
+        this.gears.forEach((order, rank) => c.midGear(order, rank));
+        return c;
+    }
+    standingAt(team, key, at) {
+        const c = this.combat(false);
+        while (!c.ended && c.time < at - 1e-9)
+            c.tick(ChessBalance.TICK);
+        if (c.ended)
+            return "over";
+        const f = c.pieceFighter(team, key);
+        if (!f)
+            return "absent";
+        return f.alive ? "alive" : "dead";
+    }
+}
+class ChessMidFight {
+    static seat(report, id) {
+        const index = report.fights.findIndex((f) => f.home === id || (!f.ghost && f.away === id));
+        if (index < 0)
+            return null;
+        return { index, team: report.fights[index].home === id ? 0 : 1 };
+    }
+    static moment(at) {
+        return Math.round(Math.max(0, at) * 1000) / 1000;
     }
 }
 class ChessPiece {
@@ -223,7 +248,7 @@ class ChessPlayer {
         return ChessTraitBook.tiers(this.board().map((p) => p.unit));
     }
     army() {
-        return this.board().sort((a, b) => a.spot - b.spot).map((p) => ({ unit: p.unit, star: p.star, items: [...p.items], cell: p.spot }));
+        return this.board().sort((a, b) => a.spot - b.spot).map((p) => ({ unit: p.unit, star: p.star, items: [...p.items], cell: p.spot, key: p.key }));
     }
     snapshot() {
         const board = this.board();
@@ -284,6 +309,8 @@ class ChessGame {
         this.phase = "prep";
         this.pool = new ChessPool();
         this.reports = [];
+        this.gearStamp = 0;
+        this.live = null;
         this.nextKey = 1;
         this.rng = new ChessRng(seed);
         this.pairing = new ChessPairing(new ChessRng(ChessRng.mix(seed, 77)));
@@ -333,7 +360,7 @@ class ChessGame {
                 return ChessGame.yes();
             case "move": return this.move(p, req.key, req.zone, req.spot, fighting);
             case "craft": return this.craft(p, req.a, req.b);
-            case "equip": return this.equip(p, req.gear, req.key);
+            case "equip": return fighting && req.at !== undefined ? this.equipMidFight(p, req.gear, req.key, req.at) : this.equip(p, req.gear, req.key);
         }
     }
     lockIn() {
@@ -375,11 +402,43 @@ class ChessGame {
                 outcomes.push(ChessGame.duelOutcome(g.player, g.copyOf, result, 0, stage, true));
             }
         }
+        this.live = this.report(kind, fights, outcomes);
+        return this.live;
+    }
+    get fightReport() {
+        return this.live;
+    }
+    report(kind, fights, outcomes) {
         const longest = fights.reduce((m, f) => Math.max(m, f.time), 0);
         const seconds = ChessRoundPlan.prepSeconds(this.round) + ChessBalance.TRANSITION_SECONDS + longest + ChessBalance.SETTLE_SECONDS;
         return { round: this.round, kind, fights, outcomes, eliminated: [], seconds };
     }
-    settle(report) {
+    refight(index) {
+        const old = this.live;
+        if (!old)
+            return;
+        const fight = old.fights[index], result = fight.recipe.combat(false).run();
+        const fights = old.fights.map((f, i) => i === index ? this.log(f.kind, f.home, f.away, f.ghost, { result, recipe: f.recipe }) : f);
+        const stage = ChessRoundPlan.stageDamage(this.round);
+        const outcomes = old.outcomes.map((o) => {
+            if (old.kind === "monster") {
+                if (o.player !== fight.home)
+                    return o;
+                const outcome = result.winner === 0 ? "win" : result.winner === 1 ? "loss" : "draw";
+                return { player: o.player, opponent: null, ghost: false, outcome, damage: outcome === "win" ? 0 : result.survivors[1] };
+            }
+            if (o.player === fight.home && o.opponent === fight.away && o.ghost === fight.ghost)
+                return ChessGame.duelOutcome(fight.home, fight.away, result, 0, stage, fight.ghost);
+            if (!fight.ghost && o.player === fight.away && o.opponent === fight.home && !o.ghost)
+                return ChessGame.duelOutcome(fight.away, fight.home, result, 1, stage, false);
+            return o;
+        });
+        this.live = this.report(old.kind, fights, outcomes);
+        this.gearStamp++;
+    }
+    settle(given) {
+        const report = this.live && this.live.round === given.round ? this.live : given;
+        this.live = null;
         const fallen = [];
         for (const o of report.outcomes) {
             const p = this.player(o.player);
@@ -618,6 +677,24 @@ class ChessGame {
         piece.items.push(gear);
         p.gears.splice(gearIndex, 1);
         return ChessGame.yes();
+    }
+    equipMidFight(p, gearIndex, key, at) {
+        const piece = p.find(key), live = this.live;
+        if (!piece || piece.zone !== "board" || !live)
+            return this.equip(p, gearIndex, key);
+        const seat = ChessMidFight.seat(live, p.id);
+        if (!seat)
+            return this.equip(p, gearIndex, key);
+        const moment = ChessMidFight.moment(at), recipe = live.fights[seat.index].recipe;
+        const state = recipe.standingAt(seat.team, key, moment);
+        if (state === "dead")
+            return ChessGame.no("fallen");
+        const reply = this.equip(p, gearIndex, key);
+        if (!reply.ok || state !== "alive")
+            return reply;
+        recipe.gears.push({ team: seat.team, key, gear: piece.items[piece.items.length - 1], at: moment });
+        this.refight(seat.index);
+        return reply;
     }
     mergeAll(p, fighting) {
         for (let guard = 0; guard < 20; guard++) {

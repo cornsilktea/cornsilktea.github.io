@@ -214,6 +214,7 @@ class ChessNetDirector extends ChessMatchDirector {
         if (this.seen.has(q) || !this.humans.has(player))
             return { ok: false };
         let reply;
+        req = this.timely(req);
         try {
             reply = this.game.apply(player, req);
         }
@@ -224,6 +225,13 @@ class ChessNetDirector extends ChessMatchDirector {
         const entry = ok ? { k: "a", m: this.live.id, p: player, r: req, q } : { k: "a", m: this.live.id, p: player, r: req, q, x: reason };
         this.book.write(entry);
         return reply || { ok: false };
+    }
+    timely(req) {
+        const t = this.timeline;
+        if (req.t !== "equip" || req.at === undefined || t.kind !== "fight")
+            return req;
+        const elapsed = (this.now() - t.at) / 1000 - ChessBalance.TRANSITION_SECONDS;
+        return { t: "equip", gear: req.gear, key: req.key, at: ChessMidFight.moment(Math.max(req.at, elapsed + ChessBalance.GEAR_MIN_LEAD)) };
     }
     write(entry) {
         this.book.write(entry);
@@ -300,6 +308,9 @@ class ChessNetDirector extends ChessMatchDirector {
             this.seen.add(entry.q);
             if (!applied && !entry.x)
                 this.applyRemote(entry.p, entry.r);
+            const live = this.game.fightReport;
+            if (t.kind === "fight" && live && live !== t.report)
+                t.fight(t.at, live);
             if (!quiet && entry.x && entry.p === this.session.myId && this.match)
                 this.match.say(entry.x);
         }

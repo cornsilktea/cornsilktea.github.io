@@ -221,6 +221,7 @@ class ChessFighter {
         this.attacks = 0;
         this.hasteStacks = 0;
         this.transformedUntil = 0;
+        this.pieceKey = -1;
         this.seenAt = 0;
         this.manaMax = spec.manaMax;
         this.range = spec.range;
@@ -244,6 +245,15 @@ class ChessFighter {
         this.hp = this.maxHp;
         this.baseAtk = this.spec.atk * ChessStarScale.atk(this.cost, this.star);
         this.mana = Math.min(this.manaMax, this.spec.mana0 + this.sheet.bonusMana);
+    }
+    wearMidFight(gear) {
+        const perk = ChessGearBook.make(gear), before = 1 + this.sheet.hpPct;
+        this.items.push(gear);
+        this.perks.push(perk);
+        perk.shape(this.sheet, this);
+        const grow = (1 + this.sheet.hpPct) / before;
+        this.maxHp *= grow;
+        this.hp *= grow;
     }
     attackPower(c) {
         return this.powerAt(c.time);
@@ -502,12 +512,27 @@ class ChessCombat {
         this.emit({ t: "summon", time: this.time, uid: f.uid, kind: spec.id, cell: f.cell });
         return f;
     }
+    pieceFighter(team, key) {
+        return this.fighters.find((f) => f.team === team && f.pieceKey === key && !f.summon) || null;
+    }
+    midGear(order, rank) {
+        this.book(Math.max(this.time, order.at), rank - ChessCombat.MID_GEAR_FIRST, () => {
+            const f = this.pieceFighter(order.team, order.key);
+            if (!f || !f.alive || this.ended)
+                return;
+            f.wearMidFight(order.gear);
+            this.emit({ t: "gear", time: this.time, uid: f.uid, gear: order.gear });
+        });
+    }
     emit(event) {
         if (this.record)
             this.events.push(event);
     }
     later(delay, run) {
-        this.schedule.push({ at: this.time + delay, seq: this.nextSeq++, run });
+        this.book(this.time + delay, this.nextSeq++, run);
+    }
+    book(at, seq, run) {
+        this.schedule.push({ at, seq, run });
         this.schedule.sort((a, b) => a.at - b.at || a.seq - b.seq);
     }
     get timed() { return this.limit <= ChessBalance.COMBAT_SECONDS; }
@@ -873,3 +898,4 @@ class ChessCombat {
             perk.allyCast(this, caster);
     }
 }
+ChessCombat.MID_GEAR_FIRST = 1e9;

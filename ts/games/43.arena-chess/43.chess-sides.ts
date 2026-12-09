@@ -3,6 +3,7 @@ interface ChessArmyPiece {
   readonly star: ChessStar;
   readonly items: readonly ChessGearId[];
   readonly cell: number;
+  readonly key?: number;
 }
 
 class ChessSquadSide extends ChessSide {
@@ -24,6 +25,7 @@ class ChessSquadSide extends ChessSide {
       const spec = ChessUnitBook.get(piece.unit);
       const f = c.spawn(team, spec, spec.cost, piece.star, ChessHex.sideToCombat(piece.cell, team), false, ChessKitBook.unit(piece.unit));
       if (!f) continue;
+      if (piece.key !== undefined) f.pieceKey = piece.key;
       for (const gear of piece.items) {
         f.items.push(gear);
         f.perks.push(ChessGearBook.make(gear));
