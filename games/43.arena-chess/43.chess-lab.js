@@ -663,24 +663,168 @@ class ChessPieceShelf {
 ChessPieceShelf.MODEL_SCALE = 38;
 ChessPieceShelf.TURRET_SCALE = 40;
 ChessPieceShelf.PARK = 4000;
+class ChessItemFrame {
+    static round(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+    static emoji(ctx, s, icon, scale) {
+        ctx.save();
+        ctx.font = Math.round(s * scale) + "px " + ChessItemFrame.FONT_FAMILY;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0,0,0,.6)";
+        ctx.shadowBlur = s * 0.06;
+        ctx.shadowOffsetY = s * 0.03;
+        ctx.fillText(icon, s / 2, s * 0.54);
+        ctx.restore();
+    }
+}
+ChessItemFrame.TINT = {
+    sword: ["#c4432f", "#5e140c"],
+    gem: ["#3f74d6", "#13265e"],
+    shield: ["#3e9a5a", "#103a1f"],
+    belt: ["#d0578f", "#5a1636"]
+};
+ChessItemFrame.FONT_FAMILY = "\"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif";
+class ChessMaterialFrame extends ChessItemFrame {
+    constructor(tint) {
+        super();
+        this.tint = tint;
+    }
+    paint(ctx, s, icon) {
+        const r = s * 0.16, [hi, lo] = ChessItemFrame.TINT[this.tint], b = s * 0.075;
+        const rim = ctx.createLinearGradient(0, 0, 0, s);
+        rim.addColorStop(0, "#eef2f6");
+        rim.addColorStop(0.5, "#8d97a3");
+        rim.addColorStop(1, "#d5dbe2");
+        ctx.fillStyle = rim;
+        ChessItemFrame.round(ctx, 0, 0, s, s, r);
+        ctx.fill();
+        const fill = ctx.createRadialGradient(s * 0.5, s * 0.4, s * 0.05, s * 0.5, s * 0.5, s * 0.7);
+        fill.addColorStop(0, hi);
+        fill.addColorStop(1, lo);
+        ctx.fillStyle = fill;
+        ChessItemFrame.round(ctx, b, b, s - 2 * b, s - 2 * b, r * 0.7);
+        ctx.fill();
+        ChessItemFrame.emoji(ctx, s, icon, 0.6);
+    }
+}
+class ChessGearFrame extends ChessItemFrame {
+    constructor(first, second) {
+        super();
+        this.first = first;
+        this.second = second;
+    }
+    paint(ctx, s, icon) {
+        const r = s * 0.12, rimW = s * 0.06, lineW = s * 0.085, inner = s * 0.11;
+        const rim = ctx.createLinearGradient(0, 0, s, s);
+        rim.addColorStop(0, "#fff1b0");
+        rim.addColorStop(0.35, "#d9a520");
+        rim.addColorStop(0.65, "#8a5a0c");
+        rim.addColorStop(1, "#f6d36a");
+        ctx.fillStyle = rim;
+        ChessItemFrame.round(ctx, 0, 0, s, s, r);
+        ctx.fill();
+        ctx.fillStyle = "#2a1a06";
+        ChessItemFrame.round(ctx, rimW, rimW, s - 2 * rimW, s - 2 * rimW, r * 0.8);
+        ctx.fill();
+        ctx.fillStyle = "#f3c94a";
+        ChessItemFrame.round(ctx, lineW, lineW, s - 2 * lineW, s - 2 * lineW, r * 0.7);
+        ctx.fill();
+        const [aHi, aLo] = ChessItemFrame.TINT[this.first], [bHi, bLo] = ChessItemFrame.TINT[this.second];
+        const fill = ctx.createLinearGradient(inner, inner, s - inner, s - inner);
+        fill.addColorStop(0, aHi);
+        fill.addColorStop(0.48, aLo);
+        fill.addColorStop(0.52, bLo);
+        fill.addColorStop(1, bHi);
+        ctx.fillStyle = fill;
+        ChessItemFrame.round(ctx, inner, inner, s - 2 * inner, s - 2 * inner, r * 0.5);
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        const glow = ctx.createRadialGradient(s / 2, s / 2, s * 0.15, s / 2, s / 2, s * 0.55);
+        glow.addColorStop(0, "rgba(255,230,160,.35)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, s, s);
+        const shine = ctx.createLinearGradient(0, inner, 0, s * 0.5);
+        shine.addColorStop(0, "rgba(255,255,255,.35)");
+        shine.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = shine;
+        ctx.fillRect(0, 0, s, s * 0.5);
+        ctx.restore();
+        ChessItemFrame.emoji(ctx, s, icon, 0.58);
+        const d = s * 0.075;
+        ctx.fillStyle = "#fff4c2";
+        for (const [x, y] of [[lineW, lineW], [s - lineW, lineW], [lineW, s - lineW], [s - lineW, s - lineW]]) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - d);
+            ctx.lineTo(x + d, y);
+            ctx.lineTo(x, y + d);
+            ctx.lineTo(x - d, y);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+}
+class ChessItemArt {
+    static frameOf(id) {
+        if (ChessItemBook.isMaterial(id))
+            return new ChessMaterialFrame(id);
+        const recipe = ChessItemCodex.recipeOf(id);
+        return recipe ? new ChessGearFrame(recipe[0], recipe[1]) : new ChessMaterialFrame("sword");
+    }
+    static paint(ctx, id, x, y, size) {
+        ctx.save();
+        ctx.translate(x, y);
+        ChessItemArt.frameOf(id).paint(ctx, size, ChessItemBook.icon(id));
+        ctx.restore();
+    }
+    static url(id) {
+        const known = ChessItemArt.urls.get(id);
+        if (known)
+            return known;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = ChessItemArt.PX;
+        const ctx = canvas.getContext("2d");
+        if (ctx)
+            ChessItemArt.paint(ctx, id, 0, 0, ChessItemArt.PX);
+        const url = canvas.toDataURL("image/png");
+        ChessItemArt.urls.set(id, url);
+        return url;
+    }
+    static chip(tag, cls, id) {
+        const chip = document.createElement(tag);
+        chip.className = cls;
+        chip.setAttribute("aria-label", ChessItemBook.label(id));
+        chip.appendChild(ChessItemArt.image(id, "item-art"));
+        return chip;
+    }
+    static image(id, cls) {
+        const img = document.createElement("img");
+        img.className = cls;
+        img.src = ChessItemArt.url(id);
+        img.alt = ChessItemBook.label(id);
+        img.draggable = false;
+        return img;
+    }
+}
+ChessItemArt.PX = 96;
+ChessItemArt.urls = new Map();
 class ChessGearBadges {
     constructor(THREE, scene, slots, put) {
         this.put = put;
         this.icons = new Map();
         this.counts = new Map();
         this.used = 0;
-        const B = ChessGearBadges, square = new THREE.PlaneGeometry(1, 1);
-        square.translate(0.5, 0.5, 0);
-        const solid = (color, order) => {
-            const mesh = new THREE.InstancedMesh(square, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true }), slots);
-            mesh.frustumCulled = false;
-            mesh.renderOrder = order;
-            mesh.count = 0;
-            scene.add(mesh);
-            return mesh;
-        };
-        this.edge = solid(B.EDGE, 26);
-        this.back = solid(B.BACK, 27);
+        const B = ChessGearBadges;
+        this.slots = slots;
         const texture = new THREE.CanvasTexture(ChessGearBadges.paintAtlas());
         texture.colorSpace = THREE.SRGBColorSpace;
         const look = new THREE.MeshBasicMaterial({ map: texture, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
@@ -708,12 +852,9 @@ class ChessGearBadges {
         const ctx = canvas.getContext("2d");
         if (!ctx)
             return canvas;
-        ctx.font = B.FONT;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
         ChessItemBook.GEARS.forEach((id, i) => {
             const col = i % B.COLUMNS, row = Math.floor(i / B.COLUMNS);
-            ctx.fillText(ChessItemBook.icon(id), (col + 0.5) * B.CELL_PX, (row + 0.54) * B.CELL_PX);
+            ChessItemArt.paint(ctx, id, col * B.CELL_PX, row * B.CELL_PX, B.CELL_PX);
         });
         return canvas;
     }
@@ -726,20 +867,16 @@ class ChessGearBadges {
         const y = below - B.DROP - B.SIZE;
         items.forEach((id, i) => {
             const mesh = this.icons.get(id);
-            if (!mesh || this.used >= this.back.instanceMatrix.count)
+            const n = this.counts.get(id) ?? 0;
+            if (!mesh || this.used >= this.slots || n >= this.slots)
                 return;
             const x = -span / 2 + i * (B.SIZE + B.GAP);
-            this.put(this.edge, this.used, x - B.BORDER, y - B.BORDER, B.SIZE + B.BORDER * 2, B.SIZE + B.BORDER * 2);
-            this.put(this.back, this.used, x, y, B.SIZE, B.SIZE);
-            const n = this.counts.get(id) ?? 0;
-            this.put(mesh, n, x + 1, y + 1, B.SIZE - 2, B.SIZE - 2);
+            this.put(mesh, n, x, y, B.SIZE, B.SIZE);
             this.counts.set(id, n + 1);
             this.used++;
         });
     }
     finish() {
-        ChessGearBadges.close(this.edge, this.used);
-        ChessGearBadges.close(this.back, this.used);
         this.icons.forEach((mesh, id) => ChessGearBadges.close(mesh, this.counts.get(id) ?? 0));
     }
     static close(mesh, count) {
@@ -747,15 +884,11 @@ class ChessGearBadges {
         mesh.instanceMatrix.needsUpdate = true;
     }
 }
-ChessGearBadges.SIZE = 15;
-ChessGearBadges.GAP = 2;
-ChessGearBadges.BORDER = 1.5;
-ChessGearBadges.DROP = 2.5;
-ChessGearBadges.CELL_PX = 64;
+ChessGearBadges.SIZE = 19.6;
+ChessGearBadges.GAP = 2.1;
+ChessGearBadges.DROP = 2;
+ChessGearBadges.CELL_PX = 96;
 ChessGearBadges.COLUMNS = 5;
-ChessGearBadges.BACK = 0x1E1A14;
-ChessGearBadges.EDGE = 0xD97B4F;
-ChessGearBadges.FONT = "48px \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif";
 class ChessStarShape {
     static make(THREE, outer, inner) {
         const shape = new THREE.Shape();

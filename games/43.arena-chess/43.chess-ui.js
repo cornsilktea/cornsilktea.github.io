@@ -160,7 +160,7 @@ class ChessInventoryPanel {
             this.root.appendChild(ChessDom.make("div", "inv-title", "재료 (두 개를 눌러 조합)"));
             const line = ChessDom.make("div", "inv-line");
             p.materials.forEach((id, i) => {
-                const chip = ChessDom.make("button", "chip" + (mine && view.pickedMaterials.includes(i) ? " picked" : ""), ChessUnitText.icon(id));
+                const chip = ChessItemArt.chip("button", "chip" + (mine && view.pickedMaterials.includes(i) ? " picked" : ""), id);
                 chip.dataset.tip = "";
                 chip.addEventListener("click", () => {
                     if (mine)
@@ -178,7 +178,7 @@ class ChessInventoryPanel {
             this.root.appendChild(ChessDom.make("div", "inv-title", mine ? "완성 아이템 (말에 끌어 놓기)" : "완성 아이템"));
             const line = ChessDom.make("div", "inv-line");
             p.gears.forEach((id, i) => {
-                const chip = ChessDom.make("div", "chip gear" + (mine && view.armedGear === i ? " picked" : ""), ChessUnitText.icon(id));
+                const chip = ChessItemArt.chip("div", "chip gear" + (mine && view.armedGear === i ? " picked" : ""), id);
                 if (mine)
                     chip.dataset.gear = String(i);
                 chip.dataset.tip = "";
@@ -195,11 +195,19 @@ class ChessInventoryPanel {
             return null;
         const box = ChessDom.make("div", "craft-line");
         if (picks.length < 2) {
-            box.textContent = ChessUnitText.icon(picks[0]) + " " + ChessItemBook.label(picks[0]) + " + ?";
+            box.appendChild(ChessItemArt.image(picks[0], "item-inline"));
+            box.appendChild(ChessDom.make("span", "", ChessItemBook.label(picks[0]) + " + ?"));
             return box;
         }
         const gear = ChessItemBook.combine(picks[0], picks[1]);
-        box.appendChild(ChessDom.make("span", "", ChessUnitText.icon(picks[0]) + "+" + ChessUnitText.icon(picks[1]) + " → " + ChessUnitText.icon(gear) + " " + ChessItemBook.label(gear)));
+        const line = ChessDom.make("span", "craft-recipe");
+        line.appendChild(ChessItemArt.image(picks[0], "item-inline"));
+        line.appendChild(ChessDom.make("span", "", "+"));
+        line.appendChild(ChessItemArt.image(picks[1], "item-inline"));
+        line.appendChild(ChessDom.make("span", "", "→"));
+        line.appendChild(ChessItemArt.image(gear, "item-inline"));
+        line.appendChild(ChessDom.make("span", "", ChessItemBook.label(gear)));
+        box.appendChild(line);
         const make = ChessDom.make("button", "craft-btn", "만들기");
         make.addEventListener("click", () => this.commands.craft());
         box.appendChild(make);
@@ -209,9 +217,8 @@ class ChessInventoryPanel {
     }
 }
 class ChessShopBar {
-    constructor(commands, tip, face) {
+    constructor(commands, tip) {
         this.tip = tip;
-        this.face = face;
         this.gold = ChessDom.byId("shopGold");
         this.level = ChessDom.byId("shopLevel");
         this.xpFill = ChessDom.byId("shopXp");
@@ -224,6 +231,7 @@ class ChessShopBar {
         this.bar = ChessDom.byId("shopBar");
         this.offer = [];
         this.shownLevel = 1;
+        this.art = () => "";
         this.xpBtn.addEventListener("click", () => commands.levelUp());
         const odds = ChessDom.byId("btnOdds");
         odds.addEventListener("click", () => this.tip.show(odds, ChessCodexCard.odds(this.shownLevel)));
@@ -235,7 +243,7 @@ class ChessShopBar {
                 const id = this.offer[i];
                 if (e.target.closest(".shop-info")) {
                     if (id)
-                        this.tip.show(card, ChessCodexCard.unit(id, this.face(id)));
+                        this.tip.show(card, ChessUnitSheet.card(id, this.art(id)));
                     return;
                 }
                 commands.buy(i);
@@ -247,6 +255,7 @@ class ChessShopBar {
         const p = view.shown, mine = p === view.me;
         this.bar.classList.toggle("watching", !mine);
         this.offer = p.shop.slots.slice();
+        this.art = (id) => view.unitArt(id);
         this.shownLevel = p.level;
         this.gold.textContent = String(p.gold);
         this.level.textContent = "Lv " + p.level + " · 말 " + p.board().length + "/" + p.level;
@@ -315,6 +324,74 @@ class ChessShopUpgrade {
         return count(2) >= 2 ? 3 : 2;
     }
 }
+class ChessUnitSheet {
+    static fill(root, unit, star, art, fighter) {
+        const spec = ChessUnitBook.get(unit);
+        const head = ChessDom.make("div", "info-head");
+        const portrait = ChessDom.make("div", "rank-unit info-portrait");
+        portrait.style.setProperty("--cost", ChessCostLook.color(spec.cost));
+        portrait.appendChild(ChessDom.img(art, "rank-unit-art"));
+        portrait.appendChild(ChessDom.make("i", "rank-stars", ChessDom.stars(star)));
+        head.appendChild(portrait);
+        const title = ChessDom.make("div", "info-title");
+        const nameLine = ChessDom.make("div", "info-name");
+        nameLine.appendChild(ChessDom.make("b", "", spec.name));
+        const cost = ChessDom.make("span", "info-cost", "💰" + spec.cost);
+        cost.style.setProperty("--cost", ChessCostLook.color(spec.cost));
+        nameLine.appendChild(cost);
+        title.appendChild(nameLine);
+        title.appendChild(ChessDom.make("div", "info-kinds", ChessUnitText.kinds(unit)));
+        head.appendChild(title);
+        root.appendChild(head);
+        root.appendChild(ChessUnitSheet.stats(spec, star, fighter));
+    }
+    static card(unit, art) {
+        const box = ChessDom.make("div", "tip-sheet");
+        ChessUnitSheet.fill(box, unit, 1, art, null);
+        box.appendChild(ChessCodexCard.skillBlock(unit, false));
+        return box;
+    }
+    static stats(spec, star, f) {
+        const box = ChessDom.make("div", "info-stats");
+        if (!f) {
+            const hp = Math.round(spec.hp * ChessStarScale.hp(spec.cost, star)), atk = Math.round(spec.atk * ChessStarScale.atk(spec.cost, star));
+            box.appendChild(ChessUnitSheet.bar("info-hp", hp, hp, "체력 " + hp + " / " + hp));
+            box.appendChild(ChessUnitSheet.bar("info-mana", spec.mana0, spec.manaMax, "마나 " + spec.mana0 + " / " + spec.manaMax));
+            const plain = ChessDom.make("div", "info-grid");
+            plain.appendChild(ChessUnitSheet.stat("공격력", atk, atk, ""));
+            plain.appendChild(ChessUnitSheet.stat("공격 속도", spec.aps, spec.aps, "", 2));
+            plain.appendChild(ChessUnitSheet.stat("방어", Math.round(spec.armor * 100), Math.round(spec.armor * 100), "%"));
+            plain.appendChild(ChessUnitSheet.stat("사거리", spec.range, spec.range, ""));
+            box.appendChild(plain);
+            return box;
+        }
+        const shield = f.shield > 0 ? " (+" + Math.round(f.shield) + ")" : "";
+        box.appendChild(ChessUnitSheet.bar("info-hp", f.hp, f.maxHp, "체력 " + Math.max(0, Math.round(f.hp)) + " / " + Math.round(f.maxHp) + shield));
+        box.appendChild(ChessUnitSheet.bar("info-mana", f.mana, f.manaMax, "마나 " + Math.round(f.mana) + " / " + f.manaMax));
+        const grid = ChessDom.make("div", "info-grid");
+        grid.appendChild(ChessUnitSheet.stat("공격력", Math.round(f.liveAttack), Math.round(f.baseAtk), ""));
+        grid.appendChild(ChessUnitSheet.stat("공격 속도", f.liveRate, f.aps, "", 2));
+        grid.appendChild(ChessUnitSheet.stat("방어", Math.round(f.liveGuard * 100), Math.round(f.armor * 100), "%"));
+        grid.appendChild(ChessUnitSheet.stat("사거리", f.range, spec.range, ""));
+        box.appendChild(grid);
+        return box;
+    }
+    static stat(label, value, base, unit, digits = 0) {
+        const cell = ChessDom.make("div", "info-stat");
+        cell.appendChild(ChessDom.make("span", "", label));
+        const shown = value.toFixed(digits), plain = base.toFixed(digits);
+        const tone = shown === plain ? "" : value > base ? " up" : " down";
+        cell.appendChild(ChessDom.make("b", tone.trim(), shown + unit));
+        return cell;
+    }
+    static bar(cls, value, max, text) {
+        const bar = ChessDom.make("div", "info-bar " + cls), fill = ChessDom.make("i");
+        fill.style.transform = "scaleX(" + Math.max(0, Math.min(1, max > 0 ? value / max : 0)).toFixed(3) + ")";
+        bar.appendChild(fill);
+        bar.appendChild(ChessDom.make("span", "", text));
+        return bar;
+    }
+}
 class ChessInfoCard {
     constructor(commands, tip) {
         this.commands = commands;
@@ -338,29 +415,13 @@ class ChessInfoCard {
                 this.monster(live);
             return;
         }
-        const spec = ChessUnitBook.get(unit), star = piece ? piece.star : live ? live.star : 1;
-        const head = ChessDom.make("div", "info-head");
-        const portrait = ChessDom.make("div", "rank-unit info-portrait");
-        portrait.style.setProperty("--cost", ChessCostLook.color(spec.cost));
-        portrait.appendChild(ChessDom.img(view.unitArt(unit), "rank-unit-art"));
-        portrait.appendChild(ChessDom.make("i", "rank-stars", ChessDom.stars(star)));
-        head.appendChild(portrait);
-        const title = ChessDom.make("div", "info-title");
-        const nameLine = ChessDom.make("div", "info-name");
-        nameLine.appendChild(ChessDom.make("b", "", spec.name));
-        const cost = ChessDom.make("span", "info-cost", "💰" + spec.cost);
-        cost.style.setProperty("--cost", ChessCostLook.color(spec.cost));
-        nameLine.appendChild(cost);
-        title.appendChild(nameLine);
-        title.appendChild(ChessDom.make("div", "info-kinds", ChessUnitText.kinds(unit)));
-        head.appendChild(title);
-        this.root.appendChild(head);
-        this.root.appendChild(this.stats(spec, star, live ?? (piece ? view.preview(piece.key) : null)));
+        const star = piece ? piece.star : live ? live.star : 1;
+        ChessUnitSheet.fill(this.root, unit, star, view.unitArt(unit), live ?? (piece ? view.preview(piece.key) : null));
         const items = piece ? piece.items : live ? live.items : [];
         if (items.length) {
             const line = ChessDom.make("div", "info-items");
             for (const id of items) {
-                const icon = ChessDom.make("button", "info-item", ChessUnitText.icon(id));
+                const icon = ChessItemArt.chip("button", "info-item", id);
                 icon.dataset.item = id;
                 icon.dataset.tip = "";
                 line.appendChild(icon);
@@ -374,49 +435,10 @@ class ChessInfoCard {
             this.root.appendChild(sell);
         }
     }
-    stats(spec, star, f) {
-        const box = ChessDom.make("div", "info-stats");
-        if (!f) {
-            const hp = Math.round(spec.hp * ChessStarScale.hp(spec.cost, star)), atk = Math.round(spec.atk * ChessStarScale.atk(spec.cost, star));
-            box.appendChild(this.bar("info-hp", hp, hp, "체력 " + hp + " / " + hp));
-            const plain = ChessDom.make("div", "info-grid");
-            plain.appendChild(this.stat("공격력", atk, atk, ""));
-            plain.appendChild(this.stat("공격 속도", spec.aps, spec.aps, "", 2));
-            plain.appendChild(this.stat("방어", Math.round(spec.armor * 100), Math.round(spec.armor * 100), "%"));
-            plain.appendChild(this.stat("사거리", spec.range, spec.range, ""));
-            box.appendChild(plain);
-            return box;
-        }
-        const shield = f.shield > 0 ? " (+" + Math.round(f.shield) + ")" : "";
-        box.appendChild(this.bar("info-hp", f.hp, f.maxHp, "체력 " + Math.max(0, Math.round(f.hp)) + " / " + Math.round(f.maxHp) + shield));
-        box.appendChild(this.bar("info-mana", f.mana, f.manaMax, "마나 " + Math.round(f.mana) + " / " + f.manaMax));
-        const grid = ChessDom.make("div", "info-grid");
-        grid.appendChild(this.stat("공격력", Math.round(f.liveAttack), Math.round(f.baseAtk), ""));
-        grid.appendChild(this.stat("공격 속도", f.liveRate, f.aps, "", 2));
-        grid.appendChild(this.stat("방어", Math.round(f.liveGuard * 100), Math.round(f.armor * 100), "%"));
-        grid.appendChild(this.stat("사거리", f.range, spec.range, ""));
-        box.appendChild(grid);
-        return box;
-    }
-    stat(label, value, base, unit, digits = 0) {
-        const cell = ChessDom.make("div", "info-stat");
-        cell.appendChild(ChessDom.make("span", "", label));
-        const shown = value.toFixed(digits), plain = base.toFixed(digits);
-        const tone = shown === plain ? "" : value > base ? " up" : " down";
-        cell.appendChild(ChessDom.make("b", tone.trim(), shown + unit));
-        return cell;
-    }
-    bar(cls, value, max, text) {
-        const bar = ChessDom.make("div", "info-bar " + cls), fill = ChessDom.make("i");
-        fill.style.transform = "scaleX(" + Math.max(0, Math.min(1, max > 0 ? value / max : 0)).toFixed(3) + ")";
-        bar.appendChild(fill);
-        bar.appendChild(ChessDom.make("span", "", text));
-        return bar;
-    }
     monster(live) {
         this.root.appendChild(ChessDom.make("b", "info-monster", live.spec.name));
         const box = ChessDom.make("div", "info-stats");
-        box.appendChild(this.bar("info-hp", live.hp, live.maxHp, "체력 " + Math.max(0, Math.round(live.hp)) + " / " + Math.round(live.maxHp)));
+        box.appendChild(ChessUnitSheet.bar("info-hp", live.hp, live.maxHp, "체력 " + Math.max(0, Math.round(live.hp)) + " / " + Math.round(live.maxHp)));
         this.root.appendChild(box);
     }
 }

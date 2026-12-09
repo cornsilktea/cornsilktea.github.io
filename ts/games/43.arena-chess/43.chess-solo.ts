@@ -478,7 +478,7 @@ class ChessSoloPanels {
     this.hp = new ChessHpBoard(commands);
     this.traits = new ChessTraitPanel(this.tip);
     this.inventory = new ChessInventoryPanel(commands, this.tip);
-    this.shop = new ChessShopBar(commands, this.tip, face);
+    this.shop = new ChessShopBar(commands, this.tip);
     this.info = new ChessInfoCard(commands, this.tip);
   }
 
@@ -994,7 +994,7 @@ class ChessSoloMatch implements ChessSoloView, ChessSoloCommands {
 
   ghostOf(gearIndex: number): HTMLElement | null {
     const gear = this.me.gears[gearIndex];
-    return gear ? ChessDom.make("div", "chip gear", ChessUnitText.icon(gear)) : null;
+    return gear ? ChessItemArt.chip("div", "chip gear", gear) : null;
   }
 
   canDrag(piece: ChessPiece): boolean {
