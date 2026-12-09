@@ -106,18 +106,6 @@ class ChessTipBox {
 }
 ChessTipBox.MARGIN = 8;
 class ChessCodexCard {
-    static unit(id, face) {
-        const spec = ChessUnitBook.get(id), box = ChessDom.make("div", "tip-unit");
-        const head = ChessDom.make("div", "tip-head");
-        head.appendChild(ChessDom.img(face, "tip-face"));
-        const title = ChessDom.make("div");
-        title.appendChild(ChessDom.make("b", "", spec.name));
-        title.appendChild(ChessDom.make("small", "", spec.cost + "골드 · " + ChessUnitText.traits(id)));
-        head.appendChild(title);
-        box.appendChild(head);
-        box.appendChild(ChessCodexCard.skillBlock(id));
-        return box;
-    }
     static skillBlock(id, starNote = true) {
         const spec = ChessUnitBook.get(id), entry = ChessUnitCodex.of(id), box = ChessDom.make("div", "tip-skill");
         const name = ChessDom.make("div", "tip-skill-name");
@@ -155,12 +143,21 @@ class ChessCodexCard {
     }
     static item(id) {
         const entry = ChessItemCodex.of(id), box = ChessDom.make("div", "tip-item");
-        box.appendChild(ChessDom.make("b", "tip-title", ChessUnitText.icon(id) + " " + ChessItemBook.label(id)));
+        const title = ChessDom.make("b", "tip-title tip-item-title");
+        title.appendChild(ChessItemArt.image(id, "item-inline big"));
+        title.appendChild(ChessDom.make("span", "", ChessItemBook.label(id)));
+        box.appendChild(title);
         box.appendChild(ChessDom.make("div", "tip-stats", entry.stats));
         box.appendChild(ChessDom.make("p", "", entry.text));
         const recipe = ChessItemCodex.recipeOf(id);
-        if (recipe)
-            box.appendChild(ChessDom.make("small", "tip-note", "조합: " + ChessUnitText.icon(recipe[0]) + ChessItemBook.label(recipe[0]) + " + " + ChessUnitText.icon(recipe[1]) + ChessItemBook.label(recipe[1])));
+        if (recipe) {
+            const note = ChessDom.make("small", "tip-note tip-recipe", "조합:");
+            note.appendChild(ChessItemArt.image(recipe[0], "item-inline"));
+            note.appendChild(ChessDom.make("span", "", ChessItemBook.label(recipe[0]) + " +"));
+            note.appendChild(ChessItemArt.image(recipe[1], "item-inline"));
+            note.appendChild(ChessDom.make("span", "", ChessItemBook.label(recipe[1])));
+            box.appendChild(note);
+        }
         return box;
     }
     static odds(level) {

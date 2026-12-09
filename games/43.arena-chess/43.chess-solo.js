@@ -439,7 +439,7 @@ class ChessSoloPanels {
         this.hp = new ChessHpBoard(commands);
         this.traits = new ChessTraitPanel(this.tip);
         this.inventory = new ChessInventoryPanel(commands, this.tip);
-        this.shop = new ChessShopBar(commands, this.tip, face);
+        this.shop = new ChessShopBar(commands, this.tip);
         this.info = new ChessInfoCard(commands, this.tip);
     }
     set visible(on) {
@@ -902,7 +902,7 @@ class ChessSoloMatch {
     }
     ghostOf(gearIndex) {
         const gear = this.me.gears[gearIndex];
-        return gear ? ChessDom.make("div", "chip gear", ChessUnitText.icon(gear)) : null;
+        return gear ? ChessItemArt.chip("div", "chip gear", gear) : null;
     }
     canDrag(piece) {
         return this.shown === this.me && this.me.alive && !!this.me.find(piece.key) && (piece.zone === "bench" || this.boardOpen);
