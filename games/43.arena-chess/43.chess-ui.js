@@ -296,7 +296,11 @@ class ChessShopBar {
         foot.appendChild(ChessDom.make("b", "shop-name", spec.name));
         foot.appendChild(ChessDom.make("span", "shop-cost", "🟡 " + spec.cost));
         card.appendChild(foot);
-        if (owned)
+        if (upgrade === 2)
+            card.appendChild(ChessDom.make("span", "shop-owned stars silver", "★★"));
+        else if (upgrade === 3)
+            card.appendChild(ChessDom.make("span", "shop-owned stars gold", "★★★"));
+        else if (owned)
             card.appendChild(ChessDom.make("span", "shop-owned", "보유 중"));
         const info = ChessDom.make("span", "shop-info", "i");
         info.dataset.tip = "";
