@@ -755,12 +755,12 @@
   #scrDraft.specDraft .draftLeft { flex: 1 1 auto; display: flex; flex-direction: column; max-width: none; margin: 0 !important; }
   #scrDraft.specDraft .dfTeamCard, #scrDraft.specDraft .dfCharCol, #scrDraft.specDraft .dfTradeBox { display: none; }
   .sdv[hidden] { display: none; }
-  .sdv { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 10px; }
-  .sdv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.35) 10%, rgba(255,255,255,.35) 90%, rgba(255,255,255,0)); pointer-events: none; }
-  .sdv-vs { position: absolute; left: 50%; top: 0; z-index: 2; transform: translateX(-50%); padding: 0 10px; border-radius: 10px; background: #121A15; font-size: 18px; font-weight: 900; font-style: italic; text-shadow: 0 0 10px #D97B4F; }
-  .sdv-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .sdv-side.blue { padding-right: 12px; }
-  .sdv-side.red { padding-left: 12px; }
+  .sdv { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; margin-top: 10px; }
+  .sdv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; z-index: 1; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.35) 10%, rgba(255,255,255,.35) 90%, rgba(255,255,255,0)); pointer-events: none; }
+  .sdv-vs { position: absolute; left: 50%; top: 50%; margin-top: -16px; z-index: 2; transform: translateX(-50%); padding: 2px 10px; border-radius: 10px; background: #121A15; border: 1px solid rgba(255,255,255,.2); font-size: 18px; font-weight: 900; font-style: italic; text-shadow: 0 0 10px #D97B4F; }
+  .sdv-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(14,22,17,.93); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .sdv-side.blue { border-color: rgba(111,168,255,.5); }
+  .sdv-side.red { border-color: rgba(255,122,112,.5); }
   .sdv-head { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(216,69,59,.1); border: 1px solid rgba(255,120,110,.3); }
   .sdv-side.red .sdv-head { flex-direction: row-reverse; }
   .sdv-team { font-size: 20px; font-weight: 900; letter-spacing: .08em; }
