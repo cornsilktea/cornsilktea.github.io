@@ -10146,6 +10146,7 @@ SinglePassMaterials.enable(THREE);
     static WANDER = 34;
     static BRANCH_STEP = 52;
     static BRANCH_SPREAD = 34;
+    static TRUNK_WIDTH = 1.6;
     static BRANCHES = [[3, 0.9, 5], [6, -1.4, 4], [9, 2.4, 4], [11, -0.3, 3]];
     static SPARKS = 16;
     static seeded(start) { var seed = start; return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
@@ -10153,7 +10154,7 @@ SinglePassMaterials.enable(THREE);
       for (var i = 0; i <= S.TRUNK_STEPS; i++) {
         if (i > 0 && i < S.TRUNK_STEPS) { x += (rnd() - 0.5) * S.WANDER; z += (rnd() - 0.5) * S.WANDER; }
         var h = 1 - i / S.TRUNK_STEPS, pull = Math.min(1, (S.TRUNK_STEPS - i) / 3);
-        pts.push({ p: [x * pull, h * S.HEIGHT, z * pull], h: h, level: 0, width: 1 });
+        pts.push({ p: [x * pull, h * S.HEIGHT, z * pull], h: h, level: 0, width: S.TRUNK_WIDTH });
       }
       return pts;
     }
@@ -17661,7 +17662,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class FramePhaseMeter {
-    static ENABLED = /[?&]fps(&|=|$)/.test(location.search) || /^\?c=test(&|$)/.test(location.search);
+    static ENABLED = /[?&]fps(&|=|$)/.test(location.search) || /^\?c=test(server)?(&|$)/.test(location.search);
     static HOLD_MS = 4000;
     static EDGE_PX = 4;
     static SHOW_GAP_MS = 500;
