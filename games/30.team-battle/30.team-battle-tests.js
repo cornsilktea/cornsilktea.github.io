@@ -553,6 +553,28 @@ class ResultCollector {
     if (foe.hp < foe.maxHp) bad.push("기절했는데 타격이 나감");
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "준비 중 정지, 범위 끝(" + (c.range - 10) + ", 옆 " + (c.width / 2 - 10) + ")의 적에게 " + c.windup + "ms 뒤 " + c.dmg + " 피해·기절, 준비 중 기절 시 취소");
   });
+  run(MOVE, "위치 지정 공격·스킬: 끌어서 바로 앞(거리 10)을 조준하면 그 자리에 떨어지고, 조준 화면 최소 거리도 0인가", function (done) {
+    var y = OPEN_Y.testfield, NEAR = 10, bad = [], seen = [];
+    [["mage", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }],
+     ["thrower", "basic", function (T, E) { return T.potionSpot(E, 0, NEAR, false); }],
+     ["thrower", "ult", function (T, E) { return T.potionSpot(E, 0, NEAR, true); }],
+     ["blacksmith", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }],
+     ["engineer", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }],
+     ["druid", "ult", null],
+     ["astrologer", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }],
+     ["astrologer", "basic", function (T, E) { return T.starSpot(E, 0, NEAR); }],
+     ["giant", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }],
+     ["arca", "ult", function (T, E) { return T.skillSpot(E, 0, NEAR); }]].forEach(function (row) {
+      var W = world("testfield", [{ id: "a", team: "blue", char: row[0], x: 250, y: y, gauge: api.GAUGE_MAX }]), E = W.ent("a"), T = E.type;
+      var low = T.aimRange(row[1])[0];
+      if (low !== 0) bad.push(row[0] + " " + row[1] + " 조준 화면 최소 " + low);
+      if (!row[2]) { seen.push(row[0]); return; }
+      var spot = row[2](T, E), gap = Math.hypot(spot.x - E.x, spot.y - E.y);
+      if (Math.abs(gap - NEAR) > 0.5) bad.push(row[0] + " " + row[1] + " → " + Math.round(gap));
+      else seen.push(row[0] + "(" + row[1] + ")");
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "거리 " + NEAR + " 조준 그대로: " + seen.join(" · "));
+  });
   run(MOVE, "투척병 물약: 가까이 던질수록 빨리 떨어지는가 (최소 사거리 " + api.ULT.plFlightMin + "ms ~ 최대 사거리 " + api.ULT.plFlight + "ms)", function (done) {
     var c = api.CHARS.thrower, near = api.potionFlightMs(c.minRange), mid = api.potionFlightMs((c.minRange + c.range) / 2), far = api.potionFlightMs(c.range);
     var ok = near === api.ULT.plFlightMin && far === api.ULT.plFlight && mid > near && mid < far;
