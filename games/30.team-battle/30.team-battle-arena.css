@@ -778,9 +778,10 @@
   .sdv-side.red .sdv-player { flex-direction: row-reverse; }
   .sdv-mosts { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; justify-content: flex-end; }
   .sdv-side.red .sdv-mosts { justify-content: flex-start; }
-  .sdv-most { flex: 0 1 clamp(70px, 6.2vw, 112px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 3px; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,.25); }
+  .sdv-most { flex: 0 1 clamp(72px, 6.4vw, 124px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 3px; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,.25); }
   .sdv-most.hit { background: rgba(242,208,107,.1); box-shadow: inset 0 0 0 2px rgba(242,208,107,.8); }
-  .sdv-most .sdv-face { width: clamp(34px, min(4.2vw, 7.5vh), 64px); height: clamp(34px, min(4.2vw, 7.5vh), 64px); }
+  .sdv-most .sdv-face { width: clamp(40px, min(5.4vw, 10.5vh), 96px); height: clamp(40px, min(5.4vw, 10.5vh), 96px); }
+  .sdv-rate { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
   .sdv-most b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px, 1.6vh, 15px); color: #FFE3D3; }
   .sdv-most em { font-style: normal; font-size: clamp(12px, 1.6vh, 15px); font-weight: 900; color: #fff; white-space: nowrap; }
   .sdv-most small { font-size: clamp(11px, 1.4vh, 13px); font-weight: 700; color: #A3B0A6; white-space: nowrap; }
@@ -790,7 +791,7 @@
   .sdv-side.red .sdv-slot { grid-template-columns: auto minmax(0, 1fr); padding: 6px 14px 6px 10px; border-left-color: #FF7A70; }
   .sdv-slot .sdv-nick { grid-column: 1; grid-row: 1; align-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 3vh, 28px); font-weight: 900; }
   .sdv-slot .sdv-label { grid-column: 1; grid-row: 2; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(15px, 2.4vh, 22px); font-weight: 800; color: #F2D06B; }
-  .sdv-slot .sdv-face { grid-column: 2; grid-row: 1 / 3; width: clamp(48px, 12vh, 100px); height: clamp(48px, 12vh, 100px); }
+  .sdv-slot .sdv-face { grid-column: 2; grid-row: 1 / 3; align-self: stretch; height: auto; width: auto; aspect-ratio: 1 / 1; max-height: 100%; }
   .sdv-side.red .sdv-slot .sdv-face { grid-column: 1; }
   .sdv-side.red .sdv-slot .sdv-nick, .sdv-side.red .sdv-slot .sdv-label { grid-column: 2; text-align: right; }
   .sdv-slot.waiting .sdv-label, .sdv-slot.empty .sdv-label { color: #A3B0A6; font-weight: 700; }
