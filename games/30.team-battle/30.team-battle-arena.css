@@ -749,3 +749,54 @@
     .tbv-picks { gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) { .tbv *, .tbv.tbv-enter * { animation: none !important; } }
+
+  /* 관전자 밴픽 화면: 기준선 왼쪽 블루·오른쪽 레드, 선수마다 모스트 캐릭터 */
+  #scrDraft.specDraft .draftCols { display: flex; flex-direction: column; min-height: calc(100vh - 78px); margin-left: 0; }
+  #scrDraft.specDraft .draftLeft { flex: 1 1 auto; display: flex; flex-direction: column; max-width: none; margin: 0 !important; }
+  #scrDraft.specDraft .dfTeamCard, #scrDraft.specDraft .dfCharCol, #scrDraft.specDraft .dfTradeBox { display: none; }
+  .sdv[hidden] { display: none; }
+  .sdv { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 10px; }
+  .sdv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.35) 10%, rgba(255,255,255,.35) 90%, rgba(255,255,255,0)); pointer-events: none; }
+  .sdv-vs { position: absolute; left: 50%; top: 0; z-index: 2; transform: translateX(-50%); padding: 0 10px; border-radius: 10px; background: #121A15; font-size: 18px; font-weight: 900; font-style: italic; text-shadow: 0 0 10px #D97B4F; }
+  .sdv-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .sdv-side.blue { padding-right: 12px; }
+  .sdv-side.red { padding-left: 12px; }
+  .sdv-head { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(216,69,59,.1); border: 1px solid rgba(255,120,110,.3); }
+  .sdv-side.red .sdv-head { flex-direction: row-reverse; }
+  .sdv-team { font-size: 20px; font-weight: 900; letter-spacing: .08em; }
+  .sdv-side.blue .sdv-team { color: #A9CBFF; }
+  .sdv-side.red .sdv-team { color: #FFB3AC; }
+  .sdv-ban { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: #F4F1E8; }
+  .sdv-ban em { font-style: normal; font-size: 14px; font-weight: 900; color: #FF8A80; }
+  .sdv-ban.now b { color: #F2D06B; }
+  .sdv-ban.wait b, .sdv-ban.none b { color: #A3B0A6; font-weight: 700; font-size: 15px; }
+  .sdv-ban .sdv-face { width: 36px; height: 36px; }
+  .sdv-face.banned { position: relative; filter: grayscale(.6); }
+  .sdv-face.banned::after { content: "✕"; position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: #FF4A3D; text-shadow: 0 0 4px #000; }
+  .sdv-rows { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .sdv-player { flex: 1 1 0; min-height: 0; display: flex; gap: 8px; align-items: stretch; }
+  .sdv-side.red .sdv-player { flex-direction: row-reverse; }
+  .sdv-mosts { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; justify-content: flex-end; }
+  .sdv-side.red .sdv-mosts { justify-content: flex-start; }
+  .sdv-most { flex: 0 1 clamp(70px, 6.2vw, 112px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 3px; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,.25); }
+  .sdv-most.hit { background: rgba(242,208,107,.1); box-shadow: inset 0 0 0 2px rgba(242,208,107,.8); }
+  .sdv-most .sdv-face { width: clamp(34px, min(4.2vw, 7.5vh), 64px); height: clamp(34px, min(4.2vw, 7.5vh), 64px); }
+  .sdv-most b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px, 1.6vh, 15px); color: #FFE3D3; }
+  .sdv-most em { font-style: normal; font-size: clamp(12px, 1.6vh, 15px); font-weight: 900; color: #fff; white-space: nowrap; }
+  .sdv-most small { font-size: clamp(11px, 1.4vh, 13px); font-weight: 700; color: #A3B0A6; white-space: nowrap; }
+  .sdv-none { align-self: center; padding: 0 8px; font-size: 14px; color: #A3B0A6; }
+  .sdv-slot { flex: none; width: clamp(200px, 20vw, 330px); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; align-items: center; column-gap: 10px; padding: 6px 10px 6px 14px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.07); }
+  .sdv-side.blue .sdv-slot { border-right-color: #6FA8FF; }
+  .sdv-side.red .sdv-slot { grid-template-columns: auto minmax(0, 1fr); padding: 6px 14px 6px 10px; border-left-color: #FF7A70; }
+  .sdv-slot .sdv-nick { grid-column: 1; grid-row: 1; align-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 3vh, 28px); font-weight: 900; }
+  .sdv-slot .sdv-label { grid-column: 1; grid-row: 2; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(15px, 2.4vh, 22px); font-weight: 800; color: #F2D06B; }
+  .sdv-slot .sdv-face { grid-column: 2; grid-row: 1 / 3; width: clamp(48px, 12vh, 100px); height: clamp(48px, 12vh, 100px); }
+  .sdv-side.red .sdv-slot .sdv-face { grid-column: 1; }
+  .sdv-side.red .sdv-slot .sdv-nick, .sdv-side.red .sdv-slot .sdv-label { grid-column: 2; text-align: right; }
+  .sdv-slot.waiting .sdv-label, .sdv-slot.empty .sdv-label { color: #A3B0A6; font-weight: 700; }
+  .sdv-slot.empty { opacity: .6; }
+  .sdv-slot.turn { border-color: #3FBF6A; background: rgba(63,191,106,.14); box-shadow: 0 0 14px rgba(63,191,106,.35); }
+  .sdv-slot.turn .sdv-label { color: #8FE3A8; }
+  .sdv-face { flex: none; display: block; overflow: hidden; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.28); }
+  .sdv-face.blank { border: 2px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); }
+  .sdv-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
