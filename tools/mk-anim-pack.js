@@ -45,6 +45,9 @@ const PACKS = {
     { file: "Rig_Medium_MovementAdvanced.glb", clips: ["Dodge_Forward"] },
     { file: "Rig_Medium_CombatRanged.glb", clips: ["Ranged_1H_Shoot", "Ranged_1H_Aiming"] }
   ],
+  ares: [
+    { file: "Rig_Medium_CombatMelee.glb", clips: ["Melee_2H_Attack_Chop"] }
+  ],
   snow: [
     { file: "Rig_Medium_General.glb", clips: ["Interact", "Spawn_Air", "Hit_B"] },
     { file: "Rig_Medium_MovementBasic.glb", clips: ["Jump_Idle", "Jump_Land"] },
