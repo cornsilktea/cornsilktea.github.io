@@ -10360,7 +10360,7 @@ class AresTests {
   lost(E) { return E.maxHp - E.hp; }
   stunned(E, W) { return E.stunUntil > W.t(); }
   setStep(W, step) { var ar = W.ent("ar"); ar.aresNext = step; ar.aresLastAt = step === 1 ? 0 : W.t(); return ar; }
-  swing(W, ang, reach, moveAng) { var ar = W.ent("ar"); ar.cdUntil = 0; this.api.fireBasic(ar, ang, reach, moveAng); W.step(this.C.dashMs + 200); return ar; }
+  swing(W, ang, reach, moveAng) { var ar = W.ent("ar"); ar.cdUntil = 0; this.api.fireBasic(ar, ang, reach, moveAng); W.step(this.C.windMs + 100); return ar; }
   strikes(W) { return W.log.filter(function (p) { return p.path === "meleeHits" && p.v.aresStep; }).map(function (p) { return p.v; }); }
   near(a, b, eps) { return Math.abs(a - b) <= (eps || 1); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
@@ -10369,6 +10369,7 @@ class AresTests {
     if (!this.unlocked) return;
     this.registerCombo();
     this.registerDirections();
+    this.registerWindup();
     this.registerShapes();
     this.registerAirborne();
     this.registerGuards();
@@ -10394,7 +10395,7 @@ class AresTests {
       for (var i = 0; i < 4; i++) { seen.push(self.combo.nextStep(ar, W.t())); self.swing(W, 0); W.step(C.cd); }
       if (seen.join("") !== "1231") bad.push("순서 " + seen.join("→"));
       self.swing(W, 0);
-      W.step(C.comboMs - C.dashMs - 200 - 100);
+      W.step(C.comboMs - C.windMs - 100 - 100);
       if (self.combo.nextStep(ar, W.t()) !== 3) bad.push("제한 시간 직전 단계 " + self.combo.nextStep(ar, W.t()));
       W.step(200);
       if (self.combo.nextStep(ar, W.t()) !== 1) bad.push("제한 시간 뒤 단계 " + self.combo.nextStep(ar, W.t()));
@@ -10456,11 +10457,35 @@ class AresTests {
       if (!(below - ar.y < C.dashDist - 5)) bad.push("벽 앞 돌진 " + Math.round(below - ar.y));
       var W2 = self.scene([self.foe("f", 200)]), a2 = W2.ent("ar");
       a2.cdUntil = 0; self.api.fireBasic(a2, 0, 100, null); W2.step(self.kit.FRAME);
-      a2.stunUntil = W2.t() + 500; W2.step(C.dashMs + 200);
+      a2.stunUntil = W2.t() + 500; W2.step(C.windMs + 100);
       if (self.strikes(W2).length) bad.push("기절했는데 찍기 나감");
-      if (a2.aresDash) bad.push("돌진이 남아 있음");
+      if (a2.aresWind) bad.push("예고가 남아 있음");
       if (a2.x - AresTests.AX > C.dashDist * 0.5) bad.push("기절 뒤에도 끝까지 감 " + Math.round(a2.x - AresTests.AX));
       self.verdict(done, bad, map + " 벽 앞 돌진 " + Math.round(below - ar.y) + ", 기절하면 " + Math.round(a2.x - AresTests.AX) + "에서 멈추고 찍기 없음");
+    });
+  }
+  registerWindup() {
+    var self = this, api = this.api, run = this.kit.run, G = AresTests.GROUP, C = this.C;
+    run(G, "예고: 누르면 예고 효과(단계·방향·돌진)를 한 번 보내고 " + C.windMs + "ms 동안은 안 맞다가 그 뒤에 맞으며, 예고 중에는 걷지 못하는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 150)]), ar = self.setStep(W, 2), f = W.ent("f");
+      ar.cdUntil = 0; api.fireBasic(ar, 0, 100, null);
+      var fx = W.log.filter(function (p) { return p.path === "effects" && p.v.type === "aresWind"; }).map(function (p) { return p.v; });
+      if (fx.length !== 1) bad.push("예고 효과 " + fx.length + "개");
+      else if (fx[0].step !== 2 || fx[0].angle !== 0 || fx[0].windMs !== C.windMs || fx[0].dashAng != null) bad.push("예고 효과 내용 " + JSON.stringify(fx[0]));
+      W.step(C.windMs - 50);
+      if (self.lost(f)) bad.push("예고 중 피해 " + self.lost(f));
+      if (!ar.type.isRooted(ar, W.t()) || !ar.type.cannotAttack(ar, W.t())) bad.push("예고 중 걷기·공격이 막히지 않음");
+      W.step(100);
+      if (ar.type.isRooted(ar, W.t())) bad.push("타격 뒤에도 묶임");
+      if (self.lost(f) !== C.dmg) bad.push("예고 뒤 피해 " + self.lost(f));
+      var W1 = self.scene([]), a1 = W1.ent("ar");
+      a1.cdUntil = 0; api.fireBasic(a1, 0, 100, Math.PI / 2 * -1);
+      var e1 = W1.log.filter(function (p) { return p.path === "effects" && p.v.type === "aresWind"; })[0];
+      if (!e1 || e1.v.step !== 1 || Math.abs(e1.v.dashAng + Math.PI / 2) > 0.01 || e1.v.len !== C.dashDist) bad.push("1단 예고 효과 " + JSON.stringify(e1 && e1.v));
+      W1.step(C.dashMs + 50);
+      if (!(Math.abs(self.y - a1.y - C.dashDist) < 2)) bad.push("돌진이 예고 안에 안 끝남 " + Math.round(self.y - a1.y));
+      if (self.strikes(W1).length) bad.push("돌진 끝나자마자 찍음");
+      self.verdict(done, bad, "예고 효과 1개, " + (C.windMs - 50) + "ms 피해 0·제자리, 그 뒤 " + C.dmg + ", 1단은 " + C.dashMs + "ms 안에 돌진 끝나고 예고가 끝날 때 찍음");
     });
   }
   registerShapes() {
@@ -10537,9 +10562,12 @@ class AresTests {
       var M = nc.minions[0]; nc.minions.forEach(function (m, i) { m.x = i ? AresTests.AX + 700 + i * 40 : AresTests.AX + 60; m.y = i ? self.y + 500 : self.y + 110; m.cdUntil = Infinity; });
       var hp0 = M.hp;
       sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0; sh.cdUntil = Infinity;
+      W.step(400); ar.shove = null; ar.stunUntil = 0; ar.x = AresTests.AX; ar.y = self.y; sh.x = AresTests.AX + 60; sh.y = self.y; M.x = AresTests.AX + 40; M.y = self.y + 50; M.cdUntil = Infinity; hp0 = M.hp;
       hid.stealthUntil = W.t() + api.ULT.asDur; pr.protectUntil = W.t() + 5000;
       ar.hp = 100; var heal0 = ar.heal || 0;
-      self.setStep(W, 2); self.swing(W, 0, 100, null);
+      self.setStep(W, 2); ar.cdUntil = 0; api.fireBasic(ar, 0, 100, null);
+      W.step(C.windMs - 40); M.x = AresTests.AX + 40; M.y = self.y + 50;
+      W.step(140);
       var heal1 = ar.heal || 0;
       if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
       if (self.stunned(sh, W)) bad.push("방패병 에어본");
