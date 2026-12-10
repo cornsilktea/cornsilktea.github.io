@@ -9,7 +9,7 @@ class TeamBattleVersusCards {
             return { c, n: AccountNumbers.count(item.n), w: AccountNumbers.count(item.w) };
         }).filter((pick) => pick.n > 0);
         picks.sort((a, b) => b.n - a.n || b.w - a.w || a.c.localeCompare(b.c));
-        return { g: AccountNumbers.count(node.g), w: AccountNumbers.count(node.w), top: picks.slice(0, TeamBattleVersusCards.TOP) };
+        return { g: AccountNumbers.count(node.g), w: AccountNumbers.count(node.w), top: picks.slice(0, TeamBattleVersusCards.SHARED_TOP) };
     }
     static toRoom(card) {
         return { g: card.g, w: card.w, t: card.top.map((pick) => [pick.c, pick.n, pick.w]) };
@@ -19,11 +19,12 @@ class TeamBattleVersusCards {
             return null;
         const source = raw;
         const top = AccountShape.list(source.t).map((row) => AccountShape.list(row)).filter((row) => typeof row[0] === "string")
-            .slice(0, TeamBattleVersusCards.TOP).map((row) => ({ c: String(row[0]), n: AccountNumbers.count(row[1]), w: AccountNumbers.count(row[2]) }));
+            .slice(0, TeamBattleVersusCards.SHARED_TOP).map((row) => ({ c: String(row[0]), n: AccountNumbers.count(row[1]), w: AccountNumbers.count(row[2]) }));
         return { g: AccountNumbers.count(source.g), w: AccountNumbers.count(source.w), top };
     }
 }
 TeamBattleVersusCards.TOP = 3;
+TeamBattleVersusCards.SHARED_TOP = 4;
 class TeamBattleVersusView {
     constructor(root, look) {
         this.root = root;

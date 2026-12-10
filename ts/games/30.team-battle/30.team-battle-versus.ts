@@ -28,6 +28,7 @@ type TeamBattleVersusRoomCard = { g: number; w: number; t: [string, number, numb
 
 class TeamBattleVersusCards {
   static readonly TOP = 3;
+  static readonly SHARED_TOP = 4;
 
   static fromStats(node: AccountStatsNode | null, known: (charId: string) => boolean): TeamBattleVersusCard | null {
     if (!node) return null;
@@ -37,7 +38,7 @@ class TeamBattleVersusCards {
       return { c, n: AccountNumbers.count(item.n), w: AccountNumbers.count(item.w) };
     }).filter((pick) => pick.n > 0);
     picks.sort((a, b) => b.n - a.n || b.w - a.w || a.c.localeCompare(b.c));
-    return { g: AccountNumbers.count(node.g), w: AccountNumbers.count(node.w), top: picks.slice(0, TeamBattleVersusCards.TOP) };
+    return { g: AccountNumbers.count(node.g), w: AccountNumbers.count(node.w), top: picks.slice(0, TeamBattleVersusCards.SHARED_TOP) };
   }
 
   static toRoom(card: TeamBattleVersusCard): TeamBattleVersusRoomCard {
@@ -48,7 +49,7 @@ class TeamBattleVersusCards {
     if (!raw || typeof raw !== "object") return null;
     const source = raw as Record<string, unknown>;
     const top = AccountShape.list(source.t).map((row) => AccountShape.list(row)).filter((row) => typeof row[0] === "string")
-      .slice(0, TeamBattleVersusCards.TOP).map((row) => ({ c: String(row[0]), n: AccountNumbers.count(row[1]), w: AccountNumbers.count(row[2]) }));
+      .slice(0, TeamBattleVersusCards.SHARED_TOP).map((row) => ({ c: String(row[0]), n: AccountNumbers.count(row[1]), w: AccountNumbers.count(row[2]) }));
     return { g: AccountNumbers.count(source.g), w: AccountNumbers.count(source.w), top };
   }
 }

@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026120401">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121001">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -149,6 +149,7 @@
       </div>
     </div>
     <div id="dfTradeBox" class="dfTradeBox" hidden></div>
+    <div id="specDraftBody" class="sdv" hidden></div>
   </div>
   <div class="card charCol dfCharCol">
     <div class="secTitle">캐릭터</div>
@@ -318,7 +319,8 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261202a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261210a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261210jupiter"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1875,7 +1877,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026120401;
+    static NUMBER = 2026121001;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2314,7 +2316,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class DraftView {
-    constructor(services) { this.services = services; }
+    constructor(services) { this.services = services; this.spectator = null; }
     draftTeamName(team) { return TeamNameSet.shared().of(team); }
     draftStepLabel(step) { var services = this.services;
       var S = Draft.STEPS[step], side = TeamNameSet.shared().shortOf(services.draft.stepSide(step) === "b" ? "blue" : "red") + " ";
@@ -2419,6 +2421,38 @@ SinglePassMaterials.enable(THREE);
         services.skilltext.statTable(v) + services.skilltext.skillBlocks(v) : "");
       Dom.setHtml(Dom.$("dfPickBar"), pickBtn);
       Dom.show(Dom.$("dfPickBar"), !!pickBtn);
+      services.draftView.renderSpectator(d, waiting, banTurn);
+    }
+    renderSpectator(d, waiting, banTurn) { var services = this.services;
+      var spectating = !services.draft.draftSideOf(d, services.session.myId), body = Dom.$("specDraftBody");
+      Dom.$("scrDraft").classList.toggle("specDraft", spectating);
+      Dom.show(body, spectating);
+      if (!this.spectator) this.spectator = new SpectatorDraftView(body);
+      if (!spectating) { this.spectator.reset(); return; }
+      this.spectator.render(this.spectatorSide(d, "b", waiting, banTurn), this.spectatorSide(d, "r", waiting, banTurn));
+    }
+    spectatorSide(d, pre, waiting, banTurn) { var services = this.services, self = this;
+      var team = pre === "b" ? "blue" : "red", picks = d.picks || {}, hover = d.hover || {}, ban = (d.bans || {})[pre];
+      var banStats = ban && ban !== Draft.NO_BAN ? services.charTypes.statsOf(ban) : null;
+      var banNow = banTurn && services.draft.stepSide(d.step) === pre;
+      var banView = banStats ? { state: "done", name: banStats.name, face: services.catalog.faceImgSrc(ban) } : { state: ban === Draft.NO_BAN ? "none" : (banNow ? "now" : "wait"), name: "", face: "" };
+      var seats = [1, 2, 3].map(function (i) { return self.spectatorSeat(d, d.seq && d.seq[pre + i], waiting, banTurn, picks, hover); });
+      return { team: team, teamName: this.draftTeamName(team), ban: banView, seats: seats };
+    }
+    spectatorSeat(d, id, waiting, banTurn, picks, hover) { var services = this.services;
+      var p = id && services.session.players[id];
+      var seat = { nick: "", state: "empty", label: "", pickId: "", pickName: "", pickFace: "", computer: false, mosts: [] };
+      if (!p) { seat.nick = !id ? "빈 자리" : String((d.names && d.names[id]) || ""); seat.label = !id ? "" : (services.draft.inSeat(d, id) ? "연결 끊김 · 대기 중" : "나감"); return seat; }
+      seat.nick = String(p.nickname || ""); seat.computer = !!p.isAI;
+      var card = p.isAI ? null : TeamBattleVersusCards.fromRoom(p.vs);
+      if (card) seat.mosts = card.top.filter(function (m) { return !!services.charTypes.statsOf(m.c); }).map(function (m) {
+        return { charId: m.c, name: services.charTypes.statsOf(m.c).name, face: services.catalog.faceImgSrc(m.c), games: m.n, wins: m.w };
+      });
+      var c = picks[id], isTurn = waiting.indexOf(id) >= 0;
+      if (c && services.charTypes.statsOf(c)) { seat.state = "picked"; seat.pickId = c; seat.pickName = services.charTypes.statsOf(c).name; seat.pickFace = services.catalog.faceImgSrc(c); seat.label = seat.pickName; }
+      else if (isTurn) { seat.state = "turn"; seat.label = hover[id] && services.charTypes.statsOf(hover[id]) ? services.charTypes.statsOf(hover[id]).name + " 고민 중…" : (banTurn ? "밴하는 중…" : "고르는 중…"); }
+      else { seat.state = "waiting"; seat.label = "대기"; }
+      return seat;
     }
   }
 
