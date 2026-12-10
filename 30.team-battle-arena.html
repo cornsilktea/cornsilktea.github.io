@@ -2702,6 +2702,7 @@ SinglePassMaterials.enable(THREE);
       this.victorAwakes.forEach(services.victorAwake.dropEntry.bind(services.victorAwake));
       services.victorSlamView.dropAll();
       services.aresStrikeView.dropAll();
+      services.aresWindView.dropAll();
       services.jupiterSkyView.dropAll();
       services.phantomView.dropAll();
       services.hunterEchoes.dropAll();
@@ -2734,6 +2735,7 @@ SinglePassMaterials.enable(THREE);
       services.jupiterSkyView.render(t, nowMs);
       services.victorSlamView.render(t, nowMs);
       services.aresStrikeView.render(t, nowMs);
+      services.aresWindView.render(t);
     }
   }
 
@@ -5718,7 +5720,7 @@ SinglePassMaterials.enable(THREE);
     static MELEE = { color: 0xC0283C, spark: "#E0405A" };
     static ULT = { arDur: GameTime.gameMs(6), arSpeedUp: GameTime.gameSpeed(50), arDmgMul: 1.3, arLifeRate: 0.7 };
     static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.4), dmg: 25, range: 200,
-               dashDist: 100, dashMs: GameTime.gameMs(0.15), lineWidth: 100, fanArc: Math.PI * 2 / 3, airEdge: 100, airMs: GameTime.gameMs(0.6), comboMs: GameTime.gameMs(7), lifeRate: 0.3, ultName: "진군", heals: true };
+               dashDist: 100, dashMs: GameTime.gameMs(0.25), windMs: GameTime.gameMs(0.7), lineWidth: 100, fanArc: Math.PI * 2 / 3, airEdge: 100, airMs: GameTime.gameMs(0.6), comboMs: GameTime.gameMs(7), lifeRate: 0.3, ultName: "진군", heals: true };
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.45, speed: 1.7 },
       2: { clip: "Melee_2H_Attack_Slice", fromSec: 0.2, speed: 1.6 },
@@ -5730,9 +5732,9 @@ SinglePassMaterials.enable(THREE);
     speedBonus(E, t) { return this.marching(E, t) ? AresType.ULT.arSpeedUp : 0; }
     skillGlow(E, t) { return this.marching(E, t) ? 0x3A0818 : 0; }
     basicMoves(E, t) { return this.services.aresCombo.nextStep(E, t) !== 2; }
-    isRooted(E, t) { return !!E.aresDash; }
-    cannotAttack(E, t) { return !!E.aresDash; }
-    locksFacing(E, t) { return !!E.aresDash; }
+    isRooted(E, t) { return !!E.aresWind; }
+    cannotAttack(E, t) { return !!E.aresWind; }
+    locksFacing(E, t) { return !!E.aresWind; }
     overrideBasic(E, ang, reach, t, moveAng) { this.services.aresCombo.start(E, ang, reach != null, moveAng, t); return true; }
     stepSkill(E, t) { this.services.aresCombo.stepOwner(E, t); }
     onHitLate(owner, h) { this.services.aresLifeSteal.onHit(owner, h); }
@@ -5746,9 +5748,7 @@ SinglePassMaterials.enable(THREE);
     botAct(B, target, enemies, t) { return this.services.aresBot.act(B, target, t); }
     botUltAllowed(B, target) { return false; }
     botKeepGap(B, t) { return AresBotMind.GAP[this.services.aresCombo.nextStep(B, t)]; }
-    earlyPose(E, t) { var clip = this.clips[AresType.DASH_CLIP], D = E.aresDash;
-      return clip && D ? [AresType.DASH_CLIP, clip.duration * 1000 / D.ms / 2] : null;
-    }
+    earlyPose(E, t) { return this.services.aresCombo.windPose(E, t); }
     attackClip(v, E, t) { var step = this.services.aresCombo.shownStep(v, E), info = AresType.STEP_CLIPS[step], name = this.clips[info.clip] ? info.clip : info.fallback;
       return [name, info.speed, null, info.fromSec];
     }
@@ -5756,6 +5756,7 @@ SinglePassMaterials.enable(THREE);
     addMarkers(v, root, body) { var services = this.services;
       services.aresBlade.attach(v, root);
       services.aresStrikeView.prepare();
+      services.aresWindView.prepare();
       v.aresDots = services.aresDots.attach(root);
     }
     renderMarkers(v, E, t, nowMs) { var services = this.services;
@@ -5764,7 +5765,7 @@ SinglePassMaterials.enable(THREE);
     }
     statSkillDamage(c) { return Math.round(c.dmg * AresType.ULT.arDmgMul); }
     basicDesc() { var services = this.services, c = this.data;
-      return "3단 연속 공격, 단계마다 " + c.dmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 제자리 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
+      return "3단 연속 공격, 누르면 " + services.skilltext.secs(c.windMs) + " 동안 범위를 예고한 뒤 단계마다 " + c.dmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: 예고 중 " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 제자리 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
     }
     passiveDesc() { return "입힌 피해의 " + Math.round(this.data.lifeRate * 100) + "%만큼 체력 회복"; }
     ultDesc() { var services = this.services, u = AresType.ULT;
@@ -5788,15 +5789,18 @@ SinglePassMaterials.enable(THREE);
   }
   class AresComboSystem {
     static STEPS = 3;
+    static RAISE_MARGIN = 0.9;
+    static travelOf(len, dashMs, age) { return dashMs ? Math.min(len, AresType.STATS.dashDist * MathKit.clamp(age / dashMs, 0, 1)) : 0; }
     constructor(services) { this.services = services; }
     nextStep(E, t) { return E.aresLastAt && t - E.aresLastAt <= AresType.STATS.comboMs ? E.aresNext || 1 : 1; }
     leftMs(E, t) { return E.aresLastAt ? AresType.STATS.comboMs - (t - E.aresLastAt) : 0; }
-    reset(E) { E.aresNext = 1; E.aresLastAt = 0; E.aresDash = null; }
+    reset(E) { E.aresNext = 1; E.aresLastAt = 0; E.aresWind = null; }
     exactAngle(a) { return Math.round(a * 1000) / 1000; }
     landingOf(E, ang) { var services = this.services, reach = services.dashMoves.dashReach(E, ang, AresType.STATS.dashDist);
       return { x: E.x + Math.cos(ang) * reach, y: E.y + Math.sin(ang) * reach, reach: reach };
     }
     foeAngle(E) { var T = this.services.autoAim.target(E); return T ? Math.atan2(T.y - E.y, T.x - E.x) : null; }
+    aimFrom(E, land, tap) { var T = this.services.autoAim.target(E); return T ? Math.atan2(T.y - land.y, T.x - land.x) : tap; }
     plan(E, ang, manual, moveAng, t) { var step = this.nextStep(E, t), moving = moveAng === undefined ? this.services.hunterRoll.movingAngle(E, t) : moveAng;
       if (step === 2) return { step: 2, dash: null, strike: ang };
       if (step === 1) return { step: 1, dash: moving != null ? moving : ang, strike: manual ? ang : null, tap: ang };
@@ -5807,27 +5811,42 @@ SinglePassMaterials.enable(THREE);
     start(E, ang, manual, moveAng, t) { var services = this.services, c = AresType.STATS, p = this.plan(E, ang, manual, moveAng, t);
       E.aresNext = p.step % AresComboSystem.STEPS + 1; E.aresLastAt = t;
       E.pending = null;
-      if (p.dash == null) { this.strike(E, p.step, p.strike, t); return; }
-      var dashAng = this.exactAngle(p.dash), land = this.landingOf(E, dashAng);
-      E.aresDash = { sx: E.x, sy: E.y, ux: Math.cos(dashAng), uy: Math.sin(dashAng), len: land.reach, full: c.dashDist, at: t, ms: c.dashMs, ang: dashAng, step: p.step, strike: p.strike, tap: p.tap };
-      E.angle = dashAng; E.mv = false;
+      var dashAng = p.dash == null ? null : this.exactAngle(p.dash), land = dashAng == null ? { x: E.x, y: E.y, reach: 0 } : this.landingOf(E, dashAng);
+      var strike = this.exactAngle(p.strike != null ? p.strike : this.aimFrom(E, land, p.tap));
+      E.aresWind = { sx: E.x, sy: E.y, ux: dashAng == null ? 0 : Math.cos(dashAng), uy: dashAng == null ? 0 : Math.sin(dashAng), len: land.reach, at: t, dashMs: dashAng == null ? 0 : c.dashMs, ms: c.windMs, dashAng: dashAng, step: p.step, strike: strike, settled: dashAng == null };
+      E.angle = dashAng != null ? dashAng : strike; E.mv = false;
+      services.session.room.ref.child("effects").push(this.windEffectOf(E, E.aresWind, t));
       services.vision.revealBriefly(E.id, t);
       services.match.game.forceNet = true;
     }
-    stepOwner(E, t) { var services = this.services;
-      if (!E.alive) { if (E.aresLastAt || E.aresDash) this.reset(E); return; }
-      var D = E.aresDash; if (!D) return;
-      if (services.hunterRoll.broken(E, t)) { E.aresDash = null; services.match.game.forceNet = true; return; }
-      var k = MathKit.clamp((t - D.at) / D.ms, 0, 1), go = Math.min(D.len, D.full * k);
-      E.x = D.sx + D.ux * go; E.y = D.sy + D.uy * go;
-      E.mv = false; E.angle = D.ang;
-      if (k < 1) return;
-      services.physics.resolve(E);
-      E.aresDash = null;
-      this.strike(E, D.step, D.strike != null ? D.strike : this.reaim(E, D), t);
+    windEffectOf(E, W, t) {
+      var e = { type: "aresWind", team: E.team, owner: E.id, step: W.step, x: MathKit.r1(W.sx), y: MathKit.r1(W.sy), angle: W.strike, len: MathKit.r1(W.len), dashMs: W.dashMs, windMs: W.ms, createdAt: t };
+      if (W.dashAng != null) e.dashAng = W.dashAng;
+      return e;
     }
-    reaim(E, D) { var foe = this.foeAngle(E); return foe != null ? foe : D.tap; }
-    halt(E) { var D = E.aresDash; if (!D) return; D.sx = E.x; D.sy = E.y; D.len = 0; }
+    stepOwner(E, t) { var services = this.services;
+      if (!E.alive) { if (E.aresLastAt || E.aresWind) this.reset(E); return; }
+      var W = E.aresWind; if (!W) return;
+      if (services.hunterRoll.broken(E, t)) { E.aresWind = null; services.match.game.forceNet = true; return; }
+      if (!W.settled) {
+        var go = AresComboSystem.travelOf(W.len, W.dashMs, t - W.at);
+        E.x = W.sx + W.ux * go; E.y = W.sy + W.uy * go; E.angle = W.dashAng;
+        if (t - W.at >= W.dashMs) { services.physics.resolve(E); W.settled = true; }
+      }
+      if (W.settled) E.angle = W.strike;
+      E.mv = false;
+      if (t - W.at < W.ms) return;
+      E.aresWind = null;
+      this.strike(E, W.step, W.strike, t);
+    }
+    halt(E) { var W = E.aresWind; if (!W || W.settled) return; W.sx = E.x; W.sy = E.y; W.len = 0; }
+    windPose(E, t) { var W = E.aresWind || this.services.aresWindView.windOf(E, t);
+      if (!W) return null;
+      var type = E.type, age = t - W.at;
+      if (age < W.dashMs) { var run = type.clips[AresType.DASH_CLIP]; return run ? [AresType.DASH_CLIP, run.duration * 1000 / W.dashMs / 2] : null; }
+      var info = AresType.STEP_CLIPS[W.step], name = type.clips[info.clip] ? info.clip : info.fallback;
+      return [name, info.fromSec * 1000 / Math.max(1, W.ms - W.dashMs) * AresComboSystem.RAISE_MARGIN];
+    }
     strikeOf(E, step, ang, t) { var c = AresType.STATS, u = AresType.ULT, march = E.type.marching(E, t);
       var d = { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(ang), dmg: march ? Math.round(c.dmg * u.arDmgMul) : c.dmg, thruWall: 1, spareStealth: 1, aresStep: step, air: 1, fx: { stunMs: c.airMs }, createdAt: t };
       if (march) { d.countsAsSkill = 1; d.ownBase = c.dmg; d.ownRate = u.arDmgMul; }
@@ -5856,6 +5875,88 @@ SinglePassMaterials.enable(THREE);
       g.showAimStrip(ahead, c.range + AimGuide.HALF_IN, c.lineWidth);
       g.showAimArea(E, land, HunterRollSystem.AIM_SPOT_R);
     }
+  }
+  class AresWindView {
+    static RIM = 5;
+    static BASE_ALPHA = 0.16;
+    static ZONE_ALPHA = 0.3;
+    static CHARGE_ALPHA = 0.34;
+    static LINE_ALPHA = 0.95;
+    static PREFILL = 4;
+    constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
+    bar(len, thick, x, y, turn) { var g = new THREE.PlaneGeometry(len, thick); g.translate(x, y, 0); if (turn) g.rotateZ(turn); return g; }
+    shapesOf() { var c = AresType.STATS, h = AimGuide.HALF_IN, R = c.range + h, edge = c.airEdge, arc = c.fanArc, w2 = c.lineWidth / 2 + h, L = c.range + h, rim = AresWindView.RIM;
+      if (this.shapes) return this.shapes;
+      var plane = new THREE.PlaneGeometry(1, 1); plane.translate(0.5, 0, 0);
+      return this.shapes = {
+        plane: plane,
+        strip: { L: L, h: h, w2: w2, edge: edge, lines: [this.bar(L + h, rim, (L - h) / 2, w2 - rim / 2), this.bar(L + h, rim, (L - h) / 2, -w2 + rim / 2), this.bar(rim, w2 * 2, -h + rim / 2, 0), this.bar(rim, w2 * 2, L - rim / 2, 0)], air: this.bar(rim, w2 * 2, edge, 0) },
+        fan: new THREE.CircleGeometry(R, 40, -arc / 2, arc), fanZone: new THREE.RingGeometry(edge, R, 40, 1, -arc / 2, arc),
+        fanLines: [new THREE.RingGeometry(R - rim, R, 48, 1, -arc / 2, arc), this.bar(R, rim, R / 2, 0, arc / 2), this.bar(R, rim, R / 2, 0, -arc / 2)], fanAir: new THREE.RingGeometry(edge - rim / 2, edge + rim / 2, 40, 1, -arc / 2, arc),
+        disc: new THREE.CircleGeometry(R, 56), discZone: new THREE.CircleGeometry(edge, 48), discLines: [new THREE.RingGeometry(R - rim, R, 64)], discAir: new THREE.RingGeometry(edge - rim / 2, edge + rim / 2, 48)
+      };
+    }
+    build() { var services = this.services, S = this.shapesOf(), P = AresPalette, g = new THREE.Group();
+      function mat(col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }); }
+      var M = { base: mat(P.STRIKE_BASE), zone: mat(P.STRIKE_ZONE), charge: mat(P.RED_HOT), line: mat(P.RED_HOT) };
+      function part(geo, m, y) { var mesh = services.arenaView.flatMesh(geo, m); mesh.position.y = y; mesh.renderOrder = 6; g.add(mesh); return mesh; }
+      function lines(list) { return list.map(function (geo) { return part(geo, M.line, 1.5); }); }
+      var sets = {
+        1: { base: part(S.plane, M.base, 1.0), zone: part(S.plane, M.zone, 1.2), charge: part(S.plane, M.charge, 1.3), lines: lines(S.strip.lines.concat([S.strip.air])) },
+        2: { base: part(S.fan, M.base, 1.0), zone: part(S.fanZone, M.zone, 1.2), charge: part(S.fan, M.charge, 1.3), lines: lines(S.fanLines.concat([S.fanAir])) },
+        3: { base: part(S.disc, M.base, 1.0), zone: part(S.discZone, M.zone, 1.2), charge: part(S.disc, M.charge, 1.3), lines: lines(S.discLines.concat([S.discAir])) }
+      };
+      var st = S.strip;
+      sets[1].base.position.x = -st.h; sets[1].base.scale.set(st.L + st.h, st.w2 * 2, 1);
+      sets[1].zone.position.x = st.edge; sets[1].zone.scale.set(st.L - st.edge, st.w2 * 2, 1);
+      sets[1].charge.position.x = -st.h;
+      g.userData = { mats: M, sets: sets };
+      return g;
+    }
+    show(g, step) { var sets = g.userData.sets;
+      Object.keys(sets).forEach(function (k) { var on = +k === step, S = sets[k]; S.base.visible = S.zone.visible = S.charge.visible = on; S.lines.forEach(function (m) { m.visible = on; }); });
+    }
+    prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(AresWindView.PREFILL); }
+    spareRoots() { return this.shelf.spareRoots(); }
+    endOf(e) { return e.createdAt + e.windMs; }
+    add(e, t) { var self = this;
+      if (t >= this.endOf(e)) return;
+      this.live = this.live.filter(function (s) { if (s.e.owner !== e.owner && t < self.endOf(s.e)) return true; self.release(s); return false; });
+      this.live.push({ e: e, g: null });
+    }
+    release(s) { if (s.g) this.shelf.give(s.g); s.g = null; }
+    cut(A, e, t) { return !A || !A.alive || A.isStunned(t) || A.diedAt > e.createdAt; }
+    entryOf(id) { for (var i = this.live.length - 1; i >= 0; i--) if (this.live[i].e.owner === id) return this.live[i]; return null; }
+    windOf(E, t) { var s = this.entryOf(E.id), e = s && s.e;
+      if (!e || t >= this.endOf(e) || this.cut(E, e, t)) return null;
+      return { at: e.createdAt, dashMs: e.dashMs || 0, ms: e.windMs, step: e.step };
+    }
+    spotOf(e, t) { var dashed = e.dashAng != null, go = dashed ? AresComboSystem.travelOf(e.len, e.dashMs, t - e.createdAt) : 0;
+      return { x: e.x + (dashed ? Math.cos(e.dashAng) * go : 0), y: e.y + (dashed ? Math.sin(e.dashAng) * go : 0) };
+    }
+    seenBy(A, t) { var services = this.services, me = services.match.me; return !me || !A || A.team === me.team || services.vision.visibleTo(A, me, t); }
+    paint(g, e, t) { var V = AresWindView, ud = g.userData, k = MathKit.clamp((t - e.createdAt) / e.windMs, 0, 1), S = ud.sets[e.step], pulse = 0.85 + 0.15 * Math.sin(k * Math.PI * 6), spot = this.spotOf(e, t);
+      g.position.set(spot.x, 0, spot.y); g.rotation.y = -e.angle;
+      ud.mats.base.opacity = V.BASE_ALPHA * (0.6 + 0.4 * k);
+      ud.mats.zone.opacity = V.ZONE_ALPHA * (0.6 + 0.4 * k) * pulse;
+      ud.mats.charge.opacity = V.CHARGE_ALPHA * (0.5 + 0.5 * k);
+      ud.mats.line.opacity = V.LINE_ALPHA * pulse;
+      if (e.step === 1) { var st = this.shapesOf().strip; S.charge.scale.set(Math.max(0.001, (st.L + st.h) * k), st.w2 * 2, 1); }
+      else S.charge.scale.setScalar(Math.max(0.001, k));
+    }
+    render(t) { var services = this.services, self = this;
+      if (!this.live.length) return;
+      this.live = this.live.filter(function (s) {
+        var A = services.targets.ent(s.e.owner);
+        if (t >= self.endOf(s.e) || self.cut(A, s.e, t)) { self.release(s); return false; }
+        if (!services.stage.scene) return true;
+        if (!s.g) { s.g = self.shelf.take(services.stage.scene); self.show(s.g, s.e.step); }
+        s.g.visible = self.seenBy(A, t);
+        if (s.g.visible) self.paint(s.g, s.e, t);
+        return true;
+      });
+    }
+    dropAll() { var self = this; this.live.forEach(function (s) { self.release(s); }); this.live = []; }
   }
   class AresLifeSteal {
     constructor(services) { this.services = services; }
@@ -5888,7 +5989,7 @@ SinglePassMaterials.enable(THREE);
     static ZONE_MID = { 1: 150, 2: 150, 3: 40 };
     constructor(services) { this.services = services; }
     act(B, target, t) { var services = this.services, k = B.bot;
-      if (B.aresDash) return true;
+      if (B.aresWind) return true;
       if (this.wantsMarch(B, target, t)) { services.attack.useUlt(B, B.angle); return true; }
       if (!target) return false;
       if (t < B.cdUntil || t - k.seenAt <= BotThought.BOT_REACT_MS) return true;
@@ -5936,6 +6037,10 @@ SinglePassMaterials.enable(THREE);
     static STRIKE_ZONE = 0xFF2E4C;
     static DOT_ON = 0xFF4060;
     static DOT_OFF = 0x3A2030;
+    static BLADE = 0x8A1A2A;
+    static BLADE_GLOW = 0x2A0410;
+    static CRACK = 0xB24CFF;
+    static CRACK_HOT = 0xFF5A9A;
   }
   class AresGlowTexture {
     static SIZE = 32;
@@ -5953,34 +6058,62 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AresBladeAura {
-    static DARK = 0.45;
-    static SPOTS = [0.35, 0.7, 1.05, 1.4, 1.75];
-    static SIZE = 0.75;
+    static SPOTS = [0.55, 0.95, 1.35, 1.75];
+    static SIZE = 0.55;
     static MARCH_GROW = 1.6;
-    constructor(services) { this.services = services; this.dark = new Map(); this.mats = null; }
-    darkOf(mat) {
-      if (!this.dark.has(mat)) { var copy = mat.clone(); copy.color.multiplyScalar(AresBladeAura.DARK); this.dark.set(mat, copy); }
-      return this.dark.get(mat);
+    static CRACK_FROM = 0.5;
+    static CRACK_TO = 1.8;
+    static CRACK_SEGMENTS = 7;
+    static CRACK_SWAY = 0.035;
+    static CRACK_WIDTH = 0.045;
+    static CRACK_DEPTH = 0.14;
+    constructor(services) { this.services = services; this.tinted = new Map(); this.mats = null; this.crackGeo = null; this.crackMats = null; }
+    tintOf(mat) {
+      if (!this.tinted.has(mat)) { var copy = mat.clone(); copy.color.setHex(AresPalette.BLADE); if (copy.emissive) copy.emissive.setHex(AresPalette.BLADE_GLOW); this.tinted.set(mat, copy); }
+      return this.tinted.get(mat);
     }
     materials() { var tex = AresGlowTexture.get(this.services), P = AresPalette;
-      if (!this.mats) this.mats = [P.RED, P.PURPLE, P.RED_HOT, P.PURPLE_HOT].map(function (col) { return new THREE.SpriteMaterial({ map: tex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
+      if (!this.mats) this.mats = [P.PURPLE, P.RED, P.PURPLE_HOT, P.RED_HOT].map(function (col) { return new THREE.SpriteMaterial({ map: tex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
       return this.mats;
+    }
+    crackParts() { var B = AresBladeAura;
+      if (!this.crackGeo) {
+        this.crackGeo = new THREE.BoxGeometry(B.CRACK_WIDTH, 1, B.CRACK_DEPTH);
+        this.crackMats = [AresPalette.CRACK, AresPalette.CRACK_HOT].map(function (col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
+      }
+      return { geo: this.crackGeo, mats: this.crackMats };
+    }
+    crackPoints() { var B = AresBladeAura, n = B.CRACK_SEGMENTS, pts = [];
+      for (var i = 0; i <= n; i++) pts.push({ x: i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * B.CRACK_SWAY, y: B.CRACK_FROM + (B.CRACK_TO - B.CRACK_FROM) * i / n });
+      return pts;
+    }
+    buildCrack(group) { var parts = this.crackParts(), pts = this.crackPoints(), segs = [];
+      for (var i = 0; i + 1 < pts.length; i++) {
+        var a = pts[i], b = pts[i + 1], m = new THREE.Mesh(parts.geo, parts.mats[0]);
+        m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+        m.scale.y = MathKit.hyp(b.x - a.x, b.y - a.y);
+        m.rotation.z = -Math.atan2(b.x - a.x, b.y - a.y);
+        group.add(m); segs.push(m);
+      }
+      return segs;
     }
     attach(v, root) { var self = this, held = root.getObjectByName("mainhand");
       if (!held) return;
-      held.traverse(function (o) { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(self.darkOf.bind(self)) : self.darkOf(o.material); });
+      held.traverse(function (o) { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(self.tintOf.bind(self)) : self.tintOf(o.material); });
       var mats = this.materials(), group = new THREE.Group(), sprites = AresBladeAura.SPOTS.map(function (y, i) {
         var s = new THREE.Sprite(mats[i % 2]); s.position.set(0, y, 0); s.scale.setScalar(AresBladeAura.SIZE); group.add(s); return s;
       });
+      var crack = this.buildCrack(group);
       held.add(group);
-      v.aresAura = { group: group, sprites: sprites, hot: false };
+      v.aresAura = { group: group, sprites: sprites, crack: crack, hot: false };
     }
     render(v, E, t, nowMs) { var A = v.aresAura;
       if (!A) return;
       A.group.visible = E.alive && !E.isStealthed(t);
       if (!A.group.visible) return;
-      var hot = E.type.marching(E, t), mats = this.materials(), grow = hot ? AresBladeAura.MARCH_GROW : 1;
-      if (hot !== A.hot) { A.hot = hot; A.sprites.forEach(function (s, i) { s.material = mats[(hot ? 2 : 0) + i % 2]; }); }
+      var hot = E.type.marching(E, t), mats = this.materials(), cracks = this.crackParts().mats, grow = hot ? AresBladeAura.MARCH_GROW : 1;
+      if (hot !== A.hot) { A.hot = hot; A.sprites.forEach(function (s, i) { s.material = mats[(hot ? 2 : 0) + i % 2]; }); A.crack.forEach(function (m) { m.material = cracks[hot ? 1 : 0]; }); }
+      cracks[hot ? 1 : 0].opacity = 0.7 + 0.3 * Math.abs(Math.sin(nowMs / 260));
       A.sprites.forEach(function (s, i) { s.scale.setScalar(AresBladeAura.SIZE * grow * (0.8 + 0.3 * Math.abs(Math.sin(nowMs / 170 + i * 1.3)))); });
     }
   }
@@ -6004,7 +6137,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AresStrikeView {
-    static LIFE_MS = GameTime.gameMs(0.45);
+    static LIFE_MS = GameTime.gameMs(0.6);
     static FLASH_MS = GameTime.gameMs(0.1);
     static BASE_ALPHA = 0.32;
     static ZONE_ALPHA = 0.75;
@@ -7757,6 +7890,10 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.jupiterStorm.add(e, now); }
   }
 
+  class AresWindEffect extends EffectHandler {
+    handle(e, now) { this.services.aresWindView.add(e, now); }
+  }
+
   class EffectIntake {
     constructor(services) {
       this.handlers = new Map([
@@ -7764,7 +7901,7 @@ SinglePassMaterials.enable(THREE);
         ["pool", new PoolEffect(services)], ["hole", new HoleEffect(services)], ["storm", new StormEffect(services)], ["rev", new RevEffect(services)],
         ["domain", new DomainEffect(services)], ["grace", new GraceEffect(services)], ["strike", new StrikeEffect(services)], ["zap", new ZapEffect(services)],
         ["tshot", new TurretShotEffect(services)], ["curse", new CurseEffect(services)], ["revCut", new RevCutEffect(services)], ["burst", new BurstEffect(services)], ["hook", new HookEffect(services)], ["marina", new MarinaStreamEffect(services)], ["phantom", new PhantomEffect(services)],
-        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)], ["skyBolt", new SkyBoltEffect(services)], ["jupiterStorm", new JupiterStormEffect(services)]
+        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)], ["skyBolt", new SkyBoltEffect(services)], ["jupiterStorm", new JupiterStormEffect(services)], ["aresWind", new AresWindEffect(services)]
       ]);
     }
     take(e, now) {
@@ -18067,7 +18204,7 @@ SinglePassMaterials.enable(THREE);
       if (stormbows.blue + stormbows.red) rehearsal.overcharge();
     }
     warmObjects() { var services = this.services;
-      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
+      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.aresWindView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
     }
   }
   class FramePhaseMeter {
@@ -18698,6 +18835,7 @@ SinglePassMaterials.enable(THREE);
       services.aresBlade = new AresBladeAura(services);
       services.aresDots = new AresComboDots(services);
       services.aresStrikeView = new AresStrikeView(services);
+      services.aresWindView = new AresWindView(services);
       services.victorBodySwap = new VictorBodySwap(services);
       services.victorSlamView = new VictorSlamView(services);
       services.victorBoltView = new VictorBoltView(services);
