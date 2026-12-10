@@ -14,7 +14,7 @@ class PortalFpsMeter {
         return PortalFpsMeter.instance || (PortalFpsMeter.instance = new PortalFpsMeter());
     }
     static askedByAddress(search) {
-        return /[?&]fps(?:[=&]|$)/.test(search) || /^\?c=test(?:&|$)/.test(search);
+        return /[?&]fps(?:[=&]|$)/.test(search) || /^\?c=test(?:server)?(?:&|$)/.test(search);
     }
     linkPing(source) {
         this.pingSource = source;
