@@ -25,6 +25,55 @@
       ".read": true,
       ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')"
     },
+    "contestBoard": {
+      "current": {
+        ".read": true,
+        ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+        ".validate": "newData.isString() && newData.val().matches(/^t[0-9]{10,14}$/)"
+      },
+      "recorders": {
+        ".read": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+        ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+        "$key": {
+          ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase().replace('.', ',') === $key",
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "tournaments": {
+        "$id": {
+          ".read": true,
+          ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+          "matches": {
+            "$matchId": {
+              "started": {
+                ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true))",
+                ".validate": "newData.isBoolean()"
+              },
+              "games": {
+                ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true))",
+                "$game": {
+                  ".validate": "$game.matches(/^g[1-5]$/) && newData.hasChildren(['winner', 'kills'])",
+                  "winner": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[1-5]반$/)"
+                  },
+                  "kills": {
+                    "$cls": {
+                      ".validate": "$cls.matches(/^[1-5]반$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 999 && newData.val() % 1 === 0"
+                    }
+                  },
+                  "forfeit": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[1-5]반$/)"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "matchQueue": {
       ".read": true,
       "$queue": { ".write": "$queue.matches(/^[a-z_]+$/)" }

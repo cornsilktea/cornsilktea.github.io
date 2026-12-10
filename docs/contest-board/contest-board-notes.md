@@ -1,0 +1,36 @@
+# 대회 관리·전광판 — 구현 노트
+
+설계는 `contest-board-proposal.md`. 이 파일은 만든 결과와 쓰는 법이다. (2026-12-10)
+
+## 파일 지도
+| 파일 | 역할 |
+|---|---|
+| `contest-board.html` | 화면 한 장(전광판·기록 입력·관리 메뉴). `?view=board|record|admin|menu`, 기록·관리·메뉴는 `?c=contest` 로 로그인 |
+| `ts/contest-board/contest-board-rules.ts` | 화면을 모르는 순수 규칙(`ContestMatchRules`·`ContestStandings`·`ContestPlayoff`·`ContestTiebreakPlan`…) |
+| `ts/contest-board/contest-board-api.ts` | 경로·Firebase REST(`ContestBoardApi`)·기록 담당 키 |
+| `ts/contest-board/contest-board-store.ts` | 읽기(변경 알림 후 다시 읽기)·쓰기·끊김 대기열(`ContestOutbox`) |
+| `ts/contest-board/contest-board-board.ts` | 전광판 화면(리그전·플레이오프)·새 결과 탭 제목 알림 |
+| `ts/contest-board/contest-board-recorder.ts` | 기록 입력 화면 |
+| `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·타이브레이커·기록 담당) |
+| `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
+| `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
+| `contest-board/*.js` | 컴파일 결과(손으로 고치지 않음) |
+
+## 검사
+```powershell
+cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tools/contest-board-unit.js
+```
+- 규칙 검사 51건: 리그전 대진(블루·레드 2회씩, 연속 대전 없음), 3승 종료·5경기 열림, 동점 순서, 몰수 0:10, 실격 3-0, 타이브레이커 진영, 플레이오프 진출·수정 경고.
+- 화면 시험: `node tools/contest-board-lab.js` 로 `.claude/contest-board-lab.html` 을 만들고 `http://localhost:8765/.claude/contest-board-lab.html?c=contest&view=admin&role=teacher` 를 연다(`role=teacher|recorder|none`, 가짜 메모리 DB 라 실제 Firebase 에 아무것도 안 보냄).
+
+## 선생님이 해야 하는 것
+1. `데이터베이스규칙.json` 의 새 `contestBoard` 블록을 Firebase 콘솔에 **게시**한다(게시 전에는 쓰기가 막힌다).
+2. 관리 화면에서 새 대회를 만들고, 기록 담당 학생의 학교 이메일을 지정한다.
+3. 서버 노트북에서 `전광판 보기(새 탭)`을 2번 탭으로 열어 두고, 경기 사이에 `Ctrl+2`, 다시 관전으로 `Ctrl+1`.
+
+## 아직 못 한 것·알아둘 것
+- 실제 구글 로그인·실제 Firebase·실제 갤럭시탭/노트북에서의 확인은 못 했다(가짜 DB 로만 시험).
+- 입력 기록(누가·언제) 로그는 아직 없다.
+- 실격 처리 때 이미 진행 중이던 대전의 기록 경기는 무시하고 3-0 으로 계산한다.
+- 진행 중인 대전의 이미 입력된 경기는 승점은 대전이 끝나야 오르지만, 포인트 득실·킬은 입력 즉시 순위에 반영된다.
+- 서버 노트북에서 전광판 탭을 열어 두는 것이 서버 부하(`_server.csv`)에 영향이 없는지는 대회 전에 확인해야 한다.
