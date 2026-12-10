@@ -159,7 +159,7 @@ class JupiterSimMeter {
       else if (v.type === "jupiterStorm") {
         this.rows[v.owner].casts++;
         var plan = this.api.StormRows.plan(v.x, v.y, v.angle), storm = { e: v, foes: {}, hits: {} };
-        for (var i = 0; i < v.rows; i++) this.pending.push({ kind: "row", storm: storm, bolts: plan[i], at: this.api.StormRows.strikeAt(v, i) });
+        for (var i = 0; i < v.rows; i++) this.pending.push({ kind: "row", storm: storm, i: i, bolts: plan[i], at: this.api.StormRows.strikeAt(v, i) });
       }
     }
   }
@@ -170,7 +170,7 @@ class JupiterSimMeter {
     if (T.isStealthed(t)) row.stealth++;
   }
   strike(s, t) {
-    var e = s.kind === "bolt" ? s.e : s.storm.e, row = this.rows[e.owner], self = this, max = this.api.JupiterType.ULT.jpMaxHits, r = this.api.StormRows.boltR();
+    var e = s.kind === "bolt" ? s.e : s.storm.e, row = this.rows[e.owner], self = this, max = this.api.JupiterType.ULT.jpMaxHits;
     var victims = this.foesOf(e.owner).filter((T) => T.alive && !T.isProtected(t));
     if (s.kind === "bolt") {
       var hit = victims.filter((T) => Math.hypot(T.x - e.x, T.y - e.y) <= e.r + T.hitR * 0.5);
@@ -180,7 +180,7 @@ class JupiterSimMeter {
     }
     var storm = s.storm;
     victims.forEach((T) => {
-      if ((storm.hits[T.id] || 0) >= max || !s.bolts.some((b) => Math.hypot(T.x - b.x, T.y - b.y) <= r + T.hitR * 0.5)) return;
+      if ((storm.hits[T.id] || 0) >= max || !this.api.StormRows.inRow(T, e, s.i)) return;
       storm.hits[T.id] = (storm.hits[T.id] || 0) + 1;
       if (!storm.foes[T.id]) { storm.foes[T.id] = 1; row.castFoes++; }
       if (T.chargedUntil > t && !(T.stunUntil > t)) row.combos++;

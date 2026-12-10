@@ -5604,9 +5604,9 @@ SinglePassMaterials.enable(THREE);
   class JupiterType extends CharacterType {
     static MODEL = ArenaModelBook.CHARACTERS.jupiter;
     static ULT = {
-      jpMin: 60, jpFallMs: GameTime.gameMs(0.3), jpBoltR: 60, jpChargeMs: GameTime.gameMs(3), jpChargeStunBonusMs: GameTime.gameMs(0.5),
-      jpRows: 6, jpPerRow: 3, jpFarMs: GameTime.gameMs(2.25), jpFarCurve: 1.5, jpWindMs: GameTime.gameMs(0.5), jpWarnMs: GameTime.gameMs(0.3), jpDmg: 55, jpStunMs: GameTime.gameMs(1), jpMaxHits: 1,
-      jpBotPredictMs: 400, jpBotMinFoes: 2, jpTapReach: 0.6
+      jpMin: 1, jpFallMs: GameTime.gameMs(0.3), jpBoltR: 60, jpChargeMs: GameTime.gameMs(3), jpChargeStunBonusMs: GameTime.gameMs(0.5),
+      jpRows: 6, jpPerRow: 3, jpFirstMs: GameTime.gameMs(0.8), jpFarMs: GameTime.gameMs(2.5), jpFarCurve: 1, jpWindMs: GameTime.gameMs(0.5), jpDmg: 55, jpStunMs: GameTime.gameMs(1), jpMaxHits: 1,
+      jpBotPredictMs: 400, jpBotMinFoes: 2
     };
     static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 110, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
     static BASIC_CLIP = "Ranged_Magic_Raise";
@@ -5619,7 +5619,7 @@ SinglePassMaterials.enable(THREE);
     isRooted(E, t) { return E.ultUntil > t; }
     cannotAttack(E, t) { return E.ultUntil > t; }
     aimRange(btn) { return btn === "ult" ? [this.zoneLength(), this.zoneLength()] : [JupiterType.ULT.jpMin, this.data.range]; }
-    boltSpot(E, ang, reach) { var range = this.data.range; return this.services.attack.burstSpot(E, ang, reach == null ? range * JupiterType.ULT.jpTapReach : reach, range, JupiterType.ULT.jpMin); }
+    boltSpot(E, ang, reach) { return this.services.attack.burstSpot(E, ang, reach, this.data.range, JupiterType.ULT.jpMin); }
     showAimGuide(E, ult, c) { var services = this.services;
       if (ult) { services.aimGuide.showAimLanes(StormRows.fullLanes()); return true; }
       services.aimGuide.showAimArea(E, this.boltSpot(E, E.angle, services.input.aimReach(E, services.input.aim.btn)), JupiterType.ULT.jpBoltR + AimGuide.HALF_IN);
@@ -5634,7 +5634,7 @@ SinglePassMaterials.enable(THREE);
       E.ultUntil = t + u.jpWindMs;
       E.pending = null;
       E.skillDur = this.skillDurOf();
-      services.session.room.ref.child("effects").push({ type: "jupiterStorm", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: angle, createdAt: t, rows: u.jpRows, perRow: u.jpPerRow, farMs: u.jpFarMs, curve: u.jpFarCurve, windMs: u.jpWindMs });
+      services.session.room.ref.child("effects").push({ type: "jupiterStorm", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: angle, createdAt: t, rows: u.jpRows, perRow: u.jpPerRow, firstMs: u.jpFirstMs, farMs: u.jpFarMs, curve: u.jpFarCurve });
       services.vision.revealBriefly(E.id, t);
     }
     afterDealtDamage(T, owner, ultKey, t) { if (!ultKey && !T.minion) T.chargedUntil = t + JupiterType.ULT.jpChargeMs; }
@@ -5651,7 +5651,7 @@ SinglePassMaterials.enable(THREE);
       return "기본 공격에 맞은 적은 " + services.skilltext.secs(u.jpChargeMs) + "간 대전되어, 스킬 번개를 맞으면 기절이 " + services.skilltext.secs(u.jpChargeStunBonusMs) + " 늘어남";
     }
     ultDesc() { var services = this.services, u = JupiterType.ULT;
-      return "전방 넓은 구역에 가까운 곳부터 번개가 떨어져(멀수록 늦게) " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 한 시전에 한 번만 맞고 지형과 방패에 막히지 않음";
+      return "전방 넓은 사각형 구역에 가까운 줄부터 같은 간격으로 번개가 떨어져 지나가는 줄의 적에게 " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 한 시전에 한 번만 맞고 지형과 방패에 막히지 않음";
     }
   }
   class CharacterRegistry {
@@ -7795,22 +7795,24 @@ SinglePassMaterials.enable(THREE);
     static FILL = "#FFD93D";
     static EDGE = "#FFFFFF";
     static GLOW = "#8F6BFF";
+    static SHARP = 3;
     static SHAPE = [[0.62, 0], [0.12, 0.56], [0.46, 0.56], [0.3, 1], [0.9, 0.38], [0.54, 0.38], [0.8, 0]];
     constructor(services) { this.services = services; this.sprite = this.paint(); }
     paint() {
-      var pad = ChargeMarkView.PAD, w = ChargeMarkView.W, h = ChargeMarkView.H, c = document.createElement("canvas");
-      c.width = w + pad * 2; c.height = h + pad * 2;
+      var pad = ChargeMarkView.PAD, w = ChargeMarkView.W, h = ChargeMarkView.H, sharp = ChargeMarkView.SHARP, c = document.createElement("canvas");
+      c.width = (w + pad * 2) * sharp; c.height = (h + pad * 2) * sharp;
       var ctx = c.getContext("2d");
+      ctx.scale(sharp, sharp);
       ctx.beginPath();
       ChargeMarkView.SHAPE.forEach(function (pt, i) { var x = pad + pt[0] * w, y = pad + pt[1] * h; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
       ctx.closePath();
-      ctx.shadowColor = ChargeMarkView.GLOW; ctx.shadowBlur = 5;
+      ctx.shadowColor = ChargeMarkView.GLOW; ctx.shadowBlur = 5 * sharp;
       ctx.lineJoin = "round"; ctx.lineWidth = 2.5; ctx.strokeStyle = ChargeMarkView.EDGE; ctx.stroke();
       ctx.shadowBlur = 0; ctx.fillStyle = ChargeMarkView.FILL; ctx.fill();
       return c;
     }
     shows(U, t) { return !U.minion && U.alive && U.chargedUntil > t; }
-    draw(x, y) { Canvases.overlayCtx.drawImage(this.sprite, Math.round(x - this.sprite.width / 2), Math.round(y - this.sprite.height / 2)); }
+    draw(x, y) { var w = ChargeMarkView.W + ChargeMarkView.PAD * 2, h = ChargeMarkView.H + ChargeMarkView.PAD * 2; Canvases.overlayCtx.drawImage(this.sprite, x - w / 2, y - h / 2, w, h); }
   }
   class TurretShellView {
     static SHELL_SIZE = 24;
@@ -9914,7 +9916,15 @@ SinglePassMaterials.enable(THREE);
   class StormRows {
     static rowAlong(i) { var u = JupiterType.ULT; return MarinaType.ULT.mrLen * (i + 0.5) / u.jpRows; }
     static colSide(j) { var u = JupiterType.ULT, w = MarinaType.ULT.mrLanes * ArenaSize.TILE / u.jpPerRow; return (j - (u.jpPerRow - 1) / 2) * w; }
-    static boltR() { var u = JupiterType.ULT; return MarinaType.ULT.mrLanes * ArenaSize.TILE / u.jpPerRow / 2 * 1.1; }
+    static depth() { return MarinaType.ULT.mrLen / JupiterType.ULT.jpRows; }
+    static halfWidth() { return MarinaType.ULT.mrLanes * ArenaSize.TILE / 2; }
+    static local(T, e) { var dx = T.x - e.x, dy = T.y - e.y, ca = Math.cos(e.angle), sa = Math.sin(e.angle); return { along: dx * ca + dy * sa, side: -dx * sa + dy * ca }; }
+    static inRow(T, e, i) { var p = StormRows.local(T, e), d = StormRows.depth(), r = T.hitR;
+      return p.along >= i * d - r && p.along <= (i + 1) * d + r && Math.abs(p.side) <= StormRows.halfWidth() + r;
+    }
+    static rowSpot(T, e, i) { var p = StormRows.local(T, e), side = MathKit.clamp(p.side, -StormRows.halfWidth(), StormRows.halfWidth()), along = StormRows.rowAlong(i), ca = Math.cos(e.angle), sa = Math.sin(e.angle);
+      return { x: e.x + ca * along - sa * side, y: e.y + sa * along + ca * side };
+    }
     static inMap(x, y) { var b = ArenaSize.BOUND; return x >= b.l && x <= b.r && y >= b.t && y <= b.b; }
     static plan(x, y, angle) { var u = JupiterType.ULT, ca = Math.cos(angle), sa = Math.sin(angle), rows = [];
       for (var i = 0; i < u.jpRows; i++) { var along = StormRows.rowAlong(i), row = [];
@@ -9925,7 +9935,7 @@ SinglePassMaterials.enable(THREE);
       }
       return rows;
     }
-    static strikeAt(e, i) { return e.createdAt + e.windMs + (e.farMs - e.windMs) * Math.pow(i / Math.max(1, e.rows - 1), e.curve); }
+    static strikeAt(e, i) { return e.createdAt + e.firstMs + (e.farMs - e.firstMs) * Math.pow(i / Math.max(1, e.rows - 1), e.curve); }
     static endAt(e) { return StormRows.strikeAt(e, e.rows - 1); }
     static fullLanes() { var lens = []; for (var i = 0; i < MarinaType.ULT.mrLanes; i++) lens.push(MarinaType.ULT.mrLen); return lens; }
   }
@@ -9941,7 +9951,6 @@ SinglePassMaterials.enable(THREE);
     }
     dropEntry(s) { this.services.jupiterSkyView.dropStorm(s); }
     keyOf(T) { return T.minion ? "m:" + T.id : T.id; }
-    covered(T, bolts) { var r = StormRows.boltR(); return bolts.some(function (b) { return MathKit.hyp(T.x - b.x, T.y - b.y) <= r + T.hitR * 0.5; }); }
     step(t) { var services = this.services, self = this;
       if (!services.field.jupiterStorms.length) return;
       services.field.jupiterStorms = services.field.jupiterStorms.filter(function (s) {
@@ -9954,13 +9963,13 @@ SinglePassMaterials.enable(THREE);
     strikeRow(s, i, t) { var services = this.services, self = this, e = s.e, u = JupiterType.ULT, bolts = s.rows[i];
       var me = services.match.me, near = bolts.some(function (b) { return !me || MathKit.hyp(b.x - me.x, b.y - me.y) < JupiterStormSystem.HEAR_RANGE; });
       if (bolts.length && near) services.sound.sfx("boom");
-      if (services.session.room.status !== "playing" || !bolts.length) return;
+      if (services.session.room.status !== "playing") return;
       services.targets.localTargets().forEach(function (T) {
-        if (!T.alive || T.team === e.team || T.isProtected(t) || !self.covered(T, bolts)) return;
+        if (!T.alive || T.team === e.team || T.isProtected(t) || !StormRows.inRow(T, e, i)) return;
         var key = self.keyOf(T);
         if ((s.hits[key] || 0) >= u.jpMaxHits) return;
         s.hits[key] = (s.hits[key] || 0) + 1;
-        var spot = self.nearestBolt(T, bolts);
+        var spot = bolts.length ? self.nearestBolt(T, bolts) : StormRows.rowSpot(T, e, i);
         if (services.shieldWalls.shrug(T, spot.x, spot.y, u.jpDmg, t)) return;
         services.damage.damage(T, u.jpDmg, e.owner, false, "jupiterStorm", self.stunFor(T, t));
       });
@@ -10042,106 +10051,296 @@ SinglePassMaterials.enable(THREE);
         gl_FragColor = vec4(color, clamp(a, 0.0, 1.0));
         #include <colorspace_fragment>
       }`;
+    static BOLT_VERTEX = `
+      attribute vec3 aTan; attribute float aSide; attribute vec3 aInfo; attribute vec4 aState;
+      uniform float uWidth; uniform float uBend;
+      varying float vSide; varying float vH; varying float vBranch; varying vec2 vState;
+      float wobble(float h, float key, float salt) { return fract(sin(h * 91.7 + key * 12.9898 + salt) * 43758.5453) - 0.5; }
+      void main() {
+        mat4 world = modelMatrix * instanceMatrix;
+        vec4 wp = world * vec4(position, 1.0);
+        vec3 tangent = normalize(mat3(world) * aTan);
+        float h = aInfo.x, bend = sin(3.14159 * clamp(h, 0.0, 1.0)) * uBend;
+        wp.x += wobble(h, aState.z, 0.0) * bend;
+        wp.z += wobble(h, aState.z, 7.13) * bend;
+        vec3 view = normalize(cameraPosition - wp.xyz);
+        vec3 across = cross(tangent, view);
+        float len = length(across);
+        across = len > 0.001 ? across / len : vec3(1.0, 0.0, 0.0);
+        wp.xyz += across * aSide * uWidth * aInfo.z * aState.w;
+        vSide = aSide; vH = h; vBranch = aInfo.y; vState = aState.xy;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`;
+    static BOLT_FRAGMENT = `
+      uniform vec3 uEdge; uniform vec3 uMid; uniform vec3 uCore;
+      varying float vSide; varying float vH; varying float vBranch; varying vec2 vState;
+      void main() {
+        float reveal = vState.x;
+        if (vH < 1.0 - reveal) discard;
+        float d = abs(vSide);
+        float core = 1.0 - smoothstep(0.0, 0.24, d);
+        float glow = pow(1.0 - d, 2.4);
+        float tip = reveal < 1.0 ? 1.0 - smoothstep(0.0, 0.1, vH - (1.0 - reveal)) : 0.0;
+        float power = vState.y * mix(1.0, 0.8 * vState.y, vBranch);
+        vec3 color = mix(uEdge, uMid, smoothstep(0.05, 0.7, glow));
+        color = mix(color, uCore, core);
+        float a = (glow * 0.7 + core * 1.2 + tip * 0.9) * power;
+        gl_FragColor = vec4(color, clamp(a, 0.0, 1.0));
+        #include <colorspace_fragment>
+      }`;
+    static SPARK_VERTEX = `
+      attribute vec3 aDir; attribute vec2 aCorner; attribute float aSpeed; attribute vec2 aBurst;
+      uniform float uFall; uniform float uTrail; uniform float uThick;
+      varying float vFade; varying float vSide;
+      void main() {
+        mat4 world = modelMatrix * instanceMatrix;
+        vec3 origin = (world * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 dir = normalize(mat3(world) * aDir);
+        float t = aBurst.x, t0 = max(t - uTrail, 0.0);
+        vec3 head = origin + dir * aSpeed * t - vec3(0.0, 0.5 * uFall * t * t, 0.0);
+        vec3 tail = origin + dir * aSpeed * t0 - vec3(0.0, 0.5 * uFall * t0 * t0, 0.0);
+        head.y = max(head.y, 1.5); tail.y = max(tail.y, 1.5);
+        vec3 p = mix(tail, head, aCorner.x);
+        vec3 across = cross(head - tail, normalize(cameraPosition - p));
+        float len = length(across);
+        across = len > 0.0001 ? across / len : vec3(1.0, 0.0, 0.0);
+        p += across * aCorner.y * uThick;
+        vFade = aBurst.y; vSide = aCorner.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`;
+    static SPARK_FRAGMENT = `
+      uniform vec3 uColor; varying float vFade; varying float vSide;
+      void main() {
+        float a = (1.0 - abs(vSide)) * vFade * 1.5;
+        gl_FragColor = vec4(uColor, clamp(a, 0.0, 1.0));
+        #include <colorspace_fragment>
+      }`;
+    static BAND_VERTEX = `
+      attribute vec2 aBand; varying vec2 vUv; varying vec2 vBand;
+      void main() {
+        vUv = uv; vBand = aBand;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`;
+    static BAND_FRAGMENT = `
+      uniform float uTime; uniform vec2 uSize; uniform vec3 uEdge; uniform vec3 uCore; varying vec2 vUv; varying vec2 vBand;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float vein(vec2 p) { float n = noise(p) * 0.65 + noise(p * 2.3 + 5.1) * 0.35; return pow(1.0 - abs(n * 2.0 - 1.0), 14.0); }
+      void main() {
+        float age = vBand.x;
+        vec2 w = vUv * uSize / 44.0 + vBand.y * 17.0;
+        float flick = floor(uTime * 24.0);
+        float v = max(vein(w + vec2(flick * 0.37, 0.0)), vein(w * 1.7 - vec2(0.0, flick * 0.29)) * 0.7);
+        float edge = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x) * smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+        float life = pow(1.0 - age, 1.6);
+        float a = (v * 1.1 + 0.12 * max(0.0, 1.0 - age * 1.6)) * life * edge;
+        vec3 color = mix(uEdge, uCore, clamp(v * 1.3, 0.0, 1.0));
+        gl_FragColor = vec4(color, clamp(a, 0.0, 1.0));
+        #include <colorspace_fragment>
+      }`;
+  }
+  class JupiterBoltShape {
+    static HEIGHT = 1400;
+    static TRUNK_STEPS = 14;
+    static WANDER = 34;
+    static BRANCH_STEP = 52;
+    static BRANCHES = [[3, 0.9, 5], [6, -1.4, 4], [9, 2.4, 4], [11, -0.3, 3]];
+    static SPARKS = 16;
+    static seeded(start) { var seed = start; return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+    static trunk(rnd) { var S = JupiterBoltShape, pts = [], x = 0, z = 0;
+      for (var i = 0; i <= S.TRUNK_STEPS; i++) {
+        if (i > 0 && i < S.TRUNK_STEPS) { x += (rnd() - 0.5) * S.WANDER; z += (rnd() - 0.5) * S.WANDER; }
+        var h = 1 - i / S.TRUNK_STEPS, pull = Math.min(1, (S.TRUNK_STEPS - i) / 3);
+        pts.push({ p: [x * pull, h * S.HEIGHT, z * pull], h: h, level: 0, width: 1 });
+      }
+      return pts;
+    }
+    static branch(rnd, from, angle, steps) { var S = JupiterBoltShape, pts = [{ p: from.p, h: from.h, level: 1, width: 0.6 }], px = from.p[0], py = from.p[1], pz = from.p[2];
+      for (var k = 1; k <= steps; k++) {
+        px += Math.cos(angle) * S.BRANCH_STEP * (0.6 + rnd() * 0.6) + (rnd() - 0.5) * 18;
+        pz += Math.sin(angle) * S.BRANCH_STEP * (0.6 + rnd() * 0.6) + (rnd() - 0.5) * 18;
+        py = Math.max(20, py - S.BRANCH_STEP * (0.8 + rnd() * 0.8));
+        pts.push({ p: [px, py, pz], h: py / S.HEIGHT, level: 1, width: 0.55 * (1 - k / (steps + 1)) + 0.12 });
+      }
+      return pts;
+    }
+    static build() { var S = JupiterBoltShape, rnd = S.seeded(11), trunk = S.trunk(rnd), paths = [trunk];
+      S.BRANCHES.forEach(function (b) { paths.push(S.branch(rnd, trunk[b[0]], b[1], b[2])); });
+      var pos = [], tan = [], side = [], info = [], index = [], base = 0;
+      paths.forEach(function (pts) {
+        for (var i = 0; i < pts.length - 1; i++) {
+          var a = pts[i], b = pts[i + 1], d = [b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]], len = Math.hypot(d[0], d[1], d[2]) || 1;
+          [a, b].forEach(function (q) { [-1, 1].forEach(function (sd) { pos.push(q.p[0], q.p[1], q.p[2]); tan.push(d[0] / len, d[1] / len, d[2] / len); side.push(sd); info.push(q.h, q.level, q.width); }); });
+          index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+          base += 4;
+        }
+      });
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("aTan", new THREE.Float32BufferAttribute(tan, 3));
+      geo.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
+      geo.setAttribute("aInfo", new THREE.Float32BufferAttribute(info, 3));
+      geo.setIndex(index);
+      return geo;
+    }
+    static sparks() { var S = JupiterBoltShape, rnd = S.seeded(29), pos = [], dir = [], corner = [], speed = [], index = [];
+      for (var k = 0; k < S.SPARKS; k++) {
+        var ang = k / S.SPARKS * Math.PI * 2 + rnd() * 0.4, up = 0.35 + rnd() * 0.9, n = Math.hypot(1, up), v = 160 + rnd() * 300;
+        [[0, -1], [0, 1], [1, -1], [1, 1]].forEach(function (c) { pos.push(0, 0, 0); dir.push(Math.cos(ang) / n, up / n, Math.sin(ang) / n); corner.push(c[0], c[1]); speed.push(v); });
+        index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2);
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("aDir", new THREE.Float32BufferAttribute(dir, 3));
+      geo.setAttribute("aCorner", new THREE.Float32BufferAttribute(corner, 2));
+      geo.setAttribute("aSpeed", new THREE.Float32BufferAttribute(speed, 1));
+      geo.setIndex(index);
+      return geo;
+    }
+  }
+  class StormOutlineView {
+    static CAP = 24;
+    static WIDTH = 3;
+    static LIFT = 2.6;
+    static OPACITY = 0.85;
+    constructor() { this.pose = new THREE.Object3D(); }
+    makeMesh() { return new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: Palette.C_FX.red, transparent: true, opacity: StormOutlineView.OPACITY, depthWrite: false }), StormOutlineView.CAP); }
+    strip(mesh, n, e, along, side, sizeAlong, sizeSide) { var p = this.pose, ca = Math.cos(e.angle), sa = Math.sin(e.angle);
+      p.position.set(e.x + ca * along - sa * side, StormOutlineView.LIFT, e.y + sa * along + ca * side); p.rotation.set(0, -e.angle, 0); p.scale.set(sizeAlong, 1, sizeSide); p.updateMatrix();
+      mesh.setMatrixAt(n, p.matrix);
+    }
+    struckRows(e, t) { var n = 0; while (n < e.rows && t >= StormRows.strikeAt(e, n)) n++; return n; }
+    place(mesh, storms, t) { var self = this, V = StormOutlineView, n = 0, len = MarinaType.ULT.mrLen, half = StormRows.halfWidth(), w = V.WIDTH;
+      storms.forEach(function (s) { var e = s.e, front = self.struckRows(e, t) * StormRows.depth();
+        if (n + 4 > V.CAP || front >= len - 0.5) return;
+        self.strip(mesh, n++, e, front, 0, w, half * 2 + w);
+        self.strip(mesh, n++, e, len, 0, w, half * 2 + w);
+        self.strip(mesh, n++, e, (front + len) / 2, -half, len - front, w);
+        self.strip(mesh, n++, e, (front + len) / 2, half, len - front, w);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      return n;
+    }
   }
   class JupiterSkyView {
     static CAP = 64;
-    static HEIGHT = 1600;
-    static GLOW_HALF = 18;
-    static CORE_HALF = 5;
-    static SEGMENTS = 6;
-    static SIDES = 4;
-    static ZIGZAG = [0, 1.4, -1.1, 0.9, -1.5, 0.7, 0];
-    static GLOW_COLOR = 0xFFD93D;
-    static CORE_COLOR = 0xFFF7C2;
+    static BURST_CAP = 48;
+    static BAND_CAP = 8;
+    static GLOW_HALF = 20;
+    static BEND = 22;
+    static EDGE_TONE = 0x7B5CFF;
+    static MID_TONE = 0xFFD93D;
+    static CORE_TONE = 0xFFFDF0;
+    static SPARK_TONE = 0xFFE7A0;
     static GROUND_LIFT = 2.2;
-    static DROP_MS = GameTime.gameMs(0.05);
-    static FLASH_MS = GameTime.gameMs(0.16);
+    static STORM_GROUND_R = 70;
+    static BASIC_SIZE = 0.75;
+    static SPARK_FALL = 900;
+    static SPARK_TRAIL = 0.035;
+    static SPARK_THICK = 1.6;
+    static DROP_MS = GameTime.gameMs(0.06);
+    static FLASH_MS = GameTime.gameMs(0.42);
+    static PULSES = [1, 0.4, 0.95, 0.35, 0.8, 0.28, 0.45, 0.14];
+    static RESHAPES = 9;
     static GLOW_MS = GameTime.gameMs(0.4);
-    static BOLT_AFTER_MS = GameTime.gameMs(0.45);
-    static STORM_AFTER_MS = GameTime.gameMs(0.45);
+    static SPARK_MS = GameTime.gameMs(0.5);
+    static BAND_MS = GameTime.gameMs(0.45);
+    static BOLT_AFTER_MS = GameTime.gameMs(0.55);
+    static STORM_AFTER_MS = GameTime.gameMs(0.55);
     static SPARK_COLOR = "#FFD93D";
     static LATE_SPARK_MS = 400;
     static POSE = { matrix: new THREE.Matrix4(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), scale: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color() };
-    constructor(services) { this.services = services; this.parts = null; }
-    static boltShape() { var V = JupiterSkyView, geo = new THREE.CylinderGeometry(1, 1, 1, V.SIDES, V.SEGMENTS, true).translate(0, 0.5, 0), pos = geo.attributes.position;
-      for (var i = 0; i < pos.count; i++) { var k = Math.round(pos.getY(i) * V.SEGMENTS), off = V.ZIGZAG[k] || 0; pos.setX(i, pos.getX(i) + off); pos.setZ(i, pos.getZ(i) + off * 0.4); }
-      pos.needsUpdate = true;
-      return geo;
-    }
-    build() { var V = JupiterSkyView, cap = V.CAP, shape = V.boltShape(), white = new THREE.Color(1, 1, 1);
-      var glowMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-      var coreMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-      var glow = new THREE.InstancedMesh(shape, glowMat, cap), core = new THREE.InstancedMesh(shape, coreMat, cap);
-      var groundGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-      var phase = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2), team = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-      phase.setUsage(THREE.DynamicDrawUsage); team.setUsage(THREE.DynamicDrawUsage);
-      groundGeo.setAttribute("aPhase", phase); groundGeo.setAttribute("aTeam", team);
-      var groundMat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: JupiterSkyShaders.GROUND_VERTEX, fragmentShader: JupiterSkyShaders.GROUND_FRAGMENT, transparent: true, depthWrite: false });
-      var ground = new THREE.InstancedMesh(groundGeo, groundMat, cap);
-      [glow, core, ground].forEach(function (m) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; });
-      for (var i = 0; i < cap; i++) { glow.setColorAt(i, white); core.setColorAt(i, white); }
-      glow.instanceColor.setUsage(THREE.DynamicDrawUsage); core.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      glow.renderOrder = 8; core.renderOrder = 9; ground.renderOrder = 6;
+    constructor(services) { this.services = services; this.parts = null; this.outline = new StormOutlineView(); }
+    static glowMaterial(uniforms, vertex, fragment) { return new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+    static instanced(geo, name, cap, size) { var attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size); attr.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, attr); return attr; }
+    build() { var V = JupiterSkyView, S = JupiterSkyShaders, cap = V.CAP;
+      var boltGeo = JupiterBoltShape.build(), boltState = V.instanced(boltGeo, "aState", cap, 4);
+      var bolt = new THREE.InstancedMesh(boltGeo, V.glowMaterial({ uWidth: { value: V.GLOW_HALF }, uBend: { value: V.BEND }, uEdge: { value: new THREE.Color(V.EDGE_TONE) }, uMid: { value: new THREE.Color(V.MID_TONE) }, uCore: { value: new THREE.Color(V.CORE_TONE) } }, S.BOLT_VERTEX, S.BOLT_FRAGMENT), cap);
+      var sparkGeo = JupiterBoltShape.sparks(), burst = V.instanced(sparkGeo, "aBurst", V.BURST_CAP, 2);
+      var spark = new THREE.InstancedMesh(sparkGeo, V.glowMaterial({ uColor: { value: new THREE.Color(V.SPARK_TONE) }, uFall: { value: V.SPARK_FALL }, uTrail: { value: V.SPARK_TRAIL }, uThick: { value: V.SPARK_THICK } }, S.SPARK_VERTEX, S.SPARK_FRAGMENT), V.BURST_CAP);
+      var bandGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bandState = V.instanced(bandGeo, "aBand", V.BAND_CAP, 2);
+      var bandMat = V.glowMaterial({ uTime: { value: 0 }, uSize: { value: new THREE.Vector2(StormRows.depth(), StormRows.halfWidth() * 2) }, uEdge: { value: new THREE.Color(V.EDGE_TONE) }, uCore: { value: new THREE.Color(V.CORE_TONE) } }, S.BAND_VERTEX, S.BAND_FRAGMENT);
+      var band = new THREE.InstancedMesh(bandGeo, bandMat, V.BAND_CAP);
+      var groundGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), phase = V.instanced(groundGeo, "aPhase", cap, 2), team = V.instanced(groundGeo, "aTeam", cap, 3);
+      var groundMat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: S.GROUND_VERTEX, fragmentShader: S.GROUND_FRAGMENT, transparent: true, depthWrite: false });
+      var ground = new THREE.InstancedMesh(groundGeo, groundMat, cap), outline = this.outline.makeMesh();
+      [ground, band, outline, bolt, spark].forEach(function (m, i) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.renderOrder = 6 + i; });
       var g = new THREE.Group();
-      g.add(ground); g.add(glow); g.add(core);
-      g.userData = { glow: glow, core: core, ground: ground, phase: phase, team: team, groundMat: groundMat };
+      [ground, band, outline, bolt, spark].forEach(function (m) { g.add(m); });
+      g.userData = { bolt: bolt, boltState: boltState, spark: spark, burst: burst, band: band, bandState: bandState, bandMat: bandMat, ground: ground, phase: phase, team: team, groundMat: groundMat, outline: outline };
       return g;
     }
+    meshes(ud) { return [ud.bolt, ud.spark, ud.band, ud.ground, ud.outline]; }
     ensure() { if (!this.parts) this.parts = this.build(); return this.parts; }
     prefill(count) { if (count > 0) this.ensure(); }
     spareRoots() { return this.parts ? [this.parts] : []; }
     warmSample() { var g = this.build(), ud = g.userData;
-      [ud.glow, ud.core, ud.ground].forEach(function (m) { m.count = 1; m.setMatrixAt(0, new THREE.Matrix4()); });
+      this.meshes(ud).forEach(function (m) { m.count = 1; m.setMatrixAt(0, new THREE.Matrix4()); });
+      ud.boltState.setXYZW(0, 1, 1, 0, 1); ud.burst.setXY(0, 0.1, 1); ud.bandState.setXY(0, 0.3, 1); ud.phase.setXY(0, 0.5, 0.5);
       return g;
     }
     dropBolt(s) {}
     dropStorm(s) {}
-    dropAll() { if (!this.parts) return; var ud = this.parts.userData; ud.glow.count = ud.core.count = ud.ground.count = 0; }
+    dropAll() { if (!this.parts) return; this.meshes(this.parts.userData).forEach(function (m) { m.count = 0; }); }
     hide() { this.dropAll(); }
-    render(t, nowMs) { var services = this.services, field = services.field, self = this;
+    render(t, nowMs) { var services = this.services, field = services.field, self = this, V = JupiterSkyView;
       if (!field.skyBolts.length && !field.jupiterStorms.length) { this.dropAll(); return; }
       if (!services.stage.scene) return;
       var g = this.ensure(), ud = g.userData;
       if (g.parent !== services.stage.scene) services.stage.scene.add(g);
-      var tally = { bolts: 0, grounds: 0 };
+      var tally = { bolts: 0, grounds: 0, sparks: 0, bands: 0 };
       field.skyBolts.forEach(function (s) { var e = s.e, at = e.createdAt + e.delay;
-        self.addStrike(ud, tally, e.x, e.y, e.r, e.team, at, e.delay, t);
+        self.addGround(ud, tally, e.x, e.y, e.r, e.team, at, e.delay, t);
+        self.addBolt(ud, tally, e.x, e.y, V.BASIC_SIZE, at, t);
+        self.addSparks(ud, tally, e.x, e.y, at, t);
         if (!s.shown && t >= at) { s.shown = true; self.showStruck([{ x: e.x, y: e.y }], e.r, e.team, at, t); }
       });
-      field.jupiterStorms.forEach(function (s) { var e = s.e, r = StormRows.boltR(), warn = JupiterType.ULT.jpWarnMs;
-        s.shownRow = s.shownRow || 0;
+      field.jupiterStorms.forEach(function (s) { var e = s.e;
         s.rows.forEach(function (row, i) { var at = StormRows.strikeAt(e, i);
-          row.forEach(function (b) { self.addStrike(ud, tally, b.x, b.y, r, e.team, at, warn, t); });
+          if (t < at - V.DROP_MS || t > at + V.BOLT_AFTER_MS) return;
+          self.addBand(ud, tally, e, i, at, t);
+          row.forEach(function (b) { self.addGround(ud, tally, b.x, b.y, V.STORM_GROUND_R, e.team, at, 0, t); self.addBolt(ud, tally, b.x, b.y, 1, at, t); self.addSparks(ud, tally, b.x, b.y, at, t); });
         });
-        while (s.shownRow < s.rows.length && t >= StormRows.strikeAt(e, s.shownRow)) { self.showStruck(s.rows[s.shownRow], r, e.team, StormRows.strikeAt(e, s.shownRow), t); s.shownRow++; }
       });
-      ud.glow.count = ud.core.count = tally.bolts; ud.ground.count = tally.grounds;
-      ud.glow.instanceMatrix.needsUpdate = ud.core.instanceMatrix.needsUpdate = ud.ground.instanceMatrix.needsUpdate = true;
-      ud.glow.instanceColor.needsUpdate = ud.core.instanceColor.needsUpdate = true;
-      ud.phase.needsUpdate = ud.team.needsUpdate = true;
-      ud.groundMat.uniforms.uTime.value = (nowMs % 100000) / 1000;
+      ud.outline.count = this.outline.place(ud.outline, field.jupiterStorms, t);
+      ud.bolt.count = tally.bolts; ud.ground.count = tally.grounds; ud.spark.count = tally.sparks; ud.band.count = tally.bands;
+      [ud.bolt, ud.ground, ud.spark, ud.band].forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
+      ud.boltState.needsUpdate = ud.burst.needsUpdate = ud.bandState.needsUpdate = ud.phase.needsUpdate = ud.team.needsUpdate = true;
+      ud.groundMat.uniforms.uTime.value = ud.bandMat.uniforms.uTime.value = (nowMs % 100000) / 1000;
     }
-    addStrike(ud, tally, x, y, r, team, at, warnMs, t) { var V = JupiterSkyView, P = V.POSE, cap = V.CAP;
-      var warnStart = at - warnMs, age = t - at;
-      if (t < warnStart || age > V.GLOW_MS) return;
-      if (tally.grounds < cap) { var gi = tally.grounds++;
-        P.at.set(x, V.GROUND_LIFT, y); P.turn.identity(); P.scale.set(r, 1, r);
-        ud.ground.setMatrixAt(gi, P.matrix.compose(P.at, P.turn, P.scale));
-        var fill = MathKit.clamp((t - warnStart) / Math.max(1, warnMs), 0, 1);
-        ud.phase.setXY(gi, age < 0 ? 1 - Math.pow(1 - fill, 2) : -1, age >= 0 ? MathKit.clamp(age / V.GLOW_MS, 0, 1) : -1);
-        P.color.setHex(Palette.C_FX[team] || Palette.C_FX.blue);
-        ud.team.setXYZ(gi, P.color.r, P.color.g, P.color.b);
-      }
-      if (age < -V.DROP_MS || age > V.FLASH_MS || tally.bolts >= cap) return;
-      var bi = tally.bolts++, drop = MathKit.clamp((age + V.DROP_MS) / V.DROP_MS, 0, 1), fade = 1 - MathKit.clamp(age / V.FLASH_MS, 0, 1), thin = 0.55 + 0.45 * fade;
-      P.turn.setFromAxisAngle(P.axis, ((x * 7 + y * 13) % 360) * Math.PI / 180);
-      P.at.set(x, (1 - drop) * V.HEIGHT * 0.6, y);
-      P.scale.set(V.GLOW_HALF * thin, V.HEIGHT, V.GLOW_HALF * thin);
-      ud.glow.setMatrixAt(bi, P.matrix.compose(P.at, P.turn, P.scale));
-      P.scale.set(V.CORE_HALF * thin, V.HEIGHT, V.CORE_HALF * thin);
-      ud.core.setMatrixAt(bi, P.matrix.compose(P.at, P.turn, P.scale));
-      ud.glow.setColorAt(bi, P.color.setHex(V.GLOW_COLOR).multiplyScalar(0.75 * fade));
-      ud.core.setColorAt(bi, P.color.setHex(V.CORE_COLOR).multiplyScalar(fade));
+    addGround(ud, tally, x, y, r, team, at, warnMs, t) { var V = JupiterSkyView, P = V.POSE, warnStart = at - warnMs, age = t - at;
+      if (t < warnStart || age > V.GLOW_MS || tally.grounds >= V.CAP) return;
+      var gi = tally.grounds++;
+      P.at.set(x, V.GROUND_LIFT, y); P.turn.identity(); P.scale.set(r, 1, r);
+      ud.ground.setMatrixAt(gi, P.matrix.compose(P.at, P.turn, P.scale));
+      var fill = MathKit.clamp((t - warnStart) / Math.max(1, warnMs), 0, 1);
+      ud.phase.setXY(gi, age < 0 ? 1 - Math.pow(1 - fill, 2) : -1, age >= 0 ? MathKit.clamp(age / V.GLOW_MS, 0, 1) : -1);
+      P.color.setHex(Palette.C_FX[team] || Palette.C_FX.blue);
+      ud.team.setXYZ(gi, P.color.r, P.color.g, P.color.b);
+    }
+    addBolt(ud, tally, x, y, size, at, t) { var V = JupiterSkyView, P = V.POSE, age = t - at;
+      if (age < -V.DROP_MS || age > V.FLASH_MS || tally.bolts >= V.CAP) return;
+      var i = tally.bolts++, k = MathKit.clamp(age / V.FLASH_MS, 0, 0.999), reveal = MathKit.clamp((age + V.DROP_MS) / V.DROP_MS, 0, 1);
+      var pulse = age < 0 ? 0.9 : V.PULSES[Math.floor(k * V.PULSES.length)] * (1 - k * 0.5);
+      var seed = Math.abs(Math.round(x * 7 + y * 13)) % 61, reshape = age < 0 ? 0 : Math.floor(k * V.RESHAPES);
+      P.turn.setFromAxisAngle(P.axis, seed * 0.41); P.at.set(x, 0, y); P.scale.set(size, size, size);
+      ud.bolt.setMatrixAt(i, P.matrix.compose(P.at, P.turn, P.scale));
+      ud.boltState.setXYZW(i, reveal, pulse, seed * 16 + reshape, size);
+    }
+    addSparks(ud, tally, x, y, at, t) { var V = JupiterSkyView, P = V.POSE, age = t - at;
+      if (age < 0 || age > V.SPARK_MS || tally.sparks >= V.BURST_CAP) return;
+      var i = tally.sparks++, seed = Math.abs(Math.round(x * 3 + y * 5)) % 360;
+      P.turn.setFromAxisAngle(P.axis, seed * Math.PI / 180); P.at.set(x, 4, y); P.scale.set(1, 1, 1);
+      ud.spark.setMatrixAt(i, P.matrix.compose(P.at, P.turn, P.scale));
+      ud.burst.setXY(i, age / 1000, 1 - age / V.SPARK_MS);
+    }
+    addBand(ud, tally, e, i, at, t) { var V = JupiterSkyView, P = V.POSE, age = t - at;
+      if (age < 0 || age > V.BAND_MS || tally.bands >= V.BAND_CAP) return;
+      var b = tally.bands++, along = StormRows.rowAlong(i);
+      P.at.set(e.x + Math.cos(e.angle) * along, V.GROUND_LIFT - 0.4, e.y + Math.sin(e.angle) * along); P.turn.setFromAxisAngle(P.axis, -e.angle); P.scale.set(StormRows.depth(), 1, StormRows.halfWidth() * 2);
+      ud.band.setMatrixAt(b, P.matrix.compose(P.at, P.turn, P.scale));
+      ud.bandState.setXY(b, age / V.BAND_MS, (i * 7 + e.createdAt % 13) % 10);
     }
     showStruck(bolts, r, team, at, t) { var services = this.services, me = services.match.me;
       if (!bolts.length || t - at > JupiterSkyView.LATE_SPARK_MS) return;

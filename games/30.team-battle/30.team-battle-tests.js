@@ -10548,8 +10548,7 @@ class JupiterTests {
   static AUTO = "자동 난전";
   static JX = 120;
   static STORM_WORDS = /BoltFx|StormEffects|stormView|StormbowType|stormbow|overcharge|ocRate|k: "bolt"/;
-  static GRID_STEP = 6;
-  static COVER_MIN = 0.95;
+  static GRID_STEP = 10;
   constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
   get C() { return this.api.CHARS.jupiter; }
   get U() { return this.api.JupiterType.ULT; }
@@ -10565,7 +10564,7 @@ class JupiterTests {
   reachOf(E) { return this.U.jpBoltR + (E.hitR || this.R) * 0.5; }
   bolt(W, x, y) { var ju = W.ent("ju"); ju.cdUntil = 0; this.api.fireBasic(ju, Math.atan2(y - ju.y, x - ju.x), Math.hypot(x - ju.x, y - ju.y)); }
   storm(W, ang) { var ju = W.ent("ju"); ju.gauge = this.api.GAUGE_MAX; this.api.useUlt(ju, ang || 0, this.type.zoneLength()); return W.t(); }
-  strikeAt(t0, i) { var U = this.U; return t0 + U.jpWindMs + (U.jpFarMs - U.jpWindMs) * Math.pow(i / Math.max(1, U.jpRows - 1), U.jpFarCurve); }
+  strikeAt(t0, i) { var U = this.U; return t0 + U.jpFirstMs + (U.jpFarMs - U.jpFirstMs) * Math.pow(i / Math.max(1, U.jpRows - 1), U.jpFarCurve); }
   along(i) { return this.api.StormRows.rowAlong(i); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
   wallSpot() { var api = this.api, kit = this.kit, q = null, map = null;
@@ -10624,14 +10623,19 @@ class JupiterTests {
       if (Math.abs(ju.cdDur - C.cd) > 1) bad.push("공격 간격 " + ju.cdDur);
       self.verdict(done, bad, "중심에서 " + (reach - 1) + " → " + C.dmg + ", " + (reach + 1) + " → 0, " + U.jpFallMs + "ms 뒤 낙하, 기절 없음, 간격 " + Math.round(ju.cdDur) + "ms");
     });
-    run(G, "기본 공격은 자동 타겟이 아닌가: 적이 사거리 안에 있어도 조준한 곳에만 떨어지고, 눌러 쏘기(거리 없음)도 적을 따라가지 않는가", function (done) {
+    run(G, "기본 공격 조준: 끌어 조준하면 그곳에만 떨어지고, 눌러 쏘기는 사거리 끝 근처 적의 그 순간 자리에 떨어지되 쏜 뒤 피한 적은 따라가지 않는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 200)]), f = W.ent("f");
       self.bolt(W, JupiterTests.JX + 200, self.y - 200); W.step(U.jpFallMs + 200);
       if (self.lost(f)) bad.push("다른 곳 조준인데 피해 " + self.lost(f));
-      var far = C.range * U.jpTapReach + self.reachOf(f) + 40, W2 = self.scene([self.foe("f", far)]), f2 = W2.ent("f"), ju = W2.ent("ju");
+      var far = C.range - 20, W2 = self.scene([self.foe("f", far, 40)]), f2 = W2.ent("f"), ju = W2.ent("ju");
       ju.cdUntil = 0; api.fireBasic(ju, 0); W2.step(U.jpFallMs + 200);
-      if (self.lost(f2)) bad.push("눌러 쏘기가 " + Math.round(far) + " 거리 적을 따라감");
-      self.verdict(done, bad, "다른 곳 조준 → 0, 눌러 쏘기는 사거리 " + U.jpTapReach * 100 + "% 지점에 떨어져 " + Math.round(far) + " 거리 적 0");
+      if (self.lost(f2) !== C.dmg) bad.push("눌러 쏘기가 " + far + " 거리 적에게 " + self.lost(f2));
+      var W3 = self.scene([self.foe("f", far)]), f3 = W3.ent("f"), ju3 = W3.ent("ju");
+      ju3.cdUntil = 0; api.fireBasic(ju3, 0); f3.y += self.reachOf(f3) + 60; W3.step(U.jpFallMs + 200);
+      if (self.lost(f3)) bad.push("쏜 뒤 피한 적을 따라감 " + self.lost(f3));
+      var near = self.type.boltSpot(ju3, 0, 15);
+      if (Math.abs(near.x - ju3.x - 15) > 0.5) bad.push("15 거리 조준이 " + Math.round(near.x - ju3.x) + " 에 떨어짐");
+      self.verdict(done, bad, "다른 곳 조준 → 0, 눌러 쏘기 → 사거리 " + far + " 거리 적 " + self.lost(f2) + ", 쏜 뒤 비켜선 적 0, 바로 앞 15 거리도 조준됨");
     });
     run(G, "기본 공격: 방패병 본인만 막고(막은 피해 집계) 방패 뒤 적은 맞으며, 은신 적은 맞고, 부활 보호 중인 적은 맞지 않는가", function (done) {
       var bad = [], W = self.scene([self.foe("sh", 200, 0, "shielder"), self.foe("al", 230, 0), self.foe("hid", 200, 260, "rogue"), self.foe("pr", 200, -260)]);
@@ -10689,23 +10693,19 @@ class JupiterTests {
   }
   registerStorm() {
     var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP, C = this.C, U = this.U;
-    run(G, "스킬 구역: 폭 W × " + this.type.zoneLength() + " 직사각형에 " + U.jpRows + "줄 × " + U.jpPerRow + "발이 놓이고 구역 격자 " + JupiterTests.COVER_MIN * 100 + "% 이상이 덮이는가(몸 반지름 절반 포함)", function (done) {
-      var bad = [], len = self.type.zoneLength(), wid = self.type.zoneWidth(), cx = api.MW / 2 - len / 2, cy = api.MH / 2, rows = api.StormRows.plan(cx, cy, 0), r = api.StormRows.boltR();
-      var all = [].concat.apply([], rows), step = JupiterTests.GRID_STEP, n = 0, body = 0, bare = 0;
+    run(G, "스킬 구역: 폭 W × " + this.type.zoneLength() + " 직사각형을 " + U.jpRows + "줄로 나눠(줄마다 번개 " + U.jpPerRow + "발 그림) 해일처럼 사각형 전체 + 몸 반지름이 맞고, 구역 밖은 맞지 않는가", function (done) {
+      var SR = api.StormRows, bad = [], len = self.type.zoneLength(), wid = self.type.zoneWidth(), cx = api.MW / 2 - len / 2, cy = api.MH / 2, rows = SR.plan(cx, cy, 0), R = self.R;
+      var e = { x: cx, y: cy, angle: 0 }, step = JupiterTests.GRID_STEP, n = 0, miss = 0, leak = 0;
       if (rows.length !== U.jpRows || rows.some(function (row) { return row.length !== U.jpPerRow; })) bad.push("배치 " + rows.map(function (row) { return row.length; }).join("·"));
-      for (var a = 0; a <= len; a += step) for (var s = -wid / 2; s <= wid / 2; s += step) {
-        n++;
-        var near = all.reduce(function (m, b) { return Math.min(m, Math.hypot(cx + a - b.x, cy + s - b.y)); }, Infinity);
-        if (near <= r + self.R * 0.5) body++;
-        if (near <= r) bare++;
-      }
-      var rate = body / n;
-      if (rate < JupiterTests.COVER_MIN) bad.push("덮임 " + (rate * 100).toFixed(1) + "%");
-      var lastAlong = Math.max.apply(null, all.map(function (b) { return b.x - cx; })), side = Math.max.apply(null, all.map(function (b) { return Math.abs(b.y - cy); }));
-      if (lastAlong + r < len - r || side + r < wid / 2 - 1) bad.push("구역 끝까지 닿지 않음");
-      self.verdict(done, bad, "폭 " + wid + "·길이 " + len + ", 발 반경 " + r.toFixed(1) + ", 덮임 " + (rate * 100).toFixed(1) + "%(번개 원만으로는 " + (bare / n * 100).toFixed(1) + "%)");
+      function anyRow(x, y) { var T = { x: x, y: y, hitR: R }; for (var i = 0; i < U.jpRows; i++) if (SR.inRow(T, e, i)) return true; return false; }
+      for (var a = -R; a <= len + R; a += step) for (var s = -wid / 2 - R; s <= wid / 2 + R; s += step) { n++; if (!anyRow(cx + a, cy + s)) miss++; }
+      [[-R - 2, 0], [len + R + 2, 0], [len / 2, wid / 2 + R + 2], [len / 2, -wid / 2 - R - 2]].forEach(function (p) { if (anyRow(cx + p[0], cy + p[1])) leak++; });
+      if (miss) bad.push("구역 안 빈 곳 " + miss + "/" + n);
+      if (leak) bad.push("구역 밖 " + leak + "곳이 맞음");
+      if (Math.abs(SR.depth() * U.jpRows - len) > 0.5 || Math.abs(SR.halfWidth() * 2 - wid) > 0.5) bad.push("줄 크기 " + SR.depth() + "×" + SR.halfWidth() * 2);
+      self.verdict(done, bad, "폭 " + wid + "·길이 " + len + ", 줄 깊이 " + SR.depth() + ", 격자 " + n + "곳 모두 맞음, 밖 4곳 0");
     });
-    run(G, "스킬 시각: " + U.jpWindMs / 1000 + "초 뒤 첫 줄, " + U.jpFarMs / 1000 + "초에 마지막 줄(멀수록 늦게) " + U.jpRows + "줄, 맞으면 " + U.jpDmg + " 피해·" + U.jpStunMs / 1000 + "초 기절, 넉백·아군·본인 피해 없고 스킬 피해로 세는가", function (done) {
+    run(G, "스킬 시각: " + U.jpFirstMs / 1000 + "초 뒤 첫 줄, " + U.jpFarMs / 1000 + "초에 마지막 줄(같은 간격) " + U.jpRows + "줄, 맞으면 " + U.jpDmg + " 피해·" + U.jpStunMs / 1000 + "초 기절, 넉백·아군·본인 피해 없고 스킬 피해로 세는가", function (done) {
       var FRAME = self.FRAME, bad = [], W = self.scene([self.foe("r0", self.along(0)), self.foe("r5", self.along(U.jpRows - 1)), self.mate("m", self.along(2))]);
       var ju = W.ent("ju"), r0 = W.ent("r0"), r5 = W.ent("r5"), x0 = r0.x, y0 = r0.y, skill0 = ju.skillDmg || 0;
       var t0 = self.storm(W, 0);
