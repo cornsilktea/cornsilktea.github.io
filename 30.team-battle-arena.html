@@ -10205,18 +10205,24 @@ SinglePassMaterials.enable(THREE);
     static CAP = 24;
     static WIDTH = 3;
     static LIFT = 2.6;
-    static OPACITY = 0.85;
+    static OPACITY = 0.95;
+    static TONE = 0xA040FF;
     constructor() { this.pose = new THREE.Object3D(); }
-    makeMesh() { return new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: Palette.C_FX.red, transparent: true, opacity: StormOutlineView.OPACITY, depthWrite: false }), StormOutlineView.CAP); }
+    makeMesh() { return new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: StormOutlineView.TONE, transparent: true, opacity: StormOutlineView.OPACITY, depthWrite: false }), StormOutlineView.CAP); }
     strip(mesh, n, e, along, side, sizeAlong, sizeSide) { var p = this.pose, ca = Math.cos(e.angle), sa = Math.sin(e.angle);
       p.position.set(e.x + ca * along - sa * side, StormOutlineView.LIFT, e.y + sa * along + ca * side); p.rotation.set(0, -e.angle, 0); p.scale.set(sizeAlong, 1, sizeSide); p.updateMatrix();
       mesh.setMatrixAt(n, p.matrix);
     }
-    struckRows(e, t) { var n = 0; while (n < e.rows && t >= StormRows.strikeAt(e, n)) n++; return n; }
+    frontAt(e, t) { var d = StormRows.depth(), first = StormRows.strikeAt(e, 0), gap = Math.max(1, e.rows > 1 ? StormRows.strikeAt(e, 1) - first : e.firstMs), i = 0;
+      if (t < first) return Math.max(0, (t - first + gap) / gap) * d;
+      while (i < e.rows - 1 && t >= StormRows.strikeAt(e, i + 1)) i++;
+      if (i >= e.rows - 1) return e.rows * d;
+      var a = StormRows.strikeAt(e, i), b = StormRows.strikeAt(e, i + 1);
+      return (i + 1 + (t - a) / Math.max(1, b - a)) * d;
+    }
     place(mesh, storms, t) { var self = this, V = StormOutlineView, n = 0, len = MarinaType.ULT.mrLen, half = StormRows.halfWidth(), w = V.WIDTH;
-      storms.forEach(function (s) { var e = s.e, front = self.struckRows(e, t) * StormRows.depth();
-        if (n + 4 > V.CAP || front >= len - 0.5) return;
-        self.strip(mesh, n++, e, front, 0, w, half * 2 + w);
+      storms.forEach(function (s) { var e = s.e, front = Math.min(len, self.frontAt(e, t));
+        if (n + 3 > V.CAP || front >= len - 0.5) return;
         self.strip(mesh, n++, e, len, 0, w, half * 2 + w);
         self.strip(mesh, n++, e, (front + len) / 2, -half, len - front, w);
         self.strip(mesh, n++, e, (front + len) / 2, half, len - front, w);
