@@ -45,7 +45,7 @@ class SpectatorDraftView {
     mostHtml(most, pickId) {
         const rate = most.games ? Math.round(most.wins / most.games * 100) : 0;
         return '<div class="sdv-most' + (most.charId === pickId ? " hit" : "") + '" title="' + AccountHtml.esc(most.name) + '"><span class="sdv-face">'
-            + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><em>" + rate + "%</em><small>(" + most.games + "판)</small></div>";
+            + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><span class=\"sdv-rate\"><em>" + rate + "%</em><small>(" + most.games + "판)</small></span></div>";
     }
     faceHtml(src, name) {
         return '<img src="' + AccountHtml.esc(src) + '" alt="' + AccountHtml.esc(name) + '">';
