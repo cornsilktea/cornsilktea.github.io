@@ -5499,7 +5499,7 @@ SinglePassMaterials.enable(THREE);
       return "반경 " + c.rushR + " 안에 적이 있으면 이동속도 " + services.skilltext.shownSpeed(c.rushSpeed) + " 증가";
     }
     ultDesc() { var services = this.services, u = GerrardType.ULT;
-      return "지정한 곳에 연막탄을 발사. 닿은 자리의 반경 " + u.geR + " 안 적에게 " + u.geDmg + "의 피해. 연막이 " + services.skilltext.secs(u.geDur) + "간 남고, 안에 있는 적은 이동속도 " + Math.round((1 - u.geSlowMul) * 100) + "% 감소·시야 반경 " + u.geSight + "으로 좁아짐. 연막이 있는 동안 스킬 게이지 충전 불가";
+      return "지정한 곳에 연막탄을 발사. 닿은 자리의 반경 " + u.geR + " 안 적에게 " + u.geDmg + "의 피해. 연막이 " + services.skilltext.secs(u.geDur) + "간 남고, 안에 있는 적은 이동속도 " + Math.round((1 - u.geSlowMul) * 100) + "% 감소·시야 반경 " + u.geSight + "으로 좁아짐";
     }
   }
   class VictorType extends CharacterType {
@@ -5643,7 +5643,6 @@ SinglePassMaterials.enable(THREE);
     attackClip(v, E, t) { return [JupiterType.BASIC_CLIP, JupiterType.BASIC_SPEED]; }
     addMarkers(v, root, body) { var held = root.getObjectByName("mainhand"); if (held) v.jupiterAura = ArenaHookAura.attach(THREE, held); }
     renderMarkers(v, E, t, nowMs) { if (v.jupiterAura) ArenaHookAura.flicker(v.jupiterAura, nowMs, E.alive && !E.isStealthed(t)); }
-    statDamageText(c) { var services = this.services; return services.skilltext.num(c.dmg) + " / " + services.skilltext.num(JupiterType.ULT.jpDmg); }
     basicDesc() { var services = this.services, u = JupiterType.ULT;
       return "사거리 " + this.data.range + "의 지정한 곳에 " + services.skilltext.secs(u.jpFallMs) + " 뒤 번개가 떨어져 반경 " + u.jpBoltR + " 안의 적에게 " + this.data.dmg + "의 피해, 지형에 막히지 않음";
     }
@@ -5651,7 +5650,7 @@ SinglePassMaterials.enable(THREE);
       return "기본 공격에 맞은 적은 " + services.skilltext.secs(u.jpChargeMs) + "간 대전되어, 스킬 번개를 맞으면 기절이 " + services.skilltext.secs(u.jpChargeStunBonusMs) + " 늘어남";
     }
     ultDesc() { var services = this.services, u = JupiterType.ULT;
-      return "전방 넓은 사각형 구역에 가까운 줄부터 같은 간격으로 번개가 떨어져 지나가는 줄의 적에게 " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 한 시전에 한 번만 맞고 지형과 방패에 막히지 않음";
+      return "전방 넓은 사각형 구역에 가까운 줄부터 같은 간격으로 번개가 떨어져 지나가는 줄의 적에게 " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절";
     }
   }
   class CharacterRegistry {
