@@ -46,12 +46,11 @@
   <g>
     <rect x="680" y="150" width="210" height="120" rx="10" fill="#fff4e0" stroke="#D97B4F" stroke-width="3"/>
     <text x="695" y="175" font-size="16" font-weight="700" fill="#D97B4F">④ 4대전 (결승)</text>
-    <rect x="695" y="188" width="180" height="32" rx="5" fill="#dbe8f7"/>
-    <text x="705" y="202" font-size="13" fill="#1f4a7a">블루  2·3대전 승자 중</text>
-    <text x="705" y="215" font-size="13" fill="#1f4a7a">순위가 높은 반</text>
-    <rect x="695" y="226" width="180" height="22" rx="5" fill="#f9dcdc"/>
-    <text x="705" y="242" font-size="14" fill="#8a2a2a">레드  나머지 반</text>
+    <rect x="695" y="190" width="180" height="22" rx="5" fill="#dbe8f7"/>
+    <text x="705" y="206" font-size="14" fill="#1f4a7a">블루  2대전 승자</text>
+    <rect x="695" y="220" width="180" height="22" rx="5" fill="#f9dcdc"/>
+    <text x="705" y="236" font-size="14" fill="#8a2a2a">레드  3대전 승자</text>
   </g>
 
-  <text x="460" y="383" text-anchor="middle" font-size="13" fill="#6b5a3e">블루 = 1경기를 블루로 시작하는 높은 시드 · 이후 경기마다 진영 교대 · 각 대전 5판 3선승</text>
+  <text x="460" y="383" text-anchor="middle" font-size="13" fill="#6b5a3e">블루 = 1경기를 블루로 시작하는 팀 · 이후 경기마다 진영 교대 · 각 대전 5판 3선승</text>
 </svg>
