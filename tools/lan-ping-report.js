@@ -125,13 +125,17 @@ class PingReport {
 
   static percent(value) { return Number.isFinite(value) ? (value * 100).toFixed(1) + "%" : "-"; }
 
-  summaryLine(label, rows) {
+  summaryCells(label, rows) {
     const spread = new Spread(rows.map((row) => row.ping));
-    return [label.padEnd(14), String(spread.count).padStart(5), PingReport.ms(spread.at(0.5)).padStart(7), PingReport.ms(spread.mean()).padStart(7), PingReport.ms(spread.at(0.95)).padStart(7), PingReport.ms(spread.at(0.99)).padStart(7), PingReport.ms(spread.at(1)).padStart(7), PingReport.percent(spread.share((ms) => ms <= 40)).padStart(7), PingReport.percent(spread.share((ms) => ms > 100)).padStart(7)].join(" ");
+    return [label, String(spread.count), PingReport.ms(spread.at(0.5)), PingReport.ms(spread.mean()), PingReport.ms(spread.at(0.95)), PingReport.ms(spread.at(0.99)), PingReport.ms(spread.at(1)), PingReport.percent(spread.share((ms) => ms <= 40)), PingReport.percent(spread.share((ms) => ms > 100))];
   }
 
-  header(first) {
-    return [first.padEnd(14), "표본".padStart(5), "중앙".padStart(7), "평균".padStart(7), "95%".padStart(7), "99%".padStart(7), "최대".padStart(7), "≤40".padStart(7), ">100".padStart(7)].join(" ");
+  static SUMMARY_HEADERS = ["표본", "중앙", "평균", "95%", "99%", "최대", "≤40", ">100"];
+
+  printTable(headers, bodyRows) {
+    console.log("| " + headers.join(" | ") + " |");
+    console.log("|" + headers.map((_, index) => (index === 0 ? " :--- " : " ---: ")).join("|") + "|");
+    bodyRows.forEach((cells) => console.log("| " + cells.join(" | ") + " |"));
   }
 
   group(keyOf) {
@@ -149,8 +153,7 @@ class PingReport {
     const names = new Set(this.rows.map((row) => row.name));
     console.log("== 전체 ==");
     console.log("기록 " + this.rows.length + "줄, 핑 있는 표본 " + this.measured.length + ", 응답 없음 " + noAnswer + ", 학생 " + names.size + "명");
-    console.log(this.header("구분"));
-    console.log(this.summaryLine("전체", this.measured));
+    this.printTable(["구분", ...PingReport.SUMMARY_HEADERS], [this.summaryCells("전체", this.measured)]);
     console.log("");
     this.printLevels();
     this.printPlaces();
@@ -170,8 +173,8 @@ class PingReport {
 
   printPlaces() {
     console.log("== 있는 곳별 ==");
-    console.log(this.header("있는 곳"));
-    this.group((row) => row.place || "(없음)").sort((a, b) => b[1].length - a[1].length).forEach(([place, rows]) => console.log(this.summaryLine(place.slice(0, 12), rows)));
+    const places = this.group((row) => row.place || "(없음)").sort((a, b) => b[1].length - a[1].length);
+    this.printTable(["있는 곳", ...PingReport.SUMMARY_HEADERS], places.map(([place, rows]) => this.summaryCells(place.slice(0, 12), rows)));
     console.log("");
   }
 
@@ -181,11 +184,12 @@ class PingReport {
     inGame.forEach((row) => byName.set(row.name, [...(byName.get(row.name) || []), row]));
     const students = [...byName.entries()].filter(([, rows]) => rows.length >= 5);
     console.log("== 학생별(게임중만, 95% 나쁜 순, 전원 " + students.length + "명) ==");
-    console.log(["이름".padEnd(14), "표본".padStart(5), "중앙".padStart(7), "평균".padStart(7), "≤40".padStart(7), "≤100".padStart(7), "95%".padStart(7), "99%".padStart(7), "최대".padStart(7)].join(" "));
-    students.sort((a, b) => new Spread(b[1].map((row) => row.ping)).at(0.95) - new Spread(a[1].map((row) => row.ping)).at(0.95)).forEach(([name, rows]) => {
+    const worst95 = (rows) => new Spread(rows.map((row) => row.ping)).at(0.95);
+    const body = students.sort((a, b) => worst95(b[1]) - worst95(a[1])).map(([name, rows]) => {
       const spread = new Spread(rows.map((row) => row.ping));
-      console.log([name.slice(0, 8).padEnd(14), String(spread.count).padStart(5), PingReport.ms(spread.at(0.5)).padStart(7), PingReport.ms(spread.mean()).padStart(7), PingReport.percent(spread.share((ms) => ms <= 40)).padStart(7), PingReport.percent(spread.share((ms) => ms <= 100)).padStart(7), PingReport.ms(spread.at(0.95)).padStart(7), PingReport.ms(spread.at(0.99)).padStart(7), PingReport.ms(spread.at(1)).padStart(7)].join(" "));
+      return [name.slice(0, 8), String(spread.count), PingReport.ms(spread.at(0.5)), PingReport.ms(spread.mean()), PingReport.percent(spread.share((ms) => ms <= 40)), PingReport.percent(spread.share((ms) => ms <= 100)), PingReport.ms(spread.at(0.95)), PingReport.ms(spread.at(0.99)), PingReport.ms(spread.at(1))];
     });
+    this.printTable(["이름", "표본", "중앙", "평균", "≤40", "≤100", "95%", "99%", "최대"], body);
     console.log("");
   }
 
