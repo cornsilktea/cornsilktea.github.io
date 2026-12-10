@@ -10214,11 +10214,10 @@ SinglePassMaterials.enable(THREE);
       mesh.setMatrixAt(n, p.matrix);
     }
     frontAt(e, t) { var d = StormRows.depth(), first = StormRows.strikeAt(e, 0), gap = Math.max(1, e.rows > 1 ? StormRows.strikeAt(e, 1) - first : e.firstMs), i = 0;
-      if (t < first) return Math.max(0, (t - first + gap) / gap) * d;
+      if (t < first) return 0;
       while (i < e.rows - 1 && t >= StormRows.strikeAt(e, i + 1)) i++;
-      if (i >= e.rows - 1) return e.rows * d;
-      var a = StormRows.strikeAt(e, i), b = StormRows.strikeAt(e, i + 1);
-      return (i + 1 + (t - a) / Math.max(1, b - a)) * d;
+      var a = StormRows.strikeAt(e, i), b = i < e.rows - 1 ? StormRows.strikeAt(e, i + 1) : a + (e.rows > 1 ? a - StormRows.strikeAt(e, i - 1) : gap);
+      return (i + Math.min(1, (t - a) / Math.max(1, b - a))) * d;
     }
     place(mesh, storms, t) { var self = this, V = StormOutlineView, n = 0, len = MarinaType.ULT.mrLen, half = StormRows.halfWidth(), w = V.WIDTH;
       storms.forEach(function (s) { var e = s.e, front = Math.min(len, self.frontAt(e, t));
