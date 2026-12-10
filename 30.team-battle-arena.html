@@ -5605,17 +5605,17 @@ SinglePassMaterials.enable(THREE);
     static MODEL = ArenaModelBook.CHARACTERS.jupiter;
     static ULT = {
       jpMin: 60, jpFallMs: GameTime.gameMs(0.3), jpBoltR: 60, jpChargeMs: GameTime.gameMs(3), jpChargeStunBonusMs: GameTime.gameMs(0.5),
-      jpRows: 6, jpPerRow: 3, jpGapMs: GameTime.gameMs(0.15), jpWindMs: GameTime.gameMs(0.5), jpWarnMs: GameTime.gameMs(0.3), jpDmg: 20, jpStunMs: GameTime.gameMs(1), jpMaxHits: 3,
+      jpRows: 6, jpPerRow: 3, jpFarMs: GameTime.gameMs(2.25), jpFarCurve: 1.5, jpWindMs: GameTime.gameMs(0.5), jpWarnMs: GameTime.gameMs(0.3), jpDmg: 55, jpStunMs: GameTime.gameMs(1), jpMaxHits: 1,
       jpBotPredictMs: 400, jpBotMinFoes: 2, jpTapReach: 0.6
     };
-    static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 110, speed: GameTime.gameSpeed(185), cd: GameTime.gameMs(1), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
+    static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 110, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
     static BASIC_CLIP = "Ranged_Magic_Raise";
     static BASIC_SPEED = 2.6;
     static SKILL_CLIP = "Ranged_Magic_Spellcasting";
     get hasSkillClip() { return true; }
     zoneWidth() { return MarinaType.ULT.mrLanes * ArenaSize.TILE; }
     zoneLength() { return MarinaType.ULT.mrLen; }
-    skillDurOf() { var u = JupiterType.ULT; return u.jpWindMs + (u.jpRows - 1) * u.jpGapMs; }
+    skillDurOf() { return JupiterType.ULT.jpFarMs; }
     isRooted(E, t) { return E.ultUntil > t; }
     cannotAttack(E, t) { return E.ultUntil > t; }
     aimRange(btn) { return btn === "ult" ? [this.zoneLength(), this.zoneLength()] : [JupiterType.ULT.jpMin, this.data.range]; }
@@ -5634,7 +5634,7 @@ SinglePassMaterials.enable(THREE);
       E.ultUntil = t + u.jpWindMs;
       E.pending = null;
       E.skillDur = this.skillDurOf();
-      services.session.room.ref.child("effects").push({ type: "jupiterStorm", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: angle, createdAt: t, rows: u.jpRows, perRow: u.jpPerRow, gapMs: u.jpGapMs, windMs: u.jpWindMs });
+      services.session.room.ref.child("effects").push({ type: "jupiterStorm", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: angle, createdAt: t, rows: u.jpRows, perRow: u.jpPerRow, farMs: u.jpFarMs, curve: u.jpFarCurve, windMs: u.jpWindMs });
       services.vision.revealBriefly(E.id, t);
     }
     afterDealtDamage(T, owner, ultKey, t) { if (!ultKey && !T.minion) T.chargedUntil = t + JupiterType.ULT.jpChargeMs; }
@@ -5651,7 +5651,7 @@ SinglePassMaterials.enable(THREE);
       return "기본 공격에 맞은 적은 " + services.skilltext.secs(u.jpChargeMs) + "간 대전되어, 스킬 번개를 맞으면 기절이 " + services.skilltext.secs(u.jpChargeStunBonusMs) + " 늘어남";
     }
     ultDesc() { var services = this.services, u = JupiterType.ULT;
-      return "전방 넓은 구역에 번개가 차례로 떨어져 " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 지형과 방패에 막히지 않음";
+      return "전방 넓은 구역에 가까운 곳부터 번개가 떨어져(멀수록 늦게) " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 한 시전에 한 번만 맞고 지형과 방패에 막히지 않음";
     }
   }
   class CharacterRegistry {
@@ -9925,7 +9925,7 @@ SinglePassMaterials.enable(THREE);
       }
       return rows;
     }
-    static strikeAt(e, i) { return e.createdAt + e.windMs + i * e.gapMs; }
+    static strikeAt(e, i) { return e.createdAt + e.windMs + (e.farMs - e.windMs) * Math.pow(i / Math.max(1, e.rows - 1), e.curve); }
     static endAt(e) { return StormRows.strikeAt(e, e.rows - 1); }
     static fullLanes() { var lens = []; for (var i = 0; i < MarinaType.ULT.mrLanes; i++) lens.push(MarinaType.ULT.mrLen); return lens; }
   }

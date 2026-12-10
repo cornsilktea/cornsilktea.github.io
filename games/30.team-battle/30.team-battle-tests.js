@@ -10565,7 +10565,7 @@ class JupiterTests {
   reachOf(E) { return this.U.jpBoltR + (E.hitR || this.R) * 0.5; }
   bolt(W, x, y) { var ju = W.ent("ju"); ju.cdUntil = 0; this.api.fireBasic(ju, Math.atan2(y - ju.y, x - ju.x), Math.hypot(x - ju.x, y - ju.y)); }
   storm(W, ang) { var ju = W.ent("ju"); ju.gauge = this.api.GAUGE_MAX; this.api.useUlt(ju, ang || 0, this.type.zoneLength()); return W.t(); }
-  strikeAt(t0, i) { return t0 + this.U.jpWindMs + i * this.U.jpGapMs; }
+  strikeAt(t0, i) { var U = this.U; return t0 + U.jpWindMs + (U.jpFarMs - U.jpWindMs) * Math.pow(i / Math.max(1, U.jpRows - 1), U.jpFarCurve); }
   along(i) { return this.api.StormRows.rowAlong(i); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
   wallSpot() { var api = this.api, kit = this.kit, q = null, map = null;
@@ -10705,7 +10705,7 @@ class JupiterTests {
       if (lastAlong + r < len - r || side + r < wid / 2 - 1) bad.push("구역 끝까지 닿지 않음");
       self.verdict(done, bad, "폭 " + wid + "·길이 " + len + ", 발 반경 " + r.toFixed(1) + ", 덮임 " + (rate * 100).toFixed(1) + "%(번개 원만으로는 " + (bare / n * 100).toFixed(1) + "%)");
     });
-    run(G, "스킬 시각: " + U.jpWindMs / 1000 + "초 뒤 첫 줄, " + U.jpGapMs / 1000 + "초 간격으로 " + U.jpRows + "줄, 맞으면 " + U.jpDmg + " 피해·" + U.jpStunMs / 1000 + "초 기절, 넉백·아군·본인 피해 없고 스킬 피해로 세는가", function (done) {
+    run(G, "스킬 시각: " + U.jpWindMs / 1000 + "초 뒤 첫 줄, " + U.jpFarMs / 1000 + "초에 마지막 줄(멀수록 늦게) " + U.jpRows + "줄, 맞으면 " + U.jpDmg + " 피해·" + U.jpStunMs / 1000 + "초 기절, 넉백·아군·본인 피해 없고 스킬 피해로 세는가", function (done) {
       var FRAME = self.FRAME, bad = [], W = self.scene([self.foe("r0", self.along(0)), self.foe("r5", self.along(U.jpRows - 1)), self.mate("m", self.along(2))]);
       var ju = W.ent("ju"), r0 = W.ent("r0"), r5 = W.ent("r5"), x0 = r0.x, y0 = r0.y, skill0 = ju.skillDmg || 0;
       var t0 = self.storm(W, 0);
@@ -10728,12 +10728,12 @@ class JupiterTests {
       var times = []; for (var i = 0; i < U.jpRows; i++) times.push(((self.strikeAt(t0, i) - t0) / 1000).toFixed(2));
       self.verdict(done, bad, "줄 시각 " + times.join("/") + "초, 첫 줄 " + Math.round(hitAt - t0) + "ms 무렵 " + U.jpDmg + "·기절 " + U.jpStunMs + "ms, 넉백·아군·본인 0, 스킬 피해 +" + U.jpDmg * 2);
     });
-    run(G, "스킬: 한 줄에서는 한 번만, 한 시전에서 최대 " + U.jpMaxHits + "번 맞고, 기절 중 다시 맞으면 기절이 늘지 않는가", function (done) {
+    run(G, "스킬: 두 발 사이에서도, 줄을 따라가도 한 시전에서 " + U.jpMaxHits + "번만 맞고, 기절이 늘지 않는가", function (done) {
       var bad = [], FRAME = self.FRAME, side = (api.StormRows.colSide(0) + api.StormRows.colSide(1)) / 2;
       var W = self.scene([self.foe("mid", self.along(0), side), self.foe("run", self.along(0), api.StormRows.colSide(2))]), mid = W.ent("mid"), runner = self.tough(W.ent("run"));
       var t0 = self.storm(W, 0), hits = [], stun0 = 0;
       W.step(self.strikeAt(t0, U.jpRows - 1) - t0 + 300, null, function (t) {
-        var row = Math.min(U.jpRows - 1, Math.max(0, Math.floor((t - self.strikeAt(t0, 0)) / U.jpGapMs) + 1));
+        var row = 0; while (row < U.jpRows - 1 && t >= self.strikeAt(t0, row)) row++;
         runner.x = JupiterTests.JX + self.along(row); runner.y = self.y + api.StormRows.colSide(2);
         if (!stun0 && runner.stunUntil > t) stun0 = runner.stunUntil;
         if (hits[hits.length - 1] !== self.lost(runner)) hits.push(self.lost(runner));
