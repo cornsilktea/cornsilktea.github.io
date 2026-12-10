@@ -5823,6 +5823,26 @@ class ShielderTests {
       if (!self.lost(S2)) bad.push("발밑 메테오를 막음");
       self.verdict(done, bad, "앞쪽 막음(뒤 아군 " + self.lost(A) + "), 발밑 " + self.lost(S2) + " 피해");
     });
+    run(G, "해일 그림: 적 방패 폭 안의 칸은 방패 앞에서 멈추고, 방패 밖 칸과 같은 팀 방패 앞 칸은 끝까지 가는가", function (done) {
+      var bad = [], shown = [], stop = api.TSUNAMI_SHIELD_STOP, wallAt = api.ULT.sgAhead, half = api.ULT.sgWidth / 2, up = -Math.PI / 2, dist = 400;
+      function sweep(waveTeam) {
+        var W = self.withShield([]), S = self.raise(W), x = ShielderTests.X, y = ShielderTests.Y + dist;
+        var item = { d: { team: waveTeam, x: x, y: y, angle: up, lanes: api.TSUNAMI_LANES.plan(x, y, up), createdAt: W.t() } }, lanes = null;
+        W.step(api.CHAR_TYPES.of("marina").constructor.WAVE.travel + 100, null, function () { lanes = stop.lanesOf(item, W.t()); });
+        return { planned: item.d.lanes, lanes: lanes || stop.lanesOf(item, W.t()), guarding: api.CHAR_TYPES.of("shielder").isGuarding(S, W.t()) };
+      }
+      var foe = sweep("red"), want = dist - wallAt;
+      foe.planned.forEach(function (len, i) {
+        var off = Math.abs(api.TSUNAMI_LANES.constructor.laneOffset(i)), got = foe.lanes[i];
+        if (len < want + 20) { bad.push(i + "번 칸이 벽에 막혀 검사 불가(" + len + ")"); return; }
+        if (off <= half && Math.abs(got - want) > 25) bad.push(i + "번 칸(옆 " + off + ") 멈춘 길이 " + got + " / 방패까지 " + want);
+        if (off > half && got !== len) bad.push(i + "번 칸(방패 밖) 이 잘림 " + got);
+        shown.push(got);
+      });
+      var mine = sweep("blue");
+      if (JSON.stringify(mine.lanes) !== JSON.stringify(mine.planned)) bad.push("같은 팀 방패에 잘림 " + mine.lanes.join(","));
+      self.verdict(done, bad, "적 방패 앞 칸 길이 " + shown.join(",") + "(방패까지 " + want + "), 같은 팀 방패는 그대로");
+    });
   }
 
   registerCast() {
