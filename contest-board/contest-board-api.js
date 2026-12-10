@@ -1,0 +1,58 @@
+"use strict";
+class ContestRecorderKey {
+    static of(email) {
+        return email.trim().toLowerCase().replace(/\./g, ",");
+    }
+    static emailOf(key) {
+        return key.replace(/,/g, ".");
+    }
+}
+class ContestBoardPaths {
+    static tournament(id) {
+        return ContestBoardPaths.ROOT + "/tournaments/" + id;
+    }
+    static recorder(email) {
+        return ContestBoardPaths.ROOT + "/recorders/" + ContestRecorderKey.of(email);
+    }
+    static recorders() {
+        return ContestBoardPaths.ROOT + "/recorders";
+    }
+}
+ContestBoardPaths.ROOT = "contestBoard";
+ContestBoardPaths.CURRENT = "contestBoard/current";
+class ContestWriteError extends Error {
+    constructor(status) {
+        super("write " + status);
+        this.status = status;
+    }
+    isNetworkProblem() {
+        return this.status === 0 || this.status >= 500;
+    }
+}
+class ContestBoardApi {
+    constructor(dbUrl) {
+        this.dbUrl = dbUrl;
+    }
+    address(path, token) {
+        const base = this.dbUrl.replace(/\/+$/, "") + "/" + path + ".json";
+        return token ? base + "?auth=" + encodeURIComponent(token) : base;
+    }
+    streamAddress(path) {
+        return this.address(path, null);
+    }
+    async read(path, token = null) {
+        const response = await fetch(this.address(path, token), { cache: "no-store" });
+        if (!response.ok)
+            throw new Error(String(response.status));
+        return (await response.json());
+    }
+    async put(path, value, token) {
+        const response = await fetch(this.address(path, token) + "&print=silent", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(value)
+        });
+        if (!response.ok)
+            throw new ContestWriteError(response.status);
+    }
+}
