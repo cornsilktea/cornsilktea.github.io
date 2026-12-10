@@ -55,7 +55,10 @@ ArenaModelBook.CHARACTERS = {
     arca: { file: "Mage", launchTip: "mainhand", portraitPlant: true, plantLean: 0.2, plantShrink: 0.68, right: "staff_B", left: "lantern", leftScale: 0.62, hide: ["Mage_Hat", "Mage_Head"], rightRecolor: [[2, 2, 1, "#FFE6A8", "#E0701E"], [1, 2, 1, "#F7D27A", "#B98A2A"]], wear: { from: "rogue", part: "RogueHooded_Head", recolor: [[1, 1, 1, "#6B3519", "#2E140A"], [2, 1, 1, "#C8641E", "#6A2C0C"], [1, 0, 1, "#F2C14E", "#A8761C"]] }, recolor: [[1, 0, 2, "#EE8A2C", "#9A460E"], [1, 7, 1, "#4A2614", "#1E0E06"], [1, 2, 1, "#F7D27A", "#B98A2A"], [2, 1, 1, "#F7D27A", "#B98A2A"], [0, 5, 1, "#5A2E16", "#261008"]] },
     hunter: { file: "Rogue", portraitTiltIntoFrame: true, right: "crossbow_1handed", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 0.92], launchPose: { clip: "Ranged_1H_Shoot", sec: 0.12, node: "muzzle" }, recolor: [[1, 0, 1, "#2A3463", "#0F1433"], [1, 1, 1, "#2A3463", "#0F1433"], [2, 1, 1, "#26305A", "#0E1330"], [0, 5, 1, "#B3263D", "#5C0B1B"], [0, 6, 1, "#353B50", "#151824"], [0, 7, 1, "#C9D2DE", "#7C8798"], [2, 3, 1, "#252A3C", "#0D0F18"], [1, 7, 1, "#3A4466", "#181D33"], [2, 7, 1, "#3A4466", "#181D33"], [1, 5, 1, "#B3263D", "#5C0B1B"], [1, 6, 1, "#C9D2DE", "#7C8798"]], rightRecolor: [[0, 0, 8, "#3A3F52", "#161924"], [1, 0, 8, "#C9D2DE", "#6F7A8C"]] },
     gerrard: { file: "Survivalist", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "shotgun", rightTurn: Math.PI / 2, muzzle: [0, 0.12, 0.9], launchPose: { clip: "Ranged_2H_Shoot", sec: 0.12, node: "muzzle" } },
-    victor: { file: "Monster" }
+    victor: { file: "Monster" },
+    jupiter: { file: "Lorekeeper", launchTip: "mainhand", portraitPlant: true, right: "Lorekeeper_Staff", rightTurn: Math.PI,
+        recolor: [[1, 3, 1, "#5E6884", "#2A3048"], [0, 3, 1, "#FFD93D", "#C79A12"], [0, 6, 1, "#2A2E40", "#101220"], [0, 5, 1, "#4A4F66", "#23273A"], [0, 7, 1, "#3A3F55", "#1A1D2B"], [1, 7, 1, "#FFD93D", "#C79A12"]],
+        rightRecolor: [[0, 5, 1, "#9AA3BD", "#4A5270"], [0, 3, 1, "#FFD93D", "#C79A12"], [1, 1, 1, "#FFF7C2", "#FFD93D"], [1, 0, 1, "#FFF7C2", "#FFD93D"], [1, 5, 1, "#FFF7C2", "#FFD93D"]] }
 };
 ArenaModelBook.FORMS = {
     giantGolem: { file: "Skeleton_Golem", right: "Skeleton_Mace_Large", scale: 0.85 },
@@ -204,6 +207,90 @@ ArenaTrident.TIP_Y = ArenaTrident.LENGTH - ArenaTrident.GRIP + 0.59;
 ArenaTrident.SHAFT_COLOR = 0x1F4E8C;
 ArenaTrident.BLADE_COLOR = 0x38B6E8;
 ArenaTrident.JEWEL_COLOR = 0xCDEFFF;
+class ArenaHookAura {
+    static jitter(seed) { const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) - 0.5; }
+    static arcPoints(i) {
+        const A = ArenaHookAura, start = (i / A.ARCS) * Math.PI * 2 + A.jitter(i) * 0.6, pts = [];
+        let ang = start, r = A.RING_R;
+        pts.push([Math.cos(ang) * r, Math.sin(ang) * r, A.jitter(i + 40) * 0.06]);
+        for (let s = 1; s <= A.STEPS; s++) {
+            ang += (0.35 + A.jitter(i * 7 + s) * 0.5) * (i % 2 ? 1 : -1);
+            r += A.STEP_LEN * (0.3 + A.jitter(i * 13 + s) * 0.9);
+            pts.push([Math.cos(ang) * r, Math.sin(ang) * r, A.jitter(i * 3 + s + 90) * 0.12]);
+        }
+        return pts;
+    }
+    static mergeArcs(THREE) {
+        const A = ArenaHookAura, chunks = [], a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i < A.ARCS; i++) {
+            const pts = A.arcPoints(i);
+            for (let s = 1; s < pts.length; s++) {
+                a.fromArray(pts[s - 1]);
+                b.fromArray(pts[s]);
+                const len = a.distanceTo(b), box = new THREE.BoxGeometry(A.THICK, len, A.THICK);
+                const dir = b.clone().sub(a).normalize(), mid = a.clone().add(b).multiplyScalar(0.5);
+                box.applyMatrix4(new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromUnitVectors(up, dir), new THREE.Vector3(1, 1, 1)));
+                const flat = box.toNonIndexed();
+                chunks.push(flat.attributes.position.array);
+                box.dispose();
+                flat.dispose();
+            }
+        }
+        const total = chunks.reduce((n, c) => n + c.length, 0), out = new Float32Array(total);
+        let at = 0;
+        for (const c of chunks) {
+            out.set(c, at);
+            at += c.length;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(out, 3));
+        return geo;
+    }
+    static parts(THREE) {
+        const A = ArenaHookAura;
+        if (A.shared)
+            return A.shared;
+        const glowy = (color, opacity) => new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+        return A.shared = { arcs: A.mergeArcs(THREE), glow: new THREE.SphereGeometry(A.GLOW_R, 10, 8), arcMat: glowy(A.ARC_COLOR, A.ARC_ALPHA), glowMat: glowy(A.GLOW_COLOR, A.GLOW_ALPHA) };
+    }
+    static attach(THREE, held) {
+        const A = ArenaHookAura, P = A.parts(THREE), g = new THREE.Group();
+        g.name = A.NAME;
+        g.position.fromArray(A.CENTER);
+        const arcs = new THREE.Mesh(P.arcs, P.arcMat), glow = new THREE.Mesh(P.glow, P.glowMat);
+        arcs.name = "arcs";
+        arcs.frustumCulled = false;
+        glow.frustumCulled = false;
+        arcs.renderOrder = glow.renderOrder = 3;
+        g.add(glow);
+        g.add(arcs);
+        held.add(g);
+        return g;
+    }
+    static flicker(g, nowMs, on) {
+        g.visible = on;
+        if (!on)
+            return;
+        const arcs = g.children[1], wave = Math.sin(nowMs / 53) + Math.sin(nowMs / 137 + 1.3);
+        arcs.visible = wave > -0.9;
+        arcs.rotation.z = Math.floor(nowMs / 90) * 1.7;
+        arcs.scale.setScalar(0.85 + 0.2 * Math.abs(Math.sin(nowMs / 71)));
+        g.children[0].scale.setScalar(0.9 + 0.15 * Math.sin(nowMs / 160));
+    }
+}
+ArenaHookAura.NAME = "hookAura";
+ArenaHookAura.CENTER = [0, 0.98, 0];
+ArenaHookAura.RING_R = 0.34;
+ArenaHookAura.ARCS = 6;
+ArenaHookAura.STEPS = 3;
+ArenaHookAura.STEP_LEN = 0.11;
+ArenaHookAura.THICK = 0.016;
+ArenaHookAura.GLOW_R = 0.24;
+ArenaHookAura.ARC_COLOR = 0xFFEB80;
+ArenaHookAura.GLOW_COLOR = 0xFFD93D;
+ArenaHookAura.ARC_ALPHA = 0.85;
+ArenaHookAura.GLOW_ALPHA = 0.2;
+ArenaHookAura.shared = null;
 class ArenaModelDresser {
     constructor(style) {
         this.style = style;

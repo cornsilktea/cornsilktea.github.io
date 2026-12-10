@@ -320,7 +320,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261202a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
-<script charset="utf-8" src="common/arena-models.js?v=20261207common"></script>
+<script charset="utf-8" src="common/arena-models.js?v=20261210jupiter"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script type="module">
 import * as THREE from "three";
@@ -2578,7 +2578,7 @@ SinglePassMaterials.enable(THREE);
         services.netstate.oneDecimal(E.gauge), services.netstate.oneDecimal(E.dmg), E.deaths || 0, E.kills || 0, Math.round(E.heal || 0), E.skillDur || ""]
         .concat(NetState.STATE_TIMES.map(function (k) { return services.netstate.relTime(E[k]); }))
         .concat([E.slowUntil ? Math.round(E.slowMulAt(services.clock.now()) * 100) : "", services.netstate.packMinions(E),
-                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0)]).join(",");
+                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0), services.netstate.relTime(E.chargedUntil)]).join(",");
     }
     stateOf(d) { var services = this.services;
       var s = d && d.slot ? services.match.stateByKey[services.netstate.stKey(d.team, d.slot)] : null;
@@ -2597,6 +2597,7 @@ SinglePassMaterials.enable(THREE);
           o.skillDmg = +f[NetState.STATE_EXTRA_AT + 9] || 0;
           o.snareUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 10]);
           o.taken = +f[NetState.STATE_EXTRA_AT + 11] || 0;
+          o.chargedUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 12]);
         }
         return o;
       }
@@ -2627,13 +2628,13 @@ SinglePassMaterials.enable(THREE);
       this.bursts = []; this.pools = []; this.poolHit = {}; this.lunges = []; this.waves = [];
       this.holes = []; this.storms = []; this.revs = []; this.graces = []; this.domains = [];
       this.curses = {}; this.bladeSpins = []; this.turrets = []; this.groves = []; this.shells = []; this.gales = []; this.stars = [];
-      this.hooks = []; this.hookFlights = []; this.slams = []; this.hammerStrikes = []; this.streams = []; this.tsunamis = []; this.impactBlasts = []; this.hitmanSlashes = []; this.sniperMarks = []; this.phantomSlashes = []; this.phantomCasts = []; this.barriers = []; this.hunterEchoes = []; this.smokes = []; this.victorAwakes = [];
+      this.hooks = []; this.hookFlights = []; this.slams = []; this.hammerStrikes = []; this.streams = []; this.tsunamis = []; this.impactBlasts = []; this.hitmanSlashes = []; this.sniperMarks = []; this.phantomSlashes = []; this.phantomCasts = []; this.barriers = []; this.hunterEchoes = []; this.smokes = []; this.victorAwakes = []; this.skyBolts = []; this.jupiterStorms = [];
     }
     dropOwnedBy(ownerId) { var services = this.services;
       var field = this, owned = function (item) { return (item.e || item.d).owner === ownerId; };
       [["bursts", services.meteorFall, "drop"], ["pools", services.poolView, "dropPoolVis"], ["lunges", services.effectView, "dropLungeVis"], ["holes", services.poolView, "dropHoleVis"],
        ["storms", services.stormView, "dropStormVis"], ["revs", services.revGraceView, "dropRevVis"], ["graces", services.revGraceView, "dropGraceVis"], ["domains", services.domainView, "dropDomainVis"],
-       ["turrets", services.turrets, "dropVis"], ["groves", services.groves, "dropVis"], ["shells", services.turrets, "dropShellVis"], ["gales", services.galeView, "drop"], ["stars", services.starfallView, "drop"], ["hooks", services.hookView, "dropHook"], ["hookFlights", services.hookView, "dropFlight"], ["slams", services.hookView, "dropSlam"], ["hammerStrikes", services.hammerStrikes, "drop"], ["streams", services.marinaStreamView, "drop"], ["tsunamis", services.tsunamiView, "drop"], ["barriers", services.barriers, "dropEntry"], ["smokes", services.gerrardSmoke, "dropEntry"], ["victorAwakes", services.victorAwake, "dropEntry"]
+       ["turrets", services.turrets, "dropVis"], ["groves", services.groves, "dropVis"], ["shells", services.turrets, "dropShellVis"], ["gales", services.galeView, "drop"], ["stars", services.starfallView, "drop"], ["hooks", services.hookView, "dropHook"], ["hookFlights", services.hookView, "dropFlight"], ["slams", services.hookView, "dropSlam"], ["hammerStrikes", services.hammerStrikes, "drop"], ["streams", services.marinaStreamView, "drop"], ["tsunamis", services.tsunamiView, "drop"], ["barriers", services.barriers, "dropEntry"], ["smokes", services.gerrardSmoke, "dropEntry"], ["victorAwakes", services.victorAwake, "dropEntry"], ["skyBolts", services.skyBolts, "dropEntry"], ["jupiterStorms", services.jupiterStorm, "dropEntry"]
       ].forEach(function (row) {
         field[row[0]] = field[row[0]].filter(function (item) {
           if (!owned(item)) return true;
@@ -2666,6 +2667,7 @@ SinglePassMaterials.enable(THREE);
       this.smokes.forEach(services.gerrardSmoke.dropEntry.bind(services.gerrardSmoke));
       this.victorAwakes.forEach(services.victorAwake.dropEntry.bind(services.victorAwake));
       services.victorSlamView.dropAll();
+      services.jupiterSkyView.dropAll();
       services.phantomView.dropAll();
       services.hunterEchoes.dropAll();
     }
@@ -2694,6 +2696,7 @@ SinglePassMaterials.enable(THREE);
       this.barriers.forEach(function (b) { services.barrierView.render(b, t, nowMs); });
       services.gerrardSmoke.render(t, nowMs);
       services.victorAwake.render(t, nowMs);
+      services.jupiterSkyView.render(t, nowMs);
       services.victorSlamView.render(t, nowMs);
     }
   }
@@ -5598,8 +5601,61 @@ SinglePassMaterials.enable(THREE);
       return "자신에게 번개를 떨어뜨려 반경 " + U.vtBoltR + " 안의 적에게 " + U.vtBoltDmg + "의 피해. 잃은 체력의 " + Math.round(U.vtHealRate * 100) + "%를 " + services.skilltext.secs(U.vtDur) + " 동안 나눠 회복하고, 그동안 몸이 커지며 기본 공격 반경이 " + this.data.slamRadiusAwake + "으로 늘어남";
     }
   }
+  class JupiterType extends CharacterType {
+    static MODEL = ArenaModelBook.CHARACTERS.jupiter;
+    static ULT = {
+      jpMin: 60, jpFallMs: GameTime.gameMs(0.3), jpBoltR: 60, jpChargeMs: GameTime.gameMs(3), jpChargeStunBonusMs: GameTime.gameMs(0.5),
+      jpRows: 6, jpPerRow: 3, jpGapMs: GameTime.gameMs(0.15), jpWindMs: GameTime.gameMs(0.5), jpWarnMs: GameTime.gameMs(0.3), jpDmg: 20, jpStunMs: GameTime.gameMs(1), jpMaxHits: 3,
+      jpBotPredictMs: 400, jpBotMinFoes: 2, jpTapReach: 0.6
+    };
+    static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 110, speed: GameTime.gameSpeed(185), cd: GameTime.gameMs(1), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
+    static BASIC_CLIP = "Ranged_Magic_Raise";
+    static BASIC_SPEED = 2.6;
+    static SKILL_CLIP = "Ranged_Magic_Spellcasting";
+    get hasSkillClip() { return true; }
+    zoneWidth() { return MarinaType.ULT.mrLanes * ArenaSize.TILE; }
+    zoneLength() { return MarinaType.ULT.mrLen; }
+    skillDurOf() { var u = JupiterType.ULT; return u.jpWindMs + (u.jpRows - 1) * u.jpGapMs; }
+    isRooted(E, t) { return E.ultUntil > t; }
+    cannotAttack(E, t) { return E.ultUntil > t; }
+    aimRange(btn) { return btn === "ult" ? [this.zoneLength(), this.zoneLength()] : [JupiterType.ULT.jpMin, this.data.range]; }
+    boltSpot(E, ang, reach) { var range = this.data.range; return this.services.attack.burstSpot(E, ang, reach == null ? range * JupiterType.ULT.jpTapReach : reach, range, JupiterType.ULT.jpMin); }
+    showAimGuide(E, ult, c) { var services = this.services;
+      if (ult) { services.aimGuide.showAimLanes(StormRows.fullLanes()); return true; }
+      services.aimGuide.showAimArea(E, this.boltSpot(E, E.angle, services.input.aimReach(E, services.input.aim.btn)), JupiterType.ULT.jpBoltR + AimGuide.HALF_IN);
+      return true;
+    }
+    botUltRange() { return this.zoneLength(); }
+    botAct(B, target, enemies, t) { return this.services.jupiterBot.act(B, target, enemies, t); }
+    overrideBasic(E, ang, reach, t) { this.services.skyBolts.fall(E, ang, reach, t); return true; }
+    cast(E, ang, reach, t) { var services = this.services, u = JupiterType.ULT;
+      var angle = TsunamiLanes.exactAngle(ang);
+      E.angle = ang;
+      E.ultUntil = t + u.jpWindMs;
+      E.pending = null;
+      E.skillDur = this.skillDurOf();
+      services.session.room.ref.child("effects").push({ type: "jupiterStorm", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: angle, createdAt: t, rows: u.jpRows, perRow: u.jpPerRow, gapMs: u.jpGapMs, windMs: u.jpWindMs });
+      services.vision.revealBriefly(E.id, t);
+    }
+    afterDealtDamage(T, owner, ultKey, t) { if (!ultKey && !T.minion) T.chargedUntil = t + JupiterType.ULT.jpChargeMs; }
+    skillGlow(E, t) { return E.ultUntil > t ? 0x3A3000 : 0; }
+    playSkillClip(v, E, t) { this.services.fighterMotion.playOnce(v, JupiterType.SKILL_CLIP, 1.6, t); }
+    attackClip(v, E, t) { return [JupiterType.BASIC_CLIP, JupiterType.BASIC_SPEED]; }
+    addMarkers(v, root, body) { var held = root.getObjectByName("mainhand"); if (held) v.jupiterAura = ArenaHookAura.attach(THREE, held); }
+    renderMarkers(v, E, t, nowMs) { if (v.jupiterAura) ArenaHookAura.flicker(v.jupiterAura, nowMs, E.alive && !E.isStealthed(t)); }
+    statDamageText(c) { var services = this.services; return services.skilltext.num(c.dmg) + " / " + services.skilltext.num(JupiterType.ULT.jpDmg); }
+    basicDesc() { var services = this.services, u = JupiterType.ULT;
+      return "사거리 " + this.data.range + "의 지정한 곳에 " + services.skilltext.secs(u.jpFallMs) + " 뒤 번개가 떨어져 반경 " + u.jpBoltR + " 안의 적에게 " + this.data.dmg + "의 피해, 지형에 막히지 않음";
+    }
+    passiveDesc() { var services = this.services, u = JupiterType.ULT;
+      return "기본 공격에 맞은 적은 " + services.skilltext.secs(u.jpChargeMs) + "간 대전되어, 스킬 번개를 맞으면 기절이 " + services.skilltext.secs(u.jpChargeStunBonusMs) + " 늘어남";
+    }
+    ultDesc() { var services = this.services, u = JupiterType.ULT;
+      return "전방 넓은 구역에 번개가 차례로 떨어져 " + u.jpDmg + " 피해와 " + services.skilltext.secs(u.jpStunMs) + " 기절, 지형과 방패에 막히지 않음";
+    }
+  }
   class CharacterRegistry {
-    static TESTSERVER_ONLY = ["gerrard", "victor"];
+    static TESTSERVER_ONLY = ["gerrard", "victor", "jupiter"];
     static HIDDEN_QUEUE = "teambattle_testserver";
     static askedHidden() { var asked = /[?&]hidden=([a-z,]+)/.exec(location.search); return asked ? asked[1].split(",") : []; }
     static hiddenAllowed(id) {
@@ -5608,7 +5664,7 @@ SinglePassMaterials.enable(THREE);
     }
     static hiddenUnlocked() { return CharacterRegistry.TESTSERVER_ONLY.some(function (id) { return CharacterRegistry.hiddenAllowed(id); }); }
     static hiddenTypes(services) {
-      var all = { gerrard: new GerrardType(services, "gerrard"), victor: new VictorType(services, "victor") }, open = {};
+      var all = { gerrard: new GerrardType(services, "gerrard"), victor: new VictorType(services, "victor"), jupiter: new JupiterType(services, "jupiter") }, open = {};
       Object.keys(all).forEach(function (id) { if (CharacterRegistry.hiddenAllowed(id)) open[id] = all[id]; });
       return open;
     }
@@ -5834,7 +5890,7 @@ SinglePassMaterials.enable(THREE);
         r.regenUntil = pos.regenUntil; r.skillUntil = pos.skillUntil; r.skillDur = pos.skillDur;
         if (pos.stealthUntil > r.stealthUntil && pos.stealthUntil > services.clock.now()) services.charTypes.of(r.char).showStealthStart(r.x, r.y);
         r.stealthUntil = pos.stealthUntil;
-        r.slowUntil = pos.slowUntil; r.slowMul = pos.slowMul; r.stunUntil = pos.stunUntil; r.snareUntil = pos.snareUntil || 0;
+        r.slowUntil = pos.slowUntil; r.slowMul = pos.slowMul; r.stunUntil = pos.stunUntil; r.snareUntil = pos.snareUntil || 0; r.chargedUntil = pos.chargedUntil || 0;
         r.summonAt = pos.summonAt;
         r.revealUntil = pos.revealUntil; r.frostStacks = pos.frostStacks; r.frostStackAt = pos.frostStackAt;
         r.burnUntil = pos.burnUntil; r.poisonUntil = pos.poisonUntil; r.shield = pos.shield;
@@ -7290,6 +7346,14 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.victorAwake.add(e, now); }
   }
 
+  class SkyBoltEffect extends EffectHandler {
+    handle(e, now) { this.services.skyBolts.add(e, now); }
+  }
+
+  class JupiterStormEffect extends EffectHandler {
+    handle(e, now) { this.services.jupiterStorm.add(e, now); }
+  }
+
   class EffectIntake {
     constructor(services) {
       this.handlers = new Map([
@@ -7297,7 +7361,7 @@ SinglePassMaterials.enable(THREE);
         ["pool", new PoolEffect(services)], ["hole", new HoleEffect(services)], ["storm", new StormEffect(services)], ["rev", new RevEffect(services)],
         ["domain", new DomainEffect(services)], ["grace", new GraceEffect(services)], ["strike", new StrikeEffect(services)], ["zap", new ZapEffect(services)],
         ["tshot", new TurretShotEffect(services)], ["curse", new CurseEffect(services)], ["revCut", new RevCutEffect(services)], ["burst", new BurstEffect(services)], ["hook", new HookEffect(services)], ["marina", new MarinaStreamEffect(services)], ["phantom", new PhantomEffect(services)],
-        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)]
+        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)], ["skyBolt", new SkyBoltEffect(services)], ["jupiterStorm", new JupiterStormEffect(services)]
       ]);
     }
     take(e, now) {
@@ -7721,6 +7785,32 @@ SinglePassMaterials.enable(THREE);
       ctx.fillStyle = style.fill; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = style.edge; ctx.stroke();
       ctx.restore();
     }
+  }
+  class ChargeMarkView {
+    static W = 16;
+    static H = 24;
+    static PAD = 5;
+    static SIDE_GAP = 11;
+    static BESIDE_ME = 17;
+    static FILL = "#FFD93D";
+    static EDGE = "#FFFFFF";
+    static GLOW = "#8F6BFF";
+    static SHAPE = [[0.62, 0], [0.12, 0.56], [0.46, 0.56], [0.3, 1], [0.9, 0.38], [0.54, 0.38], [0.8, 0]];
+    constructor(services) { this.services = services; this.sprite = this.paint(); }
+    paint() {
+      var pad = ChargeMarkView.PAD, w = ChargeMarkView.W, h = ChargeMarkView.H, c = document.createElement("canvas");
+      c.width = w + pad * 2; c.height = h + pad * 2;
+      var ctx = c.getContext("2d");
+      ctx.beginPath();
+      ChargeMarkView.SHAPE.forEach(function (pt, i) { var x = pad + pt[0] * w, y = pad + pt[1] * h; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.closePath();
+      ctx.shadowColor = ChargeMarkView.GLOW; ctx.shadowBlur = 5;
+      ctx.lineJoin = "round"; ctx.lineWidth = 2.5; ctx.strokeStyle = ChargeMarkView.EDGE; ctx.stroke();
+      ctx.shadowBlur = 0; ctx.fillStyle = ChargeMarkView.FILL; ctx.fill();
+      return c;
+    }
+    shows(U, t) { return !U.minion && U.alive && U.chargedUntil > t; }
+    draw(x, y) { Canvases.overlayCtx.drawImage(this.sprite, Math.round(x - this.sprite.width / 2), Math.round(y - this.sprite.height / 2)); }
   }
   class TurretShellView {
     static SHELL_SIZE = 24;
@@ -8174,7 +8264,7 @@ SinglePassMaterials.enable(THREE);
       var dm = Math.min(amount, T.hp), killed = false;
       T.taken = (T.taken || 0) + dm;
       T.hp -= dm; if (!noHurtGauge && amount > 0 && !T.isGaugeLocked()) T.gauge = Math.min(MatchRules.GAUGE_MAX, T.gauge + services.catalog.roleOf(T.char).gaugeOnHurt);
-      if (T.hp <= 0) { killed = true; T.hp = 0; T.alive = false; T.deaths++; T.diedAt = services.clock.now(); T.burst = null; T.volley = null; T.slash = null; T.regenUntil = 0; T.skillUntil = 0; T.slowUntil = 0; T.slows = null; T.stunUntil = 0; T.snareUntil = 0; T.lance = null; T.windUntil = 0; T.hookPull = null; T.hookCast = null; T.hookRootUntil = 0; T.phSweep = null; T.frostStacks = 0; T.hasteUntil = 0; T.hasteStacks = 0; T.burnUntil = 0; T.burnNext = 0; T.poisonUntil = 0; T.poisonNext = 0; T.regenNext = 0; if (T === services.match.me) { services.sound.sfx("down"); services.input.reset(); } }
+      if (T.hp <= 0) { killed = true; T.hp = 0; T.alive = false; T.deaths++; T.diedAt = services.clock.now(); T.burst = null; T.volley = null; T.slash = null; T.regenUntil = 0; T.skillUntil = 0; T.slowUntil = 0; T.slows = null; T.stunUntil = 0; T.snareUntil = 0; T.chargedUntil = 0; T.lance = null; T.windUntil = 0; T.hookPull = null; T.hookCast = null; T.hookRootUntil = 0; T.phSweep = null; T.frostStacks = 0; T.hasteUntil = 0; T.hasteStacks = 0; T.burnUntil = 0; T.burnNext = 0; T.poisonUntil = 0; T.poisonNext = 0; T.regenNext = 0; if (T === services.match.me) { services.sound.sfx("down"); services.input.reset(); } }
       else {
         if (T === services.match.me) services.sound.sfx("hit");
         services.status.afflict(T, fx, owner);
@@ -9790,6 +9880,279 @@ SinglePassMaterials.enable(THREE);
       });
     }
   }
+  class SkyBoltSystem {
+    static LATE_MS = 1500;
+    static HEAR_RANGE = 700;
+    constructor(services) { this.services = services; }
+    fall(E, ang, reach, t) { var services = this.services, u = JupiterType.ULT;
+      var spot = E.type.boltSpot(E, ang, reach);
+      E.angle = Math.atan2(spot.y - E.y, spot.x - E.x); E.atkAt = t;
+      services.vision.revealBriefly(E.id, t);
+      services.session.room.ref.child("effects").push({ type: "skyBolt", team: E.team, owner: E.id, x: Math.round(spot.x), y: Math.round(spot.y), r: u.jpBoltR, dmg: JupiterType.STATS.dmg, delay: u.jpFallMs, createdAt: t });
+      if (services.targets.hear(E)) services.sound.sfx("swing");
+    }
+    landAt(e) { return e.createdAt + e.delay; }
+    add(e, t) { var services = this.services; if (t < this.landAt(e) + SkyBoltSystem.LATE_MS) services.field.skyBolts.push({ e: e, vis: null, struck: false }); }
+    covers(e, T) { return MathKit.hyp(T.x - e.x, T.y - e.y) <= e.r + T.hitR * 0.5; }
+    dropEntry(s) { this.services.jupiterSkyView.dropBolt(s); }
+    step(t) { var services = this.services, self = this;
+      services.field.skyBolts = services.field.skyBolts.filter(function (s) {
+        var e = s.e;
+        if (s.struck) { if (t < self.landAt(e) + JupiterSkyView.BOLT_AFTER_MS) return true; self.dropEntry(s); return false; }
+        if (t < self.landAt(e)) return true;
+        s.struck = true;
+        if (services.session.room.status === "playing") services.targets.localTargets().forEach(function (T) {
+          if (!T.alive || T.team === e.team || T.isProtected(t) || !self.covers(e, T)) return;
+          if (services.shieldWalls.shrug(T, e.x, e.y, e.dmg, t)) return;
+          services.damage.damage(T, e.dmg, e.owner, e.createdAt, null, null);
+        });
+        if (!services.match.me || MathKit.hyp(e.x - services.match.me.x, e.y - services.match.me.y) < SkyBoltSystem.HEAR_RANGE) services.sound.sfx("boom");
+        return true;
+      });
+    }
+  }
+  class StormRows {
+    static rowAlong(i) { var u = JupiterType.ULT; return MarinaType.ULT.mrLen * (i + 0.5) / u.jpRows; }
+    static colSide(j) { var u = JupiterType.ULT, w = MarinaType.ULT.mrLanes * ArenaSize.TILE / u.jpPerRow; return (j - (u.jpPerRow - 1) / 2) * w; }
+    static boltR() { var u = JupiterType.ULT; return MarinaType.ULT.mrLanes * ArenaSize.TILE / u.jpPerRow / 2 * 1.1; }
+    static inMap(x, y) { var b = ArenaSize.BOUND; return x >= b.l && x <= b.r && y >= b.t && y <= b.b; }
+    static plan(x, y, angle) { var u = JupiterType.ULT, ca = Math.cos(angle), sa = Math.sin(angle), rows = [];
+      for (var i = 0; i < u.jpRows; i++) { var along = StormRows.rowAlong(i), row = [];
+        for (var j = 0; j < u.jpPerRow; j++) { var side = StormRows.colSide(j), bx = x + ca * along - sa * side, by = y + sa * along + ca * side;
+          if (StormRows.inMap(bx, by)) row.push({ x: Math.round(bx), y: Math.round(by) });
+        }
+        rows.push(row);
+      }
+      return rows;
+    }
+    static strikeAt(e, i) { return e.createdAt + e.windMs + i * e.gapMs; }
+    static endAt(e) { return StormRows.strikeAt(e, e.rows - 1); }
+    static fullLanes() { var lens = []; for (var i = 0; i < MarinaType.ULT.mrLanes; i++) lens.push(MarinaType.ULT.mrLen); return lens; }
+  }
+  class JupiterStormSystem {
+    static LATE_MS = 1500;
+    static HEAR_RANGE = 900;
+    constructor(services) { this.services = services; }
+    add(e, t) { var services = this.services;
+      if (t >= StormRows.endAt(e) + JupiterStormSystem.LATE_MS) return;
+      var rows = StormRows.plan(e.x, e.y, e.angle), row = 0;
+      while (row < e.rows && t > StormRows.strikeAt(e, row) + JupiterStormSystem.LATE_MS) row++;
+      services.field.jupiterStorms.push({ e: e, rows: rows, row: row, hits: {}, vis: null });
+    }
+    dropEntry(s) { this.services.jupiterSkyView.dropStorm(s); }
+    keyOf(T) { return T.minion ? "m:" + T.id : T.id; }
+    covered(T, bolts) { var r = StormRows.boltR(); return bolts.some(function (b) { return MathKit.hyp(T.x - b.x, T.y - b.y) <= r + T.hitR * 0.5; }); }
+    step(t) { var services = this.services, self = this;
+      if (!services.field.jupiterStorms.length) return;
+      services.field.jupiterStorms = services.field.jupiterStorms.filter(function (s) {
+        while (s.row < s.e.rows && t >= StormRows.strikeAt(s.e, s.row)) { self.strikeRow(s, s.row, t); s.row++; }
+        if (s.row < s.e.rows || t < StormRows.endAt(s.e) + JupiterSkyView.STORM_AFTER_MS) return true;
+        self.dropEntry(s);
+        return false;
+      });
+    }
+    strikeRow(s, i, t) { var services = this.services, self = this, e = s.e, u = JupiterType.ULT, bolts = s.rows[i];
+      var me = services.match.me, near = bolts.some(function (b) { return !me || MathKit.hyp(b.x - me.x, b.y - me.y) < JupiterStormSystem.HEAR_RANGE; });
+      if (bolts.length && near) services.sound.sfx("boom");
+      if (services.session.room.status !== "playing" || !bolts.length) return;
+      services.targets.localTargets().forEach(function (T) {
+        if (!T.alive || T.team === e.team || T.isProtected(t) || !self.covered(T, bolts)) return;
+        var key = self.keyOf(T);
+        if ((s.hits[key] || 0) >= u.jpMaxHits) return;
+        s.hits[key] = (s.hits[key] || 0) + 1;
+        var spot = self.nearestBolt(T, bolts);
+        if (services.shieldWalls.shrug(T, spot.x, spot.y, u.jpDmg, t)) return;
+        services.damage.damage(T, u.jpDmg, e.owner, false, "jupiterStorm", self.stunFor(T, t));
+      });
+    }
+    nearestBolt(T, bolts) { return bolts.reduce(function (a, b) { return MathKit.hyp(T.x - b.x, T.y - b.y) < MathKit.hyp(T.x - a.x, T.y - a.y) ? b : a; }); }
+    stunFor(T, t) { var u = JupiterType.ULT;
+      if (T.minion) return null;
+      var charged = T.chargedUntil > t;
+      if (charged) T.chargedUntil = 0;
+      if (T.stunUntil > t) return null;
+      return { stunMs: u.jpStunMs + (charged ? u.jpChargeStunBonusMs : 0) };
+    }
+  }
+  class JupiterBotMind {
+    constructor(services) { this.services = services; }
+    seenFoes(B, enemies, t) { var services = this.services; return enemies.filter(function (o) { return o && o.alive && services.vision.visibleTo(o, B, t); }); }
+    zoneHolds(B, angle, T) { var u = MarinaType.ULT, ca = Math.cos(angle), sa = Math.sin(angle), dx = T.x - B.x, dy = T.y - B.y, along = dx * ca + dy * sa, side = -dx * sa + dy * ca, pad = T.hitR * 0.5;
+      return along >= -pad && along <= u.mrLen + pad && Math.abs(side) <= u.mrLanes * ArenaSize.TILE / 2 + pad;
+    }
+    bestStorm(B, enemies, t) { var self = this, u = JupiterType.ULT, seen = this.seenFoes(B, enemies, t), best = null, bestCount = 0;
+      seen.forEach(function (o) {
+        if (MathKit.hyp(o.x - B.x, o.y - B.y) > MarinaType.ULT.mrLen + o.hitR) return;
+        var angle = TsunamiLanes.exactAngle(Math.atan2(o.y - B.y, o.x - B.x)), caught = seen.filter(function (T) { return self.zoneHolds(B, angle, T); }).length;
+        if (caught >= u.jpBotMinFoes && caught > bestCount) { bestCount = caught; best = angle; }
+      });
+      if (best !== null) return best;
+      var charged = seen.filter(function (o) { return o.chargedUntil > t && MathKit.hyp(o.x - B.x, o.y - B.y) <= MarinaType.ULT.mrLen; });
+      charged.sort(function (a, b) { return MathKit.hyp(a.x - B.x, a.y - B.y) - MathKit.hyp(b.x - B.x, b.y - B.y); });
+      return charged.length ? TsunamiLanes.exactAngle(Math.atan2(charged[0].y - B.y, charged[0].x - B.x)) : null;
+    }
+    boltTarget(B, enemies, t) { var u = JupiterType.ULT, range = JupiterType.STATS.range, inRange = this.seenFoes(B, enemies, t).filter(function (o) { var d = MathKit.hyp(o.x - B.x, o.y - B.y); return d <= range + u.jpBoltR && d >= u.jpMin * 0.5; });
+      var fresh = inRange.filter(function (o) { return o.minion || !(o.chargedUntil > t); }), pool = fresh.length ? fresh : inRange;
+      pool.sort(function (a, b) { return MathKit.hyp(a.x - B.x, a.y - B.y) - MathKit.hyp(b.x - B.x, b.y - B.y); });
+      return pool[0] || null;
+    }
+    act(B, target, enemies, t) { var services = this.services, u = JupiterType.ULT;
+      if (B.gauge >= MatchRules.GAUGE_MAX && (!target || t - B.bot.seenAt > BotThought.BOT_REACT_MS)) {
+        var angle = this.bestStorm(B, enemies, t);
+        if (angle !== null) { B.angle = angle; services.attack.useUlt(B, angle, MarinaType.ULT.mrLen); return true; }
+      }
+      if (t < B.cdUntil || t - B.bot.seenAt <= BotThought.BOT_REACT_MS) return true;
+      var foe = this.boltTarget(B, enemies, t);
+      if (!foe) return true;
+      var spot = services.brain.leadSpot(foe, u.jpBotPredictMs / 1000, t), ang = Math.atan2(spot.y - B.y, spot.x - B.x) + (Math.random() - 0.5) * 2 * BotThought.BOT_AIM_ERR;
+      services.attack.fireBasic(B, ang, MathKit.hyp(spot.x - B.x, spot.y - B.y));
+      return true;
+    }
+  }
+  class JupiterSkyShaders {
+    static GROUND_VERTEX = `
+      attribute vec2 aPhase; attribute vec3 aTeam; varying vec2 vP; varying vec2 vPhase; varying vec3 vTeam;
+      void main() {
+        vP = position.xz; vPhase = aPhase; vTeam = aTeam;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`;
+    static GROUND_FRAGMENT = `
+      uniform float uTime; varying vec2 vP; varying vec2 vPhase; varying vec3 vTeam;
+      void main() {
+        float r = length(vP);
+        if (r > 1.0) discard;
+        float a = 0.0; vec3 color = vec3(0.0);
+        if (vPhase.x >= 0.0) {
+          float rim = smoothstep(0.86, 0.94, r) * (1.0 - smoothstep(0.97, 1.0, r));
+          float inside = 1.0 - smoothstep(vPhase.x - 0.03, vPhase.x, r);
+          float front = smoothstep(vPhase.x - 0.14, vPhase.x, r) * inside;
+          float pulse = 0.85 + 0.15 * sin(uTime * 20.0);
+          a = (inside * 0.22 + front * 0.45) * pulse + rim * 0.9;
+          color = mix(vec3(1.0, 0.85, 0.24), vTeam, rim * 0.9);
+        }
+        if (vPhase.y >= 0.0) {
+          float h = vPhase.y, ang = atan(vP.y, vP.x);
+          float ring = smoothstep(0.1, 0.0, abs(r - (0.25 + h * 0.8))) * (1.0 - h);
+          float crack = pow(abs(sin(ang * 5.0 + r * 4.0 + sin(ang * 11.0) * 0.7)), 26.0) * smoothstep(0.05, 0.22, r) * (1.0 - smoothstep(0.55, 0.92, r)) * (1.0 - h * h);
+          float glow = pow(1.0 - r, 1.6) * (1.0 - h);
+          float ha = ring * 0.9 + crack * 0.85 + glow * 0.75;
+          vec3 hc = mix(vec3(0.56, 0.42, 1.0), vec3(1.0, 0.97, 0.76), clamp(ring + glow * 1.4, 0.0, 1.0));
+          color = mix(color, hc, clamp(ha * 1.5, 0.0, 1.0)); a = max(a, ha);
+        }
+        gl_FragColor = vec4(color, clamp(a, 0.0, 1.0));
+        #include <colorspace_fragment>
+      }`;
+  }
+  class JupiterSkyView {
+    static CAP = 64;
+    static HEIGHT = 1600;
+    static GLOW_HALF = 18;
+    static CORE_HALF = 5;
+    static SEGMENTS = 6;
+    static SIDES = 4;
+    static ZIGZAG = [0, 1.4, -1.1, 0.9, -1.5, 0.7, 0];
+    static GLOW_COLOR = 0xFFD93D;
+    static CORE_COLOR = 0xFFF7C2;
+    static GROUND_LIFT = 2.2;
+    static DROP_MS = GameTime.gameMs(0.05);
+    static FLASH_MS = GameTime.gameMs(0.16);
+    static GLOW_MS = GameTime.gameMs(0.4);
+    static BOLT_AFTER_MS = GameTime.gameMs(0.45);
+    static STORM_AFTER_MS = GameTime.gameMs(0.45);
+    static SPARK_COLOR = "#FFD93D";
+    static LATE_SPARK_MS = 400;
+    static POSE = { matrix: new THREE.Matrix4(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), scale: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color() };
+    constructor(services) { this.services = services; this.parts = null; }
+    static boltShape() { var V = JupiterSkyView, geo = new THREE.CylinderGeometry(1, 1, 1, V.SIDES, V.SEGMENTS, true).translate(0, 0.5, 0), pos = geo.attributes.position;
+      for (var i = 0; i < pos.count; i++) { var k = Math.round(pos.getY(i) * V.SEGMENTS), off = V.ZIGZAG[k] || 0; pos.setX(i, pos.getX(i) + off); pos.setZ(i, pos.getZ(i) + off * 0.4); }
+      pos.needsUpdate = true;
+      return geo;
+    }
+    build() { var V = JupiterSkyView, cap = V.CAP, shape = V.boltShape(), white = new THREE.Color(1, 1, 1);
+      var glowMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      var coreMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      var glow = new THREE.InstancedMesh(shape, glowMat, cap), core = new THREE.InstancedMesh(shape, coreMat, cap);
+      var groundGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+      var phase = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2), team = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      phase.setUsage(THREE.DynamicDrawUsage); team.setUsage(THREE.DynamicDrawUsage);
+      groundGeo.setAttribute("aPhase", phase); groundGeo.setAttribute("aTeam", team);
+      var groundMat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: JupiterSkyShaders.GROUND_VERTEX, fragmentShader: JupiterSkyShaders.GROUND_FRAGMENT, transparent: true, depthWrite: false });
+      var ground = new THREE.InstancedMesh(groundGeo, groundMat, cap);
+      [glow, core, ground].forEach(function (m) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; });
+      for (var i = 0; i < cap; i++) { glow.setColorAt(i, white); core.setColorAt(i, white); }
+      glow.instanceColor.setUsage(THREE.DynamicDrawUsage); core.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      glow.renderOrder = 8; core.renderOrder = 9; ground.renderOrder = 6;
+      var g = new THREE.Group();
+      g.add(ground); g.add(glow); g.add(core);
+      g.userData = { glow: glow, core: core, ground: ground, phase: phase, team: team, groundMat: groundMat };
+      return g;
+    }
+    ensure() { if (!this.parts) this.parts = this.build(); return this.parts; }
+    prefill(count) { if (count > 0) this.ensure(); }
+    spareRoots() { return this.parts ? [this.parts] : []; }
+    warmSample() { var g = this.build(), ud = g.userData;
+      [ud.glow, ud.core, ud.ground].forEach(function (m) { m.count = 1; m.setMatrixAt(0, new THREE.Matrix4()); });
+      return g;
+    }
+    dropBolt(s) {}
+    dropStorm(s) {}
+    dropAll() { if (!this.parts) return; var ud = this.parts.userData; ud.glow.count = ud.core.count = ud.ground.count = 0; }
+    hide() { this.dropAll(); }
+    render(t, nowMs) { var services = this.services, field = services.field, self = this;
+      if (!field.skyBolts.length && !field.jupiterStorms.length) { this.dropAll(); return; }
+      if (!services.stage.scene) return;
+      var g = this.ensure(), ud = g.userData;
+      if (g.parent !== services.stage.scene) services.stage.scene.add(g);
+      var tally = { bolts: 0, grounds: 0 };
+      field.skyBolts.forEach(function (s) { var e = s.e, at = e.createdAt + e.delay;
+        self.addStrike(ud, tally, e.x, e.y, e.r, e.team, at, e.delay, t);
+        if (!s.shown && t >= at) { s.shown = true; self.showStruck([{ x: e.x, y: e.y }], e.r, e.team, at, t); }
+      });
+      field.jupiterStorms.forEach(function (s) { var e = s.e, r = StormRows.boltR(), warn = JupiterType.ULT.jpWarnMs;
+        s.shownRow = s.shownRow || 0;
+        s.rows.forEach(function (row, i) { var at = StormRows.strikeAt(e, i);
+          row.forEach(function (b) { self.addStrike(ud, tally, b.x, b.y, r, e.team, at, warn, t); });
+        });
+        while (s.shownRow < s.rows.length && t >= StormRows.strikeAt(e, s.shownRow)) { self.showStruck(s.rows[s.shownRow], r, e.team, StormRows.strikeAt(e, s.shownRow), t); s.shownRow++; }
+      });
+      ud.glow.count = ud.core.count = tally.bolts; ud.ground.count = tally.grounds;
+      ud.glow.instanceMatrix.needsUpdate = ud.core.instanceMatrix.needsUpdate = ud.ground.instanceMatrix.needsUpdate = true;
+      ud.glow.instanceColor.needsUpdate = ud.core.instanceColor.needsUpdate = true;
+      ud.phase.needsUpdate = ud.team.needsUpdate = true;
+      ud.groundMat.uniforms.uTime.value = (nowMs % 100000) / 1000;
+    }
+    addStrike(ud, tally, x, y, r, team, at, warnMs, t) { var V = JupiterSkyView, P = V.POSE, cap = V.CAP;
+      var warnStart = at - warnMs, age = t - at;
+      if (t < warnStart || age > V.GLOW_MS) return;
+      if (tally.grounds < cap) { var gi = tally.grounds++;
+        P.at.set(x, V.GROUND_LIFT, y); P.turn.identity(); P.scale.set(r, 1, r);
+        ud.ground.setMatrixAt(gi, P.matrix.compose(P.at, P.turn, P.scale));
+        var fill = MathKit.clamp((t - warnStart) / Math.max(1, warnMs), 0, 1);
+        ud.phase.setXY(gi, age < 0 ? 1 - Math.pow(1 - fill, 2) : -1, age >= 0 ? MathKit.clamp(age / V.GLOW_MS, 0, 1) : -1);
+        P.color.setHex(Palette.C_FX[team] || Palette.C_FX.blue);
+        ud.team.setXYZ(gi, P.color.r, P.color.g, P.color.b);
+      }
+      if (age < -V.DROP_MS || age > V.FLASH_MS || tally.bolts >= cap) return;
+      var bi = tally.bolts++, drop = MathKit.clamp((age + V.DROP_MS) / V.DROP_MS, 0, 1), fade = 1 - MathKit.clamp(age / V.FLASH_MS, 0, 1), thin = 0.55 + 0.45 * fade;
+      P.turn.setFromAxisAngle(P.axis, ((x * 7 + y * 13) % 360) * Math.PI / 180);
+      P.at.set(x, (1 - drop) * V.HEIGHT * 0.6, y);
+      P.scale.set(V.GLOW_HALF * thin, V.HEIGHT, V.GLOW_HALF * thin);
+      ud.glow.setMatrixAt(bi, P.matrix.compose(P.at, P.turn, P.scale));
+      P.scale.set(V.CORE_HALF * thin, V.HEIGHT, V.CORE_HALF * thin);
+      ud.core.setMatrixAt(bi, P.matrix.compose(P.at, P.turn, P.scale));
+      ud.glow.setColorAt(bi, P.color.setHex(V.GLOW_COLOR).multiplyScalar(0.75 * fade));
+      ud.core.setColorAt(bi, P.color.setHex(V.CORE_COLOR).multiplyScalar(fade));
+    }
+    showStruck(bolts, r, team, at, t) { var services = this.services, me = services.match.me;
+      if (!bolts.length || t - at > JupiterSkyView.LATE_SPARK_MS) return;
+      services.targets.fightersAndMinions().forEach(function (T) {
+        if (!T || !T.alive || T.team === team) return;
+        if (me && me.team !== T.team && !services.vision.visibleTo(T, me, t)) return;
+        if (!bolts.some(function (b) { return MathKit.hyp(T.x - b.x, T.y - b.y) <= r + T.hitR * 0.5; })) return;
+        services.fxView.spark(T.x, T.y, JupiterSkyView.SPARK_COLOR, 1.5);
+      });
+    }
+  }
   class StarfallSystem {
     constructor(services) { this.services = services; }
     fall(E, ang, reach, t) { var services = this.services;
@@ -9861,7 +10224,7 @@ SinglePassMaterials.enable(THREE);
       E.x = sp.x; E.y = sp.y; E.angle = sp.angle; E.mv = false;
       E.hp = E.maxHp; E.alive = true; E.protectUntil = t + services.timescale.respawnProtectMs;
       E.cdUntil = 0; E.pending = null; E.burst = null; E.volley = null; E.slash = null;
-      E.buffUntil = 0; E.slamAt = 0; E.leap = null; E.dash = null; E.shove = null; E.stealthUntil = 0; E.ultUntil = 0; E.skillUntil = 0; E.regenUntil = 0; E.slowUntil = 0; E.slows = null; E.stunUntil = 0; E.snareUntil = 0; E.lance = null; E.windUntil = 0; E.hookPull = null; E.hookCast = null; E.hookRootUntil = 0; E.phantom = null; E.phSweep = null; E.barrierTrap = null;
+      E.buffUntil = 0; E.slamAt = 0; E.leap = null; E.dash = null; E.shove = null; E.stealthUntil = 0; E.ultUntil = 0; E.skillUntil = 0; E.regenUntil = 0; E.slowUntil = 0; E.slows = null; E.stunUntil = 0; E.snareUntil = 0; E.chargedUntil = 0; E.lance = null; E.windUntil = 0; E.hookPull = null; E.hookCast = null; E.hookRootUntil = 0; E.phantom = null; E.phSweep = null; E.barrierTrap = null;
       E.frostStacks = 0; E.frostStackAt = 0; E.revealUntil = 0; E.hasteUntil = 0; E.hasteStacks = 0;
       E.burnUntil = 0; E.burnNext = 0; E.poisonUntil = 0; E.poisonNext = 0; E.rallyUsed = false; E.regenNext = 0; E.shield = !!services.charTypes.statsOf(E.char).respawnShield;
       if (E === services.match.me) services.cameraRig.view.snap = true;
@@ -16287,11 +16650,13 @@ SinglePassMaterials.enable(THREE);
       var p = services.hud.toScreen(E.x, services.charTypes.of(E.char).headYOf(E, services.clock.now()), E.y); if (!p) return;
       var look = this.look(), bw = look.barWidth, bh = look.barHeight, x0 = p.x - bw / 2, top = p.y - 4, ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
       Canvases.overlayCtx.save(); Canvases.overlayCtx.globalAlpha = alpha;
-      var mark = services.focusMarks.styleFor(E, services.clock.now());
-      services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : (mark ? HudBars.STATUS_OVER_MARK : look.statusLift)));
+      var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now());
+      services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : ((mark || charged) ? HudBars.STATUS_OVER_MARK : look.statusLift)));
       var mine = E === services.match.me, teamCss = E.team === "blue" ? "#2F6FD6" : "#D6453D", ny = top - look.tagLift, gauge = ally;
       services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look);
-      if (mark) services.focusMarks.draw(mark, p.x, ny - HudBars.MARK_OVER_TAG, Date.now());
+      var markX = mark && charged ? p.x - ChargeMarkView.SIDE_GAP : p.x, boltX = mine ? p.x + ChargeMarkView.BESIDE_ME : (mark ? p.x + ChargeMarkView.SIDE_GAP : p.x);
+      if (mark) services.focusMarks.draw(mark, markX, ny - HudBars.MARK_OVER_TAG, Date.now());
+      if (charged) services.chargeMarks.draw(boltX, ny - HudBars.MARK_OVER_TAG);
       if (mine) services.hudBars.drawMeArrow(p.x, ny - 14);
       var frameH = bh + 4 + (gauge ? 7 : 0);
       Canvases.overlayCtx.fillStyle = "rgba(10,14,12,.85)"; services.hud.pill(x0 - 2, top - 2, bw + 4, frameH, 3); Canvases.overlayCtx.fill();
@@ -16938,7 +17303,7 @@ SinglePassMaterials.enable(THREE);
         function () { return ShieldPlateMarker.warmSample(services); },
         function () { return services.marinaStreamView.warmSample(); },
         function () { return services.tsunamiView.warmSample(); }
-      ].concat(this.victorMakers(), this.sharedGeometryMakers());
+      ].concat(this.victorMakers(), this.jupiterMakers(), this.sharedGeometryMakers());
       return makers.map(function (make) {
         try {
           var obj = make();
@@ -16952,6 +17317,10 @@ SinglePassMaterials.enable(THREE);
     victorMakers() { var services = this.services, victors = this.castersByTeam("victor");
       if (!victors.blue && !victors.red) return [];
       return [function () { return services.victorBoltView.warmSample(); }, function () { return services.victorDomeView.warmSample(); }, function () { return services.victorSlamView.warmSample(); }];
+    }
+    jupiterMakers() { var services = this.services, jupiters = this.castersByTeam("jupiter");
+      if (!jupiters.blue && !jupiters.red) return [];
+      return [function () { return services.jupiterSkyView.warmSample(); }];
     }
     sampleArenaFx() { var services = this.services, P = ShaderWarmup.PROBE_SPOT;
       return services.arenaFx.warmSamples().map(function (root) { root.position.set(P, root.position.y, P); services.stage.scene.add(root); return root; });
@@ -17069,6 +17438,7 @@ SinglePassMaterials.enable(THREE);
       if (gerrards && services.models.kit.propsReady) services.gerrardSmokeView.prefill(gerrards);
       var victors = total(this.castersByTeam("victor"));
       if (victors) { services.victorBoltView.prefill(victors); services.victorDomeView.prefill(victors); services.victorSlamView.prefill(victors * 2); }
+      services.jupiterSkyView.prefill(total(this.castersByTeam("jupiter")));
     }
     rehearseFirstUses() { var rehearsal = this.rehearsal, druids = this.castersByTeam("druid"), hitmen = this.castersByTeam("hitman"), stormbows = this.castersByTeam("stormbow"), phantoms = this.castersByTeam("phantom"), arcas = this.castersByTeam("arca"), hunters = this.castersByTeam("hunter"), rangers = this.castersByTeam("ranger"), gerrards = this.castersByTeam("gerrard");
       rehearsal.finish();
@@ -17086,7 +17456,7 @@ SinglePassMaterials.enable(THREE);
       if (stormbows.blue + stormbows.red) rehearsal.overcharge();
     }
     warmObjects() { var services = this.services;
-      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
+      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
     }
   }
   class FramePhaseMeter {
@@ -17194,6 +17564,8 @@ SinglePassMaterials.enable(THREE);
       services.fieldFx.stepPools(t);
       services.gerrardSmoke.step(t);
       services.victorAwake.step(t);
+      services.skyBolts.step(t);
+      services.jupiterStorm.step(t);
       services.status.flushCC(t);
       services.fieldFx.stepHoles(t, dt);
       services.stormFx.stepStorms(t);
@@ -17309,7 +17681,7 @@ SinglePassMaterials.enable(THREE);
       HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
-      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
+      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView,
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
@@ -17673,6 +18045,7 @@ SinglePassMaterials.enable(THREE);
       services.domainFx = new DomainEffects(services);
       services.turrets = new TurretSystem(services);
       services.focusMarks = new FocusMarks(services);
+      services.chargeMarks = new ChargeMarkView(services);
       services.turretShells = new TurretShellView(services);
       services.groves = new GroveSystem(services);
       services.damage = new DamageResolver(services);
@@ -17702,6 +18075,10 @@ SinglePassMaterials.enable(THREE);
       services.gerrardSmokeView = new GerrardSmokeShellView(services);
       services.groundSlam = new GroundSlamSystem(services);
       services.victorAwake = new VictorAwakeSystem(services);
+      services.skyBolts = new SkyBoltSystem(services);
+      services.jupiterStorm = new JupiterStormSystem(services);
+      services.jupiterSkyView = new JupiterSkyView(services);
+      services.jupiterBot = new JupiterBotMind(services);
       services.victorBot = new VictorBotMind(services);
       services.victorBodySwap = new VictorBodySwap(services);
       services.victorSlamView = new VictorSlamView(services);
