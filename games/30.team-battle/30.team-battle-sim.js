@@ -142,6 +142,66 @@ class VictorSimMeter {
   }
 }
 
+class JupiterSimMeter {
+  static CHAR = "jupiter";
+  constructor(api, list, bots, log) {
+    this.api = api; this.bots = bots; this.log = log; this.read = 0; this.pending = [];
+    this.mine = list.filter((e) => e.char === JupiterSimMeter.CHAR); this.rows = {};
+    this.mine.forEach((e) => { this.rows[e.id] = { bolts: 0, boltLanded: 0, casts: 0, castFoes: 0, hits: 0, behind: 0, stealth: 0, combos: 0 }; });
+  }
+  get active() { return this.mine.length > 0; }
+  foesOf(owner) { var me = this.bots[owner]; return Object.keys(this.bots).map((id) => this.bots[id]).filter((T) => T.team !== me.team); }
+  collect() {
+    for (; this.read < this.log.length; this.read++) {
+      var p = this.log[this.read], v = p.v;
+      if (p.path !== "effects" || !this.rows[v.owner]) continue;
+      if (v.type === "skyBolt") { this.rows[v.owner].bolts++; this.pending.push({ kind: "bolt", e: v, at: v.createdAt + v.delay }); }
+      else if (v.type === "jupiterStorm") {
+        this.rows[v.owner].casts++;
+        var plan = this.api.StormRows.plan(v.x, v.y, v.angle), storm = { e: v, foes: {}, hits: {} };
+        for (var i = 0; i < v.rows; i++) this.pending.push({ kind: "row", storm: storm, bolts: plan[i], at: this.api.StormRows.strikeAt(v, i) });
+      }
+    }
+  }
+  tally(row, owner, T, t) {
+    var O = this.bots[owner];
+    row.hits++;
+    if (!this.api.losClear(O.x, O.y, T.x, T.y) || this.api.inBush(T.x, T.y)) row.behind++;
+    if (T.isStealthed(t)) row.stealth++;
+  }
+  strike(s, t) {
+    var e = s.kind === "bolt" ? s.e : s.storm.e, row = this.rows[e.owner], self = this, max = this.api.JupiterType.ULT.jpMaxHits, r = this.api.StormRows.boltR();
+    var victims = this.foesOf(e.owner).filter((T) => T.alive && !T.isProtected(t));
+    if (s.kind === "bolt") {
+      var hit = victims.filter((T) => Math.hypot(T.x - e.x, T.y - e.y) <= e.r + T.hitR * 0.5);
+      if (hit.length) row.boltLanded++;
+      hit.forEach((T) => self.tally(row, e.owner, T, t));
+      return;
+    }
+    var storm = s.storm;
+    victims.forEach((T) => {
+      if ((storm.hits[T.id] || 0) >= max || !s.bolts.some((b) => Math.hypot(T.x - b.x, T.y - b.y) <= r + T.hitR * 0.5)) return;
+      storm.hits[T.id] = (storm.hits[T.id] || 0) + 1;
+      if (!storm.foes[T.id]) { storm.foes[T.id] = 1; row.castFoes++; }
+      if (T.chargedUntil > t && !(T.stunUntil > t)) row.combos++;
+      self.tally(row, e.owner, T, t);
+    });
+  }
+  step(t) {
+    if (!this.active) return;
+    this.collect();
+    this.pending = this.pending.filter((s) => { if (t < s.at) return true; this.strike(s, t); return false; });
+  }
+  finish(e) { return Object.assign({}, this.rows[e.id]); }
+  static summarize(results) {
+    var a = { n: 0, bolts: 0, boltLanded: 0, casts: 0, castFoes: 0, hits: 0, behind: 0, stealth: 0, combos: 0, stun: 0 };
+    results.forEach((g) => g.chars.forEach((c) => { if (!c.jp) return; a.n++; a.stun += c.stun || 0; Object.keys(c.jp).forEach((k) => { a[k] += c.jp[k]; }); }));
+    if (!a.n) return null;
+    return { n: a.n, casts: a.casts / a.n, perCast: a.casts ? a.castFoes / a.casts : 0, bolts: a.bolts / a.n, boltAcc: a.bolts ? a.boltLanded / a.bolts : 0,
+             behindShare: a.hits ? a.behind / a.hits : 0, stealth: a.stealth / a.n, combos: a.combos / a.n, stun: a.stun / a.n };
+  }
+}
+
 export function createSim(api) {
   function fakeRoom(mapId, log) {
     var n = 0;
@@ -222,10 +282,10 @@ export function createSim(api) {
       });
       var sampled = {};
       list.forEach(function (e) { sampled[e.id] = { aliveN: 0, nearSum: 0, nearN: 0, fullN: 0, movedSum: 0, lastX: bots[e.id].x, lastY: bots[e.id].y, inRangeN: 0, sampleN: 0 }; });
-      var frameNo = 0, meter = new GerrardSimMeter(api, list, bots);
+      var frameNo = 0, meter = new GerrardSimMeter(api, list, bots), jupiterMeter = new JupiterSimMeter(api, list, bots, log);
       var endMs = SimSettings.MATCH_END_MS * (api.timeScale ? api.timeScale() : 1);
       while (t < SimSettings.T0 + endMs) {
-        t += SimSettings.FRAME_MS; api.setClock(t); api.stepWorld(t, SimSettings.FRAME_MS / 1000, true);
+        t += SimSettings.FRAME_MS; api.setClock(t); jupiterMeter.step(t); api.stepWorld(t, SimSettings.FRAME_MS / 1000, true);
         if (++frameNo % 15) continue;
         if (meter.active) meter.sample(t, SimSettings.FRAME_MS * 15);
         list.forEach(function (e) {
@@ -259,6 +319,7 @@ export function createSim(api) {
         });
         if (e.char === GerrardSimMeter.CHAR) c.ge = meter.finish(e, log);
         if (e.char === VictorSimMeter.CHAR) c.vi = VictorSimMeter.finish(Object.assign({ heal: c.heal }, e), log, api);
+        if (e.char === JupiterSimMeter.CHAR) c.jp = jupiterMeter.finish(e);
         return c;
       });
       return { map: mapId, seed: seed, blue: score.blue, red: score.red, blueCode: teamCode(teams.blue), redCode: teamCode(teams.red),
@@ -360,7 +421,7 @@ export function createSim(api) {
     api.ROLE_LIST.forEach(function (k) { roles[k] = { name: api.ROLES[k].name, icon: api.ROLES[k].icon }; });
     return { title: title || "팀 배틀 아레나 시뮬레이션", note: note || "", createdAt: new Date().toISOString(), options: sim.options,
              seconds: Math.round(((sim.finishedAt || Date.now()) - sim.startedAt) / 1000), roleOrder: api.ROLE_LIST, roles: roles,
-             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap, gerrard: GerrardSimMeter.summarize(r), victor: VictorSimMeter.summarize(r) };
+             totals: gameTotals(r), rows: statRows(r), combos: comboRates(r), insights: sim.insights(), mapOrder: api.MAP_IDS, maps: byMap, gerrard: GerrardSimMeter.summarize(r), victor: VictorSimMeter.summarize(r), jupiter: JupiterSimMeter.summarize(r) };
   };
   sim.insights = function () {
     var r = sim.results, mapRows = {}, mapNames = {};
@@ -580,6 +641,14 @@ class ReportRenderer {
     return "<h2>👹 빅터 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
       "<p class=\"note\">빅터가 나온 " + V.n + "자리 평균입니다. 맞은 적 수는 영웅만 셉니다(해골 병사 제외). 각성 회복은 시전 때 저장한 값의 합이라 도중에 죽으면 실제보다 조금 많고, 패시브 회복은 전체 회복에서 그 값을 뺀 것입니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
   }
+  jupiterPanel(J) {
+    if (!J) return "";
+    var fixed = ReportRenderer.fixed;
+    var cells = [[fixed(J.casts, 2), "판당 낙뢰 폭풍(스킬) 사용"], [fixed(J.perCast, 2) + "명", "한 시전에 맞힌 평균 적"], [fixed(J.bolts, 1), "판당 하늘 번개(기본 공격)"], [fixed(J.boltAcc * 100, 1) + "%", "기본 공격 명중률(적을 1명 이상 맞힌 번개)"],
+                 [fixed(J.behindShare * 100, 1) + "%", "벽·풀숲 뒤 적중 비율(지형 무시의 이득)"], [fixed(J.stealth, 2), "판당 은신 중인 적 적중"], [fixed(J.combos, 2), "판당 대전 연계(기절 +0.5초) 발동"], [fixed(J.stun, 1) + "초", "판당 기절 시간 합"]];
+    return "<h2>🌩️ 유피테르 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
+      "<p class=\"note\">유피테르가 나온 " + J.n + "자리 평균입니다. 영웅만 셉니다(해골 병사 제외). 벽·풀숲 뒤는 맞는 순간 유피테르와 적 사이가 벽에 막혔거나 적이 풀숲 안에 있던 적중이고, 방패병 방패에 막힌 경우도 적중으로 셉니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
+  }
   render() {
     var D = this.data, app = this.app, tables = this.tables, fixed = ReportRenderer.fixed;
     var comboName = this.comboName.bind(this);
@@ -591,7 +660,7 @@ class ReportRenderer {
       var tint = this.winTint(c.win);
       return "<tr><td>" + comboName(c.code) + "</td><td>" + c.n + "</td><td class=\"win" + tint + "\">" + fixed(c.win * 100, 1) + "%</td></tr>";
     }, this).join("");
-    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) + this.gerrardPanel(D.gerrard) + this.victorPanel(D.victor) +
+    var tab1 = this.totalsCards(D.totals, optCard) + "<h2>캐릭터별 메인 통계</h2>" + this.statTable(D.rows) + this.gerrardPanel(D.gerrard) + this.victorPanel(D.victor) + this.jupiterPanel(D.jupiter) +
     "<h2>팀 구성별 승률</h2><div class=\"wrap\" style=\"max-width:420px\"><table><thead><tr><th>팀 구성</th><th>팀 수</th><th>승률(무승부 제외)</th></tr></thead><tbody>" + comboRows + "</tbody></table></div>" +
     "<p class=\"note\">숫자는 모두 무승부 판을 포함한 한 판(90초) 평균입니다. 승률만 무승부 판을 분모에서 뺍니다(승리 ÷ (판 수 - 무승부 판)). 기절은 적에게 건 시간(초), 둔화 점수는 적에게 건 둔화 시간(초) × 둔화율의 합(50% 2초 = 1.0). " +
     "스킬 피해(비중)은 입힌 피해 중 평범한 기본 공격이 아닌 피해(스킬·패시브·소환수·설치물·스킬로 강화된 기본 공격)와 그 비율로, 게임 통계의 스킬 비율과 같은 기준입니다. 받은 피해는 방어·보호막 등을 뺀 뒤 실제로 줄어든 체력의 양이고(해골 병사가 맞은 피해의 3분의 1은 네크로의 막은 피해). 제목을 누르면 정렬됩니다.</p>";

@@ -3464,6 +3464,7 @@ class ResultCollector {
                  rogue: "flank", hitman: "flank", duelist: "flank", dancer: "back", engineer: "back", druid: "back", giant: "front", astrologer: "back", wraith: "front", bearer: "front", marina: "back", phantom: "flank", shielder: "front", arca: "back", hunter: "back" }, bad = [];
     if (api.CHARS.gerrard) want.gerrard = "back";
     if (api.CHARS.victor) want.victor = "front";
+    if (api.CHARS.jupiter) want.jupiter = "back";
     Object.keys(want).forEach(function (c) { var got = api.CHAR_TYPES.of(c).botRole; if (got !== want[c]) bad.push(c + " " + got + " (기대 " + want[c] + ")"); });
     api.CHAR_LIST.forEach(function (c) { if (!want[c]) bad.push(c + " 역할이 정해지지 않음"); });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : Object.keys(want).length + "명 역할이 맞음");
@@ -5501,6 +5502,7 @@ class ResultCollector {
   new ArrowLookTests(api, { run: run, runAsync: runAsync }).register();
   new GerrardTests(api, { world: world, run: run, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee }).register();
   new VictorTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
+  new JupiterTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
   run(AUTO, "AI 6명 60초 난전 — 강 맵 + 헌터 고정 (시드 2047)", function (done) {
     var r = autoMelee("river", 60, 2047, "hunter"), kinds = Object.keys(r.issues);
     var roster = r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·");
@@ -5570,7 +5572,8 @@ class ShieldSweepTests {
     "shaman:both": "저주 폭발·영역 번개가 대상 자리",
     "duelist:basic": "돌진 찌르기가 방패를 지나 뒤에서 찌름", "duelist:both": "돌진 찌르기가 방패를 지나 뒤에서 찌름",
     "hitman:basic": "돌진이 방패를 지나 뒤에서 벰", "hitman:both": "돌진이 방패를 지나 뒤에서 벰",
-    "phantom:both": "잔영섬으로 방패 뒤로 넘어감"
+    "phantom:both": "잔영섬으로 방패 뒤로 넘어감",
+    "jupiter:basic": "번개가 방패 위에서 떨어짐", "jupiter:skill": "번개가 방패 위에서 떨어짐", "jupiter:both": "번개가 방패 위에서 떨어짐"
   };
   static ALLY_ONLY = { "cleric:skill": "요한계시록은 방패병 본인만 막고 아군은 맞음", "cleric:both": "요한계시록은 방패병 본인만 막고 아군은 맞음", "thrower:basic": "독병 웅덩이는 땅에 깔려 뒤 아군만 맞음", "thrower:skill": "독안개는 땅에 깔려 뒤 아군만 맞음", "thrower:both": "독병·독안개는 땅에 깔려 뒤 아군만 맞음", "gerrard:skill": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "gerrard:both": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "victor:basic": "내려찍기는 방패병 본인만 막고 뒤 아군은 맞음", "victor:skill": "번개 피해막은 방패병 본인만 막고 뒤 아군은 맞음", "victor:both": "내려찍기·번개는 방패병 본인만 막고 뒤 아군은 맞음" };
   constructor(api, kit) { this.api = api; this.kit = kit; }
@@ -10535,6 +10538,356 @@ class VictorTests {
     });
     run(VictorTests.AUTO, "AI 6명 60초 난전 — 강 맵 + 빅터 고정 (시드 3033)", function (done) {
       var r = self.kit.autoMelee("river", 60, 3033, "victor"), kinds = Object.keys(r.issues);
+      done(kinds.length ? "fail" : "pass", "출전: " + r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·") + " / 킬 " + r.kills + ", 궁극기 " + r.ults + "번" + (kinds.length ? " / " + kinds.map(function (k) { return k + " " + r.issues[k].n + "회 (" + r.issues[k].first + ")"; }).join(", ") : ""));
+    });
+  }
+}
+class JupiterTests {
+  static GROUP = "유피테르";
+  static HIDDEN_GROUP = "숨김 캐릭터";
+  static AUTO = "자동 난전";
+  static JX = 120;
+  static STORM_WORDS = /BoltFx|StormEffects|stormView|StormbowType|stormbow|overcharge|ocRate|k: "bolt"/;
+  static GRID_STEP = 6;
+  static COVER_MIN = 0.95;
+  constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
+  get C() { return this.api.CHARS.jupiter; }
+  get U() { return this.api.JupiterType.ULT; }
+  get R() { return this.api.BODY_R; }
+  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("jupiter"); }
+  get type() { return this.api.CHAR_TYPES.of("jupiter"); }
+  get FRAME() { return this.kit.FRAME; }
+  foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: JupiterTests.JX + dx, y: this.y + (dy || 0) }; }
+  mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: JupiterTests.JX + dx, y: this.y + (dy || 0) }; }
+  scene(list, map) { return this.kit.world(map || "testfield", [{ id: "ju", team: "blue", char: "jupiter", x: JupiterTests.JX, y: this.y, angle: 0 }].concat(list || [])); }
+  lost(E) { return E.maxHp - E.hp; }
+  tough(E) { E.hp = E.maxHp = 100000; return E; }
+  reachOf(E) { return this.U.jpBoltR + (E.hitR || this.R) * 0.5; }
+  bolt(W, x, y) { var ju = W.ent("ju"); ju.cdUntil = 0; this.api.fireBasic(ju, Math.atan2(y - ju.y, x - ju.x), Math.hypot(x - ju.x, y - ju.y)); }
+  storm(W, ang) { var ju = W.ent("ju"); ju.gauge = this.api.GAUGE_MAX; this.api.useUlt(ju, ang || 0, this.type.zoneLength()); return W.t(); }
+  strikeAt(t0, i) { return t0 + this.U.jpWindMs + i * this.U.jpGapMs; }
+  along(i) { return this.api.StormRows.rowAlong(i); }
+  verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
+  wallSpot() { var api = this.api, kit = this.kit, q = null, map = null;
+    api.MAP_IDS.some(function (m) { api.loadMapData(m); q = kit.singleRowWall(); map = m; return !!q; });
+    return q ? { q: q, map: map, below: q.y + q.h / 2 + this.R + 2, above: q.y - q.h / 2 - this.R - 2 } : null;
+  }
+  bushSpot() { var api = this.api, R = this.R;
+    for (var i = 0; i < api.MAP_IDS.length; i++) {
+      var m = api.MAP_IDS[i]; api.loadMapData(m);
+      for (var y = 200; y < api.MH - 200; y += 20) for (var x = 300; x < api.MW - 300; x += 20)
+        if (api.inBush(x, y) && api.inBush(x + R, y) && api.inBush(x - R, y) && api.inBush(x, y + R) && api.inBush(x, y - R)) return { map: m, x: x, y: y };
+    }
+    return null;
+  }
+  register() {
+    this.registerHidden();
+    if (!this.unlocked) return;
+    this.registerCode();
+    this.registerBasic();
+    this.registerStorm();
+    this.registerPassive();
+    this.registerMark();
+    this.registerBot();
+  }
+  registerHidden() {
+    var self = this, api = this.api;
+    this.kit.run(JupiterTests.HIDDEN_GROUP, "유피테르는 테스트 서버(?c=testserver 또는 &hidden=jupiter)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var want = self.unlocked, bad = [];
+      if (!!api.CHARS.jupiter !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
+      if ((api.CHAR_LIST.indexOf("jupiter") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
+      if (api.CHAR_TYPES.availableIds().indexOf("jupiter") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
+      self.verdict(done, bad, want ? "테스트 서버: 유피테르가 목록·능력치·뽑기에 있음" : "일반 화면: 유피테르가 목록·능력치·뽑기 어디에도 없음");
+    });
+  }
+  registerCode() {
+    this.kit.runAsync(JupiterTests.GROUP, "유피테르 코드가 뇌전사수 그림·재질·풀(BoltFx·과충전·폭풍 효과)을 참조하지 않는가", async function (done) {
+      var html = await fetch(location.pathname, { cache: "no-store" }).then(function (res) { return res.text(); });
+      var blocks = html.match(/\n  class (Jupiter\w+|SkyBolt\w+|StormRows|ChargeMarkView)\b[\s\S]*?(?=\n  class )/g) || [], bad = [];
+      blocks.forEach(function (b) { var m = JupiterTests.STORM_WORDS.exec(b); if (m) bad.push(/class (\w+)/.exec(b)[1] + " 에 " + m[0]); });
+      if (blocks.length < 7) bad.push("유피테르 클래스가 " + blocks.length + "개만 보임");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "유피테르 클래스 " + blocks.length + "개 모두 뇌전사수 코드를 쓰지 않음");
+    });
+  }
+  registerBasic() {
+    var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP, C = this.C, U = this.U;
+    run(G, "기본 공격: 조준한 곳에 " + U.jpFallMs / 1000 + "초 뒤 떨어져 반경 " + U.jpBoltR + "(+몸 반지름 절반) 안 적만 " + C.dmg + " 피해, 경계 1 바깥은 0, 기절 없음, 간격 " + C.cd / 1000 + "초인가", function (done) {
+      var sx = JupiterTests.JX + 200, W0 = self.scene([self.foe("in", 0)]), reach = self.reachOf(W0.ent("in")), FRAME = self.FRAME, bad = [];
+      var W = self.scene([self.foe("in", 200 + reach - 1), self.foe("out", 200 - reach - 1)]), ju = W.ent("ju"), inF = W.ent("in");
+      self.bolt(W, sx, self.y);
+      W.step(U.jpFallMs - FRAME * 2);
+      if (self.lost(inF)) bad.push(U.jpFallMs + "ms 전에 피해");
+      W.step(FRAME * 4);
+      if (self.lost(inF) !== C.dmg) bad.push("안쪽 피해 " + self.lost(inF));
+      if (self.lost(W.ent("out"))) bad.push("바깥 피해 " + self.lost(W.ent("out")));
+      if (inF.stunUntil > W.t()) bad.push("기절이 걸림");
+      if (Math.abs(ju.cdDur - C.cd) > 1) bad.push("공격 간격 " + ju.cdDur);
+      self.verdict(done, bad, "중심에서 " + (reach - 1) + " → " + C.dmg + ", " + (reach + 1) + " → 0, " + U.jpFallMs + "ms 뒤 낙하, 기절 없음, 간격 " + Math.round(ju.cdDur) + "ms");
+    });
+    run(G, "기본 공격은 자동 타겟이 아닌가: 적이 사거리 안에 있어도 조준한 곳에만 떨어지고, 눌러 쏘기(거리 없음)도 적을 따라가지 않는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 200)]), f = W.ent("f");
+      self.bolt(W, JupiterTests.JX + 200, self.y - 200); W.step(U.jpFallMs + 200);
+      if (self.lost(f)) bad.push("다른 곳 조준인데 피해 " + self.lost(f));
+      var far = C.range * U.jpTapReach + self.reachOf(f) + 40, W2 = self.scene([self.foe("f", far)]), f2 = W2.ent("f"), ju = W2.ent("ju");
+      ju.cdUntil = 0; api.fireBasic(ju, 0); W2.step(U.jpFallMs + 200);
+      if (self.lost(f2)) bad.push("눌러 쏘기가 " + Math.round(far) + " 거리 적을 따라감");
+      self.verdict(done, bad, "다른 곳 조준 → 0, 눌러 쏘기는 사거리 " + U.jpTapReach * 100 + "% 지점에 떨어져 " + Math.round(far) + " 거리 적 0");
+    });
+    run(G, "기본 공격: 방패병 본인만 막고(막은 피해 집계) 방패 뒤 적은 맞으며, 은신 적은 맞고, 부활 보호 중인 적은 맞지 않는가", function (done) {
+      var bad = [], W = self.scene([self.foe("sh", 200, 0, "shielder"), self.foe("al", 230, 0), self.foe("hid", 200, 260, "rogue"), self.foe("pr", 200, -260)]);
+      var sh = W.ent("sh"), hid = W.ent("hid"), pr = W.ent("pr");
+      sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0;
+      var blocked0 = sh.blocked || 0;
+      hid.stealthUntil = W.t() + api.ULT.asDur;
+      pr.protectUntil = W.t() + 3000;
+      self.bolt(W, JupiterTests.JX + 200 - self.R - 10, self.y); W.step(U.jpFallMs + 100);
+      self.bolt(W, JupiterTests.JX + 200, self.y + 260); W.step(C.cd);
+      self.bolt(W, JupiterTests.JX + 200, self.y - 260); W.step(U.jpFallMs + 100);
+      if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
+      if ((sh.blocked || 0) - blocked0 !== C.dmg) bad.push("방패병 막은 피해 " + ((sh.blocked || 0) - blocked0));
+      if (self.lost(W.ent("al")) !== C.dmg) bad.push("방패 뒤 적 피해 " + self.lost(W.ent("al")));
+      if (self.lost(hid) !== C.dmg) bad.push("은신 적 피해 " + self.lost(hid));
+      if (self.lost(pr)) bad.push("부활 보호 적 피해 " + self.lost(pr));
+      self.verdict(done, bad, "방패병 0(막은 피해 +" + C.dmg + ")·뒤 적 " + C.dmg + "·은신 적 " + C.dmg + "·부활 보호 0");
+    });
+    run(G, "기본 공격은 벽 너머와 풀숲 안 적에게도 떨어지는가", function (done) {
+      var bad = [], w = self.wallSpot(), b = self.bushSpot(), notes = [];
+      if (!w) bad.push("한 줄짜리 벽을 찾지 못함");
+      else {
+        var Ww = self.kit.world(w.map, [{ id: "ju", team: "blue", char: "jupiter", x: w.q.x, y: w.below + 120 }, { id: "f", team: "red", char: "warrior", x: w.q.x, y: w.above }]);
+        self.bolt(Ww, w.q.x, w.above); Ww.step(U.jpFallMs + 200);
+        if (self.lost(Ww.ent("f")) !== C.dmg) bad.push("벽 너머 적 피해 " + self.lost(Ww.ent("f")));
+        if (api.losClear(w.q.x, w.below, w.q.x, w.above)) bad.push("시험 위치 사이에 벽이 없음");
+        notes.push(w.map + " 벽 너머 " + self.lost(Ww.ent("f")));
+      }
+      if (!b) bad.push("풀숲을 찾지 못함");
+      else {
+        var Wb = self.kit.world(b.map, [{ id: "ju", team: "blue", char: "jupiter", x: b.x - 220, y: b.y }, { id: "f", team: "red", char: "warrior", x: b.x, y: b.y }]);
+        if (!api.hiddenFrom(Wb.ent("f"), Wb.t())) bad.push("풀숲 적이 숨지 않음");
+        self.bolt(Wb, b.x, b.y); Wb.step(U.jpFallMs + 200);
+        if (self.lost(Wb.ent("f")) !== C.dmg) bad.push("풀숲 적 피해 " + self.lost(Wb.ent("f")));
+        notes.push(b.map + " 풀숲 " + self.lost(Wb.ent("f")));
+      }
+      self.verdict(done, bad, notes.join(", "));
+    });
+    run(G, "기본 공격: 범위 안 여러 적이 모두 맞고 게이지는 한 번만 오르며, 해골 병사도 맞지만 대전은 붙지 않는가", function (done) {
+      var W1 = self.scene([self.foe("a", 200)]), one = W1.ent("ju");
+      self.bolt(W1, JupiterTests.JX + 200, self.y); W1.step(U.jpFallMs + 100);
+      var W = self.scene([self.foe("a", 200), self.foe("b", 230, 20), self.foe("c", 170, -20), { id: "nc", team: "red", char: "necro", x: JupiterTests.JX, y: self.y + 700, gauge: api.GAUGE_MAX }]), ju = W.ent("ju"), nc = W.ent("nc"), bad = [];
+      api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
+      if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
+      var M = nc.minions[0];
+      nc.minions.forEach(function (m, i) { m.x = i ? JupiterTests.JX + 700 + i * 40 : JupiterTests.JX + 200; m.y = i ? self.y + 400 : self.y + 30; m.cdUntil = Infinity; });
+      var hp0 = M.hp; ju.gauge = 0;
+      self.bolt(W, JupiterTests.JX + 200, self.y); W.step(U.jpFallMs + 100);
+      ["a", "b", "c"].forEach(function (id) { if (self.lost(W.ent(id)) !== C.dmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
+      if (hp0 - M.hp !== Math.min(hp0, C.dmg)) bad.push("해골 병사 피해 " + (hp0 - M.hp));
+      if (M.chargedUntil) bad.push("해골 병사에 대전");
+      if (ju.gauge !== one.gauge || !one.gauge) bad.push("게이지 여럿 " + ju.gauge + " / 하나 " + one.gauge);
+      self.verdict(done, bad, "적 3명·해골 모두 " + C.dmg + ", 해골 대전 없음, 게이지 +" + ju.gauge + "(한 명 맞혔을 때와 같음)");
+    });
+  }
+  registerStorm() {
+    var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP, C = this.C, U = this.U;
+    run(G, "스킬 구역: 폭 W × " + this.type.zoneLength() + " 직사각형에 " + U.jpRows + "줄 × " + U.jpPerRow + "발이 놓이고 구역 격자 " + JupiterTests.COVER_MIN * 100 + "% 이상이 덮이는가(몸 반지름 절반 포함)", function (done) {
+      var bad = [], len = self.type.zoneLength(), wid = self.type.zoneWidth(), cx = api.MW / 2 - len / 2, cy = api.MH / 2, rows = api.StormRows.plan(cx, cy, 0), r = api.StormRows.boltR();
+      var all = [].concat.apply([], rows), step = JupiterTests.GRID_STEP, n = 0, body = 0, bare = 0;
+      if (rows.length !== U.jpRows || rows.some(function (row) { return row.length !== U.jpPerRow; })) bad.push("배치 " + rows.map(function (row) { return row.length; }).join("·"));
+      for (var a = 0; a <= len; a += step) for (var s = -wid / 2; s <= wid / 2; s += step) {
+        n++;
+        var near = all.reduce(function (m, b) { return Math.min(m, Math.hypot(cx + a - b.x, cy + s - b.y)); }, Infinity);
+        if (near <= r + self.R * 0.5) body++;
+        if (near <= r) bare++;
+      }
+      var rate = body / n;
+      if (rate < JupiterTests.COVER_MIN) bad.push("덮임 " + (rate * 100).toFixed(1) + "%");
+      var lastAlong = Math.max.apply(null, all.map(function (b) { return b.x - cx; })), side = Math.max.apply(null, all.map(function (b) { return Math.abs(b.y - cy); }));
+      if (lastAlong + r < len - r || side + r < wid / 2 - 1) bad.push("구역 끝까지 닿지 않음");
+      self.verdict(done, bad, "폭 " + wid + "·길이 " + len + ", 발 반경 " + r.toFixed(1) + ", 덮임 " + (rate * 100).toFixed(1) + "%(번개 원만으로는 " + (bare / n * 100).toFixed(1) + "%)");
+    });
+    run(G, "스킬 시각: " + U.jpWindMs / 1000 + "초 뒤 첫 줄, " + U.jpGapMs / 1000 + "초 간격으로 " + U.jpRows + "줄, 맞으면 " + U.jpDmg + " 피해·" + U.jpStunMs / 1000 + "초 기절, 넉백·아군·본인 피해 없고 스킬 피해로 세는가", function (done) {
+      var FRAME = self.FRAME, bad = [], W = self.scene([self.foe("r0", self.along(0)), self.foe("r5", self.along(U.jpRows - 1)), self.mate("m", self.along(2))]);
+      var ju = W.ent("ju"), r0 = W.ent("r0"), r5 = W.ent("r5"), x0 = r0.x, y0 = r0.y, skill0 = ju.skillDmg || 0;
+      var t0 = self.storm(W, 0);
+      W.step(self.strikeAt(t0, 0) - t0 - FRAME * 2);
+      if (self.lost(r0)) bad.push("첫 줄 시각 전에 피해");
+      W.step(FRAME * 3);
+      var hitAt = W.t();
+      if (self.lost(r0) !== U.jpDmg) bad.push("첫 줄 피해 " + self.lost(r0));
+      if (Math.abs(r0.stunUntil - self.strikeAt(t0, 0) - U.jpStunMs) > FRAME * 2) bad.push("기절 " + Math.round(r0.stunUntil - self.strikeAt(t0, 0)) + "ms");
+      if (Math.hypot(r0.x - x0, r0.y - y0) > 0.5) bad.push("밀려남 " + Math.hypot(r0.x - x0, r0.y - y0).toFixed(1));
+      W.step(self.strikeAt(t0, U.jpRows - 1) - W.t() - FRAME * 2);
+      if (self.lost(r5)) bad.push("마지막 줄 시각 전에 피해");
+      W.step(FRAME * 3);
+      if (self.lost(r5) !== U.jpDmg) bad.push("마지막 줄 피해 " + self.lost(r5));
+      W.step(500);
+      if (self.lost(r0) !== U.jpDmg) bad.push("첫 줄 적이 다시 맞음 " + self.lost(r0));
+      if (self.lost(W.ent("m"))) bad.push("아군 피해 " + self.lost(W.ent("m")));
+      if (ju.hp < ju.maxHp) bad.push("본인 피해");
+      if (Math.round((ju.skillDmg || 0) - skill0) !== U.jpDmg * 2) bad.push("스킬 피해 집계 " + ((ju.skillDmg || 0) - skill0));
+      var times = []; for (var i = 0; i < U.jpRows; i++) times.push(((self.strikeAt(t0, i) - t0) / 1000).toFixed(2));
+      self.verdict(done, bad, "줄 시각 " + times.join("/") + "초, 첫 줄 " + Math.round(hitAt - t0) + "ms 무렵 " + U.jpDmg + "·기절 " + U.jpStunMs + "ms, 넉백·아군·본인 0, 스킬 피해 +" + U.jpDmg * 2);
+    });
+    run(G, "스킬: 한 줄에서는 한 번만, 한 시전에서 최대 " + U.jpMaxHits + "번 맞고, 기절 중 다시 맞으면 기절이 늘지 않는가", function (done) {
+      var bad = [], FRAME = self.FRAME, side = (api.StormRows.colSide(0) + api.StormRows.colSide(1)) / 2;
+      var W = self.scene([self.foe("mid", self.along(0), side), self.foe("run", self.along(0), api.StormRows.colSide(2))]), mid = W.ent("mid"), runner = self.tough(W.ent("run"));
+      var t0 = self.storm(W, 0), hits = [], stun0 = 0;
+      W.step(self.strikeAt(t0, U.jpRows - 1) - t0 + 300, null, function (t) {
+        var row = Math.min(U.jpRows - 1, Math.max(0, Math.floor((t - self.strikeAt(t0, 0)) / U.jpGapMs) + 1));
+        runner.x = JupiterTests.JX + self.along(row); runner.y = self.y + api.StormRows.colSide(2);
+        if (!stun0 && runner.stunUntil > t) stun0 = runner.stunUntil;
+        if (hits[hits.length - 1] !== self.lost(runner)) hits.push(self.lost(runner));
+      });
+      if (self.lost(mid) !== U.jpDmg) bad.push("두 발 사이 적 피해 " + self.lost(mid) + "(한 번만이어야)");
+      if (self.lost(runner) !== U.jpDmg * U.jpMaxHits) bad.push("줄마다 따라간 적 피해 " + self.lost(runner));
+      if (runner.stunUntil !== stun0) bad.push("기절이 늘어남 " + Math.round(runner.stunUntil - stun0) + "ms");
+      self.verdict(done, bad, "두 발 사이 " + U.jpDmg + "(한 번), 줄마다 따라간 적 " + self.lost(runner) + "(" + U.jpMaxHits + "번), 기절 연장 없음");
+    });
+    run(G, "스킬: 방패병 본인 몫만 막고 방패 뒤 적·은신 적·해골은 맞으며, 벽 너머도 맞는가", function (done) {
+      var bad = [], W = self.scene([self.foe("sh", self.along(2) + self.R + 4, 0, "shielder"), self.foe("al", self.along(2) + self.R + 34, 0), self.foe("hid", self.along(1), api.StormRows.colSide(0), "rogue"), { id: "nc", team: "red", char: "necro", x: JupiterTests.JX, y: self.y + 800, gauge: api.GAUGE_MAX }]);
+      var sh = W.ent("sh"), hid = W.ent("hid"), nc = W.ent("nc");
+      api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
+      if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
+      var M = nc.minions[0];
+      nc.minions.forEach(function (m, i) { m.x = i ? JupiterTests.JX + 700 + i * 40 : JupiterTests.JX + self.along(4); m.y = i ? self.y + 500 : self.y; m.cdUntil = Infinity; });
+      var hp0 = M.hp;
+      sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0;
+      var blocked0 = sh.blocked || 0;
+      hid.stealthUntil = W.t() + api.ULT.asDur * 3;
+      var t0 = self.storm(W, 0);
+      W.step(self.strikeAt(t0, U.jpRows - 1) - t0 + 200);
+      if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
+      if (!((sh.blocked || 0) > blocked0)) bad.push("방패병 막은 피해 집계 없음");
+      if (!(self.lost(W.ent("al")) >= U.jpDmg)) bad.push("방패 뒤 적 피해 " + self.lost(W.ent("al")));
+      if (!(self.lost(hid) >= U.jpDmg)) bad.push("은신 적 피해 " + self.lost(hid));
+      if (!(hp0 - M.hp >= Math.min(hp0, U.jpDmg))) bad.push("해골 피해 " + (hp0 - M.hp));
+      var w = self.wallSpot(), wallNote = "";
+      if (!w) bad.push("한 줄짜리 벽을 찾지 못함");
+      else {
+        var Ww = self.kit.world(w.map, [{ id: "ju", team: "blue", char: "jupiter", x: w.q.x, y: w.below + 30 }, { id: "f", team: "red", char: "warrior", x: w.q.x, y: w.above }]), t1;
+        Ww.ent("ju").gauge = api.GAUGE_MAX; t1 = Ww.t(); api.useUlt(Ww.ent("ju"), -Math.PI / 2, self.type.zoneLength());
+        Ww.step(self.strikeAt(t1, U.jpRows - 1) - t1 + 200);
+        if (!(self.lost(Ww.ent("f")) >= U.jpDmg)) bad.push("벽 너머 적 피해 " + self.lost(Ww.ent("f")));
+        wallNote = ", " + w.map + " 벽 너머 " + self.lost(Ww.ent("f"));
+      }
+      self.verdict(done, bad, "방패병 0(막은 피해 +" + Math.round((sh.blocked || 0) - blocked0) + ")·뒤 적 " + self.lost(W.ent("al")) + "·은신 " + self.lost(hid) + "·해골 " + (hp0 - M.hp) + wallNote);
+    });
+    run(G, "스킬: 준비 중에는 제자리·공격 불가, 마지막 줄까지 게이지가 잠기고 끝나면 다시 오르며, 시전자가 쓰러져도 남은 줄은 떨어지는가", function (done) {
+      var bad = [], FRAME = self.FRAME, W = self.scene([self.foe("f", 200, 0)]), ju = W.ent("ju"), f = self.tough(W.ent("f")), type = self.type;
+      var t0 = self.storm(W, Math.PI);
+      W.step(FRAME * 2);
+      if (!type.isRooted(ju, W.t())) bad.push("준비 중 움직일 수 있음");
+      if (!type.cannotAttack(ju, W.t())) bad.push("준비 중 공격할 수 있음");
+      W.step(self.strikeAt(t0, 0) - W.t() + FRAME * 2);
+      if (type.isRooted(ju, W.t())) bad.push("첫 줄 뒤에도 묶임");
+      ju.gauge = 0; self.bolt(W, f.x, f.y); W.step(U.jpFallMs + 100);
+      if (!self.lost(f)) bad.push("첫 줄 뒤 기본 공격이 안 나감");
+      if (ju.gauge) bad.push("시전 중 게이지 " + ju.gauge);
+      W.step(Math.max(0, self.strikeAt(t0, U.jpRows - 1) - W.t()) + C.cd);
+      var before = self.lost(f);
+      self.bolt(W, f.x, f.y); W.step(U.jpFallMs + 100);
+      if (self.lost(f) === before) bad.push("끝난 뒤 기본 공격 빗나감");
+      if (!ju.gauge) bad.push("끝난 뒤 게이지가 안 오름");
+      var W2 = self.scene([self.foe("last", self.along(U.jpRows - 1)), self.foe("killer", 500, 300)]), j2 = W2.ent("ju"), t2 = self.storm(W2, 0);
+      W2.step(self.strikeAt(t2, 0) - t2 + FRAME * 2);
+      api.damage(j2, 9999, "killer", false, "skill", null);
+      W2.step(self.strikeAt(t2, U.jpRows - 1) - W2.t() + FRAME * 3);
+      if (j2.alive) bad.push("시전자가 쓰러지지 않음");
+      if (self.lost(W2.ent("last")) !== U.jpDmg) bad.push("쓰러진 뒤 마지막 줄 피해 " + self.lost(W2.ent("last")));
+      self.verdict(done, bad, "준비 중 제자리·공격 불가, 시전 중 게이지 0 → 끝난 뒤 +" + ju.gauge + ", 쓰러진 뒤 마지막 줄 " + self.lost(W2.ent("last")));
+    });
+  }
+  registerPassive() {
+    var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP, C = this.C, U = this.U;
+    run(G, "대전: 기본 공격에 맞으면 " + U.jpChargeMs / 1000 + "초 대전, 스킬 첫 적중 기절이 " + (U.jpStunMs + U.jpChargeStunBonusMs) / 1000 + "초가 되고 대전이 풀리며, 안 맞은 적은 " + U.jpStunMs / 1000 + "초인가", function (done) {
+      var bad = [], FRAME = self.FRAME, side = api.StormRows.colSide(2), W = self.scene([self.foe("a", self.along(0), 0), self.foe("b", self.along(0), side)]), a = self.tough(W.ent("a")), b = self.tough(W.ent("b"));
+      self.bolt(W, a.x, a.y); W.step(U.jpFallMs + FRAME * 2);
+      var landed = W.t();
+      if (self.lost(b)) bad.push("b 가 기본 공격에 맞음");
+      if (!(a.chargedUntil > landed) || Math.abs(a.chargedUntil - (landed - FRAME * 2) - U.jpChargeMs) > FRAME * 3) bad.push("대전 끝 시각 " + Math.round(a.chargedUntil - landed) + "ms 뒤");
+      if (b.chargedUntil > landed) bad.push("b 가 대전됨");
+      var t0 = self.storm(W, 0);
+      W.step(self.strikeAt(t0, 0) - t0 + FRAME * 2);
+      var at = self.strikeAt(t0, 0), sa = a.stunUntil - at, sb = b.stunUntil - at;
+      if (Math.abs(sa - U.jpStunMs - U.jpChargeStunBonusMs) > FRAME * 2) bad.push("대전 적 기절 " + Math.round(sa) + "ms");
+      if (Math.abs(sb - U.jpStunMs) > FRAME * 2) bad.push("안 맞은 적 기절 " + Math.round(sb) + "ms");
+      if (a.chargedUntil > W.t()) bad.push("스킬 적중 뒤에도 대전");
+      self.verdict(done, bad, "대전 " + U.jpChargeMs + "ms, 스킬 기절 대전 " + Math.round(sa) + "ms / 보통 " + Math.round(sb) + "ms, 적중 뒤 대전 해제");
+    });
+    run(G, "대전: " + U.jpChargeMs / 1000 + "초가 지나면 보너스 없고, 대전 중 다시 맞으면 " + U.jpChargeMs / 1000 + "초가 새로 시작하는가", function (done) {
+      var bad = [], FRAME = self.FRAME, W = self.scene([self.foe("a", self.along(0), 0)]), a = self.tough(W.ent("a"));
+      self.bolt(W, a.x, a.y); W.step(U.jpFallMs + FRAME * 2);
+      var first = a.chargedUntil;
+      W.step(Math.max(C.cd, 1500));
+      self.bolt(W, a.x, a.y); W.step(U.jpFallMs + FRAME * 2);
+      if (!(a.chargedUntil > first + 1000)) bad.push("다시 맞아도 새로 시작 안 함 " + Math.round(a.chargedUntil - first));
+      W.step(a.chargedUntil - W.t() + FRAME * 2);
+      if (a.chargedUntil > W.t()) bad.push("시간이 지나도 대전");
+      var t0 = self.storm(W, 0);
+      W.step(self.strikeAt(t0, 0) - t0 + FRAME * 2);
+      var s = a.stunUntil - self.strikeAt(t0, 0);
+      if (Math.abs(s - U.jpStunMs) > FRAME * 2) bad.push("시간 지난 뒤 기절 " + Math.round(s) + "ms");
+      self.verdict(done, bad, "다시 맞으면 +" + Math.round(a.chargedUntil - first) + "ms 연장 아닌 새 시작, 끝난 뒤 스킬 기절 " + Math.round(s) + "ms");
+    });
+  }
+  registerMark() {
+    var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP, U = this.U;
+    run(G, "대전 마크: 대전 중에만 보이고(스킬 적중·시간 끝이면 사라짐), 해골·쓰러진 적에는 없으며, 그림은 미리 그린 한 장을 다시 쓰는가", function (done) {
+      var bad = [], FRAME = self.FRAME, marks = api.CHARGE_MARKS, W = self.scene([self.foe("a", self.along(0)), self.foe("b", 600)]), a = self.tough(W.ent("a")), sprite = marks.sprite;
+      if (marks.shows(a, W.t())) bad.push("맞기 전에 보임");
+      self.bolt(W, a.x, a.y); W.step(U.jpFallMs + FRAME * 2);
+      if (!marks.shows(a, W.t())) bad.push("대전 중 안 보임");
+      if (marks.shows(W.ent("b"), W.t())) bad.push("안 맞은 적에 보임");
+      if (marks.shows({ minion: true, alive: true, chargedUntil: W.t() + 1000 }, W.t())) bad.push("해골에 보임");
+      if (marks.shows({ alive: false, chargedUntil: W.t() + 1000 }, W.t())) bad.push("쓰러진 적에 보임");
+      var t0 = self.storm(W, 0);
+      W.step(self.strikeAt(t0, 0) - t0 + FRAME * 2);
+      if (marks.shows(a, W.t())) bad.push("스킬 적중 뒤에도 보임");
+      marks.draw(100, 100); marks.draw(200, 100);
+      if (marks.sprite !== sprite || !(sprite instanceof HTMLCanvasElement)) bad.push("그림을 새로 만듦");
+      self.verdict(done, bad, "대전 중에만 보임, 스킬 적중에 사라짐, 해골·쓰러진 적 없음, 그림 한 장 재사용(" + sprite.width + "×" + sprite.height + ")");
+    });
+    run(G, "대전 마크: 상태 문자열 맨 끝 칸으로 다른 기기에 전해지고, 그 칸이 없는 옛 문자열은 대전 없음(0)으로 읽는가", function (done) {
+      api.MATCH.stateByKey = {};
+      var bad = [], W = self.scene([self.foe("a", 300)]), a = W.ent("a"), start = W.room.startAt, key = api.stKey("red", api.players().a.slot);
+      a.chargedUntil = start + 2500;
+      var s = api.packState(a);
+      api.MATCH.stateByKey[key] = s;
+      var o = api.stateOf(api.players().a);
+      if (Math.abs(o.chargedUntil - a.chargedUntil) > 1) bad.push("새 문자열 " + (o.chargedUntil - start));
+      api.MATCH.stateByKey[key] = s.slice(0, s.lastIndexOf(","));
+      var old = api.stateOf(api.players().a);
+      if (old.chargedUntil !== 0) bad.push("옛 문자열 " + old.chargedUntil);
+      a.chargedUntil = 0; api.MATCH.stateByKey[key] = api.packState(a);
+      if (api.stateOf(api.players().a).chargedUntil !== 0) bad.push("대전 없음이 0 으로 안 풀림");
+      api.MATCH.stateByKey = {};
+      self.verdict(done, bad, "2500ms 뒤 끝 → 그대로 전달, 옛 문자열·대전 없음 → 0");
+    });
+  }
+  registerBot() {
+    var self = this, api = this.api, run = this.kit.run, G = JupiterTests.GROUP;
+    run(G, "AI: 스킬은 적 2명 이상 들어오는 방향을 고르고, 혼자면 대전된 적에게만 쓰며, 벽 뒤 적도 후보에 넣는가", function (done) {
+      var bad = [], bot = api.JUPITER_BOT, W = self.scene([self.foe("a", 200), self.foe("b", 400, 30), self.foe("c", 0, 250)]), ju = W.ent("ju"), t = W.t();
+      var foes = ["a", "b", "c"].map(function (id) { return W.ent(id); });
+      var ang = bot.bestStorm(ju, foes, t);
+      if (ang === null || Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) > 0.3) bad.push("두 명 방향 " + ang);
+      var solo = bot.bestStorm(ju, [W.ent("c")], t);
+      if (solo !== null) bad.push("혼자인데 씀");
+      W.ent("c").chargedUntil = t + 2000;
+      var charged = bot.bestStorm(ju, [W.ent("c")], t);
+      if (charged === null) bad.push("대전된 적에게 안 씀");
+      var w = self.wallSpot(), wallNote = "";
+      if (!w) bad.push("한 줄짜리 벽을 찾지 못함");
+      else {
+        var Ww = self.kit.world(w.map, [{ id: "ju", team: "blue", char: "jupiter", x: w.q.x, y: w.below + 40 }, { id: "f1", team: "red", char: "warrior", x: w.q.x - 20, y: w.above - 40 }, { id: "f2", team: "red", char: "warrior", x: w.q.x + 20, y: w.above - 160 }]);
+        var wa = bot.bestStorm(Ww.ent("ju"), [Ww.ent("f1"), Ww.ent("f2")], Ww.t());
+        if (wa === null) bad.push("벽 뒤 두 명을 후보로 안 봄");
+        wallNote = ", " + w.map + " 벽 뒤 두 명 → " + (wa === null ? "안 씀" : "씀");
+      }
+      self.verdict(done, bad, "두 명 방향 " + (ang === null ? "없음" : ang.toFixed(2)) + ", 혼자 → 안 씀, 대전된 혼자 → 씀" + wallNote);
+    });
+    run(JupiterTests.AUTO, "AI 6명 60초 난전 — 강 맵 + 유피테르 고정 (시드 3034)", function (done) {
+      var r = self.kit.autoMelee("river", 60, 3034, "jupiter"), kinds = Object.keys(r.issues);
       done(kinds.length ? "fail" : "pass", "출전: " + r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·") + " / 킬 " + r.kills + ", 궁극기 " + r.ults + "번" + (kinds.length ? " / " + kinds.map(function (k) { return k + " " + r.issues[k].n + "회 (" + r.issues[k].first + ")"; }).join(", ") : ""));
     });
   }
