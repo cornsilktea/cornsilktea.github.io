@@ -151,10 +151,16 @@ class TeamBattleMatchBrowser {
   private searchTimer = 0;
   private loadedRows = 0;
 
-  constructor(private readonly parts: TeamBattleMatchParts, private readonly look: TeamBattleMatchLook, private readonly onPick: (entry: RecentMatchEntry) => void) {
+  constructor(private readonly parts: TeamBattleMatchParts, private readonly look: TeamBattleMatchLook, private readonly onPick: (entry: RecentMatchEntry) => void, private readonly onReplay: ((entry: RecentMatchEntry) => void) | null = null) {
     TeamBattleMatchBrowser.ensureStyle();
     parts.list.onclick = (event) => {
       const target = event.target as HTMLElement | null;
+      const replay = target && target.closest ? target.closest("[data-replay]") : null;
+      if (replay && this.onReplay) {
+        const picked = this.shown[Number(replay.getAttribute("data-replay"))];
+        if (picked) this.onReplay(picked);
+        return;
+      }
       const button = target && target.closest ? target.closest("[data-recent]") : null;
       if (!button) return;
       const entry = this.shown[Number(button.getAttribute("data-recent"))];
@@ -266,7 +272,7 @@ class TeamBattleMatchBrowser {
       if (seq !== this.seq) return;
       this.loadedRows += rows.length;
       this.shown = this.shown.concat(entries);
-      this.parts.list.innerHTML = TeamBattleRecentBlock.listHtml(this.shown, (id) => this.look.labelOf(id));
+      this.parts.list.innerHTML = TeamBattleRecentBlock.listHtml(this.shown, (id) => this.look.labelOf(id), !!this.onReplay);
       this.paintMore();
     }).catch(() => { if (seq === this.seq) this.setMessage(TeamBattleMatchBrowser.FAILED); });
   }
@@ -284,5 +290,54 @@ class TeamBattleMatchBrowser {
     style.id = TeamBattleMatchBrowser.STYLE_ID;
     style.textContent = TeamBattleMatchBrowser.STYLE;
     document.head.appendChild(style);
+  }
+}
+
+class ReplayStore {
+  static readonly HOST = "https://firebasestorage.googleapis.com/v0/b/";
+  static readonly FOLDER = "replays/teambattle/";
+  static readonly MIME = "application/gzip";
+
+  constructor(private readonly bucket: string, private readonly token: () => Promise<string>) {}
+
+  static current(): ReplayStore | null {
+    const user = window.PORTAL_USER;
+    return user ? ReplayStore.forToken(() => user.getToken()) : null;
+  }
+
+  static forToken(token: () => Promise<string>): ReplayStore | null {
+    const config = window.PORTAL_CONFIG;
+    return config && config.STORAGE_BUCKET ? new ReplayStore(config.STORAGE_BUCKET, token) : null;
+  }
+
+  static fileName(key: string): string {
+    return ReplayStore.FOLDER + key + ".gz";
+  }
+
+  async upload(key: string, blob: Blob): Promise<void> {
+    const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(ReplayStore.fileName(key));
+    const reply = await fetch(url, { method: "POST", headers: await this.headers({ "Content-Type": ReplayStore.MIME }), body: blob });
+    if (!reply.ok) throw new Error("upload " + reply.status);
+  }
+
+  async download(key: string): Promise<Blob | null> {
+    const reply = await fetch(this.objectUrl(key) + "?alt=media", { headers: await this.headers({}) });
+    if (reply.status === 404) return null;
+    if (!reply.ok) throw new Error("download " + reply.status);
+    return reply.blob();
+  }
+
+  async remove(key: string): Promise<void> {
+    const reply = await fetch(this.objectUrl(key), { method: "DELETE", headers: await this.headers({}) });
+    if (!reply.ok && reply.status !== 404) throw new Error("remove " + reply.status);
+  }
+
+  private objectUrl(key: string): string {
+    return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(ReplayStore.fileName(key));
+  }
+
+  private async headers(extra: Record<string, string>): Promise<Record<string, string>> {
+    const token = await this.token();
+    return Object.assign({ Authorization: "Firebase " + token }, extra);
   }
 }

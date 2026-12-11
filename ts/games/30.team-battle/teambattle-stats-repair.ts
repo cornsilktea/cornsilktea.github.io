@@ -57,6 +57,7 @@ interface TeamBattleRepairIo {
 interface TeamBattleArchiveIo extends TeamBattleRepairIo {
   keys(path: string): Promise<string[]>;
   query(path: string, params: string): Promise<unknown>;
+  dropReplay?(key: string): Promise<void>;
 }
 
 /* 누적 통계에서 한 판을 되돌려 뺀다(AccountStatsMath.apply 의 거꾸로). 평균은 한 자리 반올림이라 아주 조금 어긋날 수 있다 */
@@ -462,7 +463,7 @@ interface TeamBattleArchiveUpkeep {
 
 /* 교사 🔄 새로고침이 경기 보관소(2026-12-11, 노트 5-2b)를 돌보는 일:
    1. 학생이 최근 매치 창을 아직 안 열어 옛 최근 20매치 칸에만 남은 판을 보관소·목록 줄로 한꺼번에 옮긴다(같은 판을 가진 학생들의 uid 를 모두 채워서).
-   2. 보관소가 KEEP 경기를 넘으면 오래된 것부터 지운다(넘친 만큼만 at 순으로 읽음).
+   2. 보관소가 KEEP 경기를 넘으면 오래된 것부터 지운다(넘친 만큼만 at 순으로 읽음). 다시보기 녹화가 있던 판(rp:1)은 Storage 파일도 지운다(2026-12-12).
    3. 빠진 판 채우기에 쓸 최근 REPAIR_WINDOW 경기를 읽는다. 장부(ids)가 20개만 남아 그보다 오래된 판은 어차피 채울 수 없다.
    교사 쓰기는 규칙상 이미 있는 판도 덮을 수 있으므로 보관소에 있는 열쇠는 절대 다시 쓰지 않는다. 규칙(.indexOn at)이 게시되기 전이면 2·3 은 조용히 건너뛴다. */
 class TeamBattleArchiveKeeper {
@@ -515,7 +516,15 @@ class TeamBattleArchiveKeeper {
     const values: Record<string, unknown> = {};
     Object.keys(oldest).forEach((key) => { values[TeamBattleArchive.pathOf(key)] = null; });
     if (Object.keys(values).length) await this.io.patch(values);
+    await this.dropReplays(oldest);
     return Object.keys(values).length;
+  }
+
+  private async dropReplays(oldest: Record<string, unknown>): Promise<void> {
+    const drop = this.io.dropReplay;
+    if (!drop) return;
+    const keys = Object.keys(oldest).filter((key) => (oldest[key] as { rp?: number } | null)?.rp === 1);
+    await Promise.all(keys.map((key) => drop.call(this.io, key).catch(() => undefined)));
   }
 
   private async recent(): Promise<TeamBattleArchivedMatch[]> {

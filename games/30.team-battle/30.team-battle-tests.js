@@ -9586,6 +9586,32 @@ class AccountStatsTests {
       if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m1") bad.push("이름 검색 2");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색");
     });
+
+    runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {
+      var bad = [];
+      var file = { v: 1, key: "m9", b: 1000, d: 9000, at: 1700000000000, build: "77", init: { status: "playing", players: { a: { hp: 10 } }, kills: {} },
+        ev: [[100, "players/a", { hp: 8 }], [200, "kills/k1", { k: "a", v: "b" }], [300, "shots/s1", { x: 1 }], [5000, "players/a", { hp: 3 }], [8000, "status", "ended"]] };
+      var packed = await ReplayFormat.encode(file);
+      if (packed.type !== ReplayStore.MIME || !packed.size) bad.push("묶음 " + packed.type);
+      var back = await ReplayFormat.decode(packed);
+      if (back.kind !== "ok" || JSON.stringify(back.file) !== JSON.stringify(file)) bad.push("왕복 " + back.kind);
+      var folder = new ReplayFolder(file), mid = folder.at(4000), end = folder.at(9000);
+      if (mid.base.players.a.hp !== 8 || mid.base.status !== "playing" || mid.next !== 3) bad.push("건너뛰기 상태 " + JSON.stringify([mid.base.players.a, mid.next]));
+      var midLists = mid.lists.map(function (w) { return w[0]; }).join();
+      if (midLists !== "kills/k1") bad.push("최근 목록 " + midLists);
+      if (end.base.players.a.hp !== 3 || end.base.status !== "ended" || end.next !== 5) bad.push("끝 상태");
+      var bytes = new Uint8Array(await packed.arrayBuffer());
+      var kinds = [
+        (await ReplayFormat.decode(new Blob([bytes.slice(0, Math.floor(bytes.length / 2))]))).kind,
+        (await ReplayFormat.decode(await ReplayFormat.encode(Object.assign({}, file, { v: 99 })))).kind,
+        (await ReplayFormat.decode(new Blob([]))).kind,
+        ReplayFormat.parse("hello").kind,
+        ReplayFormat.parse(JSON.stringify({ v: 1, b: 0, d: 0, init: {}, ev: [] })).kind
+      ].join();
+      if (kinds !== "broken,newer,empty,broken,empty") bad.push("안내 종류 " + kinds);
+      if (ReplayStore.forToken(function () { return Promise.resolve(""); }) === null && window.PORTAL_CONFIG && window.PORTAL_CONFIG.STORAGE_BUCKET) bad.push("저장소 주소");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "gzip 왕복 같음, 4초로 건너뛰면 체력 8·처치 목록만(3초 지난 발사 빠짐), 끝 상태, 잘림·새 버전·빈 파일·글자·빈 기록 구분");
+    });
   }
 }
 

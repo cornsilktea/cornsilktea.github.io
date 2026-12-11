@@ -48,6 +48,7 @@ interface AccountRepairIo {
   patch(values: Record<string, unknown>): Promise<void>;
   keys?(path: string): Promise<string[]>;
   query?(path: string, params: string): Promise<unknown>;
+  dropReplay?(key: string): Promise<void>;
 }
 
 interface AccountRepairResult {
@@ -431,7 +432,8 @@ class AccountStatsNormalizer {
     if (!io.keys || !io.query) return null;
     const keys = io.keys.bind(io);
     const query = io.query.bind(io);
-    const keeper = new TeamBattleArchiveKeeper({ read: (path) => io.read(path), patch: (values) => io.patch(values), keys, query });
+    const dropReplay = io.dropReplay ? io.dropReplay.bind(io) : undefined;
+    const keeper = new TeamBattleArchiveKeeper({ read: (path) => io.read(path), patch: (values) => io.patch(values), keys, query, dropReplay });
     return keeper.upkeep(await this.readUsers() as unknown as Record<string, TeamBattleRepairUserRaw>);
   }
 
