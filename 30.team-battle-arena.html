@@ -6082,19 +6082,146 @@ SinglePassMaterials.enable(THREE);
       return AresGlowTexture.made = tex;
     }
   }
+  class AresBladeSkin {
+    static RIDGE = 0.048;
+    static EDGE = 0.139;
+    static FROM = 0.64;
+    static SHOULDER = 1.717;
+    static TIP = 1.964;
+    static LIFT = 0.003;
+    geometry() { var K = AresBladeSkin, pos = [], uv = [], span = K.TIP - K.FROM, vTop = (K.SHOULDER - K.FROM) / span;
+      [-1, 1].forEach(function (side) {
+        [-1, 1].forEach(function (face) {
+          var n = new THREE.Vector3(side * K.RIDGE, 0, face * K.EDGE).normalize().multiplyScalar(K.LIFT);
+          function at(x, y, z) { return [x + n.x, y + n.y, z + n.z]; }
+          var r0 = at(0, K.FROM, face * K.RIDGE), e0 = at(side * K.EDGE, K.FROM, 0), r1 = at(0, K.SHOULDER, face * K.RIDGE), e1 = at(side * K.EDGE, K.SHOULDER, 0), tip = at(0, K.TIP, 0);
+          var tris = [[r0, e0, e1], [r0, e1, r1], [r1, e1, tip]], uvs = [[[0, 0], [1, 0], [1, vTop]], [[0, 0], [1, vTop], [0, vTop]], [[0, vTop], [1, vTop], [0.5, 1]]];
+          tris.forEach(function (tri, i) {
+            var order = side * face > 0 ? [0, 1, 2] : [0, 2, 1];
+            order.forEach(function (k) { pos.push.apply(pos, tri[k]); uv.push.apply(uv, uvs[i][k]); });
+          });
+        });
+      });
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      return geo;
+    }
+  }
+  class AresRuneCanvas {
+    static W = 128;
+    static H = 1024;
+    static GLOW = "rgba(178, 76, 255, 0.28)";
+    static MID = "rgba(226, 110, 255, 0.7)";
+    static CORE = "#FFE2F6";
+    static EMBER = "rgba(255, 90, 154, 0.85)";
+    constructor() { this.seed = 7; }
+    rand() { this.seed = (this.seed * 16807) % 2147483647; return (this.seed - 1) / 2147483646; }
+    stroke(g, pts, passes) {
+      passes.forEach(function (p) { g.strokeStyle = p[0]; g.lineWidth = p[1]; g.beginPath(); pts.forEach(function (q, i) { if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke(); });
+    }
+    veinPasses() { var C = AresRuneCanvas; return [[C.GLOW, 18], [C.MID, 7], [C.CORE, 2.5]]; }
+    branchPasses() { var C = AresRuneCanvas; return [[C.GLOW, 10], [C.MID, 4], [C.CORE, 1.4]]; }
+    jag(from, to, steps, sway) { var pts = [from];
+      for (var i = 1; i < steps; i++) { var k = i / steps; pts.push([from[0] + (to[0] - from[0]) * k + (this.rand() - 0.5) * sway, from[1] + (to[1] - from[1]) * k + (this.rand() - 0.5) * sway * 0.6]); }
+      pts.push(to); return pts;
+    }
+    edgeGlow(g) { var C = AresRuneCanvas, grad = g.createLinearGradient(C.W * 0.72, 0, C.W, 0);
+      grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(0.75, "rgba(178, 40, 120, 0.35)"); grad.addColorStop(1, "rgba(255, 90, 154, 0.75)");
+      g.fillStyle = grad; g.fillRect(0, C.H * 0.04, C.W, C.H * 0.92);
+    }
+    spine(g) { var C = AresRuneCanvas, pts = [], y;
+      for (y = C.H * 0.97; y > C.H * 0.06; y -= 34) pts.push([14 + this.rand() * 16, y]);
+      pts.push([C.W * 0.5, C.H * 0.02]);
+      this.stroke(g, pts, this.veinPasses());
+      return pts;
+    }
+    branches(g, spine) { var C = AresRuneCanvas, self = this;
+      spine.forEach(function (p, i) {
+        if (i % 3 !== 1 || p[1] < C.H * 0.2) return;
+        var end = [C.W * (0.78 + self.rand() * 0.18), p[1] - 40 - self.rand() * 50], arm = self.jag(p, end, 4, 22);
+        self.stroke(g, arm, self.branchPasses());
+        var mid = arm[2], twig = self.jag(mid, [mid[0] + 18 + self.rand() * 20, mid[1] + 26 + self.rand() * 18], 2, 10);
+        self.stroke(g, twig, [[C.GLOW, 6], [C.MID, 2.2]]);
+      });
+    }
+    rune(g, cx, cy) { var C = AresRuneCanvas, s = 11, r = this.rand();
+      var shapes = [[[[-s, s], [0, -s], [s, s]], [[-s * 0.5, 0], [s * 0.5, 0]]], [[[0, -s], [0, s]], [[-s, -s * 0.4], [s, s * 0.4]]], [[[-s, -s], [s, -s], [-s, s], [s, s]]], [[[0, -s], [s, 0], [0, s], [-s, 0], [0, -s]]]];
+      var shape = shapes[Math.floor(r * shapes.length) % shapes.length], self = this;
+      shape.forEach(function (line) { self.stroke(g, line.map(function (q) { return [cx + q[0], cy + q[1]]; }), [[C.GLOW, 7], [C.EMBER, 2.4]]); });
+    }
+    runes(g) { var C = AresRuneCanvas;
+      for (var y = C.H * 0.86; y > C.H * 0.22; y -= 92) this.rune(g, C.W * 0.52, y);
+    }
+    texture() { var C = AresRuneCanvas, cv = document.createElement("canvas"); cv.width = C.W; cv.height = C.H;
+      var g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, C.W, C.H);
+      g.lineCap = "round"; g.lineJoin = "round"; g.globalCompositeOperation = "lighter";
+      this.edgeGlow(g);
+      var spine = this.spine(g);
+      this.branches(g, spine);
+      this.runes(g);
+      var tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return tex;
+    }
+  }
+  class AresHiltGlow {
+    static BLADE_FROM = 0.63;
+    static VERTEX = `
+      varying vec3 vPos; varying vec3 vNormal; varying vec3 vView;
+      void main() {
+        vPos = position;
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`;
+    static FRAGMENT = `
+      uniform float uTime; uniform vec3 uVein; uniform vec3 uRim; uniform vec3 uGem; uniform float uHeat;
+      varying vec3 vPos; varying vec3 vNormal; varying vec3 vView;
+      float line(float v, float w) { return 1.0 - smoothstep(0.0, w, abs(v)); }
+      void main() {
+        float wave = sin(vPos.y * 26.0 + sin(vPos.x * 21.0) * 1.6 + vPos.z * 9.0);
+        float cross = sin(vPos.x * 34.0 - vPos.y * 12.0 + sin(vPos.z * 27.0) * 1.3);
+        float vein = max(line(wave, 0.22), line(cross, 0.13) * 0.7) * 1.5;
+        float pulse = 0.65 + 0.35 * sin(uTime * 3.2 - vPos.y * 7.0);
+        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.5);
+        float gem = 1.0 - smoothstep(-0.42, -0.3, vPos.y);
+        vec3 col = uVein * vein * pulse * (0.55 + 0.45 * uHeat) + uRim * rim * (0.7 + 0.5 * uHeat) + uGem * gem * (0.7 + 0.3 * sin(uTime * 4.0));
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+    static TONES = { vein: 0xB24CFF, rim: 0xD01E36, gem: 0xFF5A9A };
+    constructor() { this.geos = new Map(); this.time = { value: 0 }; this.mats = null; }
+    geometryOf(src) {
+      if (this.geos.has(src)) return this.geos.get(src);
+      var pos = src.attributes.position, idx = src.index, keep = [];
+      for (var i = 0; i < idx.count; i += 3) {
+        var a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+        if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) < AresHiltGlow.BLADE_FROM) keep.push(a, b, c);
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", pos); geo.setAttribute("normal", src.attributes.normal);
+      geo.setIndex(keep);
+      this.geos.set(src, geo);
+      return geo;
+    }
+    materials() { var T = AresHiltGlow.TONES, time = this.time;
+      if (!this.mats) this.mats = [0, 1].map(function (heat) { return new THREE.ShaderMaterial({ vertexShader: AresHiltGlow.VERTEX, fragmentShader: AresHiltGlow.FRAGMENT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uTime: time, uHeat: { value: heat }, uVein: { value: new THREE.Color(T.vein) }, uRim: { value: new THREE.Color(T.rim) }, uGem: { value: new THREE.Color(T.gem) } } }); });
+      return this.mats;
+    }
+    build(held) { var self = this, made = [];
+      held.traverse(function (o) { if (o.isMesh && o.geometry.index && o.geometry.attributes.normal && !o.userData.aresGlow) made.push(o); });
+      return made.map(function (o) { var m = new THREE.Mesh(self.geometryOf(o.geometry), self.materials()[0]); m.userData.aresGlow = true; m.renderOrder = 4; o.add(m); return m; });
+    }
+    tick(nowMs) { this.time.value = nowMs / 1000; }
+  }
   class AresBladeAura {
     static SPOTS = [0.55, 0.95, 1.35, 1.75];
     static SIZE = 0.55;
     static MARCH_GROW = 1.6;
-    static CRACK_FROM = 0.5;
-    static CRACK_TO = 1.8;
-    static CRACK_SEGMENTS = 7;
-    static CRACK_SWAY = 0.025;
-    static CRACK_WIDTH = 0.04;
-    static CRACK_RAISE = 0.012;
-    static BLADE_FROM = { y: 0.5, half: 0.065, width: 0.26 };
-    static BLADE_TO = { y: 1.7, half: 0.048, width: 0.139 };
-    constructor(services) { this.services = services; this.tinted = new Map(); this.mats = null; this.crackGeo = null; this.crackMats = null; }
+    static RUNE_ON = 0xFFFFFF;
+    static RUNE_HOT = 0xFF8AB8;
+    constructor(services) { this.services = services; this.tinted = new Map(); this.mats = null; this.runeGeo = null; this.runeMats = null; this.hilt = new AresHiltGlow(); }
     tintOf(mat) {
       if (!this.tinted.has(mat)) { var copy = mat.clone(); copy.color.setHex(AresPalette.BLADE); if (copy.emissive) copy.emissive.setHex(AresPalette.BLADE_GLOW); this.tinted.set(mat, copy); }
       return this.tinted.get(mat);
@@ -6103,30 +6230,17 @@ SinglePassMaterials.enable(THREE);
       if (!this.mats) this.mats = [P.PURPLE, P.RED, P.PURPLE_HOT, P.RED_HOT].map(function (col) { return new THREE.SpriteMaterial({ map: tex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
       return this.mats;
     }
-    crackParts() { var B = AresBladeAura;
-      if (!this.crackGeo) {
-        this.crackGeo = new THREE.BoxGeometry(B.CRACK_WIDTH, 1, 1);
-        this.crackMats = [AresPalette.CRACK, AresPalette.CRACK_HOT].map(function (col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
+    runeParts() { var B = AresBladeAura;
+      if (!this.runeGeo) {
+        var tex = new AresRuneCanvas().texture();
+        this.runeGeo = new AresBladeSkin().geometry();
+        this.runeMats = [B.RUNE_ON, B.RUNE_HOT].map(function (col) { return new THREE.MeshBasicMaterial({ map: tex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); });
       }
-      return { geo: this.crackGeo, mats: this.crackMats };
+      return { geo: this.runeGeo, mats: this.runeMats };
     }
-    crackPoints() { var B = AresBladeAura, n = B.CRACK_SEGMENTS, pts = [];
-      for (var i = 0; i <= n; i++) pts.push({ x: i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * B.CRACK_SWAY, y: B.CRACK_FROM + (B.CRACK_TO - B.CRACK_FROM) * i / n });
-      return pts;
-    }
-    faceAt(x, y) { var B = AresBladeAura, from = B.BLADE_FROM, to = B.BLADE_TO, k = MathKit.clamp((y - from.y) / (to.y - from.y), 0, 1);
-      var half = from.half + (to.half - from.half) * k, width = from.width + (to.width - from.width) * k;
-      return half * Math.max(0, 1 - (Math.abs(x) + B.CRACK_WIDTH / 2) / width);
-    }
-    buildCrack(group) { var B = AresBladeAura, parts = this.crackParts(), pts = this.crackPoints(), segs = [];
-      for (var i = 0; i + 1 < pts.length; i++) {
-        var a = pts[i], b = pts[i + 1], m = new THREE.Mesh(parts.geo, parts.mats[0]), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        m.position.set(mx, my, 0);
-        m.scale.set(1, MathKit.hyp(b.x - a.x, b.y - a.y), 2 * (Math.min(this.faceAt(a.x, a.y), this.faceAt(b.x, b.y)) + B.CRACK_RAISE));
-        m.rotation.z = -Math.atan2(b.x - a.x, b.y - a.y);
-        group.add(m); segs.push(m);
-      }
-      return segs;
+    buildRunes(group) { var parts = this.runeParts(), m = new THREE.Mesh(parts.geo, parts.mats[0]);
+      m.renderOrder = 4; group.add(m);
+      return m;
     }
     paintBlade(held) { var self = this;
       held.traverse(function (o) { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(self.tintOf.bind(self)) : self.tintOf(o.material); });
@@ -6134,7 +6248,8 @@ SinglePassMaterials.enable(THREE);
     dressPortrait(m) { var held = m.getObjectByName("mainhand"), group = new THREE.Group();
       if (!held) return;
       this.paintBlade(held);
-      this.buildCrack(group);
+      this.hilt.build(held);
+      this.buildRunes(group);
       held.add(group);
       m.updateMatrixWorld(true);
     }
@@ -6144,17 +6259,20 @@ SinglePassMaterials.enable(THREE);
       var mats = this.materials(), group = new THREE.Group(), sprites = AresBladeAura.SPOTS.map(function (y, i) {
         var s = new THREE.Sprite(mats[i % 2]); s.position.set(0, y, 0); s.scale.setScalar(AresBladeAura.SIZE); group.add(s); return s;
       });
-      var crack = this.buildCrack(group);
+      var hilt = this.hilt.build(held), runes = this.buildRunes(group);
       held.add(group);
-      v.aresAura = { group: group, sprites: sprites, crack: crack, hot: false };
+      v.aresAura = { group: group, sprites: sprites, runes: runes, hilt: hilt, hot: false };
     }
     render(v, E, t, nowMs) { var A = v.aresAura;
       if (!A) return;
       A.group.visible = E.alive && !E.isStealthed(t);
+      A.hilt.forEach(function (m) { m.visible = A.group.visible; });
       if (!A.group.visible) return;
-      var hot = E.type.marching(E, t), mats = this.materials(), cracks = this.crackParts().mats, grow = hot ? AresBladeAura.MARCH_GROW : 1;
-      if (hot !== A.hot) { A.hot = hot; A.sprites.forEach(function (s, i) { s.material = mats[(hot ? 2 : 0) + i % 2]; }); A.crack.forEach(function (m) { m.material = cracks[hot ? 1 : 0]; }); }
-      cracks[hot ? 1 : 0].opacity = 0.7 + 0.3 * Math.abs(Math.sin(nowMs / 260));
+      var hot = E.type.marching(E, t), mats = this.materials(), runes = this.runeParts().mats, grow = hot ? AresBladeAura.MARCH_GROW : 1;
+      if (hot !== A.hot) { A.hot = hot; A.sprites.forEach(function (s, i) { s.material = mats[(hot ? 2 : 0) + i % 2]; }); A.runes.material = runes[hot ? 1 : 0]; var glows = this.hilt.materials(); A.hilt.forEach(function (m) { m.material = glows[hot ? 1 : 0]; }); }
+      this.hilt.tick(nowMs);
+      runes[0].opacity = 0.75 + 0.25 * Math.abs(Math.sin(nowMs / 320));
+      runes[1].opacity = 0.85 + 0.15 * Math.abs(Math.sin(nowMs / 140));
       A.sprites.forEach(function (s, i) { s.scale.setScalar(AresBladeAura.SIZE * grow * (0.8 + 0.3 * Math.abs(Math.sin(nowMs / 170 + i * 1.3)))); });
     }
   }
