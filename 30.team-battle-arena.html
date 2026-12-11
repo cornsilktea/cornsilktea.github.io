@@ -2824,6 +2824,8 @@ SinglePassMaterials.enable(THREE);
     speedBonus(E, t) { return 0; }
     get botFrontLeash() { return VanguardRole.BOT_FRONT_LEASH; }
     get idleClip() { return "Idle_A"; }
+    get runClip() { return "Running_A"; }
+    get walkClip() { return "Walking_A"; }
     get hasDarkWave() { return false; }
     get hidesBasicEdge() { return false; }
     drawsOwnStrike(d) { return false; }
@@ -5398,6 +5400,8 @@ SinglePassMaterials.enable(THREE);
     static HIT_COLOR = "#E0405A";
     get shotName() { return "볼트"; }
     get idleClip() { return "Idle_A"; }
+    get runClip() { return "Running_A"; }
+    get walkClip() { return "Walking_A"; }
     isSkilled(E, t) { return E.buffUntil > t; }
     isHunting(E, t) { return E.huntUntil > t; }
     rolling(E, t) { var R = E.roll; return !!R && t < R.at + R.ms; }
@@ -5725,11 +5729,12 @@ SinglePassMaterials.enable(THREE);
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.6, speed: 1.8 },
       2: { clip: "Melee_2H_Attack_Slice", fromSec: 0.3, speed: 1.6 },
-      3: { clip: "Melee_1H_Attack_Jump_Chop", fallback: "Melee_2H_Attack_Chop", fromSec: ModelTuning.JUMP_CHOP_LAND_SEC, speed: 1.2, leap: true }
+      3: { clip: "Ares_Jump_Chop_2H", fallback: "Melee_1H_Attack_Jump_Chop", fromSec: ModelTuning.JUMP_CHOP_LAND_SEC, speed: 1.2, leap: true }
     };
     static LEAP_HEIGHT = 70;
-    static DASH_CLIP = "Running_A";
     get idleClip() { return "Melee_2H_Idle"; }
+    get runClip() { return AresTwoHandClips.nameOr(this.clips, AresTwoHandClips.RUN, "Running_A"); }
+    get walkClip() { return AresTwoHandClips.nameOr(this.clips, AresTwoHandClips.WALK, "Walking_A"); }
     marching(E, t) { return E.buffUntil > t; }
     speedBonus(E, t) { return this.marching(E, t) ? AresType.ULT.arSpeedUp : 0; }
     skillAuraOn(E, t) { return this.marching(E, t); }
@@ -5799,6 +5804,31 @@ SinglePassMaterials.enable(THREE);
         services.modelStyle.wearPart(body, donor, name);
         body.getObjectByName(first).parent.children.forEach(function (child) { if (!before.has(child)) child.material = armorMat; });
       });
+    }
+  }
+  class AresTwoHandClips {
+    static RUN = "Ares_Running_2H";
+    static WALK = "Ares_Walking_2H";
+    static JUMP_CHOP = "Ares_Jump_Chop_2H";
+    static UPPER = ["chest", "head", "upperarml", "lowerarml", "wristl", "handl", "handslotl", "upperarmr", "lowerarmr", "wristr", "handr", "handslotr"];
+    static CHOP_TIMING = [[0, 0], [0.61, 0.6], [0.88, ModelTuning.JUMP_CHOP_LAND_SEC - 0.03]];
+    static nameOr(clips, made, plain) { return clips[made] ? made : plain; }
+    static build(clips) { var K = AresTwoHandClips, hold = clips.Melee_2H_Idle, chop = clips.Melee_2H_Attack_Chop, jump = clips.Melee_1H_Attack_Jump_Chop;
+      if (!hold || clips[K.RUN]) return;
+      [[K.RUN, clips.Running_A], [K.WALK, clips.Walking_A]].forEach(function (pair) { if (pair[1]) clips[pair[0]] = K.merge(pair[0], pair[1], hold, [[0, 0], [hold.duration, pair[1].duration]]); });
+      if (chop && jump) clips[K.JUMP_CHOP] = K.merge(K.JUMP_CHOP, jump, chop, K.CHOP_TIMING.concat([[chop.duration, jump.duration]]));
+    }
+    static isUpper(track) { return AresTwoHandClips.UPPER.indexOf(track.name.split(".")[0]) >= 0; }
+    static merge(name, legs, arms, timing) { var K = AresTwoHandClips;
+      var tracks = legs.tracks.filter(function (tr) { return !K.isUpper(tr); }).map(function (tr) { return tr.clone(); });
+      arms.tracks.filter(K.isUpper).forEach(function (tr) { var copy = tr.clone(); copy.times = copy.times.map(function (sec) { return K.warp(sec, timing); }); tracks.push(copy); });
+      return new THREE.AnimationClip(name, legs.duration, tracks);
+    }
+    static warp(sec, timing) {
+      for (var i = 1; i < timing.length; i++) { var a = timing[i - 1], b = timing[i];
+        if (sec <= b[0]) return a[1] + (sec - a[0]) / Math.max(1e-6, b[0] - a[0]) * (b[1] - a[1]);
+      }
+      return timing[timing.length - 1][1];
     }
   }
   class AresClipPack {
@@ -5879,7 +5909,7 @@ SinglePassMaterials.enable(THREE);
       if (!W) return null;
       var type = E.type, age = t - W.at, leap = AresType.STEP_CLIPS[W.step];
       if (leap.leap && type.clips[leap.clip]) return [leap.clip, leap.fromSec * 1000 / Math.max(1, W.ms)];
-      if (age < W.dashMs) { var run = type.clips[AresType.DASH_CLIP]; return run ? [AresType.DASH_CLIP, run.duration * 1000 / W.dashMs / 2] : null; }
+      if (age < W.dashMs) { var runName = type.runClip, run = type.clips[runName]; return run ? [runName, run.duration * 1000 / W.dashMs / 2] : null; }
       var info = AresType.STEP_CLIPS[W.step], name = type.clips[info.clip] ? info.clip : info.fallback;
       return [name, info.fromSec * 1000 / Math.max(1, W.ms - W.dashMs) * AresComboSystem.RAISE_MARGIN];
     }
@@ -12404,6 +12434,7 @@ SinglePassMaterials.enable(THREE);
       Promise.all([loader.fill(services.models.kit, { ids: ModelKit.modelChars(services).concat(["minion"]), specOf: function (c) { return c === "minion" ? ModelKit.MINION_MODEL : services.charTypes.modelOf(c); }, extraWeapons: extraWeapons }), AresClipPack.load(services, files)]).then(function () {
         services.charTypes.list.forEach(function (c) { var spec = services.charTypes.modelOf(c); if (spec.muzzle && !spec.launchPose) services.models.kit.muzzle[c] = services.models.aimedMuzzle(c); else if (spec.launchPose) services.models.kit.muzzle[c] = services.models.posedPoint(c, spec.launchPose.clip, spec.launchPose.sec, spec.launchPose.node); });
         new AresArmorFitter(services).fit();
+        AresTwoHandClips.build(services.models.kit.clips);
         services.models.kit.ready = true; services.models.kit.failed = false;
         services.portraits.start();
         services.shaderWarmup.warmEffects();
@@ -13329,8 +13360,8 @@ SinglePassMaterials.enable(THREE);
         if (earlyPose) services.fighterMotion.showClip(v, earlyPose[0], earlyPose[1], true);
         else if (v.once) { services.fighterMotion.showClip(v, v.once.name, v.once.ts, false, v.once.fresh, v.once.from, v.once.fade); v.once.fresh = false; }
         else if (latePose) services.fighterMotion.showClip(v, latePose[0], latePose[1], true);
-        else if (E.mv && v.speed > 150) services.fighterMotion.showClip(v, "Running_A", MathKit.clamp(v.speed / 260, 0.7, 1.6), true);
-        else if (E.mv && v.speed > 15) services.fighterMotion.showClip(v, "Walking_A", MathKit.clamp(v.speed / 110, 0.6, 1.4), true);
+        else if (E.mv && v.speed > 150) services.fighterMotion.showClip(v, type.runClip, MathKit.clamp(v.speed / 260, 0.7, 1.6), true);
+        else if (E.mv && v.speed > 15) services.fighterMotion.showClip(v, type.walkClip, MathKit.clamp(v.speed / 110, 0.6, 1.4), true);
         else services.fighterMotion.showClip(v, services.charTypes.of(E.char).idleClip, 1, true);
       }
       type.poseHeldProp(v, E, t);
