@@ -5906,10 +5906,12 @@ SinglePassMaterials.enable(THREE);
   }
   class AresWindView {
     static RIM = 5;
+    static AIR_RIM = 9;
     static BASE_ALPHA = 0.16;
-    static ZONE_ALPHA = 0.3;
-    static CHARGE_ALPHA = 0.34;
-    static LINE_ALPHA = 0.95;
+    static ZONE_ALPHA = 0.5;
+    static LINE_ALPHA = 0.9;
+    static AIR_LINE_ALPHA = 1;
+    static PULSE_MS = 140;
     static PREFILL = 4;
     constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
     bar(len, thick, x, y, turn) { var g = new THREE.PlaneGeometry(len, thick); g.translate(x, y, 0); if (turn) g.rotateZ(turn); return g; }
@@ -5918,31 +5920,30 @@ SinglePassMaterials.enable(THREE);
       var plane = new THREE.PlaneGeometry(1, 1); plane.translate(0.5, 0, 0);
       return this.shapes = {
         plane: plane,
-        strip: { L: L, h: h, w2: w2, edge: edge, lines: [this.bar(L + h, rim, (L - h) / 2, w2 - rim / 2), this.bar(L + h, rim, (L - h) / 2, -w2 + rim / 2), this.bar(rim, w2 * 2, -h + rim / 2, 0), this.bar(rim, w2 * 2, L - rim / 2, 0)], air: this.bar(rim, w2 * 2, edge, 0) },
+        strip: { L: L, h: h, w2: w2, edge: edge, lines: [this.bar(L + h, rim, (L - h) / 2, w2 - rim / 2), this.bar(L + h, rim, (L - h) / 2, -w2 + rim / 2), this.bar(rim, w2 * 2, -h + rim / 2, 0), this.bar(rim, w2 * 2, L - rim / 2, 0)], air: this.bar(AresWindView.AIR_RIM, w2 * 2, edge, 0) },
         fan: new THREE.CircleGeometry(R, 40, -arc / 2, arc), fanZone: new THREE.RingGeometry(edge, R, 40, 1, -arc / 2, arc),
-        fanLines: [new THREE.RingGeometry(R - rim, R, 48, 1, -arc / 2, arc), this.bar(R, rim, R / 2, 0, arc / 2), this.bar(R, rim, R / 2, 0, -arc / 2)], fanAir: new THREE.RingGeometry(edge - rim / 2, edge + rim / 2, 40, 1, -arc / 2, arc),
-        disc: new THREE.CircleGeometry(R, 56), discZone: new THREE.CircleGeometry(edge, 48), discLines: [new THREE.RingGeometry(R - rim, R, 64)], discAir: new THREE.RingGeometry(edge - rim / 2, edge + rim / 2, 48)
+        fanLines: [new THREE.RingGeometry(R - rim, R, 48, 1, -arc / 2, arc), this.bar(R, rim, R / 2, 0, arc / 2), this.bar(R, rim, R / 2, 0, -arc / 2)], fanAir: new THREE.RingGeometry(edge - AresWindView.AIR_RIM / 2, edge + AresWindView.AIR_RIM / 2, 40, 1, -arc / 2, arc),
+        disc: new THREE.CircleGeometry(R, 56), discZone: new THREE.CircleGeometry(edge, 48), discLines: [new THREE.RingGeometry(R - rim, R, 64)], discAir: new THREE.RingGeometry(edge - AresWindView.AIR_RIM / 2, edge + AresWindView.AIR_RIM / 2, 48)
       };
     }
     build() { var services = this.services, S = this.shapesOf(), P = AresPalette, g = new THREE.Group();
       function mat(col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }); }
-      var M = { base: mat(P.STRIKE_BASE), zone: mat(P.STRIKE_ZONE), charge: mat(P.RED_HOT), line: mat(P.RED_HOT) };
+      var M = { base: mat(P.CRACK), zone: mat(P.ZONE), line: mat(P.CRACK), air: mat(P.CRACK_HOT) };
       function part(geo, m, y) { var mesh = services.arenaView.flatMesh(geo, m); mesh.position.y = y; mesh.renderOrder = 6; g.add(mesh); return mesh; }
-      function lines(list) { return list.map(function (geo) { return part(geo, M.line, 1.5); }); }
+      function lines(list, air) { return list.map(function (geo) { return part(geo, M.line, 1.5); }).concat([part(air, M.air, 1.6)]); }
       var sets = {
-        1: { base: part(S.plane, M.base, 1.0), zone: part(S.plane, M.zone, 1.2), charge: part(S.plane, M.charge, 1.3), lines: lines(S.strip.lines.concat([S.strip.air])) },
-        2: { base: part(S.fan, M.base, 1.0), zone: part(S.fanZone, M.zone, 1.2), charge: part(S.fan, M.charge, 1.3), lines: lines(S.fanLines.concat([S.fanAir])) },
-        3: { base: part(S.disc, M.base, 1.0), zone: part(S.discZone, M.zone, 1.2), charge: part(S.disc, M.charge, 1.3), lines: lines(S.discLines.concat([S.discAir])) }
+        1: { base: part(S.plane, M.base, 1.0), zone: part(S.plane, M.zone, 1.2), lines: lines(S.strip.lines, S.strip.air) },
+        2: { base: part(S.fan, M.base, 1.0), zone: part(S.fanZone, M.zone, 1.2), lines: lines(S.fanLines, S.fanAir) },
+        3: { base: part(S.disc, M.base, 1.0), zone: part(S.discZone, M.zone, 1.2), lines: lines(S.discLines, S.discAir) }
       };
       var st = S.strip;
       sets[1].base.position.x = -st.h; sets[1].base.scale.set(st.L + st.h, st.w2 * 2, 1);
       sets[1].zone.position.x = st.edge; sets[1].zone.scale.set(st.L - st.edge, st.w2 * 2, 1);
-      sets[1].charge.position.x = -st.h;
       g.userData = { mats: M, sets: sets };
       return g;
     }
     show(g, step) { var sets = g.userData.sets;
-      Object.keys(sets).forEach(function (k) { var on = +k === step, S = sets[k]; S.base.visible = S.zone.visible = S.charge.visible = on; S.lines.forEach(function (m) { m.visible = on; }); });
+      Object.keys(sets).forEach(function (k) { var on = +k === step, S = sets[k]; S.base.visible = S.zone.visible = on; S.lines.forEach(function (m) { m.visible = on; }); });
     }
     prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(AresWindView.PREFILL); }
     spareRoots() { return this.shelf.spareRoots(); }
@@ -5963,14 +5964,12 @@ SinglePassMaterials.enable(THREE);
       return { x: e.x + (dashed ? Math.cos(e.dashAng) * go : 0), y: e.y + (dashed ? Math.sin(e.dashAng) * go : 0) };
     }
     seenBy(A, t) { var services = this.services, me = services.match.me; return !me || !A || A.team === me.team || services.vision.visibleTo(A, me, t); }
-    paint(g, e, t) { var V = AresWindView, ud = g.userData, k = MathKit.clamp((t - e.createdAt) / e.windMs, 0, 1), S = ud.sets[e.step], pulse = 0.85 + 0.15 * Math.sin(k * Math.PI * 6), spot = this.spotOf(e, t);
+    paint(g, e, t) { var V = AresWindView, ud = g.userData, pulse = 0.9 + 0.1 * Math.sin(t / V.PULSE_MS), spot = this.spotOf(e, t);
       g.position.set(spot.x, 0, spot.y); g.rotation.y = -e.angle;
-      ud.mats.base.opacity = V.BASE_ALPHA * (0.6 + 0.4 * k);
-      ud.mats.zone.opacity = V.ZONE_ALPHA * (0.6 + 0.4 * k) * pulse;
-      ud.mats.charge.opacity = V.CHARGE_ALPHA * (0.5 + 0.5 * k);
-      ud.mats.line.opacity = V.LINE_ALPHA * pulse;
-      if (e.step === 1) { var st = this.shapesOf().strip; S.charge.scale.set(Math.max(0.001, (st.L + st.h) * k), st.w2 * 2, 1); }
-      else S.charge.scale.setScalar(Math.max(0.001, k));
+      ud.mats.base.opacity = V.BASE_ALPHA;
+      ud.mats.zone.opacity = V.ZONE_ALPHA * pulse;
+      ud.mats.line.opacity = V.LINE_ALPHA;
+      ud.mats.air.opacity = V.AIR_LINE_ALPHA * pulse;
     }
     render(t) { var services = this.services, self = this;
       if (!this.live.length) return;
@@ -6060,8 +6059,8 @@ SinglePassMaterials.enable(THREE);
     static PURPLE = 0x5A1F86;
     static RED_HOT = 0xFF3050;
     static PURPLE_HOT = 0x9A3AE0;
-    static STRIKE_BASE = 0x7A2AB8;
-    static STRIKE_ZONE = 0xFF2E4C;
+    static ZONE = 0xA01830;
+    static ZONE_FLASH = 0xE0283E;
     static BLADE = 0x8A1A2A;
     static BLADE_GLOW = 0x2A0410;
     static CRACK = 0xB24CFF;
@@ -6298,10 +6297,10 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AresStrikeView {
-    static LIFE_MS = GameTime.gameMs(0.6);
-    static FLASH_MS = GameTime.gameMs(0.1);
-    static BASE_ALPHA = 0.32;
-    static ZONE_ALPHA = 0.75;
+    static LIFE_MS = GameTime.gameMs(0.4);
+    static FLASH_MS = GameTime.gameMs(0.08);
+    static BASE_ALPHA = 0.3;
+    static ZONE_ALPHA = 0.8;
     constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
     shapesOf() { var c = AresType.STATS, R = c.range + AimGuide.HALF_IN, edge = c.airEdge, arc = c.fanArc;
       if (this.shapes) return this.shapes;
@@ -6309,8 +6308,8 @@ SinglePassMaterials.enable(THREE);
       return this.shapes = { plane: plane, fan: new THREE.CircleGeometry(R, 32, -arc / 2, arc), fanZone: new THREE.RingGeometry(edge, R, 32, 1, -arc / 2, arc), ring: new THREE.RingGeometry(edge, R, 48), ringZone: new THREE.CircleGeometry(edge, 48), rim: new THREE.RingGeometry(R - 4, R, 64) };
     }
     build() { var services = this.services, S = this.shapesOf(), g = new THREE.Group();
-      var base = new THREE.MeshBasicMaterial({ color: AresPalette.STRIKE_BASE, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-      var zone = new THREE.MeshBasicMaterial({ color: AresPalette.STRIKE_ZONE, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      var base = new THREE.MeshBasicMaterial({ color: AresPalette.CRACK, transparent: true, opacity: 0, depthWrite: false });
+      var zone = new THREE.MeshBasicMaterial({ color: AresPalette.ZONE_FLASH, transparent: true, opacity: 0, depthWrite: false });
       function part(geo, mat, y) { var m = services.arenaView.flatMesh(geo, mat); m.position.y = y; m.renderOrder = 6; g.add(m); return m; }
       var parts = { stripBase: part(S.plane, base, 1.2), stripZone: part(S.plane, zone, 1.4), fan: part(S.fan, base, 1.2), fanZone: part(S.fanZone, zone, 1.4), ring: part(S.ring, base, 1.2), ringZone: part(S.ringZone, zone, 1.4), rim: part(S.rim, zone, 1.5) };
       g.userData = { base: base, zone: zone, parts: parts };
@@ -6343,7 +6342,7 @@ SinglePassMaterials.enable(THREE);
         if (age > V.LIFE_MS) { self.shelf.give(s.g); return false; }
         var k = MathKit.clamp(age / V.LIFE_MS, 0, 1), ud = s.g.userData, flash = age < V.FLASH_MS ? 1.3 : 1;
         ud.base.opacity = V.BASE_ALPHA * (1 - k);
-        ud.zone.opacity = Math.min(1, V.ZONE_ALPHA * flash * Math.pow(1 - k, 1.5));
+        ud.zone.opacity = Math.min(0.95, V.ZONE_ALPHA * flash * Math.pow(1 - k, 1.5));
         s.g.scale.setScalar(0.88 + 0.12 * (1 - Math.pow(1 - Math.min(1, k * 3), 3)));
         return true;
       });
