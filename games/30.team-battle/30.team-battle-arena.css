@@ -311,6 +311,14 @@
   #scrGame.spec #streakBanner { top: 74px; padding: 6px 28px 8px; border-width: 3px; }
   #scrGame.spec #streakBanner > b:first-child { font-size: 40px; }
   #scrGame.spec #streakBanner > b + b { font-size: 24px; }
+  #myKillBanner { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; column-gap: 10px; padding: 5px 20px 7px; border: 2px solid #FFD54A; border-radius: 10px; box-shadow: 0 0 0 2px #FFD54A, 0 6px 18px rgba(0,0,0,.4); color: #fff; font-size: 26px; font-weight: 800; line-height: 1.15; white-space: nowrap; pointer-events: none; }
+  #myKillBanner[hidden] { display: none; }
+  #myKillBanner.byBlue { background: rgba(31,74,150,.92); }
+  #myKillBanner.byRed { background: rgba(145,40,36,.92); }
+  #myKillBanner.show { animation: streakIn .25s ease-out; }
+  #myKillBanner .mkHead { color: #FFD54A; font-size: .85em; }
+  #myKillBanner small { font-size: .65em; font-weight: 700; color: rgba(255,255,255,.75); }
+  #myKillBanner .kfArrow::after { font-size: 22px; }
   @keyframes streakIn { from { opacity: 0; transform: translateX(-50%) scale(.7); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
   @media (max-width: 900px) {
     #scrGame.spec .kf { font-size: 13px; padding: 2px 6px; column-gap: 4px; }
@@ -328,6 +336,9 @@
     #streakBanner { top: 54px; padding: 2px 10px 3px; column-gap: 8px; }
     #streakBanner > b:first-child { font-size: 18px; }
     #streakBanner > b + b { font-size: 12px; }
+    #myKillBanner { top: 54px; padding: 3px 12px 4px; column-gap: 6px; font-size: 16px; }
+    #myKillBanner .kfArrow::after { font-size: 14px; }
+    #myKillBanner small { display: none; }
   }
   #hudCount .b { color: #6FA8FF; }
   #hudCount .r { color: #FF7A70; }
@@ -750,10 +761,33 @@
   }
   @media (prefers-reduced-motion: reduce) { .tbv *, .tbv.tbv-enter * { animation: none !important; } }
 
+  /* 밴픽 화면 스페이스바 확정(DraftSpaceKey): 키보드가 있는 기기에서만 버튼에 Space 표시 */
+  @media (hover: hover) and (pointer: fine) {
+    #dfPickBar [data-pick]::after, #mdPickBar [data-md-pick]::after, #btnDraftReady:not(:disabled)::after, #dfTradeBox [data-trade-act="yes"]::after { content: "Space"; display: inline-block; margin-left: 10px; padding: 1px 7px; border: 1px solid rgba(255,255,255,.45); border-bottom-width: 3px; border-radius: 4px; font-size: 12px; font-weight: 800; line-height: 1.4; vertical-align: middle; opacity: .85; }
+  }
   /* 관전자 밴픽 화면: 기준선 왼쪽 블루·오른쪽 레드, 선수마다 모스트 캐릭터 */
   #scrDraft.specDraft .draftCols { display: flex; flex-direction: column; min-height: calc(100vh - 78px); margin-left: 0; }
   #scrDraft.specDraft .draftLeft { flex: 1 1 auto; display: flex; flex-direction: column; max-width: none; margin: 0 !important; }
   #scrDraft.specDraft .dfTeamCard, #scrDraft.specDraft .dfCharCol, #scrDraft.specDraft .dfTradeBox { display: none; }
+  #scrDraft.specDraft { padding-top: 10px; padding-bottom: 10px; }
+  #scrDraft.specDraft .draftCols { min-height: calc(100vh - 20px); }
+  #scrDraft.specDraft .dfTopCard { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 0; padding: 6px 12px 10px; overflow: hidden; }
+  #scrDraft.specDraft .dfTopCard::before { content: ""; order: 3; display: none; flex: 0 0 100%; height: 0; }
+  #scrDraft.specDraft .dfTopCard .dfHead { display: contents; }
+  #scrDraft.specDraft .dfTitle { order: 1; flex: 0 0 auto; font-size: 20px; white-space: nowrap; }
+  #scrDraft.specDraft .dfTitleTail { display: none; }
+  #scrDraft.specDraft .dfRoomCode { margin-left: 6px; }
+  #scrDraft.specDraft .dfMap { order: 2; flex: 0 0 auto; font-size: 20px; }
+  #scrDraft.specDraft .dfSteps { order: 4; flex: 1 1 420px; min-width: 0; margin-top: 0; }
+  #scrDraft.specDraft .dfSteps span { padding: 4px 4px; }
+  #scrDraft.specDraft .dfTimer { order: 5; font-size: 30px; }
+  #scrDraft.specDraft #btnLeaveDraft { order: 6; }
+  @media (max-width: 1180px) {
+    #scrDraft.specDraft .dfTopCard::before { display: block; }
+    .sdv-rate { gap: 1px; }
+    .sdv-most small { font-size: 10px; letter-spacing: -.03em; }
+  }
+  #scrDraft.specDraft .dfBar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; margin: 0; border-radius: 0; }
   .sdv[hidden] { display: none; }
   .sdv { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; margin-top: 10px; }
   .sdv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; z-index: 1; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.35) 10%, rgba(255,255,255,.35) 90%, rgba(255,255,255,0)); pointer-events: none; }
@@ -779,6 +813,10 @@
   .sdv-mosts { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; justify-content: flex-end; }
   .sdv-side.red .sdv-mosts { justify-content: flex-start; }
   .sdv-most { flex: 0 1 clamp(72px, 6.4vw, 124px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 3px; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,.25); }
+  .sdv-most.banned { box-shadow: inset 0 0 0 2px #FF5A4E; background: rgba(255,90,78,.1); }
+  .sdv-most.banned .sdv-face { position: relative; }
+  .sdv-most.banned .sdv-face::after { content: "✕"; position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: clamp(28px, min(4.4vw, 8.5vh), 76px); font-weight: 900; color: #FF5A4E; text-shadow: 0 0 6px rgba(0,0,0,.85); }
+  .sdv-most.taken { filter: grayscale(1); opacity: .45; }
   .sdv-most.hit { background: rgba(242,208,107,.1); box-shadow: inset 0 0 0 2px rgba(242,208,107,.8); }
   .sdv-most .sdv-face { width: clamp(40px, min(5.4vw, 10.5vh), 96px); height: clamp(40px, min(5.4vw, 10.5vh), 96px); }
   .sdv-rate { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }

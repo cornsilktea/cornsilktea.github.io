@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121003">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121102">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -132,7 +132,7 @@
   <div class="wrap draftLeft">
     <div class="card dfTopCard">
       <div class="dfHead">
-        <div class="dfTitle">🏆 대회모드 캐릭터 선택<span id="dfRoomCode" class="dfRoomCode"></span></div>
+        <div class="dfTitle">🏆 대회모드<span class="dfTitleTail"> 캐릭터 선택</span><span id="dfRoomCode" class="dfRoomCode"></span></div>
         <button id="btnLeaveDraft" class="mini danger" type="button">방 나가기</button>
       </div>
       <div class="dfHead dfHeadInfo">
@@ -203,6 +203,7 @@
  <div id="killFeed"></div>
   <div id="killBanner"></div>
   <div id="streakBanner" hidden></div>
+  <div id="myKillBanner" hidden></div>
   <div id="pauseOv" hidden><b id="pauseTitle"></b><span id="pauseSub"></span></div>
   <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
   <div id="endBanner" hidden></div>
@@ -320,7 +321,7 @@
 <script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261210b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261210jupiter"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1877,7 +1878,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121003;
+    static NUMBER = 2026121102;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2435,7 +2436,7 @@ SinglePassMaterials.enable(THREE);
       var team = pre === "b" ? "blue" : "red", picks = d.picks || {}, hover = d.hover || {}, ban = (d.bans || {})[pre];
       var banStats = ban && ban !== Draft.NO_BAN ? services.charTypes.statsOf(ban) : null;
       var banNow = banTurn && services.draft.stepSide(d.step) === pre;
-      var banView = banStats ? { state: "done", name: banStats.name, face: services.catalog.faceImgSrc(ban) } : { state: ban === Draft.NO_BAN ? "none" : (banNow ? "now" : "wait"), name: "", face: "" };
+      var banView = banStats ? { state: "done", charId: ban, name: banStats.name, face: services.catalog.faceImgSrc(ban) } : { state: ban === Draft.NO_BAN ? "none" : (banNow ? "now" : "wait"), charId: "", name: "", face: "" };
       var seats = [1, 2, 3].map(function (i) { return self.spectatorSeat(d, d.seq && d.seq[pre + i], waiting, banTurn, picks, hover); });
       return { team: team, teamName: this.draftTeamName(team), ban: banView, seats: seats };
     }
@@ -2453,6 +2454,35 @@ SinglePassMaterials.enable(THREE);
       else if (isTurn) { seat.state = "turn"; seat.label = hover[id] && services.charTypes.statsOf(hover[id]) ? services.charTypes.statsOf(hover[id]).name + " 고민 중…" : (banTurn ? "밴하는 중…" : "고르는 중…"); }
       else { seat.state = "waiting"; seat.label = "대기"; }
       return seat;
+    }
+  }
+
+  class DraftSpaceKey {
+    static DRAFT_TARGETS = ["#dfTradeBox:not([hidden]) [data-trade-act=\"yes\"]", "#dfPickBar:not([hidden]) [data-pick]", "#dfReadyBar:not([hidden]) #btnDraftReady:not(:disabled)"];
+    static MOCK_TARGETS = ["#mdPickBar:not([hidden]) [data-md-pick]"];
+    constructor(services) { this.services = services; }
+    bind() { var keys = this; window.addEventListener("keydown", function (e) { keys.onKeyDown(e); }); }
+    isSpace(e) { return e.code === "Space" || e.key === " "; }
+    typing(e) { return !!e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName); }
+    targetList() {
+      if (this.services.mockDraftView.isOpen()) return DraftSpaceKey.MOCK_TARGETS;
+      return this.services.screens.now === "draft" ? DraftSpaceKey.DRAFT_TARGETS : null;
+    }
+    target() {
+      var list = this.targetList();
+      if (!list) return null;
+      for (var i = 0; i < list.length; i++) { var button = document.querySelector(list[i]); if (button) return button; }
+      return null;
+    }
+    onKeyDown(e) {
+      if (!this.isSpace(e) || this.typing(e) || !this.targetList()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var focused = document.activeElement;
+      if (focused && focused.tagName === "BUTTON") focused.blur();
+      if (e.repeat) return;
+      var button = this.target();
+      if (button) button.click();
     }
   }
 
@@ -6869,6 +6899,7 @@ SinglePassMaterials.enable(THREE);
       var banner = Dom.$("killBanner");
       banner.className = ""; banner.innerHTML = ""; banner._h = "";
       this.services.streakBanner.clear();
+      this.services.myKillBanner.clear();
     }
     multiKillCount(chainByKiller, k) {
       var chain = chainByKiller[k.k];
@@ -6898,8 +6929,10 @@ SinglePassMaterials.enable(THREE);
       Dom.setHtml(row, nameTag(killer, services.targets.ent(k.k)) + '<span class="kfArrow">▶</span>' + nameTag(victim, services.targets.ent(k.v))
         + services.killfeed.multiKillTag(streak));
       feed.appendChild(row);
+      var iKilled = !!services.match.me && k.k === services.session.myId && k.v !== services.session.myId;
       if (k.k === services.session.myId && k.v !== services.session.myId) services.sound.killSound(streak);
-      services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak, !!services.match.me && (k.k === services.session.myId || k.v === services.session.myId));
+      if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam);
+      else services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak, !!services.match.me && (k.k === services.session.myId || k.v === services.session.myId));
       services.killfeed.fitToScreen(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
     }
@@ -6912,12 +6945,32 @@ SinglePassMaterials.enable(THREE);
       while (feed.children.length > 1 && (feed.children.length > KillFeed.KILL_FEED_MAX || feed.getBoundingClientRect().bottom > limit)) feed.firstChild.remove();
     }
   }
+  class MyKillBanner {
+    static SHOW_MS = 2200;
+    constructor(services) { this.services = services; this.timer = 0; }
+    show(rowHtml, team) {
+      var banner = Dom.$("myKillBanner");
+      Dom.setHtml(banner, '<b class="mkHead">처치!</b>' + rowHtml);
+      banner.className = team === "blue" ? "byBlue" : "byRed";
+      banner.hidden = false;
+      void banner.offsetWidth;
+      banner.classList.add("show");
+      this.services.streakBanner.clear();
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.clear(), MyKillBanner.SHOW_MS);
+    }
+    clear() {
+      clearTimeout(this.timer);
+      var banner = Dom.$("myKillBanner");
+      banner.hidden = true; banner.className = ""; banner.innerHTML = "";
+    }
+  }
   class StreakBanner {
     static SHOW_MS = 2200;
     constructor(services) { this.services = services; this.timer = 0; }
     show(killerHtml, team, streak, mine) {
       var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
-      if (!tag) return;
+      if (!tag || !Dom.$("myKillBanner").hidden) return;
       var banner = Dom.$("streakBanner");
       banner.innerHTML = "<b>" + tag[1] + "!</b>" + killerHtml;
       banner.className = (team === "blue" ? "byBlue" : "byRed") + (mine ? " mine" : "");
@@ -18674,7 +18727,7 @@ SinglePassMaterials.enable(THREE);
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
       MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
-      MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView,
+      MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView, DRAFT_SPACE_KEY: services.draftSpaceKey,
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
       CLOCK: services.clock, PAUSE: services.matchPause, DAMAGE: services.damage, GameClock: GameClock, CLOCK_KEEP: GameClock.KEEP, CLOCK_PINGS: GameClock.PINGS,
@@ -19013,6 +19066,7 @@ SinglePassMaterials.enable(THREE);
       services.draftAi = new DraftAiPicker(services);
       services.draftBan = new DraftAiBanner(services);
       services.draftView = new DraftView(services);
+      services.draftSpaceKey = new DraftSpaceKey(services);
       services.draft = new Draft(services);
       services.mockDraft = new MockDraft(services);
       services.mockDraftView = new MockDraftView(services);
@@ -19022,6 +19076,7 @@ SinglePassMaterials.enable(THREE);
       services.flow = new MatchFlow(services);
       services.killfeed = new KillFeed(services);
       services.streakBanner = new StreakBanner(services);
+      services.myKillBanner = new MyKillBanner(services);
       services.overtime = new CupOvertime(services);
       services.matchPause = new MatchPause(services);
       services.teamNameHost = new TeamNameRoomHost(services);
@@ -19247,6 +19302,7 @@ SinglePassMaterials.enable(THREE);
       services.draftView.renderDraft();
       if (services.session.isHost()) services.draft.hostDraftTick();
     }, 200);
+    services.draftSpaceKey.bind();
     Dom.$("dfChars").onclick = function (e) {
       var b = e.target.closest ? e.target.closest(".dfCard") : null;
       if (!b || !services.session.room || !services.session.room.draft) return;

@@ -3382,8 +3382,9 @@ class ResultCollector {
 
   function killRow(W, k, killer, victim, t) { return { key: k, val: function () { return { k: killer, v: victim, t: t }; } }; }
   function clearKillFeed() {
-    var feed = document.getElementById("killFeed"), banner = document.getElementById("killBanner");
+    var feed = document.getElementById("killFeed"), banner = document.getElementById("killBanner"), mine = document.getElementById("myKillBanner");
     feed.innerHTML = ""; banner.className = ""; banner.innerHTML = "";
+    mine.hidden = true; mine.className = ""; mine.innerHTML = "";
   }
   run(KILLG, "킬 피드: 처치마다 한 줄이 생기고 같은 기록은 한 번만, 너무 오래된 기록은 안 보이며 최대 줄 수를 넘기지 않는가", function (done) {
     var y = OPEN_Y.testfield, list = [];
@@ -3416,7 +3417,7 @@ class ResultCollector {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "1연속 표시 없음 → 더블 → 트리플 → 쿼드라 → 펜타(5·6연속)");
     } finally { clearKillFeed(); }
   });
-  run(KILLG, "다중 킬 알림: 관전자와 선수에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 내가 관련된 알림에만 노란 테두리(mine)가 붙는가", function (done) {
+  run(KILLG, "다중 킬 알림: 관전자와 선수에게 두 번째 연속 처치부터 가운데 알림이 뜨고, 나를 잡은 알림엔 노란 테두리(mine), 내 연속 처치는 내 처치 알림에 등급이 붙는가", function (done) {
     var y = OPEN_Y.testfield, list = [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 400, y: y }];
     var W = world("testfield", list), t = W.t(), bad = [], streak = document.getElementById("streakBanner"), feed = document.getElementById("killFeed");
     clearKillFeed(); streak.hidden = true;
@@ -3434,25 +3435,35 @@ class ResultCollector {
         if (streak.hidden) bad.push("선수 화면에 남의 연속 킬 알림이 없음");
         if (streak.className.indexOf("mine") < 0) bad.push("나를 두 번 잡은 알림에 mine 없음");
         streak.hidden = true;
+        var myBanner = document.getElementById("myKillBanner");
         api.onKillFeed(killRow(V, "q1", api.myId, "foe", V.t() + 2));
         api.onKillFeed(killRow(V, "q2", api.myId, "foe", V.t() + 3));
-        if (streak.hidden || streak.className.indexOf("mine") < 0) bad.push("내 연속 처치 알림이 없음");
-        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "더블 킬부터 알림, 내가 관련되면 mine");
+        if (myBanner.hidden || myBanner.textContent.indexOf("더블 킬") < 0) bad.push("내 연속 처치가 내 처치 알림에 안 붙음: " + myBanner.textContent);
+        if (!streak.hidden) bad.push("내 처치 알림과 다중 킬 알림이 겹쳐 뜸");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "더블 킬부터 알림, 나를 잡으면 mine, 내 연속 처치는 내 처치 알림에");
       } finally { clearKillFeed(); }
     });
   });
-  run(KILLG, "내 처치: 따로 처치 배너는 뜨지 않고, 내가 관련된 킬 로그 줄만 내 것(mine)으로 표시되는가", function (done) {
+  run(KILLG, "내 처치: 내가 처치하면 위쪽 가운데에 킬 로그와 같은 줄의 처치 알림이 뜨고, 내가 쓰러지면 뜨지 않는가", function (done) {
     var y = OPEN_Y.testfield;
     withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (W, me) {
       var bad = [], banner = document.getElementById("killBanner"), feed = document.getElementById("killFeed"), streak = document.getElementById("streakBanner"), t = W.t();
       clearKillFeed(); streak.hidden = true;
       try {
+        var myBanner = document.getElementById("myKillBanner");
         api.onKillFeed(killRow(W, "o1", "foe", api.myId, t));
         if (feed.children[0].className.indexOf("mine") < 0) bad.push("내가 관련된 줄이 강조되지 않음");
+        if (!myBanner.hidden) bad.push("내가 쓰러졌는데 처치 알림이 뜸");
         api.onKillFeed(killRow(W, "o2", api.myId, "foe", t + 1));
-        if (banner.className.indexOf("show") >= 0) bad.push("처치 배너가 아직 뜸: " + banner.textContent);
-        if (!streak.hidden) bad.push("한 번 처치에 가운데 알림이 뜸");
-        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "처치 배너·단일 처치 알림 없음, 줄만 mine 표시");
+        if (myBanner.hidden) bad.push("내 처치 알림이 안 뜸");
+        else {
+          if (myBanner.textContent.indexOf("처치!") < 0 || myBanner.textContent.indexOf("foe") < 0) bad.push("처치 알림 글자: " + myBanner.textContent);
+          if (myBanner.textContent.indexOf(feed.children[1].textContent) < 0) bad.push("킬 로그 줄과 내용이 다름");
+          if (myBanner.className.indexOf("byRed") < 0) bad.push("내 팀 색이 아님: " + myBanner.className);
+        }
+        if (banner.className.indexOf("show") >= 0) bad.push("옛 처치 배너가 뜸: " + banner.textContent);
+        if (!streak.hidden) bad.push("한 번 처치에 다중 킬 알림이 뜸");
+        done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "내 처치만 위쪽 가운데 알림(킬 로그와 같은 줄·내 팀 색), 쓰러짐엔 없음");
       } finally { clearKillFeed(); }
     });
   });
@@ -4873,6 +4884,41 @@ class ResultCollector {
       V.close(); M.reset();
     }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "버튼 위치·창 열림·밴 2+픽 6 순서·시간 표시 없음·되돌리기·같은 팀 교환·처음부터");
+  });
+  run(JUDGEG, "밴픽 스페이스바: 모의밴픽에서 캐릭터를 본 채 스페이스를 누르면 밴·픽 버튼이 눌리고, 입력칸에 쓰는 중이거나 누르고 있는 반복 입력이거나 버튼이 없으면 아무 일도 없는가", function (done) {
+    var M = api.MOCK_DRAFT, V = api.MOCK_DRAFT_VIEW, K = api.DRAFT_SPACE_KEY, bad = [];
+    function space(opts) {
+      var e = { code: "Space", key: " ", repeat: !!(opts && opts.repeat), target: (opts && opts.target) || document.body, prevented: false, stopped: false };
+      e.preventDefault = function () { e.prevented = true; }; e.stopImmediatePropagation = function () { e.stopped = true; };
+      K.onKeyDown(e); return e;
+    }
+    try {
+      document.getElementById("btnMockDraft").click();
+      M.reset(); V.render();
+      var first = space();
+      if (!first.prevented || !first.stopped) bad.push("밴픽 창에서 스페이스가 뒤 화면으로 내려감");
+      if (M.step !== 0) bad.push("본 캐릭터 없이 단계가 넘어감");
+      var L = M.left();
+      V.viewCharacter(L[0]);
+      if (!document.querySelector("#mdPickBar:not([hidden]) [data-md-pick]")) bad.push("밴 버튼이 안 보임");
+      var typed = space({ target: document.createElement("input") });
+      if (M.step !== 0 || typed.prevented) bad.push("입력칸에서 스페이스가 밴을 누름");
+      space();
+      if (M.step !== 1 || M.banned().indexOf(L[0]) < 0) bad.push("스페이스로 밴이 안 됨 " + M.step);
+      V.viewCharacter(L[1]);
+      space({ repeat: true });
+      if (M.step !== 1) bad.push("누르고 있는 반복 입력이 밴을 또 누름");
+      space();
+      if (M.step !== 2) bad.push("스페이스로 레드 밴이 안 됨 " + M.step);
+      V.viewCharacter(L[2]); space();
+      if (M.picks.b1 !== L[2]) bad.push("스페이스로 픽이 안 됨 " + JSON.stringify(M.picks));
+      V.close();
+      var closed = space({ target: document.createElement("button") });
+      if (closed.prevented) bad.push("밴픽 화면이 아닌데 스페이스를 가로챔");
+    } finally {
+      V.close(); M.reset();
+    }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "본 캐릭터 없을 때 무시·뒤 화면 차단·입력칸 무시·밴 2번·픽·반복 입력 무시·다른 화면 무시");
   });
   runAsync(JUDGEG, "퍼즈 누르기: 교사 로그인 토큰으로 방 값을 PATCH 로 쓰며 바로 멈추고, 저장이 거부되면 되돌리고, 재개는 3초 뒤 시각과 멈춘 시간을 쓰는가", function (done) {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 700, y: y }]), bad = [];
