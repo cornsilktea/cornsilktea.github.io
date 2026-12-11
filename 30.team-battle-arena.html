@@ -5719,7 +5719,7 @@ SinglePassMaterials.enable(THREE);
     static MODEL = { file: "Tiefling", right: "sword_2handed", portraitPlant: true };
     static MELEE = { color: 0xC0283C, spark: "#E0405A" };
     static ULT = { arDur: GameTime.gameMs(8), arSpeedUp: GameTime.gameSpeed(50), arDmgMul: 1.3, arLifeRate: 0.7 };
-    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 30, range: 200,
+    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 28, range: 200,
                dashDist: 100, dashMs: GameTime.gameMs(0.25), windMs: GameTime.gameMs(0.7), lineWidth: 100, fanArc: Math.PI * 2 / 3, airEdge: 100, airMs: GameTime.gameMs(1), comboMs: GameTime.gameMs(7), lifeRate: 0.3, ultName: "진군", heals: true };
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.6, speed: 1.8 },
@@ -5771,6 +5771,32 @@ SinglePassMaterials.enable(THREE);
     passiveDesc() { return "입힌 피해의 " + Math.round(this.data.lifeRate * 100) + "%만큼 체력 회복"; }
     ultDesc() { var services = this.services, u = AresType.ULT;
       return services.skilltext.secs(u.arDur) + "간 이동 속도 " + services.skilltext.shownSpeed(u.arSpeedUp) + "·피해량 " + Math.round((u.arDmgMul - 1) * 100) + "% 증가, 패시브 회복량 " + Math.round(u.arLifeRate * 100) + "%로 증가";
+    }
+  }
+  class AresArmorFitter {
+    static OWN_PARTS = ["Tiefling_Body", "Tiefling_ArmLeft", "Tiefling_ArmRight", "Tiefling_LegLeft", "Tiefling_LegRight"];
+    static ARMOR_PARTS = ["Knight_Body", "Knight_ArmLeft", "Knight_ArmRight", "Knight_LegLeft", "Knight_LegRight", "Knight_Cape"];
+    static SWATCHES = [
+      [0, 0, 1, "#F27F6E", "#C23447"],
+      [0, 3, 1, "#5E5866", "#24212A"], [0, 7, 1, "#5E5866", "#24212A"], [1, 7, 1, "#4A4552", "#1A171F"], [1, 2, 2, "#6A6472", "#2A2630"],
+      [0, 4, 1, "#3A3440", "#16131A"],
+      [1, 0, 1, "#C0222E", "#4A0A16"], [2, 2, 1, "#C0222E", "#4A0A16"],
+      [1, 4, 1, "#F0C060", "#9A6420"],
+      [0, 5, 2, "#5A2A22", "#2A1210"], [1, 5, 1, "#5A2A22", "#2A1210"], [2, 3, 1, "#5A2A22", "#2A1210"],
+      [1, 1, 1, "#8A1A28", "#3A0810"], [2, 0, 1, "#8A1A28", "#3A0810"]
+    ];
+    constructor(services) { this.services = services; }
+    fit() { var services = this.services, kit = services.models.kit, body = kit.chars.ares, donor = kit.chars.knight;
+      if (!body || !donor || body.getObjectByName("Knight_Body")) return;
+      AresArmorFitter.OWN_PARTS.forEach(function (name) { var part = body.getObjectByName(name); if (part) part.visible = false; });
+      var parts = AresArmorFitter.ARMOR_PARTS, first = parts[0];
+      services.modelStyle.wearPart(body, donor, first, AresArmorFitter.SWATCHES);
+      var armorMat = body.getObjectByName(first).material;
+      parts.slice(1).forEach(function (name) {
+        var before = new Set(body.getObjectByName(first).parent.children);
+        services.modelStyle.wearPart(body, donor, name);
+        body.getObjectByName(first).parent.children.forEach(function (child) { if (!before.has(child)) child.material = armorMat; });
+      });
     }
   }
   class AresClipPack {
@@ -12204,6 +12230,7 @@ SinglePassMaterials.enable(THREE);
       var extraWeapons = [LancerShieldOrbit.MODEL, "arrow_bow", "arrow_crossbow", WraithType.BLADE_MODEL, BannerBearerType.FLAG_MODELS.blue, BannerBearerType.FLAG_MODELS.red];
       Promise.all([loader.fill(services.models.kit, { ids: ModelKit.modelChars(services).concat(["minion"]), specOf: function (c) { return c === "minion" ? ModelKit.MINION_MODEL : services.charTypes.modelOf(c); }, extraWeapons: extraWeapons }), AresClipPack.load(services, files)]).then(function () {
         services.charTypes.list.forEach(function (c) { var spec = services.charTypes.modelOf(c); if (spec.muzzle && !spec.launchPose) services.models.kit.muzzle[c] = services.models.aimedMuzzle(c); else if (spec.launchPose) services.models.kit.muzzle[c] = services.models.posedPoint(c, spec.launchPose.clip, spec.launchPose.sec, spec.launchPose.node); });
+        new AresArmorFitter(services).fit();
         services.models.kit.ready = true; services.models.kit.failed = false;
         services.portraits.start();
         services.shaderWarmup.warmEffects();
