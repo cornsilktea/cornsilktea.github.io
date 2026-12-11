@@ -575,6 +575,26 @@ class ResultCollector {
     });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "거리 " + NEAR + " 조준 그대로: " + seen.join(" · "));
   });
+  run(MOVE, "위치 지정 공격·스킬 눌러 쓰기: 사거리 안 적이 없으면 바라보는 방향 사거리 끝에 떨어지고, 사거리 안 적이 있으면 그 적 자리(뛰어드는 스킬은 몸에 밀려 몸 반지름 안)에 떨어지는가", function (done) {
+    var bad = [], seen = [], FX = 450, FY = 300;
+    [["mage", "ult", function (T, E, a) { return T.skillSpot(E, a); }],
+     ["thrower", "basic", function (T, E, a) { return T.potionSpot(E, a, undefined, false); }],
+     ["thrower", "ult", function (T, E, a) { return T.potionSpot(E, a, undefined, true); }],
+     ["blacksmith", "ult", function (T, E, a) { return T.skillSpot(E, a); }],
+     ["astrologer", "ult", function (T, E, a) { return T.skillSpot(E, a); }],
+     ["astrologer", "basic", function (T, E, a) { return T.starSpot(E, a); }],
+     ["giant", "ult", function (T, E, a) { return T.skillSpot(E, a); }],
+     ["arca", "ult", function (T, E, a) { return T.skillSpot(E, a); }]].forEach(function (row) {
+      var W = world("testfield", [{ id: "a", team: "blue", char: row[0], x: FX, y: FY, gauge: api.GAUGE_MAX }, { id: "far", team: "red", char: "warrior", x: 840, y: 1290 }]), E = W.ent("a"), T = E.type, maxR = T.aimRange(row[1])[1];
+      var spot = row[2](T, E, Math.PI / 2), gap = Math.hypot(spot.x - E.x, spot.y - E.y);
+      if (Math.abs(gap - maxR) > 1 || Math.abs(spot.x - E.x) > 1) { bad.push(row[0] + " " + row[1] + " 적 없음 → " + Math.round(gap) + " (사거리 " + maxR + ")"); return; }
+      var W2 = world("testfield", [{ id: "a", team: "blue", char: row[0], x: FX, y: FY, gauge: api.GAUGE_MAX }, { id: "near", team: "red", char: "warrior", x: FX + 120, y: FY + 60 }]), E2 = W2.ent("a"), N = W2.ent("near");
+      var hit = row[2](E2.type, E2, 0);
+      if (Math.hypot(hit.x - N.x, hit.y - N.y) > api.BODY_R) { bad.push(row[0] + " " + row[1] + " 사거리 안 적에서 " + Math.round(Math.hypot(hit.x - N.x, hit.y - N.y)) + " 벗어남"); return; }
+      seen.push(row[0] + "(" + row[1] + ") " + maxR);
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "적 없음 → 사거리 끝, 적 있음 → 그 자리: " + seen.join(" · "));
+  });
   run(MOVE, "투척병 물약: 가까이 던질수록 빨리 떨어지는가 (최소 사거리 " + api.ULT.plFlightMin + "ms ~ 최대 사거리 " + api.ULT.plFlight + "ms)", function (done) {
     var c = api.CHARS.thrower, near = api.potionFlightMs(c.minRange), mid = api.potionFlightMs((c.minRange + c.range) / 2), far = api.potionFlightMs(c.range);
     var ok = near === api.ULT.plFlightMin && far === api.ULT.plFlight && mid > near && mid < far;
