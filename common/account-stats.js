@@ -165,6 +165,156 @@ class TeamBattleRing extends RecentMatchRing {
         return RecentMatchRing.decodeAll(stored, TeamBattleCodec.decode);
     }
 }
+/* 경기 보관소(2026-12-11 선생님 요청, 노트 5-2b). 학생마다 20칸만 남던 최근 20매치 대신 학교 전체가 함께 쓰는
+   matchArchive/teambattle/<열쇠> 에 최근 KEEP 경기를 한 판에 한 번만 남기고, 학생마다 users/<uid>/matches/teambattle/<열쇠> 에
+   작은 목록 줄(언제·내 캐릭터·같이 뛴 사람 이름·내 줄 번호·승패)을 둔다. 목록 줄만 읽어 필터·검색을 하고, 결과표에 필요한 기록은
+   보관소에서 보이는 판만 받는다.
+   teambattle 아래는 누구나 읽게 열려 있어서(.read true) 로그인한 계정만 읽게 하려고 보관소를 따로 matchArchive 아래에 둔다.
+   보관소 쓰기는 "새로만"(규칙 !data.exists())이라 그 판의 로그인한 기기가 모두 보내도 처음 하나만 남는다. 그래서 계정 PATCH 와
+   섞지 않고 따로 보낸다(AccountGameProfile.sideWrites) — 섞으면 이미 있는 판 하나 때문에 내 통계까지 거부된다.
+   한 줄 = [uid, 반, ...최근 매치와 같은 14~16칸]. 한 학생 기준이 아니므로 승패(r)·내 줄(me) 대신 이긴 팀(w)을 남긴다. */
+class TeamBattleArchive {
+    static pathOf(key) {
+        return TeamBattleArchive.ROOT + "/" + key;
+    }
+    static listAddress(uid, key) {
+        return "users/" + uid + "/" + TeamBattleArchive.LIST_PATH + "/" + key;
+    }
+    static archivable(report) {
+        return !report.iLeft && report.mode === TeamBattlePlan.CUP_MODE && (report.winnerTeam === 0 || report.winnerTeam === 1) && !!report.players[report.myIndex];
+    }
+    /* 경기가 끝난 기기가 계정 PATCH 다음에 따로 보내는 쓰기: 내 목록 줄은 언제나, 보관소는 끝까지 남은 판만(나간 사람의 부분 기록이 먼저 들어가지 않게) */
+    static sideWrites(user, report, key, win) {
+        if (!report.players[report.myIndex])
+            return [];
+        const now = { ".sv": "timestamp" };
+        const writes = [{ [TeamBattleArchive.listAddress(user.uid, key)]: TeamBattleArchive.rowOf(report.players, report.myIndex, win, now) }];
+        if (TeamBattleArchive.archivable(report))
+            writes.push({ [TeamBattleArchive.pathOf(key)]: TeamBattleArchive.encode(TeamBattleArchive.withOwner(report, user.uid), now) });
+        return writes;
+    }
+    static withOwner(report, uid) {
+        const players = report.players.map((line, index) => (index === report.myIndex && !line.uid ? Object.assign({}, line, { uid }) : line));
+        return Object.assign({}, report, { players });
+    }
+    static encode(report, at) {
+        const stored = {
+            v: TeamBattleArchive.VERSION,
+            at,
+            mode: String(report.mode || "").slice(0, TeamBattleArchive.MODE_MAX),
+            ai: report.players.some((line) => line.ai) ? 1 : 0,
+            w: report.winnerTeam === 0 || report.winnerTeam === 1 ? report.winnerTeam : -1,
+            s: [AccountNumbers.count(report.score[0]), AccountNumbers.count(report.score[1])],
+            p: report.players.map((line) => TeamBattleArchive.encodeLine(line))
+        };
+        const names = TeamBattleArchive.teamNamesOf(report.teamNames);
+        if (names)
+            stored.tn = names;
+        if (AccountNumbers.count(report.build) > 0)
+            stored.build = AccountNumbers.count(report.build);
+        return stored;
+    }
+    static encodeLine(line) {
+        const head = [String(line.uid || "").slice(0, TeamBattleArchive.UID_MAX), ClassStatsSummary.classKey(line.cls)];
+        return head.concat(TeamBattleCodec.encodeLine(line));
+    }
+    static teamNamesOf(raw) {
+        const names = raw;
+        if (!names || typeof names !== "object")
+            return null;
+        const blue = String(names.blue || ""), red = String(names.red || "");
+        return TeamBattleArchive.TEAM_NAME.test(blue) && TeamBattleArchive.TEAM_NAME.test(red) && blue !== red ? { blue, red } : null;
+    }
+    static decode(raw, key) {
+        const stored = raw;
+        if (!stored || typeof stored !== "object" || stored.v !== TeamBattleArchive.VERSION)
+            return null;
+        const lines = AccountShape.list(stored.p).map((item) => TeamBattleArchive.decodeLine(item));
+        if (!lines.length || lines.some((line) => !line))
+            return null;
+        const score = AccountShape.list(stored.s).map((value) => AccountNumbers.count(value));
+        const winner = Number(stored.w);
+        return {
+            id: key,
+            at: typeof stored.at === "number" ? stored.at : 0,
+            mode: String(stored.mode || ""),
+            withAi: stored.ai === 1,
+            winner: winner === 0 || winner === 1 ? winner : -1,
+            score: [score[0] || 0, score[1] || 0],
+            teamNames: TeamBattleArchive.teamNamesOf(stored.tn),
+            build: AccountNumbers.count(stored.build),
+            replay: stored.rp === 1,
+            players: lines
+        };
+    }
+    static decodeLine(raw) {
+        const item = AccountShape.list(raw);
+        const line = TeamBattleCodec.decodeLine(item.slice(TeamBattleArchive.LINE_HEAD));
+        if (!line)
+            return null;
+        line.uid = String(item[0] == null ? "" : item[0]);
+        line.cls = ClassStatsSummary.classKey(item[1]);
+        return line;
+    }
+    /* 같이 뛴 사람 이름(내 이름·AI 빼고)을 쉼표로 — 이름 검색이 이 글자만 보고 거른다 */
+    static namesOf(players, myIndex) {
+        return players.filter((line, index) => index !== myIndex && !line.ai)
+            .map((line) => String(line.name || "").replace(/,/g, " ").trim()).filter((name) => !!name)
+            .join(",").slice(0, TeamBattleArchive.NAMES_MAX);
+    }
+    static rowOf(players, myIndex, win, at) {
+        return { at, c: String(players[myIndex].char || "").slice(0, TeamBattleArchive.CHAR_MAX), n: TeamBattleArchive.namesOf(players, myIndex), i: myIndex, r: win ? 1 : 0 };
+    }
+    static decodeRow(key, raw) {
+        const row = raw;
+        if (!row || typeof row !== "object" || typeof row.c !== "string")
+            return null;
+        return { key, at: typeof row.at === "number" ? row.at : 0, c: row.c, n: typeof row.n === "string" ? row.n : "", i: AccountNumbers.count(row.i), r: row.r === 1 ? 1 : 0 };
+    }
+    /* 목록 줄 전체를 최신순으로 */
+    static rows(raw) {
+        const record = AccountShape.slots(raw);
+        return Object.keys(record).map((key) => TeamBattleArchive.decodeRow(key, record[key]))
+            .filter((row) => !!row)
+            .sort((a, b) => b.at - a.at || (a.key < b.key ? 1 : -1));
+    }
+    /* 보관소 한 판을 그 학생의 최근 매치 한 칸으로: 내 줄은 uid → 목록 줄의 번호 → 같은 캐릭터 순으로 찾고, 승패는 목록 줄을 믿는다 */
+    static entryOf(match, row, uid) {
+        let myIndex = uid ? match.players.findIndex((line) => line.uid === uid) : -1;
+        if (myIndex < 0 && row && row.i < match.players.length && match.players[row.i].char === row.c)
+            myIndex = row.i;
+        if (myIndex < 0 && row)
+            myIndex = match.players.findIndex((line) => !line.ai && line.char === row.c);
+        if (myIndex < 0)
+            return null;
+        const me = match.players[myIndex];
+        const win = row ? row.r === 1 : !me.left && me.team === match.winner;
+        return { id: match.id, at: match.at, win, withAi: match.withAi, myIndex, score: match.score.slice(), players: match.players, teamNames: match.teamNames, replay: match.replay };
+    }
+    /* 옛 최근 20매치 한 칸 → 보관소 기록(옛 칸에는 다른 선수 uid·반이 없어 빈 값, 이긴 팀은 내 승패로 거꾸로 셈 — 내가 나간 판은 모름) */
+    static fromLegacy(entry, uid) {
+        const me = entry.players[entry.myIndex];
+        const winner = me.left ? -1 : entry.win ? me.team : 1 - me.team;
+        const players = entry.players.map((line, index) => Object.assign({}, line, { uid: index === entry.myIndex ? uid : "", cls: ClassStatsSummary.NONE }));
+        return TeamBattleArchive.encode({ matchId: entry.id, mode: TeamBattlePlan.CUP_MODE, winnerTeam: winner, myIndex: entry.myIndex, players, score: entry.score, progress: 1, iLeft: me.left }, entry.at);
+    }
+    static legacyRow(entry) {
+        const row = TeamBattleArchive.rowOf(entry.players, entry.myIndex, entry.win, entry.at);
+        return { key: entry.id, at: entry.at, c: row.c, n: row.n, i: row.i, r: row.r };
+    }
+}
+TeamBattleArchive.ROOT = "matchArchive/teambattle";
+TeamBattleArchive.LIST_PATH = "matches/teambattle";
+TeamBattleArchive.LEGACY_PATH = "recent/teambattle";
+TeamBattleArchive.KEEP = 10000;
+TeamBattleArchive.VERSION = 2;
+TeamBattleArchive.LEGACY_VERSION = 1;
+TeamBattleArchive.NAMES_MAX = 80;
+TeamBattleArchive.CHAR_MAX = 20;
+TeamBattleArchive.UID_MAX = 40;
+TeamBattleArchive.MODE_MAX = 12;
+TeamBattleArchive.LINE_HEAD = 2;
+TeamBattleArchive.TEAM_NAME = /^([1-5]반|기본)$/;
 class AccountStatsMath {
     static empty() {
         return { g: 0, w: 0, l: 0, bg: 0, bw: 0, rg: 0, rw: 0, m: 0 };
@@ -377,6 +527,9 @@ class TeamBattleProfile extends AccountGameProfile {
     extraReadPath() {
         return TeamBattleProfile.CLASS_PATH;
     }
+    sideWrites(user, report, key, plan) {
+        return TeamBattleArchive.sideWrites(user, report, key, plan.win);
+    }
     /* 선생님 계정은 반별 순위에 넣지 않는다. 반이 정해진 학생은 미분류(none) 칸의 옛 요약을 함께 지운다 */
     extraPatch(user, cls, node) {
         const values = {};
@@ -488,10 +641,17 @@ class TeamBattleRecentBlock {
             + '<span class="tbr-col tbr-score"><i>환산점수</i><b>' + summary.score + "</b>" + (summary.mvp ? '<span class="tbr-mvp">🏆 MVP</span>' : "")
             + "<em>" + entry.players.length + "명 중 " + summary.rank + "위" + (me.left ? " · 나감" : "") + "</em></span>"
             + '<span class="tbr-col tbr-kills"><i>팀 처치</i><b><span class="' + ourClass + '">' + summary.ours + '</span> : <span class="' + theirClass + '">' + summary.theirs + "</span></b>"
-            + "<em>우리 " + (me.team === 0 ? "블루" : "레드") + "팀 : 상대</em></span>"
+            + "<em>우리 " + AccountHtml.esc(TeamBattleRecentBlock.teamName(entry, me.team)) + " : 상대</em></span>"
             + '<span class="tbr-teams"><span><i>우리 팀</i>' + TeamBattleRecentBlock.namesHtml(entry, me.team) + "</span>"
             + "<span><i>상대 팀</i>" + TeamBattleRecentBlock.namesHtml(entry, 1 - me.team) + "</span>"
             + (entry.withAi && !TeamBattleStatsEligibility.counts(entry.players) ? '<span class="ai">🤖 AI 포함 · 내 통계 제외</span>' : "") + "</span>";
+    }
+    /* 반 이름을 붙인 판이면 "3반", 아니면 옛 그대로 "블루팀"·"레드팀" */
+    static teamName(entry, team) {
+        const chosen = entry.teamNames ? (team === 0 ? entry.teamNames.blue : entry.teamNames.red) : "";
+        if (chosen && chosen !== TeamBattleRecentBlock.DEFAULT_NAME)
+            return chosen;
+        return team === 0 ? "블루팀" : "레드팀";
     }
     static namesHtml(entry, team) {
         return entry.players.map((line, index) => ({ line, index })).filter((item) => item.line.team === team).map((item) => {
@@ -509,6 +669,7 @@ class TeamBattleRecentBlock {
     }
 }
 TeamBattleRecentBlock.CLASS = "tbr-item";
+TeamBattleRecentBlock.DEFAULT_NAME = "기본";
 TeamBattleRecentBlock.STYLE_ID = "tbrStyle";
 TeamBattleRecentBlock.STYLE = [
     ".rmItem.tbr-item{display:grid;grid-template-columns:104px minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:'head me score kills' 'head teams teams teams';align-items:center;gap:6px 14px;width:100%;padding:12px 14px;border-radius:10px;border:2px solid transparent;text-align:left;color:#EEF2EE;font:inherit;cursor:pointer;box-sizing:border-box;}",

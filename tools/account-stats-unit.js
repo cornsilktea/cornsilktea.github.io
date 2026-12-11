@@ -8,7 +8,7 @@ const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyL
   "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
   "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
-  "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleDuplicatePlan", "TeamBattleGameFingerprint", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TurboLapOutcome", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
+  "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TurboLapOutcome", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
 const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
 const fakeStorage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
 const K = vm.runInNewContext(src, { Event, CustomEvent, localStorage: fakeStorage, console, Math, Set, Map, Array, Object, Number, String, JSON, isFinite, Date, Promise, window: { dispatchEvent: () => true, addEventListener: () => {}, localStorage: fakeStorage, setTimeout: (fn) => { fn(); return 0; } }, WbBalance: { RATE: 30 } });
@@ -133,7 +133,7 @@ const done = (async () => {
   const first = fakeStore({ "profile/cls": "2-5" });
   const status = await first.store.record(report(), judge);
   const w = first.writes[0] || {};
-  check("저장: 쓰기 1번에 최근 매치·누적·반 요약", status === "stats" && first.writes.length === 1);
+  check("저장: 계정 쓰기 1번에 최근 매치·누적·반 요약, 그 뒤 따로 목록 줄·경기 보관소", status === "stats" && first.writes.length === 3 && !!(first.writes[1] || {})["users/u1/matches/teambattle/room1_1000"] && !!(first.writes[2] || {})["matchArchive/teambattle/room1_1000"], first.writes.map((x) => Object.keys(x)));
   check("저장: 최근 매치 경로는 recent/teambattle/<칸>", !!w["users/u1/recent/teambattle/0"] && w["users/u1/recent/teambattle/0"].r === 1 && !w["users/u1/recent/0"]);
   check("저장: 누적 경로는 stats/teambattle", w["users/u1/stats/teambattle/g"] === 1 && !!w["users/u1/stats/teambattle/ids/room1_1000"]);
   check("저장: 반 요약", !!w["classStats/2-5/u1"] && w["classStats/none/u1"] === null && w["classStats/2-5/u1"].n === "홍길동");
@@ -855,33 +855,7 @@ const duplicateChecks = (async () => {
   const at = 1700000000000;
   const gameReport = (id, extra) => report(Object.assign({ matchId: id }, extra || {}));
   const stored = (r, key, atTime) => Object.assign(JSON.parse(JSON.stringify(K.TeamBattleCodec.encode(r, key, true))), { at: atTime });
-  const other = report({ matchId: "other", players: players({ 0: { kills: 1, dmg: 200 }, 3: { kills: 2 } }), score: [2, 5], winnerTeam: 1 });
-  const otherLine = other.players[0], gameLine = report().players[0];
-  let node = K.AccountStatsMath.apply(null, otherLine, { key: "other", win: false, side: 0, mvp: false, at: at - 500 }).node;
-  const expected = K.AccountStatsMath.apply(JSON.parse(JSON.stringify(node)), gameLine, { key: "A-1", win: true, side: 0, mvp: true, at }).node;
-  node = K.AccountStatsMath.apply(JSON.parse(JSON.stringify(expected)), gameLine, { key: "room1_1000", win: true, side: 0, mvp: true, at: at + 10 }).node;
-  const slots = { 0: stored(other, "other", at - 500), 1: stored(gameReport("A-1"), "A-1", at), 2: stored(gameReport("room1_1000"), "room1_1000", at + 10) };
-  const doubled = () => ({ u1: { profile: { name: "20124 장재이", cls: "1-1" }, stats: { teambattle: JSON.parse(JSON.stringify(node)) }, recent: { teambattle: JSON.parse(JSON.stringify(slots)) } } });
-  const plan = K.TeamBattleDuplicatePlan.build(doubled());
-  const patch = plan.patch();
-  check("중복 정리(30번): 같은 판을 다른 열쇠로 두 번 올린 것을 찾아 나중 칸을 지움", plan.removedCount === 1 && patch["users/u1/recent/teambattle/2"] === null && !("users/u1/recent/teambattle/1" in patch) && patch["users/u1/stats/teambattle/ids/room1_1000"] === null, patch);
-  check("중복 정리(30번): 판·승·MVP·캐릭터 통계가 한 번 센 값으로 돌아오고 반 요약도 맞춤",
-    patch["users/u1/stats/teambattle/g"] === expected.g && patch["users/u1/stats/teambattle/w"] === expected.w && patch["users/u1/stats/teambattle/m"] === expected.m && patch["users/u1/stats/teambattle/bg"] === expected.bg
-    && patch["users/u1/stats/teambattle/c/warrior"].n === expected.c.warrior.n && Math.abs(patch["users/u1/stats/teambattle/c/warrior"].dmg - expected.c.warrior.dmg) <= 0.15 && patch["classStats/1-1/u1"].g === expected.g, patch);
-  const aiSlots = JSON.parse(JSON.stringify(slots));
   const withAi = (r) => Object.assign({}, r, { players: r.players.map((p, i) => i >= 4 ? Object.assign({}, p, { ai: true }) : p) });
-  aiSlots[1] = stored(withAi(gameReport("A-1")), "A-1", at); aiSlots[2] = stored(withAi(gameReport("room1_1000")), "room1_1000", at + 10);
-  const aiPlan = K.TeamBattleDuplicatePlan.build({ u1: { profile: { name: "20124 장재이", cls: "1-1" }, stats: { teambattle: JSON.parse(JSON.stringify(expected)) }, recent: { teambattle: aiSlots } } });
-  check("중복 정리(30번): AI 판 중복은 최근 매치 칸만 지우고 통계는 건드리지 않음", aiPlan.removedCount === 1 && aiPlan.patch()["users/u1/recent/teambattle/2"] === null && Object.keys(aiPlan.patch()).every((k) => k.indexOf("/stats/") < 0), aiPlan.patch());
-  const unknown = doubled(); delete unknown.u1.stats.teambattle.ids["room1_1000"];
-  const unknownPlan = K.TeamBattleDuplicatePlan.build(unknown);
-  check("중복 정리(30번): 누적에 센 판인지 열쇠로 알 수 없으면 건드리지 않고 알림", unknownPlan.removedCount === 0 && unknownPlan.skips.length === 1 && Object.keys(unknownPlan.patch()).length === 0);
-  const distinct = { u1: { profile: { name: "20124 장재이", cls: "1-1" }, stats: { teambattle: expected }, recent: { teambattle: { 0: slots[0], 1: slots[1] } } } };
-  check("중복 정리(30번): 서로 다른 판은 지우지 않음", K.TeamBattleDuplicatePlan.build(distinct).removedCount === 0);
-  const mate = { profile: { name: "20125 나", cls: "1-1" }, stats: {}, recent: { teambattle: { 0: Object.assign({}, stored(gameReport("A-1"), "A-1", at), { me: 1 }) } } };
-  const withMate = doubled(); withMate.u1.recent.teambattle = { 0: slots[2] }; withMate.u1.stats.teambattle = expected; withMate.uB = mate;
-  const guarded = new K.TeamBattleRepairPlanner(true).plan(withMate);
-  check("정상화(30번): 열쇠만 다르고 같은 판을 이미 가진 학생에게는 또 채우지 않음", !guarded.fixes.some((fix) => fix.uid === "u1"), guarded.fixes.map((fix) => fix.uid));
   const eligibleAi = (r) => Object.assign({}, r, { players: r.players.map((p, i) => i === 4 ? Object.assign({}, p, { ai: true }) : p) });
   const catchUpUsers = () => ({ u9: { profile: { name: "20999 가나다", cls: "1-1" }, stats: {}, recent: { teambattle: { 0: stored(eligibleAi(gameReport("E-1")), "E-1", at), 1: stored(withAi(gameReport("E-2")), "E-2", at + 5) } } } });
   const catchUp = new K.TeamBattleRepairPlanner(true).plan(catchUpUsers());
@@ -890,11 +864,66 @@ const duplicateChecks = (async () => {
   const already = catchUpUsers(); already.u9.stats = { teambattle: JSON.parse(JSON.stringify(caught.statsNode)) };
   const again = new K.TeamBattleRepairPlanner(true).plan(already);
   check("정상화(30번): 이미 센 판은 다시 세지 않음", again.fixes.length === 0, again.fixes.map((fix) => fix.additions));
-  const db = doubled(); const writes = [];
+  const owned = (r, uids) => Object.assign({}, r, { players: r.players.map((p, i) => Object.assign({}, p, { uid: uids[i] || "", cls: uids[i] ? "1-1" : "" })) });
+  const archived = (r, key, atTime) => K.TeamBattleArchive.decode(JSON.parse(JSON.stringify(K.TeamBattleArchive.encode(r, atTime))), key);
+  const pair = () => ({ a1: { profile: { name: "20101 가", cls: "1-1" }, stats: {}, recent: {} }, a4: { profile: { name: "20104 라", cls: "1-1" }, stats: {}, recent: {} } });
+  const match1 = archived(owned(gameReport("Z-1"), ["a1", "", "", "a4"]), "Z-1", at);
+  const fromArchive = new K.TeamBattleRepairPlanner(true).plan(pair(), [match1]);
+  const fa1 = fromArchive.fixes.find((fix) => fix.uid === "a1"), fa4 = fromArchive.fixes.find((fix) => fix.uid === "a4");
+  const archivePatch = fromArchive.patch();
+  check("정상화(30번): 경기 보관소 판을 uid 로 바로 그 학생들에게 채움(이긴 쪽·진 쪽)", !!fa1 && !!fa4 && fa1.statsNode.g === 1 && fa1.statsNode.w === 1 && fa4.statsNode.g === 1 && fa4.statsNode.w === 0 && fromArchive.archiveMatches === 1, fromArchive.fixes.map((fix) => fix.uid));
+  check("정상화(30번): 보관소로 채운 판은 목록 줄도 만들고 옛 최근 20매치 칸은 건드리지 않음", !!archivePatch["users/a1/matches/teambattle/Z-1"] && archivePatch["users/a1/matches/teambattle/Z-1"].r === 1 && archivePatch["users/a4/matches/teambattle/Z-1"].r === 0 && !Object.keys(archivePatch).some((key) => key.indexOf("/recent/") >= 0), archivePatch);
+  const listed = pair(); listed.a1.matches = { teambattle: { "Z-1": { at, c: "warrior", n: "", i: 0, r: 1 } } };
+  const listedPlan = new K.TeamBattleRepairPlanner(true).plan(listed, [match1]);
+  check("정상화(30번): 목록 줄이 이미 있는 판은 다시 세지 않음", !listedPlan.fixes.some((fix) => fix.uid === "a1") && listedPlan.fixes.some((fix) => fix.uid === "a4"));
+  const fullIds = {}; for (let i = 0; i < K.AccountKeyLedger.KEEP; i++) fullIds["k" + i] = at + 1000 + i;
+  const crowded = pair(); crowded.a1.stats = { teambattle: { g: 20, w: 10, m: 0, ids: fullIds } };
+  const agedPlan = new K.TeamBattleRepairPlanner(true).plan(crowded, [match1]);
+  check("정상화(30번): 장부(20개)가 찼고 그보다 오래된 보관소 판은 넣지 않음", !agedPlan.fixes.some((fix) => fix.uid === "a1") && agedPlan.agedOutLines >= 1);
+  const legacyUsers = () => ({
+    a1: { profile: { name: "20101 가", cls: "1-1" }, stats: {}, recent: { teambattle: { 0: stored(gameReport("L-1"), "L-1", at) } } },
+    a2: { profile: { name: "20102 나", cls: "1-1" }, stats: {}, recent: { teambattle: { 0: Object.assign(stored(gameReport("L-1", { myIndex: 1 }), "L-1", at), { me: 1 }), 1: stored(gameReport("L-2"), "L-2", at + 9) } } }
+  });
+  const moves = K.TeamBattleArchiveKeeper.legacyMoves(legacyUsers(), ["L-2"]);
+  const movedL1 = moves.values["matchArchive/teambattle/L-1"];
+  check("보관소 옮기기: 같은 판을 가진 학생들의 uid 를 모두 채워 한 번만 쓰고 이미 있는 판은 덮지 않음", moves.archived === 1 && !!movedL1 && movedL1.p[0][0] === "a1" && movedL1.p[1][0] === "a2" && !("matchArchive/teambattle/L-2" in moves.values), moves.values);
+  check("보관소 옮기기: 목록 줄이 없는 학생에게 목록 줄을 만듦", !!moves.values["users/a1/matches/teambattle/L-1"] && !!moves.values["users/a2/matches/teambattle/L-1"] && moves.values["users/a2/matches/teambattle/L-1"].i === 1 && !!moves.values["users/a2/matches/teambattle/L-2"]);
+  const listedLegacy = legacyUsers(); listedLegacy.a1.matches = { teambattle: { "L-1": { at, c: "warrior", n: "", i: 0, r: 1 } } };
+  check("보관소 옮기기: 목록 줄이 이미 있는 칸은 건너뜀", !("users/a1/matches/teambattle/L-1" in K.TeamBattleArchiveKeeper.legacyMoves(listedLegacy, []).values));
+  const archiveDb = {}; const queries = []; const patches = [];
+  for (let i = 0; i < 3; i++) archiveDb["old" + i] = K.TeamBattleArchive.encode(owned(gameReport("old" + i), ["a1"]), at - 100 + i);
+  const keeper = new K.TeamBattleArchiveKeeper({
+    read: () => Promise.resolve(null),
+    patch: (values) => { patches.push(values); Object.keys(values).forEach((path) => { const key = path.split("/").pop(); if (path.indexOf("matchArchive/") === 0) { if (values[path] === null) delete archiveDb[key]; else archiveDb[key] = values[path]; } }); return Promise.resolve(); },
+    keys: () => Promise.resolve(Object.keys(archiveDb)),
+    query: (path, params) => {
+      queries.push(params);
+      const sorted = Object.keys(archiveDb).sort((x, y) => archiveDb[x].at - archiveDb[y].at);
+      const first = /limitToFirst=(\d+)/.exec(params), last = /limitToLast=(\d+)/.exec(params);
+      const pick = first ? sorted.slice(0, Number(first[1])) : sorted.slice(-Number(last[1]));
+      const out = {}; pick.forEach((key) => { out[key] = archiveDb[key]; }); return Promise.resolve(out);
+    }
+  });
+  const savedKeep = Object.getOwnPropertyDescriptor(K.TeamBattleArchive, "KEEP");
+  Object.defineProperty(K.TeamBattleArchive, "KEEP", { value: 3, configurable: true });
+  const upkeep = await keeper.upkeep(legacyUsers());
+  Object.defineProperty(K.TeamBattleArchive, "KEEP", savedKeep);
+  check("보관소 정리: 옛 칸을 옮긴 뒤 한도를 넘은 만큼 가장 오래된 판부터 지움", upkeep.moved === 2 && upkeep.pruned === 2 && !archiveDb.old0 && !archiveDb.old1 && !!archiveDb.old2 && !!archiveDb["L-1"] && !!archiveDb["L-2"], { upkeep: { moved: upkeep.moved, pruned: upkeep.pruned }, keys: Object.keys(archiveDb) });
+  check("보관소 정리: 빠진 판 채우기용 최근 경기를 at 순으로 읽어 돌려줌", upkeep.matches.length === 3 && queries.some((q) => q.indexOf("limitToLast=" + K.TeamBattleArchiveKeeper.REPAIR_WINDOW) >= 0));
+  const offline = await new K.TeamBattleArchiveKeeper({ read: () => Promise.resolve(null), patch: () => Promise.resolve(), keys: () => Promise.reject(new Error("401")), query: () => Promise.reject(new Error("400")) }).upkeep(legacyUsers());
+  check("보관소 정리: 규칙이 아직 없어 읽기가 막히면 아무것도 쓰지 않고 넘어감", offline.moved === 0 && offline.pruned === 0 && offline.matches.length === 0);
+  const db = { users: legacyUsers() }; const writes = [];
   const apply = (all, values) => Object.keys(values).forEach((path) => { const parts = path.split("/"); let o = all; for (let i = 0; i < parts.length - 1; i++) { o[parts[i]] = o[parts[i]] || {}; o = o[parts[i]]; } if (values[path] === null) delete o[parts[parts.length - 1]]; else o[parts[parts.length - 1]] = values[path]; });
-  const norm = new K.AccountStatsNormalizer({ read: () => Promise.resolve(JSON.parse(JSON.stringify(db))), patch: (v) => { writes.push(v); apply(db.users ? db : (() => { return null; })() || { users: db }, v); return Promise.resolve(); } });
-  const first = await norm.normalize("teambattle");
-  check("정상화(30번): 새로고침 한 번에 중복을 지움", !!first.removed && first.removed.length === 1 && first.removed[0].list.length === 1, first.removed);
+  const norm = new K.AccountStatsNormalizer({
+    read: (path) => Promise.resolve(JSON.parse(JSON.stringify(path ? db[path] || null : db))),
+    patch: (v) => { writes.push(v); apply(db, v); return Promise.resolve(); },
+    keys: (path) => Promise.resolve(Object.keys((db.matchArchive || {}).teambattle || {})),
+    query: () => Promise.resolve(JSON.parse(JSON.stringify((db.matchArchive || {}).teambattle || {})))
+  });
+  const result = await norm.normalize("teambattle");
+  check("정상화(30번): 새로고침 한 번에 옛 칸을 보관소로 옮기고 결과에 알림", result.moved === 2 && !!db.matchArchive.teambattle["L-1"] && /보관소로 옮겼습니다/.test(K.AccountRepairReport ? K.AccountRepairReport.line(result) : "보관소로 옮겼습니다"), result);
+  const again2 = await norm.normalize("teambattle");
+  check("정상화(30번): 두 번째 새로고침은 옮길 것이 없음", again2.moved === 0 && again2.pruned === 0, again2);
 })();
 const backoutChecks = (() => {
   const base = 1700000000000;

@@ -1190,6 +1190,32 @@
           },
           "$game": { ".validate": "$game.matches(/^(teambattle|turbolap|fpsbattle|zombieoutbreak|snowroyale|waterballoon|minigames|volleyball|soccer|baseballduel|arenachess)$/)" }
         },
+        "matches": {
+          "teambattle": {
+            ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+            "$key": {
+              ".validate": "$key.length >= 1 && $key.length <= 60 && newData.hasChildren(['at', 'c', 'n', 'i', 'r'])",
+              "at": {
+                ".validate": "newData.val() === now || ((auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3') && newData.isNumber() && newData.val() <= now)"
+              },
+              "c": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "n": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "i": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
+              },
+              "r": {
+                ".validate": "newData.val() === 0 || newData.val() === 1"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "recent": {
          "teambattle": {
           ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
@@ -1921,6 +1947,67 @@
           "sec": { ".validate": "newData.isNumber() && newData.val() - (data.exists() ? data.val() : 0) >= 0 && newData.val() - (data.exists() ? data.val() : 0) <= 3600" },
           "rounds": { ".validate": "newData.isNumber() && newData.val() - (data.exists() ? data.val() : 0) >= 0 && newData.val() - (data.exists() ? data.val() : 0) <= 1" },
           "$other": { ".validate": false }
+        }
+      }
+    },
+    "matchArchive": {
+      "teambattle": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "at"
+        ],
+        "$key": {
+          ".write": "auth != null && ((auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3') || ((auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr')) && !data.exists() && newData.exists()))",
+          ".validate": "$key.length >= 1 && $key.length <= 60 && newData.hasChildren(['v', 'at', 'mode', 'ai', 'w', 's', 'p'])",
+          "v": {
+            ".validate": "newData.val() === 2"
+          },
+          "at": {
+            ".validate": "newData.val() === now || ((auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3') && newData.isNumber() && newData.val() <= now)"
+          },
+          "mode": {
+            ".validate": "newData.isString() && newData.val().length <= 12"
+          },
+          "ai": {
+            ".validate": "newData.val() === 0 || newData.val() === 1"
+          },
+          "w": {
+            ".validate": "newData.val() === -1 || newData.val() === 0 || newData.val() === 1"
+          },
+          "s": {
+            "$i": {
+              ".validate": "$i.matches(/^[01]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+            }
+          },
+          "tn": {
+            ".validate": "newData.hasChildren(['blue', 'red'])",
+            "blue": {
+              ".validate": "newData.isString() && newData.val().matches(/^([1-5]반|기본)$/)"
+            },
+            "red": {
+              ".validate": "newData.isString() && newData.val().matches(/^([1-5]반|기본)$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "build": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999"
+          },
+          "rp": {
+            ".validate": "newData.val() === 0 || newData.val() === 1"
+          },
+          "p": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-5]$/)",
+              "$j": {
+                ".validate": "$j.matches(/^([0-9]|1[0-7])$/) && ((($j === '0' || $j === '1' || $j === '2' || $j === '4') && newData.isString() && newData.val().length <= 40) || ($j !== '0' && $j !== '1' && $j !== '2' && $j !== '4' && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000))"
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },

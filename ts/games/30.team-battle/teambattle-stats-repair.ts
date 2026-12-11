@@ -21,6 +21,7 @@ interface TeamBattleRepairUserRaw {
   profile?: { name?: unknown; cls?: unknown };
   stats?: { teambattle?: unknown };
   recent?: { teambattle?: unknown };
+  matches?: { teambattle?: unknown };
   pending?: { teambattle?: { id?: unknown } };
 }
 
@@ -53,18 +54,9 @@ interface TeamBattleRepairIo {
   patch(values: Record<string, unknown>): Promise<void>;
 }
 
-/* 같은 판이 경기 열쇠만 다르게 두 번 올라간 것을 알아보는 지문(2026-11-06): 점수와 모든 선수의 이름·팀·캐릭터·킬·데스·어시스트·피해·회복이 같고 시각이 가까우면 같은 판이다.
-   나감·AI 표시는 다시 입장하면 달라질 수 있어 뺀다 */
-class TeamBattleGameFingerprint {
-  static readonly SAME_GAME_WINDOW_MS = 3 * 60 * 60 * 1000;
-
-  static of(entry: RecentMatchEntry): string {
-    return JSON.stringify([entry.score, entry.players.map((line) => [line.name, line.team, line.char, line.kills, line.deaths, line.assists, Math.round(line.dmg), Math.round(line.heal)])]);
-  }
-
-  static same(a: RecentMatchEntry, b: RecentMatchEntry): boolean {
-    return Math.abs((a.at || 0) - (b.at || 0)) <= TeamBattleGameFingerprint.SAME_GAME_WINDOW_MS && TeamBattleGameFingerprint.of(a) === TeamBattleGameFingerprint.of(b);
-  }
+interface TeamBattleArchiveIo extends TeamBattleRepairIo {
+  keys(path: string): Promise<string[]>;
+  query(path: string, params: string): Promise<unknown>;
 }
 
 /* 누적 통계에서 한 판을 되돌려 뺀다(AccountStatsMath.apply 의 거꾸로). 평균은 한 자리 반올림이라 아주 조금 어긋날 수 있다 */
@@ -162,103 +154,6 @@ class TeamBattleRecentBackout {
   }
 }
 
-interface TeamBattleDuplicateRemoval {
-  key: string;
-  at: number;
-  win: boolean;
-  countedInStats: boolean;
-}
-
-interface TeamBattleDuplicateSkip {
-  name: string;
-  key: string;
-  reason: string;
-}
-
-/* 한 학생의 같은 판 중복을 지우는 계산: 최근 매치 칸을 비우고, 누적에 셌던 판이면 누적·캐릭터 통계·반 별 요약을 되돌린다 */
-class TeamBattleDuplicateFix {
-  readonly removals: TeamBattleDuplicateRemoval[] = [];
-  readonly skips: TeamBattleDuplicateSkip[] = [];
-  private node: AccountStatsNode | null = null;
-  private readonly values: Record<string, unknown> = {};
-
-  constructor(readonly uid: string, private readonly user: TeamBattleRepairUserRaw) {}
-
-  get name(): string {
-    return TeamBattleRepairNames.nameOf(this.user) || this.uid;
-  }
-
-  /* 오래된 칸을 남기고 같은 판의 나중 칸들을 지운다 */
-  collect(): void {
-    const slots = AccountShape.slots(this.user.recent?.teambattle);
-    const entries = Object.keys(slots)
-      .map((slot) => ({ slot, entry: TeamBattleCodec.decode(slots[slot]) }))
-      .filter((item): item is { slot: string; entry: RecentMatchEntry } => !!item.entry)
-      .sort((a, b) => (a.entry.at - b.entry.at) || (a.entry.id < b.entry.id ? -1 : 1));
-    const kept: RecentMatchEntry[] = [];
-    entries.forEach((item) => {
-      if (!kept.some((other) => TeamBattleGameFingerprint.same(other, item.entry))) { kept.push(item.entry); return; }
-      this.remove(item.slot, item.entry);
-    });
-  }
-
-  patch(): Record<string, unknown> {
-    return this.values;
-  }
-
-  private remove(slot: string, entry: RecentMatchEntry): void {
-    const root = "users/" + this.uid + "/";
-    const statsRaw = this.node || this.user.stats?.teambattle;
-    const ids = AccountStatsMath.normalize(statsRaw).ids || {};
-    const counted = ids[entry.id] != null;
-    const countsStats = TeamBattleStatsEligibility.counts(entry.players);
-    if (countsStats && !counted && !entry.withAi) {
-      this.skips.push({ name: this.name, key: entry.id, reason: "누적에 센 판인지 알 수 없어(오래된 열쇠가 밀려남) 그대로 둠" });
-      return;
-    }
-    if (countsStats && counted) {
-      const reduced = TeamBattleStatsReverter.remove(statsRaw, entry, entry.id);
-      this.node = reduced.node;
-      const node = reduced.node;
-      (["g", "w", "l", "bg", "bw", "rg", "rw", "m"] as const).forEach((field) => { this.values[root + "stats/teambattle/" + field] = node[field]; });
-      this.values[root + "stats/teambattle/ids/" + entry.id] = null;
-      this.values[root + "stats/teambattle/c/" + reduced.charId] = node.c![reduced.charId] || null;
-      if (TeamBattleRepairNames.ADMIN_UIDS.indexOf(this.uid) < 0) {
-        const classKey = TeamBattleRepairNames.classOf(this.user);
-        this.values["classStats/" + classKey + "/" + this.uid] = ClassStatsSummary.build(this.name, node);
-      }
-    }
-    this.values[root + "recent/teambattle/" + slot] = null;
-    this.removals.push({ key: entry.id, at: entry.at, win: entry.win, countedInStats: countsStats && counted });
-  }
-}
-
-class TeamBattleDuplicatePlan {
-  readonly fixes: TeamBattleDuplicateFix[] = [];
-
-  get removedCount(): number {
-    return this.fixes.reduce((sum, fix) => sum + fix.removals.length, 0);
-  }
-
-  get skips(): TeamBattleDuplicateSkip[] {
-    return ([] as TeamBattleDuplicateSkip[]).concat(...this.fixes.map((fix) => fix.skips));
-  }
-
-  patch(): Record<string, unknown> {
-    return Object.assign({}, ...this.fixes.map((fix) => fix.patch()));
-  }
-
-  static build(users: Record<string, TeamBattleRepairUserRaw>): TeamBattleDuplicatePlan {
-    const plan = new TeamBattleDuplicatePlan();
-    Object.keys(users).forEach((uid) => {
-      const fix = new TeamBattleDuplicateFix(uid, users[uid] || {});
-      fix.collect();
-      if (fix.removals.length || fix.skips.length) plan.fixes.push(fix);
-    });
-    return plan;
-  }
-}
-
 class TeamBattleRepairNames {
   static readonly NICK_MAX = 4;
   static readonly ADMIN_UIDS = ["use16pcii5RbEATuPtWhRDArmoj2", "HFcjiyXAl1YWzm3AyrZmzo4uMdG3"];
@@ -322,6 +217,8 @@ class TeamBattleRepairFix {
   private node: AccountStatsNode | null = null;
   private readonly slots: Record<string, unknown>;
   private readonly newSlots: Record<string, StoredRecentMatch> = {};
+  private readonly newRows: Record<string, StoredMatchRow> = {};
+  private readonly added: Record<string, boolean> = {};
 
   constructor(readonly uid: string, private readonly user: TeamBattleRepairUserRaw) {
     this.slots = Object.assign({}, AccountShape.slots(user.recent?.teambattle));
@@ -337,17 +234,32 @@ class TeamBattleRepairFix {
 
   has(key: string): boolean {
     const ids = AccountStatsMath.normalize(this.user.stats?.teambattle).ids || {};
-    if (ids[key] != null || (this.node && this.node.ids && this.node.ids[key] != null)) return true;
+    if (ids[key] != null || (this.node && this.node.ids && this.node.ids[key] != null) || this.added[key]) return true;
+    if (AccountShape.slots(this.user.matches?.teambattle)[key] != null) return true;
     return Object.keys(this.slots).some((slot) => (this.slots[slot] as AccountRecentHead | null)?.id === key);
   }
 
-  /* 열쇠만 다르고 같은 판이 이미 이 학생 칸에 있으면(다시 입장해 두 번 올라간 판 등) 또 채우지 않는다 */
-  holdsSameGame(match: TeamBattleRepairMatch): boolean {
-    const target = match.source.entry;
-    return Object.keys(this.slots).some((slot) => {
-      const entry = TeamBattleCodec.decode(this.slots[slot]);
-      return !!entry && TeamBattleGameFingerprint.same(entry, target);
-    });
+  /* 판 열쇠 장부(ids)는 최근 AccountKeyLedger.KEEP 개만 남아서, 장부가 찼는데 이 판이 가장 오래된 열쇠보다 오래됐으면 예전에 세고 밀려난 판일 수 있어 넣지 않는다 */
+  agedOut(at: number): boolean {
+    const ids = (this.node && this.node.ids) || AccountStatsMath.normalize(this.user.stats?.teambattle).ids || {};
+    const times = Object.keys(ids).map((key) => Number(ids[key]) || 0);
+    return times.length >= AccountKeyLedger.KEEP && at <= Math.min(...times);
+  }
+
+  /* 경기 보관소의 한 판에서 이 학생 줄을 채운다: 누적 통계(집계 규칙에 드는 판만)와 최근 매치 목록 줄. 옛 최근 20매치 칸에는 넣지 않는다 */
+  addArchived(match: TeamBattleArchivedMatch, index: number): void {
+    const line = match.players[index];
+    const win = !line.left && line.team === match.winner;
+    const mvp = !line.left && new AccountMvpJudge((player) => TeamBattleScore.of(player)).isMvp(match.players, index, match.winner);
+    const countsStats = TeamBattleStatsEligibility.counts(match.players);
+    if (countsStats) {
+      const change = AccountStatsMath.apply(this.node || this.user.stats?.teambattle, line, { key: match.id, win, side: line.team, mvp, at: match.at });
+      if (change) this.node = change.node;
+    }
+    this.added[match.id] = true;
+    this.newRows[match.id] = TeamBattleArchive.rowOf(match.players, index, win, match.at);
+    const pendingId = this.user.pending?.teambattle?.id;
+    this.additions.push({ key: match.id, at: match.at, index, win, mvp, left: line.left, countsStats, intoRecent: false, pendingSame: pendingId === match.id });
   }
 
   /* 최근 20칸이 다 찼는데 이 판이 그보다 오래됐으면 예전에 이미 세고 밀려난 판일 수 있어 넣지 않는다(두 번 세지 않게) */
@@ -367,6 +279,7 @@ class TeamBattleRepairFix {
       const change = AccountStatsMath.apply(this.node || this.user.stats?.teambattle, line, { key: match.key, win, side: line.team, mvp, at });
       if (change) this.node = change.node;
     }
+    this.added[match.key] = true;
     const raw: StoredRecentMatch = Object.assign(JSON.parse(JSON.stringify(source.raw)) as StoredRecentMatch, { me: index, r: win ? 1 : 0, at });
     const slot = this.slotFor(at);
     if (slot !== null) {
@@ -409,6 +322,7 @@ class TeamBattleRepairFix {
       }
     }
     Object.keys(this.newSlots).forEach((slot) => { values[root + "recent/teambattle/" + slot] = this.newSlots[slot]; });
+    Object.keys(this.newRows).forEach((key) => { values[TeamBattleArchive.listAddress(this.uid, key)] = this.newRows[key]; });
     if (this.additions.some((addition) => addition.pendingSame)) values[root + "pending/teambattle"] = null;
     return values;
   }
@@ -435,6 +349,7 @@ class TeamBattleRepairPlan {
   readonly fixes: TeamBattleRepairFix[] = [];
   readonly skips: TeamBattleRepairSkip[] = [];
   agedOutLines = 0;
+  archiveMatches = 0;
 
   get partialMatches(): number {
     const keys = new Set<string>();
@@ -455,7 +370,7 @@ class TeamBattleRepairPlan {
 class TeamBattleRepairPlanner {
   constructor(private readonly includeLeft: boolean) {}
 
-  plan(users: Record<string, TeamBattleRepairUserRaw>): TeamBattleRepairPlan {
+  plan(users: Record<string, TeamBattleRepairUserRaw>, archive: TeamBattleArchivedMatch[] = []): TeamBattleRepairPlan {
     const plan = new TeamBattleRepairPlan();
     const byKey = this.collect(users);
     const byNick = this.nickIndex(users);
@@ -473,17 +388,33 @@ class TeamBattleRepairPlanner {
         if (winnerTeam < 0) return skip("이긴 팀을 알 수 없음");
         if (line.left && !this.includeLeft) return skip("중간에 나감(패배로 넣지 않기로 함)");
         const fix = fixes[uid[0]] = fixes[uid[0]] || new TeamBattleRepairFix(uid[0], users[uid[0]]);
-        if (fix.has(match.key) || fix.holdsSameGame(match)) return;
+        if (fix.has(match.key)) return;
         if (!fix.fitsRecent(match.at)) { plan.agedOutLines++; return; }
         fix.add(match, index, winnerTeam);
       });
     });
+    this.fillFromArchive(plan, archive, users, fixes);
     Object.keys(users).forEach((uid) => {
       const fix = fixes[uid] = fixes[uid] || new TeamBattleRepairFix(uid, users[uid] || {});
       fix.catchUpOwnRecent();
     });
     plan.fixes.push(...Object.keys(fixes).map((uid) => fixes[uid]).filter((fix) => fix.additions.length > 0));
     return plan;
+  }
+
+  /* 경기 보관소 줄에는 선수마다 uid 가 있어 닉네임으로 찾지 않고 바로 그 학생에게 채운다(uid 가 빈 옛 줄은 위의 최근 20매치 방식이 맡는다) */
+  private fillFromArchive(plan: TeamBattleRepairPlan, archive: TeamBattleArchivedMatch[], users: Record<string, TeamBattleRepairUserRaw>, fixes: Record<string, TeamBattleRepairFix>): void {
+    archive.slice().sort((a, b) => a.at - b.at).forEach((match) => {
+      if (match.winner !== 0 && match.winner !== 1) return;
+      match.players.forEach((line, index) => {
+        if (line.ai || !line.uid || !users[line.uid]) return;
+        const fix = fixes[line.uid] = fixes[line.uid] || new TeamBattleRepairFix(line.uid, users[line.uid]);
+        if (fix.has(match.id)) return;
+        if (fix.agedOut(match.at)) { plan.agedOutLines++; return; }
+        fix.addArchived(match, index);
+      });
+      plan.archiveMatches++;
+    });
   }
 
   private collect(users: Record<string, TeamBattleRepairUserRaw>): Record<string, TeamBattleRepairMatch> {
@@ -520,6 +451,76 @@ class TeamBattleRepairPlanner {
     const classes = match.holderClasses(users);
     const sameClass = notHolding.filter((uid) => classes.indexOf(TeamBattleRepairNames.classOf(users[uid] || {})) >= 0);
     return sameClass.length ? sameClass : notHolding;
+  }
+}
+
+interface TeamBattleArchiveUpkeep {
+  matches: TeamBattleArchivedMatch[];
+  moved: number;
+  pruned: number;
+}
+
+/* 교사 🔄 새로고침이 경기 보관소(2026-12-11, 노트 5-2b)를 돌보는 일:
+   1. 학생이 최근 매치 창을 아직 안 열어 옛 최근 20매치 칸에만 남은 판을 보관소·목록 줄로 한꺼번에 옮긴다(같은 판을 가진 학생들의 uid 를 모두 채워서).
+   2. 보관소가 KEEP 경기를 넘으면 오래된 것부터 지운다(넘친 만큼만 at 순으로 읽음).
+   3. 빠진 판 채우기에 쓸 최근 REPAIR_WINDOW 경기를 읽는다. 장부(ids)가 20개만 남아 그보다 오래된 판은 어차피 채울 수 없다.
+   교사 쓰기는 규칙상 이미 있는 판도 덮을 수 있으므로 보관소에 있는 열쇠는 절대 다시 쓰지 않는다. 규칙(.indexOn at)이 게시되기 전이면 2·3 은 조용히 건너뛴다. */
+class TeamBattleArchiveKeeper {
+  static readonly REPAIR_WINDOW = 1000;
+
+  constructor(private readonly io: TeamBattleArchiveIo) {}
+
+  async upkeep(users: Record<string, TeamBattleRepairUserRaw>): Promise<TeamBattleArchiveUpkeep> {
+    const keys = await this.io.keys(TeamBattleArchive.ROOT).catch(() => null);
+    if (!keys) return { matches: [], moved: 0, pruned: 0 };
+    const moves = TeamBattleArchiveKeeper.legacyMoves(users, keys);
+    if (Object.keys(moves.values).length) await this.io.patch(moves.values);
+    const pruned = await this.prune(keys.length + moves.archived);
+    return { matches: await this.recent(), moved: moves.archived, pruned };
+  }
+
+  static legacyMoves(users: Record<string, TeamBattleRepairUserRaw>, archiveKeys: string[]): { values: Record<string, unknown>; archived: number } {
+    const values: Record<string, unknown> = {};
+    const known: Record<string, boolean> = {};
+    archiveKeys.forEach((key) => { known[key] = true; });
+    const holders: Record<string, Array<{ uid: string; entry: RecentMatchEntry }>> = {};
+    Object.keys(users).forEach((uid) => {
+      const listed = AccountShape.slots(users[uid]?.matches?.teambattle);
+      TeamBattleRing.entries(users[uid]?.recent?.teambattle).forEach((entry) => {
+        if (!entry.id || listed[entry.id] != null) return;
+        values[TeamBattleArchive.listAddress(uid, entry.id)] = TeamBattleArchive.rowOf(entry.players, entry.myIndex, entry.win, entry.at);
+        (holders[entry.id] = holders[entry.id] || []).push({ uid, entry });
+      });
+    });
+    let archived = 0;
+    Object.keys(holders).forEach((key) => {
+      if (known[key]) return;
+      const group = holders[key];
+      const first = group[0];
+      const stored = TeamBattleArchive.fromLegacy(first.entry, first.uid);
+      group.forEach((holder) => {
+        const line = stored.p[holder.entry.myIndex];
+        if (holder.entry.players.length === stored.p.length && line && !line[0]) line[0] = holder.uid;
+      });
+      values[TeamBattleArchive.pathOf(key)] = stored;
+      archived++;
+    });
+    return { values, archived };
+  }
+
+  private async prune(count: number): Promise<number> {
+    const over = count - TeamBattleArchive.KEEP;
+    if (over <= 0) return 0;
+    const oldest = AccountShape.slots(await this.io.query(TeamBattleArchive.ROOT, 'orderBy="at"&limitToFirst=' + over).catch(() => null));
+    const values: Record<string, unknown> = {};
+    Object.keys(oldest).forEach((key) => { values[TeamBattleArchive.pathOf(key)] = null; });
+    if (Object.keys(values).length) await this.io.patch(values);
+    return Object.keys(values).length;
+  }
+
+  private async recent(): Promise<TeamBattleArchivedMatch[]> {
+    const raw = AccountShape.slots(await this.io.query(TeamBattleArchive.ROOT, 'orderBy="at"&limitToLast=' + TeamBattleArchiveKeeper.REPAIR_WINDOW).catch(() => null));
+    return Object.keys(raw).map((key) => TeamBattleArchive.decode(raw[key], key)).filter((match): match is TeamBattleArchivedMatch => !!match);
   }
 }
 

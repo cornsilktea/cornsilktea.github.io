@@ -287,6 +287,13 @@ abstract class AccountGameProfile<R, P extends AccountMatchPlanBase, N, E extend
     return fields ? AccountClassRank.patch(this.gameKey, user, extraRaw, fields) : {};
   }
 
+  /* 기록 PATCH 가 성공한 뒤 하나씩 따로 보내는 쓰기(루트 기준 경로 → 값). 실패해도 통계는 이미 남았으므로 조용히 넘어간다.
+     30번 경기 보관소처럼 "새로만 쓰기" 규칙이라 다른 기기가 먼저 쓰면 거부되는 곳을 계정 PATCH 와 섞지 않으려고 둔다(2026-12-11).
+     다른 게임은 쓰지 않는다(빈 목록) */
+  sideWrites(user: PortalUser, report: R, key: string, plan: P): Record<string, unknown>[] {
+    return [];
+  }
+
   /* 미리 적어 둔 패배를 나중에 정산할 때 쓰는 기록 맥락. 나간 판이라 맥락이 결과를 바꾸지 않는 게임은 null 로 충분하다 */
   abandonedContext(): C {
     return null as C;
@@ -452,7 +459,19 @@ class AccountMatchStore<R, P extends AccountMatchPlanBase, N, E extends AccountR
       Object.assign(recent, profile.extraPatch(this.user, extraRaw, change.node));
     }
     Object.assign(values, recent);
-    return finish(plan.countsStats ? "stats" : "recent");
+    const result = await finish(plan.countsStats ? "stats" : "recent");
+    await this.sendSideWrites(profile.sideWrites(this.user, report, key, plan));
+    return result;
+  }
+
+  private async sendSideWrites(writes: Record<string, unknown>[]): Promise<void> {
+    for (const values of writes) {
+      try {
+        await this.database.updateRoot(values);
+      } catch (error) {
+        continue;
+      }
+    }
   }
 }
 

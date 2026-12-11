@@ -26,6 +26,13 @@ class AccountDatabase {
             throw new Error(String(response.status));
         return (await response.json());
     }
+    /* users/<uid>/ 밖(예: 30번 경기 보관소 matchArchive/teambattle/<열쇠>)을 열쇠 하나씩 읽는다. 경로는 루트 기준 */
+    async readRoot(path) {
+        const response = await fetch(await this.urlOf("/" + path.replace(/^\/+/, "")), { cache: "no-store" });
+        if (!response.ok)
+            throw new Error(String(response.status));
+        return (await response.json());
+    }
     async write(path, value) {
         await this.send("PUT", await this.address(path), value);
     }
