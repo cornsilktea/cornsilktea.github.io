@@ -5682,7 +5682,8 @@ SinglePassMaterials.enable(THREE);
     isRooted(E, t) { return E.ultUntil > t; }
     cannotAttack(E, t) { return E.ultUntil > t; }
     aimRange(btn) { return btn === "ult" ? [this.zoneLength(), this.zoneLength()] : [JupiterType.ULT.jpMin, this.data.range]; }
-    boltSpot(E, ang, reach) { return this.services.attack.burstSpot(E, ang, reach, this.data.range, JupiterType.ULT.jpMin); }
+    boltSpot(E, ang, reach) { return this.services.attack.burstSpot(E, ang, reach == null && !this.foeInRange(E) ? this.data.range : reach, this.data.range, JupiterType.ULT.jpMin); }
+    foeInRange(E) { var T = this.services.autoAim.target(E); return !!T && MathKit.hyp(T.x - E.x, T.y - E.y) <= this.data.range; }
     showAimGuide(E, ult, c) { var services = this.services;
       if (ult) { services.aimGuide.showAimLanes(StormRows.fullLanes()); return true; }
       services.aimGuide.showAimArea(E, this.boltSpot(E, E.angle, services.input.aimReach(E, services.input.aim.btn)), JupiterType.ULT.jpBoltR + AimGuide.HALF_IN);
@@ -5707,7 +5708,7 @@ SinglePassMaterials.enable(THREE);
     addMarkers(v, root, body) { var held = root.getObjectByName("mainhand"); if (held) v.jupiterAura = ArenaHookAura.attach(THREE, held); }
     renderMarkers(v, E, t, nowMs) { if (v.jupiterAura) ArenaHookAura.flicker(v.jupiterAura, nowMs, E.alive && !E.isStealthed(t)); }
     basicDesc() { var services = this.services, u = JupiterType.ULT;
-      return "사거리 " + this.data.range + "의 지정한 곳에 " + services.skilltext.secs(u.jpFallMs) + " 뒤 번개가 떨어져 반경 " + u.jpBoltR + " 안의 적에게 " + this.data.dmg + "의 피해, 지형에 막히지 않음";
+      return "사거리 " + this.data.range + "의 지정한 곳(눌러 쏘기는 사거리 안 가장 가까운 적, 없으면 바라보는 방향 사거리 끝)에 " + services.skilltext.secs(u.jpFallMs) + " 뒤 번개가 떨어져 반경 " + u.jpBoltR + " 안의 적에게 " + this.data.dmg + "의 피해, 지형에 막히지 않음";
     }
     passiveDesc() { var services = this.services, u = JupiterType.ULT;
       return "기본 공격에 맞은 적은 " + services.skilltext.secs(u.jpChargeMs) + "간 대전되어, 스킬 번개를 맞으면 기절이 " + services.skilltext.secs(u.jpChargeStunBonusMs) + " 늘어남";

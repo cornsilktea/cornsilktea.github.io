@@ -10994,7 +10994,7 @@ class JupiterTests {
       if (Math.abs(ju.cdDur - C.cd) > 1) bad.push("공격 간격 " + ju.cdDur);
       self.verdict(done, bad, "중심에서 " + (reach - 1) + " → " + C.dmg + ", " + (reach + 1) + " → 0, " + U.jpFallMs + "ms 뒤 낙하, 기절 없음, 간격 " + Math.round(ju.cdDur) + "ms");
     });
-    run(G, "기본 공격 조준: 끌어 조준하면 그곳에만 떨어지고, 눌러 쏘기는 사거리 끝 근처 적의 그 순간 자리에 떨어지되 쏜 뒤 피한 적은 따라가지 않는가", function (done) {
+    run(G, "기본 공격 조준: 끌어 조준하면 그곳에만 떨어지고, 눌러 쏘기는 사거리 끝 근처 적의 그 순간 자리에 떨어지되 쏜 뒤 피한 적은 따라가지 않고, 사거리 안 적이 없으면 바라보는 방향 사거리 끝에 떨어지는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 200)]), f = W.ent("f");
       self.bolt(W, JupiterTests.JX + 200, self.y - 200); W.step(U.jpFallMs + 200);
       if (self.lost(f)) bad.push("다른 곳 조준인데 피해 " + self.lost(f));
@@ -11004,9 +11004,11 @@ class JupiterTests {
       var W3 = self.scene([self.foe("f", far)]), f3 = W3.ent("f"), ju3 = W3.ent("ju");
       ju3.cdUntil = 0; api.fireBasic(ju3, 0); f3.y += self.reachOf(f3) + 60; W3.step(U.jpFallMs + 200);
       if (self.lost(f3)) bad.push("쏜 뒤 피한 적을 따라감 " + self.lost(f3));
+      var W4 = self.scene([self.foe("f", C.range + 120)]), ju4 = W4.ent("ju"), out = self.type.boltSpot(ju4, Math.PI / 2), outGap = Math.hypot(out.x - ju4.x, out.y - ju4.y);
+      if (Math.abs(outGap - C.range) > 0.5 || Math.abs(out.x - ju4.x) > 0.5) bad.push("사거리 밖 적만 있을 때 눌러 쏘기가 바라보는 방향 " + Math.round(outGap) + " 에 떨어짐");
       var near = self.type.boltSpot(ju3, 0, 15);
       if (Math.abs(near.x - ju3.x - 15) > 0.5) bad.push("15 거리 조준이 " + Math.round(near.x - ju3.x) + " 에 떨어짐");
-      self.verdict(done, bad, "다른 곳 조준 → 0, 눌러 쏘기 → 사거리 " + far + " 거리 적 " + self.lost(f2) + ", 쏜 뒤 비켜선 적 0, 바로 앞 15 거리도 조준됨");
+      self.verdict(done, bad, "다른 곳 조준 → 0, 눌러 쏘기 → 사거리 " + far + " 거리 적 " + self.lost(f2) + ", 쏜 뒤 비켜선 적 0, 사거리 밖 적만 있으면 바라보는 방향 사거리 끝 " + C.range + ", 바로 앞 15 거리도 조준됨");
     });
     run(G, "기본 공격: 방패병 본인만 막고(막은 피해 집계) 방패 뒤 적은 맞으며, 은신 적은 맞고, 부활 보호 중인 적은 맞지 않는가", function (done) {
       var bad = [], W = self.scene([self.foe("sh", 200, 0, "shielder"), self.foe("al", 230, 0), self.foe("hid", 200, 260, "rogue"), self.foe("pr", 200, -260)]);
