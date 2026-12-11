@@ -856,15 +856,28 @@ class TeamBattleRecentBlock {
     ".tbr-teams{grid-area:teams;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;font-weight:700;color:#DCE3DD;word-break:keep-all;}",
     ".tbr-teams i{font-style:normal;font-size:11px;color:#A3B0A6;margin-right:6px;}",
     ".tbr-teams .mine{color:#F2D06B;}.tbr-teams .ai{color:#FFCF5A;}",
+    ".tbr-replay{margin-left:auto;padding:3px 12px;border-radius:999px;background:#D97B4F;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;}",
+    ".tbr-replay:hover{filter:brightness(1.12);}",
+    ".tbr-replay.none{background:rgba(255,255,255,.08);color:#8E9A91;font-weight:700;}",
     "@media (max-width:640px){.rmItem.tbr-item{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:'head head head' 'me score kills' 'teams teams teams';}.rmItem.tbr-item .rmHead b{display:inline;margin-right:8px;}.rmItem.tbr-item .rmHead small{display:inline;}}"
   ].join("\n");
 
-  static listHtml(entries: RecentMatchEntry[], labelOf: (charId: string) => TeamBattleCharLabel): string {
+  /* replayable 이면 명단 줄 끝에 "▶ 다시보기"(녹화가 있는 판) 또는 흐린 "다시보기 없음" 을 붙인다(2026-12-12, 30번 다시보기 2단계).
+     칸 전체가 이미 <button> 이라 안에 버튼을 또 넣지 못해서 data-replay 를 단 span 으로 두고, 누르기는 목록 쪽이 먼저 가로챈다 */
+  static listHtml(entries: RecentMatchEntry[], labelOf: (charId: string) => TeamBattleCharLabel, replayable: boolean = false): string {
     TeamBattleRecentBlock.ensureStyle();
-    return RecentBlockList.html(entries, (entry) => TeamBattleRecentBlock.bodyHtml(entry, labelOf), TeamBattleRecentBlock.CLASS);
+    return RecentBlockList.html(entries, (entry, index) => TeamBattleRecentBlock.bodyHtml(entry, labelOf, replayable ? index : -1), TeamBattleRecentBlock.CLASS);
   }
 
-  private static bodyHtml(entry: RecentMatchEntry, labelOf: (charId: string) => TeamBattleCharLabel): string {
+  static readonly REPLAY_TEXT = "▶ 다시보기";
+  static readonly NO_REPLAY_TEXT = "다시보기 없음";
+
+  private static replayHtml(entry: RecentMatchEntry, index: number): string {
+    if (index < 0) return "";
+    return entry.replay ? '<span class="tbr-replay" role="button" data-replay="' + index + '">' + TeamBattleRecentBlock.REPLAY_TEXT + "</span>" : '<span class="tbr-replay none">' + TeamBattleRecentBlock.NO_REPLAY_TEXT + "</span>";
+  }
+
+  private static bodyHtml(entry: RecentMatchEntry, labelOf: (charId: string) => TeamBattleCharLabel, replayIndex: number): string {
     const summary = new TeamBattleMatchSummary(entry);
     const me = summary.me;
     const ourClass = me.team === 0 ? "b" : "r";
@@ -877,7 +890,7 @@ class TeamBattleRecentBlock {
       + "<em>우리 " + AccountHtml.esc(TeamBattleRecentBlock.teamName(entry, me.team)) + " : 상대</em></span>"
       + '<span class="tbr-teams"><span><i>우리 팀</i>' + TeamBattleRecentBlock.namesHtml(entry, me.team) + "</span>"
       + "<span><i>상대 팀</i>" + TeamBattleRecentBlock.namesHtml(entry, 1 - me.team) + "</span>"
-      + (entry.withAi && !TeamBattleStatsEligibility.counts(entry.players) ? '<span class="ai">🤖 AI 포함 · 내 통계 제외</span>' : "") + "</span>";
+      + (entry.withAi && !TeamBattleStatsEligibility.counts(entry.players) ? '<span class="ai">🤖 AI 포함 · 내 통계 제외</span>' : "") + TeamBattleRecentBlock.replayHtml(entry, replayIndex) + "</span>";
   }
 
   /* 반 이름을 붙인 판이면 "3반", 아니면 옛 그대로 "블루팀"·"레드팀" */

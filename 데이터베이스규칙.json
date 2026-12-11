@@ -1995,6 +1995,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999"
           },
           "rp": {
+            ".write": "auth != null && auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && data.parent().exists() && newData.val() === 1",
             ".validate": "newData.val() === 0 || newData.val() === 1"
           },
           "p": {

@@ -18,7 +18,7 @@
    ===================================================================== */
 class AccountPolicy {
     static requiresLogin(search) {
-        return AccountPolicy.LOGIN_CLASS_PATTERN.test(search);
+        return AccountPolicy.LOGIN_CLASS_PATTERN.test(search) || AccountPolicy.LOGIN_REPLAY_PATTERN.test(search);
     }
     static allowsGuest(search, gameId) {
         return gameId === AccountPolicy.GUEST_GAME && AccountPolicy.GUEST_LINK_PATTERN.test(search);
@@ -47,6 +47,9 @@ class AccountPolicy {
 AccountPolicy.DOMAIN = "dongma.sen.ms.kr";
 AccountPolicy.ADMIN_UIDS = ["use16pcii5RbEATuPtWhRDArmoj2", "HFcjiyXAl1YWzm3AyrZmzo4uMdG3"];
 AccountPolicy.LOGIN_CLASS_PATTERN = /[?&]c=(?:[1-3]-[1-5]|contest)(?:&|$)/;
+/* 30번 다시보기 주소(?c=test&replay=열쇠, 2026-12-12). 파일이 로그인한 계정만 읽는 Storage 에 있어서
+   배포용 링크라도 replay= 가 붙으면 로그인부터 받는다 */
+AccountPolicy.LOGIN_REPLAY_PATTERN = /[?&]replay=[^&]/;
 /* 40번(동마의 숲)만 배포용 링크(?c=test)에서 로그인 없이 익명 계정으로 들어온다(2026-10-30 선생님 결정).
    익명 계정은 학교 이메일이 없어서 데이터베이스규칙.json 의 users·records 등 다른 쓰기가 모두 막히고, forest/test_1 만 쓸 수 있다. */
 AccountPolicy.GUEST_GAME = "dongmaforest";

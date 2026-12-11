@@ -627,11 +627,18 @@ class TeamBattleRecentDigest {
 /* 최근 20매치 블록(30번 게임 창과 교사 제어판이 같이 쓴다, 2026-10-28 선생님 요청). 승패를 크게, 내 캐릭터·K/D/A,
    환산점수와 그 판 순위·MVP, 우리:상대 처치, 두 팀 명단을 한 블록에. 모양은 처음 그릴 때 <style id="tbrStyle"> 로 한 번 넣는다 */
 class TeamBattleRecentBlock {
-    static listHtml(entries, labelOf) {
+    /* replayable 이면 명단 줄 끝에 "▶ 다시보기"(녹화가 있는 판) 또는 흐린 "다시보기 없음" 을 붙인다(2026-12-12, 30번 다시보기 2단계).
+       칸 전체가 이미 <button> 이라 안에 버튼을 또 넣지 못해서 data-replay 를 단 span 으로 두고, 누르기는 목록 쪽이 먼저 가로챈다 */
+    static listHtml(entries, labelOf, replayable = false) {
         TeamBattleRecentBlock.ensureStyle();
-        return RecentBlockList.html(entries, (entry) => TeamBattleRecentBlock.bodyHtml(entry, labelOf), TeamBattleRecentBlock.CLASS);
+        return RecentBlockList.html(entries, (entry, index) => TeamBattleRecentBlock.bodyHtml(entry, labelOf, replayable ? index : -1), TeamBattleRecentBlock.CLASS);
     }
-    static bodyHtml(entry, labelOf) {
+    static replayHtml(entry, index) {
+        if (index < 0)
+            return "";
+        return entry.replay ? '<span class="tbr-replay" role="button" data-replay="' + index + '">' + TeamBattleRecentBlock.REPLAY_TEXT + "</span>" : '<span class="tbr-replay none">' + TeamBattleRecentBlock.NO_REPLAY_TEXT + "</span>";
+    }
+    static bodyHtml(entry, labelOf, replayIndex) {
         const summary = new TeamBattleMatchSummary(entry);
         const me = summary.me;
         const ourClass = me.team === 0 ? "b" : "r";
@@ -644,7 +651,7 @@ class TeamBattleRecentBlock {
             + "<em>우리 " + AccountHtml.esc(TeamBattleRecentBlock.teamName(entry, me.team)) + " : 상대</em></span>"
             + '<span class="tbr-teams"><span><i>우리 팀</i>' + TeamBattleRecentBlock.namesHtml(entry, me.team) + "</span>"
             + "<span><i>상대 팀</i>" + TeamBattleRecentBlock.namesHtml(entry, 1 - me.team) + "</span>"
-            + (entry.withAi && !TeamBattleStatsEligibility.counts(entry.players) ? '<span class="ai">🤖 AI 포함 · 내 통계 제외</span>' : "") + "</span>";
+            + (entry.withAi && !TeamBattleStatsEligibility.counts(entry.players) ? '<span class="ai">🤖 AI 포함 · 내 통계 제외</span>' : "") + TeamBattleRecentBlock.replayHtml(entry, replayIndex) + "</span>";
     }
     /* 반 이름을 붙인 판이면 "3반", 아니면 옛 그대로 "블루팀"·"레드팀" */
     static teamName(entry, team) {
@@ -694,5 +701,10 @@ TeamBattleRecentBlock.STYLE = [
     ".tbr-teams{grid-area:teams;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;font-weight:700;color:#DCE3DD;word-break:keep-all;}",
     ".tbr-teams i{font-style:normal;font-size:11px;color:#A3B0A6;margin-right:6px;}",
     ".tbr-teams .mine{color:#F2D06B;}.tbr-teams .ai{color:#FFCF5A;}",
+    ".tbr-replay{margin-left:auto;padding:3px 12px;border-radius:999px;background:#D97B4F;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;}",
+    ".tbr-replay:hover{filter:brightness(1.12);}",
+    ".tbr-replay.none{background:rgba(255,255,255,.08);color:#8E9A91;font-weight:700;}",
     "@media (max-width:640px){.rmItem.tbr-item{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:'head head head' 'me score kills' 'teams teams teams';}.rmItem.tbr-item .rmHead b{display:inline;margin-right:8px;}.rmItem.tbr-item .rmHead small{display:inline;}}"
 ].join("\n");
+TeamBattleRecentBlock.REPLAY_TEXT = "▶ 다시보기";
+TeamBattleRecentBlock.NO_REPLAY_TEXT = "다시보기 없음";

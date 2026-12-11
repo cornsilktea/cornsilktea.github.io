@@ -1,0 +1,99 @@
+const fs = require("fs"), vm = require("vm"), path = require("path");
+const root = path.join(__dirname, "..");
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/30.team-battle/30.team-battle-replay-library.js"];
+const names = ["TeamBattleArchive", "ReplayLibraryLoader", "ReplayLibraryFilter", "ReplayLibraryRow", "ReplayLibraryPager"];
+const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
+const fakeStorage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
+const K = vm.runInNewContext(src, { Event, CustomEvent, localStorage: fakeStorage, console, Math, Set, Map, Array, Object, Number, String, JSON, isFinite, Date, Promise, window: { dispatchEvent: () => true, addEventListener: () => {}, localStorage: fakeStorage, setTimeout: (fn) => { fn(); return 0; } } });
+
+let passed = 0;
+const failures = [];
+function check(name, ok, detail) { if (ok) passed++; else failures.push(name + (detail !== undefined ? " — " + JSON.stringify(detail) : "")); }
+
+const CHARS = ["warrior", "knight", "ranger", "mage", "rogue", "necro"];
+const CLASSES = ["1-1", "1-2", "2-3", "3-5"];
+function lineOf(i, n) {
+  const ai = n % 7 === 0 && i === 5;
+  return { uid: ai ? "" : "u" + i, cls: ai ? "" : CLASSES[(n + i) % CLASSES.length], name: ai ? "AI_" + i : "학생" + ((n * 6 + i) % 97), team: i < 3 ? 0 : 1, char: CHARS[(n + i * 2) % CHARS.length],
+    kills: i, deaths: 1, assists: 0, dmg: 100, heal: 0, blocked: 0, stun: 0, slow: 0, slowWeight: 0, left: false, ai };
+}
+const TOTAL = 3500;
+const archive = {};
+for (let n = 0; n < TOTAL; n++) {
+  const players = [0, 1, 2, 3, 4, 5].map((i) => lineOf(i, n));
+  const stored = K.TeamBattleArchive.encode({ mode: "cup", winnerTeam: n % 5 === 0 ? -1 : n % 2, players, score: [n % 9, (n + 3) % 9], teamNames: n % 3 === 0 ? { blue: "1반", red: "2반" } : null, build: 20261212 }, 1000 + n * 10);
+  if (n % 4 === 0) stored.rp = 1;
+  archive["k" + n] = stored;
+}
+archive.broken = { v: 99, at: 5 };
+
+const calls = [];
+const io = {
+  query(p, params) {
+    calls.push(params);
+    const limit = Number((/limitToLast=(\d+)/.exec(params) || [])[1] || 0);
+    const endAt = /endAt=(-?\d+)/.exec(params);
+    const rows = Object.keys(archive).filter((key) => !endAt || archive[key].at <= Number(endAt[1])).sort((a, b) => archive[a].at - archive[b].at);
+    const out = {};
+    rows.slice(Math.max(0, rows.length - limit)).forEach((key) => { out[key] = archive[key]; });
+    return Promise.resolve(p === K.TeamBattleArchive.ROOT ? JSON.parse(JSON.stringify(out)) : null);
+  }
+};
+
+(async () => {
+  const loader = new K.ReplayLibraryLoader(io);
+  const sizes = [];
+  while (loader.hasOlder && sizes.length < 10) { await loader.loadMore(); sizes.push(loader.matches.length); }
+  check("1000경기씩 불러오기: 1000 → 2000 → 3000 → 3500", JSON.stringify(sizes) === JSON.stringify([1000, 2000, 3000, 3500]), sizes);
+  check("첫 요청에는 endAt 이 없다", calls[0] === 'orderBy="at"&limitToLast=1000', calls[0]);
+  check("다음 요청은 가장 오래된 경기 at-1 까지", calls[1] === 'orderBy="at"&limitToLast=1000&endAt=' + (1000 + 2500 * 10 - 1), calls[1]);
+  check("마지막에 더 오래된 경기가 없다", loader.hasOlder === false);
+  check("최신순 정렬", loader.matches.every((m, i, all) => !i || all[i - 1].at >= m.at));
+  check("겹친 경기·모르는 판 없음", new Set(loader.matches.map((m) => m.id)).size === 3500 && !loader.matches.some((m) => m.id === "broken"));
+  check("녹화 표시(rp) 읽기", loader.matches.filter((m) => m.replay).length === 875);
+
+  const total = (filter) => loader.matches.filter((m) => filter.matches(m)).length;
+  const brute = (cls, ch, text) => loader.matches.filter((m) =>
+    (!cls || m.players.some((l) => !l.ai && l.cls === cls)) && (!ch || m.players.some((l) => l.char === ch)) && (!text || m.players.some((l) => !l.ai && l.name.indexOf(text) >= 0))).length;
+  const filter = new K.ReplayLibraryFilter();
+  check("필터 없음 = 전체", total(filter) === 3500 && !filter.active());
+  filter.cls = "2-3";
+  check("반 필터", total(filter) === brute("2-3", "", "") && total(filter) > 0, total(filter));
+  filter.char = "mage";
+  check("반 + 캐릭터", total(filter) === brute("2-3", "mage", ""), total(filter));
+  filter.text = "학생1";
+  check("반 + 캐릭터 + 이름", total(filter) === brute("2-3", "mage", "학생1") && filter.active(), total(filter));
+  const aiOnly = new K.ReplayLibraryFilter();
+  aiOnly.text = "AI_5";
+  check("이름 검색은 AI 를 찾지 않는다", total(aiOnly) === 0);
+  const nobody = new K.ReplayLibraryFilter();
+  nobody.text = "없는이름";
+  check("조건에 맞는 경기 0개", total(nobody) === 0);
+
+  check("한 쪽 50경기", K.ReplayLibraryPager.slice(loader.matches, 0).length === 50 && K.ReplayLibraryPager.slice(loader.matches, 69).length === 50 && K.ReplayLibraryPager.slice(loader.matches, 70).length === 0);
+  check("쪽 수", K.ReplayLibraryPager.pageCount(3500) === 70 && K.ReplayLibraryPager.pageCount(0) === 1 && K.ReplayLibraryPager.pageCount(51) === 2);
+  check("1쪽뿐이면 쪽 단추 없음", K.ReplayLibraryPager.html(0, 30) === "");
+  const pager = K.ReplayLibraryPager.html(10, 3500);
+  check("쪽 단추: 이전·처음·끝·다음", pager.indexOf('data-page="9"') >= 0 && pager.indexOf('data-page="0"') >= 0 && pager.indexOf('data-page="69"') >= 0 && pager.indexOf('data-page="11"') >= 0 && pager.indexOf('class="on">11<') >= 0);
+
+  const named = loader.matches.find((m) => m.teamNames && m.winner === 0);
+  const draw = loader.matches.find((m) => m.winner === -1);
+  check("이긴 팀 이름은 반 이름", K.ReplayLibraryRow.outcomeText(named) === "1반 승", K.ReplayLibraryRow.outcomeText(named));
+  check("무승부", K.ReplayLibraryRow.outcomeText(draw) === "무승부");
+  const plain = loader.matches.find((m) => !m.teamNames && m.winner === 1);
+  check("반 이름이 없으면 레드팀", K.ReplayLibraryRow.outcomeText(plain) === "레드팀 승");
+  const withReplay = K.ReplayLibraryRow.html(loader.matches.find((m) => m.replay), 3, (id) => id);
+  const noReplay = K.ReplayLibraryRow.html(loader.matches.find((m) => !m.replay), 4, (id) => id);
+  check("▶ 다시보기 단추", withReplay.indexOf('data-replay="3"') >= 0 && withReplay.indexOf("▶ 다시보기") >= 0);
+  check("녹화 없으면 다시보기 없음", noReplay.indexOf("data-replay") < 0 && noReplay.indexOf("다시보기 없음") >= 0);
+  const escaped = K.ReplayLibraryRow.html(Object.assign({}, named, { players: named.players.map((l, i) => (i ? l : Object.assign({}, l, { name: "<b>x" }))) }), 0, (id) => id);
+  check("이름은 HTML 로 해석하지 않는다", escaped.indexOf("<b>x") < 0 && escaped.indexOf("&lt;b&gt;x") >= 0);
+
+  const empty = new K.ReplayLibraryLoader({ query: () => Promise.resolve(null) });
+  await empty.loadMore();
+  check("빈 보관소", empty.matches.length === 0 && empty.hasOlder === false);
+
+  console.log("통과 " + passed + " / " + (passed + failures.length));
+  failures.forEach((f) => console.log("실패: " + f));
+  process.exit(failures.length ? 1 : 0);
+})();

@@ -97,10 +97,11 @@ class TeamBattleMatchLibrary {
 TeamBattleMatchLibrary.PARALLEL = 6;
 TeamBattleMatchLibrary.SHOWS_LEGACY = false;
 class TeamBattleMatchBrowser {
-    constructor(parts, look, onPick) {
+    constructor(parts, look, onPick, onReplay = null) {
         this.parts = parts;
         this.look = look;
         this.onPick = onPick;
+        this.onReplay = onReplay;
         this.library = null;
         this.filter = new TeamBattleMatchFilter();
         this.shown = [];
@@ -111,6 +112,13 @@ class TeamBattleMatchBrowser {
         TeamBattleMatchBrowser.ensureStyle();
         parts.list.onclick = (event) => {
             const target = event.target;
+            const replay = target && target.closest ? target.closest("[data-replay]") : null;
+            if (replay && this.onReplay) {
+                const picked = this.shown[Number(replay.getAttribute("data-replay"))];
+                if (picked)
+                    this.onReplay(picked);
+                return;
+            }
             const button = target && target.closest ? target.closest("[data-recent]") : null;
             if (!button)
                 return;
@@ -238,7 +246,7 @@ class TeamBattleMatchBrowser {
                 return;
             this.loadedRows += rows.length;
             this.shown = this.shown.concat(entries);
-            this.parts.list.innerHTML = TeamBattleRecentBlock.listHtml(this.shown, (id) => this.look.labelOf(id));
+            this.parts.list.innerHTML = TeamBattleRecentBlock.listHtml(this.shown, (id) => this.look.labelOf(id), !!this.onReplay);
             this.paintMore();
         }).catch(() => { if (seq === this.seq)
             this.setMessage(TeamBattleMatchBrowser.FAILED); });
@@ -281,3 +289,49 @@ TeamBattleMatchBrowser.STYLE = [
     ".tbm-search::placeholder{color:#8E9A91;}",
     ".tbm-more{display:block;width:100%;margin-top:10px;}"
 ].join("\n");
+class ReplayStore {
+    constructor(bucket, token) {
+        this.bucket = bucket;
+        this.token = token;
+    }
+    static current() {
+        const user = window.PORTAL_USER;
+        return user ? ReplayStore.forToken(() => user.getToken()) : null;
+    }
+    static forToken(token) {
+        const config = window.PORTAL_CONFIG;
+        return config && config.STORAGE_BUCKET ? new ReplayStore(config.STORAGE_BUCKET, token) : null;
+    }
+    static fileName(key) {
+        return ReplayStore.FOLDER + key + ".gz";
+    }
+    async upload(key, blob) {
+        const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(ReplayStore.fileName(key));
+        const reply = await fetch(url, { method: "POST", headers: await this.headers({ "Content-Type": ReplayStore.MIME }), body: blob });
+        if (!reply.ok)
+            throw new Error("upload " + reply.status);
+    }
+    async download(key) {
+        const reply = await fetch(this.objectUrl(key) + "?alt=media", { headers: await this.headers({}) });
+        if (reply.status === 404)
+            return null;
+        if (!reply.ok)
+            throw new Error("download " + reply.status);
+        return reply.blob();
+    }
+    async remove(key) {
+        const reply = await fetch(this.objectUrl(key), { method: "DELETE", headers: await this.headers({}) });
+        if (!reply.ok && reply.status !== 404)
+            throw new Error("remove " + reply.status);
+    }
+    objectUrl(key) {
+        return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(ReplayStore.fileName(key));
+    }
+    async headers(extra) {
+        const token = await this.token();
+        return Object.assign({ Authorization: "Firebase " + token }, extra);
+    }
+}
+ReplayStore.HOST = "https://firebasestorage.googleapis.com/v0/b/";
+ReplayStore.FOLDER = "replays/teambattle/";
+ReplayStore.MIME = "application/gzip";

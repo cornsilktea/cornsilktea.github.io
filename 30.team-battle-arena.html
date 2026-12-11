@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121201">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121202">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -320,8 +320,9 @@
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
-<script charset="utf-8" src="common/account-stats.js?v=20261211a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212a"></script>
+<script charset="utf-8" src="common/account-stats.js?v=20261212a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
@@ -1220,6 +1221,7 @@ SinglePassMaterials.enable(THREE);
       services.damage.listenHits(services.session.myId);
       services.session.sub(ref.child("effects"), "child_added", services.fieldFx.onEffect.bind(services.fieldFx));
       services.session.sub(ref.child("kills"), "child_added", services.killfeed.onKillFeed.bind(services.killfeed));
+      services.replay.watchRoom(ref, function (r, e, fn) { services.session.sub(r, e, fn); });
 
       Dom.setText(Dom.$("lobbyCode"), code);
       services.screens.showScreen("lobby");
@@ -1234,6 +1236,7 @@ SinglePassMaterials.enable(THREE);
       })[0];
     }
     checkHost() { var services = this.services;
+      if (services.replay.active()) return;
       if (!services.session.room || !services.session.room.hostLoaded || !services.session.players[services.session.myId]) return;
       if (services.session.room.host && services.session.players[services.session.room.host] && !services.session.players[services.session.room.host].isAI) return;
       if (services.session.nextHost(services.session.players) === services.session.myId) {
@@ -1284,6 +1287,7 @@ SinglePassMaterials.enable(THREE);
     static RESUME_MS = 180000;
     static RESUME_SAVE_MS = 20000;
     saveResume() { var services = this.services;
+      if (services.replay && services.replay.active()) return;
       if (!services.session.room || services.session.leaving || !services.session.players[services.session.myId]) return;
       try { sessionStorage.setItem(RoomResume.RESUME_KEY, JSON.stringify({ code: services.session.room.code, id: services.session.myId, me: services.session.players[services.session.myId], at: Date.now() })); } catch (e) {}
       services.seats.remember();
@@ -1881,7 +1885,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121201;
+    static NUMBER = 2026121202;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -6771,6 +6775,7 @@ SinglePassMaterials.enable(THREE);
     }
     endStep(step, run) { try { run(); } catch (e) { this.services.perf.noteEndError(step, e); } }
     onEnded(enteredAlreadyEnded) { var services = this.services;
+      if (services.replay.active()) return;
       this.endStep("banner", function () { services.bannerLedger.flush(); });
       this.endStep("match", function () { services.randomMatch.matchEnded(); });
       if (!enteredAlreadyEnded) this.endStep("account", function () { services.accountRecorder.matchEnded(); });
@@ -16795,7 +16800,7 @@ SinglePassMaterials.enable(THREE);
       }
       var lx = ArenaSize.MW / 2, lz = ArenaSize.MH / 2, pitch = services.cameraRig.view.pitchSpec, wantDist = services.cameraRig.view.dist;
       if (spec) {
-        var frame = services.specFollow.frame();
+        var frame = services.replay.cameraFrame() || services.specFollow.frame();
         wantDist = frame.dist; lx = frame.lx; lz = frame.lz;
       } else {
         var focus = services.match.me;
@@ -17391,6 +17396,52 @@ SinglePassMaterials.enable(THREE);
       Dom.setHtml(Dom.$("myStatsBody"), this.services.statsView.myRowsHtml(AccountStatsTable.legacyRows(node)));
     }
   }
+  class ArenaReplayPort {
+    constructor(services) { this.services = services; this.liveDb = undefined; }
+    myId() { return this.services.session.myId; }
+    silent() { return !!Environment.SILENT_RUN; }
+    liveReal() { return GameClock.prototype.real.call(this.services.clock); }
+    inRoom() { return !!this.services.session.room; }
+    roomPath(code) { return RoomSession.ROOT + "/" + code; }
+    useDatabase(db) { var backend = this.services.backend;
+      if (db) { if (this.liveDb === undefined) this.liveDb = backend.db; backend.db = db; return; }
+      if (this.liveDb !== undefined) { backend.db = this.liveDb; this.liveDb = undefined; }
+    }
+    enterSpectator(code) { var services = this.services;
+      services.session.unsubAll();
+      services.session.enterRoom(code);
+      services.session.players[services.session.myId] = { team: "spec", nickname: services.nick.name || "", isAI: false, joinedAt: Date.now() };
+    }
+    beginGame() { var services = this.services;
+      if (services.session.room && services.session.room.startAt) services.flow.initGame();
+    }
+    leave() { var services = this.services;
+      services.session.leaving = true;
+      services.session.unsubAll();
+      services.clock.stopBurst();
+      services.session.room = null; services.session.resetLocal();
+      Dom.show(Dom.$("endOv"), false);
+      Dom.setText(Dom.$("hudRoomCode"), "");
+      Dom.setText(Dom.$("btnLeaveEnd"), "방 나가기"); Dom.setText(Dom.$("btnLeaveGame"), "방 나가기");
+      services.screens.showScreen("start");
+    }
+    setClock(real) { var clock = this.services.clock;
+      if (real) clock.real = real; else delete clock.real;
+    }
+    fighters() { var services = this.services;
+      return services.targets.participants().map(function (id) {
+        var seat = services.session.players[id] || {}, body = services.targets.ent(id);
+        return { id: id, team: seat.team, slot: seat.slot || 0, name: seat.nickname || "", uid: (seat.acct && seat.acct.u) || "", x: body ? body.x : 0, y: body ? body.y : 0 };
+      }).filter(function (f) { return f.team === "blue" || f.team === "red"; }).sort(function (a, b) { return a.slot - b.slot; });
+    }
+    fullDist() { return this.services.cameraRig.view.fullDist || 0; }
+    arenaSize() { return { w: ArenaSize.MW, h: ArenaSize.MH }; }
+    stage() { return Canvases.overlay; }
+    sidePanelWidth() { return this.services.hud.specPanelW(); }
+    build() { return String(ArenaBuild.NUMBER); }
+    matchKey() { var room = this.services.session.room; return room ? AccountMatchKey.of(this.services.accountReport.matchIdOf(room)) : ""; }
+    static markSaved(key) { return new AccountDatabase(window.PORTAL_USER).updateRoot({ [TeamBattleArchive.pathOf(key) + "/rp"]: 1 }); }
+  }
   class RecentMatchWindow {
     static LOGIN_NEEDED = AccountLoginNotice.RECENT_LOGIN_NEEDED;
     static NOT_READY = AccountLoginNotice.NOT_READY;
@@ -17407,8 +17458,13 @@ SinglePassMaterials.enable(THREE);
       };
     }
     view() { var self = this;
-      if (!this.browser) this.browser = new TeamBattleMatchBrowser({ msg: Dom.$("rmMsg"), filter: Dom.$("rmFilter"), list: Dom.$("rmList"), more: Dom.$("btnRmMore") }, this.look(), function (entry) { self.showResult(entry); });
+      if (!this.browser) this.browser = new TeamBattleMatchBrowser({ msg: Dom.$("rmMsg"), filter: Dom.$("rmFilter"), list: Dom.$("rmList"), more: Dom.$("btnRmMore") }, this.look(), function (entry) { self.showResult(entry); }, function (entry) { self.playReplay(entry); });
       return this.browser;
+    }
+    playReplay(entry) { var user = window.PORTAL_USER;
+      if (!user) return;
+      Dom.show(Dom.$("recentModal"), false);
+      this.services.replay.open(entry.id, user.uid);
     }
     source() { var user = window.PORTAL_USER;
       if (!user || typeof AccountDatabase !== "function" || typeof AccountDatabase.prototype.readRoot !== "function") return null;
@@ -18580,6 +18636,7 @@ SinglePassMaterials.enable(THREE);
       if (this.halted) return;
       requestAnimationFrame(function () { services.loop.frame(); });
       var nowMs = Date.now(), frameMs = nowMs - services.loop.lastFrame, dt = Math.min(0.05, frameMs / 1000); services.loop.lastFrame = nowMs;
+      dt *= services.replay.step(frameMs);
       services.perf.frame(frameMs);
       services.netDiag.frame(frameMs);
       services.badConnection.frame();
@@ -19251,6 +19308,7 @@ SinglePassMaterials.enable(THREE);
       services.accountRecorder = new AccountMatchRecorder(services);
       services.myStats = new MyStatsWindow(services);
       services.recentMatches = new RecentMatchWindow(services);
+      services.replay = new ArenaReplayCenter(new ArenaReplayPort(services), ArenaReplayPort.markSaved);
      return services; }
   }
   class ServiceBoot {
@@ -19279,6 +19337,7 @@ SinglePassMaterials.enable(THREE);
     Dom.$("btnStats").onclick = function () { services.statsView.open(); };
     services.myStats.bind();
     services.recentMatches.bind();
+    services.replay.bind();
     Dom.$("btnStatsClose").onclick = function () { Dom.show(Dom.$("statsModal"), false); };
     Dom.$("btnMapView").onclick = function () { services.mapWindow.showAll(services.session.room && services.session.room.map); };
     Dom.$("btnMapViewClose").onclick = function () { Dom.show(Dom.$("mapViewModal"), false); };
@@ -19452,6 +19511,7 @@ SinglePassMaterials.enable(THREE);
       var patchNotes = new PatchNoteNotice("teambattle", "팀 배틀 아레나");
       if (!Environment.SILENT_RUN) patchNotes.watch();
       Dom.$("btnPatchNote").onclick = function () { patchNotes.reopen(); };
+      services.replay.openFromAddress();
     }
   }
   new App().start();
