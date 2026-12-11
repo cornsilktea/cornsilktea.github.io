@@ -10511,12 +10511,13 @@ class AresTests {
       if (self.lost(W.ent("far"))) bad.push("옆 반경 밖 피해 " + self.lost(W.ent("far")));
       self.verdict(done, bad, "착지 자리 앞 " + (C.range + R - 1) + " 맞음, 뒤·옆 반경 밖 0");
     });
-    run(G, "3단: 착지 자리 중심 반경 " + C.range + "(몸 가장자리 기준) 원 안은 모두 맞고 밖은 0", function (done) {
-      var R = self.R, land = C.dashDist, bad = [], W = self.scene([self.foe("a", land - (C.range + R - 1)), self.foe("b", land, C.range + R - 1), self.foe("out", land + C.range + R + 1)]);
+    run(G, "3단: 착지 자리 중심 반경 " + C.range + "(몸 가장자리 기준) 원 안은 모두 맞고(안쪽 에어본 구역 " + C.dmg + ", 나머지 " + C.outDmg + ") 밖은 0", function (done) {
+      var R = self.R, land = C.dashDist, bad = [], W = self.scene([self.foe("a", land - (C.range + R - 1)), self.foe("b", land, C.range + R - 1), self.foe("in", land + C.airEdge - 30, 0), self.foe("out", land + C.range + R + 1)]);
       self.setStep(W, 3); self.swing(W, 0, 100, null);
-      ["a", "b"].forEach(function (id) { if (self.lost(W.ent(id)) !== C.dmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
+      ["a", "b"].forEach(function (id) { if (self.lost(W.ent(id)) !== C.outDmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
+      if (self.lost(W.ent("in")) !== C.dmg) bad.push("안쪽 피해 " + self.lost(W.ent("in")));
       if (self.lost(W.ent("out"))) bad.push("밖 피해 " + self.lost(W.ent("out")));
-      self.verdict(done, bad, "원 안(뒤·옆) " + C.dmg + ", 밖 0");
+      self.verdict(done, bad, "원 안 뒤·옆 " + C.outDmg + ", 안쪽 " + C.dmg + ", 밖 0");
     });
   }
   registerAirborne() {
@@ -10527,17 +10528,17 @@ class AresTests {
       place.forEach(function (p) { var E = W.ent(p.id); got[p.id] = { dmg: self.lost(E), air: self.stunned(E, W) }; });
       return got;
     }
-    run(G, "에어본 구역 경계: 1단 앞 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + ", 2단 바깥 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + ", 3단 안쪽 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + " — 구역 밖은 피해만", function (done) {
+    run(G, "에어본 구역 경계: 1단 앞 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + ", 2단 바깥 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + ", 3단 안쪽 " + (C.airEdge - 1) + "/" + (C.airEdge + 1) + " — 구역 안 " + C.dmg + "·에어본, 구역 밖은 " + C.outDmg + " 피해만", function (done) {
       var bad = [], land = C.dashDist;
       var one = airAt(1, [self.foe("n", land + C.airEdge - 1), self.foe("f", land + C.airEdge + 1, 60)]);
-      if (!one.n.dmg || one.n.air) bad.push("1단 99: " + JSON.stringify(one.n));
-      if (!one.f.dmg || !one.f.air) bad.push("1단 101: " + JSON.stringify(one.f));
+      if (one.n.dmg !== C.outDmg || one.n.air) bad.push("1단 99: " + JSON.stringify(one.n));
+      if (one.f.dmg !== C.dmg || !one.f.air) bad.push("1단 101: " + JSON.stringify(one.f));
       var two = airAt(2, [self.foe("n", land + Math.cos(-0.5) * (C.airEdge - 1), Math.sin(-0.5) * (C.airEdge - 1)), self.foe("f", land + Math.cos(0.5) * (C.airEdge + 1), Math.sin(0.5) * (C.airEdge + 1))]);
-      if (!two.n.dmg || two.n.air) bad.push("2단 99: " + JSON.stringify(two.n));
-      if (!two.f.dmg || !two.f.air) bad.push("2단 101: " + JSON.stringify(two.f));
+      if (two.n.dmg !== C.outDmg || two.n.air) bad.push("2단 99: " + JSON.stringify(two.n));
+      if (two.f.dmg !== C.dmg || !two.f.air) bad.push("2단 101: " + JSON.stringify(two.f));
       var three = airAt(3, [self.foe("n", land + C.airEdge - 1), self.foe("f", land, C.airEdge + 1)]);
-      if (!three.n.dmg || !three.n.air) bad.push("3단 99: " + JSON.stringify(three.n));
-      if (!three.f.dmg || three.f.air) bad.push("3단 101: " + JSON.stringify(three.f));
+      if (three.n.dmg !== C.dmg || !three.n.air) bad.push("3단 99: " + JSON.stringify(three.n));
+      if (three.f.dmg !== C.outDmg || three.f.air) bad.push("3단 101: " + JSON.stringify(three.f));
       self.verdict(done, bad, "1단 99 피해만·101 에어본, 2단 99 피해만·101 에어본, 3단 99 에어본·101 피해만");
     });
     run(G, "에어본은 " + C.airMs / 1000 + "초 기절이라 칼날 폭풍이 끊기고 군중 제어 기여로 세며, 연속으로 맞혀도 매번 뜨는가(보호 시간 없음)", function (done) {
@@ -10570,7 +10571,7 @@ class AresTests {
       hid.stealthUntil = W.t() + api.ULT.asDur; pr.protectUntil = W.t() + 5000;
       ar.hp = 100; var heal0 = ar.heal || 0;
       self.setStep(W, 2); ar.cdUntil = 0; api.fireBasic(ar, 0, 100, null);
-      W.step(C.windMs - 40); M.x = AresTests.AX + 140; M.y = self.y + 50;
+      W.step(C.windMs - 40); M.x = AresTests.AX + 220; M.y = self.y + 50;
       W.step(140);
       var heal1 = ar.heal || 0;
       if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
@@ -10596,15 +10597,15 @@ class AresTests {
   registerLife() {
     var self = this, api = this.api, run = this.kit.run, G = AresTests.GROUP, C = this.C;
     run(G, "패시브: 실제로 깎인 피해의 " + C.lifeRate * 100 + "%(" + C.dmg + " → " + Math.round(C.dmg * C.lifeRate) + ")만큼 회복, 체력이 가득이면 0, 회복 감소를 따르는가", function (done) {
-      var bad = [], W = self.scene([self.foe("f", 150)]), ar = self.setStep(W, 2);
+      var bad = [], W = self.scene([self.foe("f", 250)]), ar = self.setStep(W, 2);
       ar.hp = 100; var heal0 = ar.heal || 0;
       self.swing(W, 0, 100, null);
       if (ar.hp - 100 !== Math.round(C.dmg * C.lifeRate)) bad.push("회복 " + (ar.hp - 100));
       if ((ar.heal || 0) - heal0 !== Math.round(C.dmg * C.lifeRate)) bad.push("회복 집계 " + ((ar.heal || 0) - heal0));
-      var W2 = self.scene([self.foe("f", 150)]), full = self.setStep(W2, 2), h2 = full.heal || 0;
+      var W2 = self.scene([self.foe("f", 250)]), full = self.setStep(W2, 2), h2 = full.heal || 0;
       self.swing(W2, 0, 100, null);
       if ((full.heal || 0) !== h2 || full.hp !== full.maxHp) bad.push("가득일 때 회복 " + ((full.heal || 0) - h2));
-      var W3 = self.scene([self.foe("f", 150)]), cut = self.setStep(W3, 2), f3 = W3.ent("f");
+      var W3 = self.scene([self.foe("f", 250)]), cut = self.setStep(W3, 2), f3 = W3.ent("f");
       f3.hp = 10; cut.hp = 100; self.swing(W3, 0, 100, null);
       if (cut.hp - 100 !== Math.round(10 * C.lifeRate)) bad.push("체력 10 적 처치 회복 " + (cut.hp - 100) + " (깎인 10 기준 " + Math.round(10 * C.lifeRate) + ")");
       self.verdict(done, bad, C.dmg + " 적중 → +" + Math.round(C.dmg * C.lifeRate) + ", 가득이면 0, 체력 10 남은 적 → +" + Math.round(10 * C.lifeRate));
@@ -10613,7 +10614,7 @@ class AresTests {
   registerMarch() {
     var self = this, api = this.api, run = this.kit.run, G = AresTests.GROUP, C = this.C, U = this.U;
     run(G, "진군: " + U.arDur / 1000 + "초 동안 이동 속도 +" + "50·피해 " + Math.round(C.dmg * U.arDmgMul) + "·회복 " + U.arLifeRate * 100 + "%, 끝나면 되돌아오고 지속 중 게이지가 잠기며 기절해도 유지되는가", function (done) {
-      var bad = [], W = self.scene([self.foe("f", 150)]), ar = W.ent("ar"), base = ar.speed(), f = W.ent("f");
+      var bad = [], W = self.scene([self.foe("f", 250)]), ar = W.ent("ar"), base = ar.speed(), f = W.ent("f");
       ar.gauge = api.GAUGE_MAX; api.useUlt(ar, 0); W.step(50);
       var fast = ar.speed();
       if (!(fast > base)) bad.push("이동 속도 " + base + " → " + fast);
@@ -10627,7 +10628,7 @@ class AresTests {
       if (ar.gauge) bad.push("지속 중 게이지 " + ar.gauge);
       W.step(U.arDur);
       if (ar.speed() !== base) bad.push("끝난 뒤 속도 " + ar.speed());
-      f.hp = f.maxHp; self.setStep(W, 2); ar.hp = 100; f.x = ar.x + 150; f.y = ar.y;
+      f.hp = f.maxHp; self.setStep(W, 2); ar.hp = 100; f.x = ar.x + 250; f.y = ar.y;
       self.swing(W, 0, 100, null);
       if (self.lost(f) !== C.dmg) bad.push("끝난 뒤 피해 " + self.lost(f));
       if (ar.hp - 100 !== Math.round(C.dmg * C.lifeRate)) bad.push("끝난 뒤 회복 " + (ar.hp - 100));
