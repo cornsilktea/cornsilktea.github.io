@@ -9554,7 +9554,7 @@ class AccountStatsTests {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "캐릭터 칸 버튼 3개 순서·방 코드 아래 내 통계 버튼·통계↔최근 매치 전환·로그인 안내 2곳·최근 매치 블록(패배 빨강)·결과 창 6줄");
     });
 
-    runAsync(G, "경기 보관소: 한 판이 uid·반·반 이름과 함께 한 번만 남고, 목록 줄로 캐릭터 필터·이름 검색을 하며, 옛 최근 20매치 칸은 보관소로 옮겨지는가", async function (done) {
+    runAsync(G, "경기 보관소: 한 판이 uid·반·반 이름과 함께 한 번만 남고, 목록 줄로 캐릭터 필터·이름 검색을 하며, 옛 최근 20매치 칸은 화면에 보이지 않고 보관소로만 옮겨지는가", async function (done) {
       var bad = [], L = api.CHAR_LIST;
       var won = self.report({ matchId: "m1", teamNames: { blue: "3반", red: "기본" }, build: 77, players: self.players({ 0: { kills: 3, uid: "u1", cls: "2-5" }, 1: { uid: "u9", cls: "1-1" } }) });
       var left = self.report({ matchId: "m2", iLeft: true, players: self.players({ 0: { left: true } }) });
@@ -9570,21 +9570,21 @@ class AccountStatsTests {
       legacy[0].at = 1000;
       var moved = [], lib = new TeamBattleMatchLibrary(self.fakeSource({ m1: stored }, rows, legacy, moved));
       var list = await lib.load();
-      if (list.map(function (r) { return r.key; }).join() !== "m1,m3,old") bad.push("목록 순서 " + list.map(function (r) { return r.key; }).join());
+      if (list.map(function (r) { return r.key; }).join() !== "m1,m3") bad.push("목록 순서 " + list.map(function (r) { return r.key; }).join());
       var entries = await lib.entries(list);
-      if (entries.length !== 2 || entries[0].id !== "m1" || entries[1].id !== "old") bad.push("보관소 + 옛 칸 " + entries.map(function (e) { return e.id; }).join());
+      if (entries.length !== 1 || entries[0].id !== "m1") bad.push("보관소만 " + entries.map(function (e) { return e.id; }).join());
       var movedKeys = moved.map(function (w) { return Object.keys(w).join("+"); }).join(" | ");
       if (movedKeys !== "matchArchive/teambattle/old | users/u1/matches/teambattle/old" || moved[0]["matchArchive/teambattle/old"].p[0][0] !== "u1") bad.push("옮기기 " + movedKeys);
       var filter = new TeamBattleMatchFilter();
       var counts = TeamBattleMatchFilter.charCounts(list).map(function (c) { return c.char + ":" + c.count; }).join();
-      if (counts !== L[0] + ":2," + L[1] + ":1") bad.push("캐릭터 개수 " + counts);
+      if (counts !== [L[0], L[1]].sort().map(function (c) { return c + ":1"; }).join()) bad.push("캐릭터 개수 " + counts);
       filter.char = L[1];
       if (list.filter(function (r) { return filter.matches(r); }).length !== 1) bad.push("캐릭터 필터");
       filter.char = ""; filter.text = "영";
       if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m3") bad.push("이름 검색");
       filter.text = "라";
-      if (list.filter(function (r) { return filter.matches(r); }).length !== 2) bad.push("이름 검색 2");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 보관소+옛 칸 합쳐 최신순, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색");
+      if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m1") bad.push("이름 검색 2");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색");
     });
   }
 }

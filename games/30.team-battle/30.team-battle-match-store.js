@@ -39,7 +39,8 @@ class TeamBattleMatchLibrary {
             if (!listed[entry.id])
                 unlisted.push(entry);
         });
-        this.rows = rows.concat(unlisted.map((entry) => TeamBattleArchive.legacyRow(entry)))
+        const shownLegacy = TeamBattleMatchLibrary.SHOWS_LEGACY ? unlisted : [];
+        this.rows = rows.concat(shownLegacy.map((entry) => TeamBattleArchive.legacyRow(entry)))
             .sort((a, b) => b.at - a.at || (a.key < b.key ? 1 : -1));
         this.moveLegacy(unlisted);
         return this.rows;
@@ -74,7 +75,7 @@ class TeamBattleMatchLibrary {
             entry.at = row.at;
         if (entry)
             entry.win = row.r === 1;
-        const result = entry || this.legacy[row.key] || null;
+        const result = entry || (TeamBattleMatchLibrary.SHOWS_LEGACY ? this.legacy[row.key] : null) || null;
         this.cache[row.key] = result;
         return result;
     }
@@ -94,6 +95,7 @@ class TeamBattleMatchLibrary {
     }
 }
 TeamBattleMatchLibrary.PARALLEL = 6;
+TeamBattleMatchLibrary.SHOWS_LEGACY = false;
 class TeamBattleMatchBrowser {
     constructor(parts, look, onPick) {
         this.parts = parts;
