@@ -2862,6 +2862,7 @@ SinglePassMaterials.enable(THREE);
     addMarkers(v, root, body) {}
     playSkillClip(v, E, t) {}
     earlyPose(E, t) { return null; }
+    hopHeight(E, t) { return 0; }
     latePose(E, t) { return null; }
     skillGlow(E, t) { return 0; }
     skillAuraOn(E, t) { return false; }
@@ -5724,8 +5725,9 @@ SinglePassMaterials.enable(THREE);
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.6, speed: 1.8 },
       2: { clip: "Melee_2H_Attack_Slice", fromSec: 0.3, speed: 1.6 },
-      3: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Jump_Chop", fromSec: 0.6, speed: 1.5 }
+      3: { clip: "Melee_1H_Attack_Jump_Chop", fallback: "Melee_2H_Attack_Chop", fromSec: ModelTuning.JUMP_CHOP_LAND_SEC, speed: 1.2, leap: true }
     };
+    static LEAP_HEIGHT = 70;
     static DASH_CLIP = "Running_A";
     get idleClip() { return "Melee_2H_Idle"; }
     marching(E, t) { return E.buffUntil > t; }
@@ -5751,6 +5753,7 @@ SinglePassMaterials.enable(THREE);
     botUltAllowed(B, target) { return false; }
     botKeepGap(B, t) { return AresBotMind.GAP[this.services.aresCombo.nextStep(B, t)]; }
     earlyPose(E, t) { return this.services.aresCombo.windPose(E, t); }
+    hopHeight(E, t) { return E.alive ? this.services.aresCombo.hopOf(E, t) : 0; }
     attackClip(v, E, t) { var step = this.services.aresCombo.shownStep(v, E), info = AresType.STEP_CLIPS[step], name = this.clips[info.clip] ? info.clip : info.fallback;
       return [name, info.speed, null, info.fromSec];
     }
@@ -5779,10 +5782,10 @@ SinglePassMaterials.enable(THREE);
     static SWATCHES = [
       [0, 0, 1, "#F27F6E", "#C23447"],
       [0, 3, 1, "#4E4856", "#1E1B24"], [0, 4, 1, "#3A3440", "#16131A"], [1, 7, 1, "#3A3440", "#14121A"], [1, 2, 1, "#5A5262", "#24202A"],
-      [0, 7, 1, "#B02A3C", "#4A0A16"],
-      [0, 6, 1, "#4A1A22", "#1E080C"],
-      [1, 0, 1, "#C0222E", "#4A0A16"],
-      [1, 1, 1, "#D08AFF", "#7A2AC0"]
+      [0, 7, 1, "#6A6470", "#2C2830"],
+      [0, 6, 1, "#3A2A24", "#1A120E"],
+      [1, 0, 1, "#5E1A22", "#26080C"],
+      [1, 1, 1, "#5A3A72", "#2A1838"]
     ];
     constructor(services) { this.services = services; }
     fit() { var services = this.services, kit = services.models.kit, body = kit.chars.ares, donor = kit.chars.knight;
@@ -5866,10 +5869,16 @@ SinglePassMaterials.enable(THREE);
       E.aresWind = null;
       this.strike(E, W.step, W.strike, t);
     }
+    hopOf(E, t) { var W = E.aresWind || this.services.aresWindView.windOf(E, t);
+      if (!W || !AresType.STEP_CLIPS[W.step].leap) return 0;
+      var k = MathKit.clamp((t - W.at) / Math.max(1, W.ms), 0, 1);
+      return 4 * AresType.LEAP_HEIGHT * k * (1 - k);
+    }
     halt(E) { var W = E.aresWind; if (!W || W.settled) return; W.sx = E.x; W.sy = E.y; W.len = 0; }
     windPose(E, t) { var W = E.aresWind || this.services.aresWindView.windOf(E, t);
       if (!W) return null;
-      var type = E.type, age = t - W.at;
+      var type = E.type, age = t - W.at, leap = AresType.STEP_CLIPS[W.step];
+      if (leap.leap && type.clips[leap.clip]) return [leap.clip, leap.fromSec * 1000 / Math.max(1, W.ms)];
       if (age < W.dashMs) { var run = type.clips[AresType.DASH_CLIP]; return run ? [AresType.DASH_CLIP, run.duration * 1000 / W.dashMs / 2] : null; }
       var info = AresType.STEP_CLIPS[W.step], name = type.clips[info.clip] ? info.clip : info.fallback;
       return [name, info.fromSec * 1000 / Math.max(1, W.ms - W.dashMs) * AresComboSystem.RAISE_MARGIN];
@@ -5928,7 +5937,7 @@ SinglePassMaterials.enable(THREE);
     }
     build() { var services = this.services, S = this.shapesOf(), P = AresPalette, g = new THREE.Group();
       function mat(col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }); }
-      var M = { base: mat(P.CRACK), zone: mat(P.ZONE), line: mat(P.CRACK), air: mat(P.CRACK_HOT) };
+      var M = { base: mat(P.CRACK), zone: mat(P.ZONE), line: mat(VictorPalette.TEAM.blue), air: mat(VictorPalette.TEAM.blue) };
       function part(geo, m, y) { var mesh = services.arenaView.flatMesh(geo, m); mesh.position.y = y; mesh.renderOrder = 6; g.add(mesh); return mesh; }
       function lines(list, air) { return list.map(function (geo) { return part(geo, M.line, 1.5); }).concat([part(air, M.air, 1.6)]); }
       var sets = {
@@ -5977,7 +5986,7 @@ SinglePassMaterials.enable(THREE);
         var A = services.targets.ent(s.e.owner);
         if (t >= self.endOf(s.e) || self.cut(A, s.e, t)) { self.release(s); return false; }
         if (!services.stage.scene) return true;
-        if (!s.g) { s.g = self.shelf.take(services.stage.scene); self.show(s.g, s.e.step); }
+        if (!s.g) { s.g = self.shelf.take(services.stage.scene); self.show(s.g, s.e.step); var team = VictorPalette.teamOf(s.e.team); s.g.userData.mats.line.color.setHex(team); s.g.userData.mats.air.color.setHex(team); }
         s.g.visible = self.seenBy(A, t);
         if (s.g.visible) self.paint(s.g, s.e, t);
         return true;
@@ -13237,7 +13246,7 @@ SinglePassMaterials.enable(THREE);
       var shootMs = E.ultUntil > E.atkAt ? 520 : 330, reloadMs = SniperType.STATS.cd - shootMs - 60;
       return ["Ranged_2H_Shoot", services.models.kit.clips.Ranged_2H_Shoot.duration * 1000 / shootMs, ["Ranged_2H_Reload", services.models.kit.clips.Ranged_2H_Reload.duration * 1000 / reloadMs]];
     }
-    leapHeight(E, t) { var services = this.services, lift = services.airborneLift.height(E, t);
+    leapHeight(E, t) { var services = this.services, lift = services.airborneLift.height(E, t) + services.charTypes.of(E.char).hopHeight(E, t);
       if (!E.alive || !E.isHammerLeaping(t)) return lift;
       var k = services.dashMoves.leapProgress(t, E.leapAt, E.ultUntil);
       return 4 * BlacksmithType.ULT.bsHop * k * (1 - k) + lift;
