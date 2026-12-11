@@ -47,6 +47,7 @@ class TeamBattleMatchFilter {
 
 class TeamBattleMatchLibrary {
   static readonly PARALLEL = 6;
+  static readonly SHOWS_LEGACY = false;
 
   rows: TeamBattleMatchRow[] = [];
   private readonly legacy: Record<string, RecentMatchEntry> = {};
@@ -64,7 +65,8 @@ class TeamBattleMatchLibrary {
       this.legacy[entry.id] = entry;
       if (!listed[entry.id]) unlisted.push(entry);
     });
-    this.rows = rows.concat(unlisted.map((entry) => TeamBattleArchive.legacyRow(entry)))
+    const shownLegacy = TeamBattleMatchLibrary.SHOWS_LEGACY ? unlisted : [];
+    this.rows = rows.concat(shownLegacy.map((entry) => TeamBattleArchive.legacyRow(entry)))
       .sort((a, b) => b.at - a.at || (a.key < b.key ? 1 : -1));
     this.moveLegacy(unlisted);
     return this.rows;
@@ -96,7 +98,7 @@ class TeamBattleMatchLibrary {
     }
     if (entry && !entry.at) entry.at = row.at;
     if (entry) entry.win = row.r === 1;
-    const result = entry || this.legacy[row.key] || null;
+    const result = entry || (TeamBattleMatchLibrary.SHOWS_LEGACY ? this.legacy[row.key] : null) || null;
     this.cache[row.key] = result;
     return result;
   }
