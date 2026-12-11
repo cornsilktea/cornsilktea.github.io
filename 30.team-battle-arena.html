@@ -5719,7 +5719,7 @@ SinglePassMaterials.enable(THREE);
     static MODEL = { file: "Tiefling", right: "sword_2handed", portraitPlant: true };
     static MELEE = { color: 0xC0283C, spark: "#E0405A" };
     static ULT = { arDur: GameTime.gameMs(8), arSpeedUp: GameTime.gameSpeed(50), arDmgMul: 1.3, arLifeRate: 0.7 };
-    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 28, range: 200,
+    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 30, outDmg: 15, range: 200,
                dashDist: 100, dashMs: GameTime.gameMs(0.25), windMs: GameTime.gameMs(0.7), lineWidth: 100, fanArc: Math.PI * 2 / 3, airEdge: 100, airMs: GameTime.gameMs(1), comboMs: GameTime.gameMs(7), lifeRate: 0.3, ultName: "진군", heals: true };
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.6, speed: 1.8 },
@@ -5766,7 +5766,7 @@ SinglePassMaterials.enable(THREE);
     }
     statSkillDamage(c) { return Math.round(c.dmg * AresType.ULT.arDmgMul); }
     basicDesc() { var services = this.services, c = this.data;
-      return "3단 연속 공격, 누르면 " + services.skilltext.secs(c.windMs) + " 동안 범위를 예고한 뒤 단계마다 " + c.dmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: 예고 중 " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
+      return "3단 연속 공격, 누르면 " + services.skilltext.secs(c.windMs) + " 동안 범위를 예고한 뒤 에어본 구역에 " + c.dmg + ", 나머지 범위에 " + c.outDmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: 예고 중 " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
     }
     passiveDesc() { return "입힌 피해의 " + Math.round(this.data.lifeRate * 100) + "%만큼 체력 회복"; }
     ultDesc() { var services = this.services, u = AresType.ULT;
@@ -5778,12 +5778,11 @@ SinglePassMaterials.enable(THREE);
     static ARMOR_PARTS = ["Knight_Body", "Knight_ArmLeft", "Knight_ArmRight", "Knight_LegLeft", "Knight_LegRight", "Knight_Cape"];
     static SWATCHES = [
       [0, 0, 1, "#F27F6E", "#C23447"],
-      [0, 3, 1, "#5E5866", "#24212A"], [0, 7, 1, "#5E5866", "#24212A"], [1, 7, 1, "#4A4552", "#1A171F"], [1, 2, 2, "#6A6472", "#2A2630"],
-      [0, 4, 1, "#3A3440", "#16131A"],
-      [1, 0, 1, "#C0222E", "#4A0A16"], [2, 2, 1, "#C0222E", "#4A0A16"],
-      [1, 4, 1, "#F0C060", "#9A6420"],
-      [0, 5, 2, "#5A2A22", "#2A1210"], [1, 5, 1, "#5A2A22", "#2A1210"], [2, 3, 1, "#5A2A22", "#2A1210"],
-      [1, 1, 1, "#8A1A28", "#3A0810"], [2, 0, 1, "#8A1A28", "#3A0810"]
+      [0, 3, 1, "#4E4856", "#1E1B24"], [0, 4, 1, "#3A3440", "#16131A"], [1, 7, 1, "#3A3440", "#14121A"], [1, 2, 1, "#5A5262", "#24202A"],
+      [0, 7, 1, "#B02A3C", "#4A0A16"],
+      [0, 6, 1, "#4A1A22", "#1E080C"],
+      [1, 0, 1, "#C0222E", "#4A0A16"],
+      [1, 1, 1, "#D08AFF", "#7A2AC0"]
     ];
     constructor(services) { this.services = services; }
     fit() { var services = this.services, kit = services.models.kit, body = kit.chars.ares, donor = kit.chars.knight;
@@ -5813,6 +5812,8 @@ SinglePassMaterials.enable(THREE);
       return d.aresStep === 2 ? dist >= c.airEdge : dist <= c.airEdge;
     }
     static fxFor(T, d) { return !d.air || AresAirZone.covers(T, d) ? d.fx : null; }
+    static dmgFor(T, d) { return !d.air || d.outDmg == null || AresAirZone.covers(T, d) ? d.dmg : d.outDmg; }
+    static ownFor(T, d) { if (!d.ownRate) return null; return { base: AresAirZone.dmgFor(T, d) === d.dmg ? d.ownBase : d.ownOutBase, rate: d.ownRate }; }
   }
   class AresComboSystem {
     static STEPS = 3;
@@ -5875,7 +5876,8 @@ SinglePassMaterials.enable(THREE);
     }
     strikeOf(E, step, ang, t) { var c = AresType.STATS, u = AresType.ULT, march = E.type.marching(E, t);
       var d = { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(ang), dmg: march ? Math.round(c.dmg * u.arDmgMul) : c.dmg, thruWall: 1, spareStealth: 1, aresStep: step, air: 1, fx: { stunMs: c.airMs }, createdAt: t };
-      if (march) { d.countsAsSkill = 1; d.ownBase = c.dmg; d.ownRate = u.arDmgMul; }
+      d.outDmg = march ? Math.round(c.outDmg * u.arDmgMul) : c.outDmg;
+      if (march) { d.countsAsSkill = 1; d.ownBase = c.dmg; d.ownOutBase = c.outDmg; d.ownRate = u.arDmgMul; }
       if (step === 1) { d.len = c.range; d.width = c.lineWidth; }
       else { d.radius = c.range; d.arc = step === 2 ? c.fanArc : Math.PI * 2; }
       return d;
@@ -6156,17 +6158,26 @@ SinglePassMaterials.enable(THREE);
       A.sprites.forEach(function (s, i) { s.scale.setScalar(AresBladeAura.SIZE * grow * (0.8 + 0.3 * Math.abs(Math.sin(nowMs / 170 + i * 1.3)))); });
     }
   }
+  class AresAuraPair {
+    constructor(handles) { this.handles = handles; }
+    update(on, nowMs) { this.handles.forEach(function (h) { h.update(on, nowMs); }); }
+    release() { this.handles.forEach(function (h) { h.release(); }); }
+  }
   class AresMarchAura {
-    static TONES = { uDeep: 0x4A0A2A, uFire: AresPalette.CRACK, uHot: 0xFF6A8A };
-    constructor(services) { this.services = services; this.pool = null; }
-    poolOf() { var hunter = this.services.arenaFx.hunterAuras;
-      if (!this.pool) this.pool = new hunter.constructor(hunter.kit);
-      return this.pool;
-    }
-    tint(handle) { var tones = AresMarchAura.TONES;
+    static FLAME_TONES = { uDeep: 0x3A0418, uFire: 0xD01E36, uHot: 0xFF7AB0 };
+    static SPIRAL_TONES = { uDeep: 0x4A0A2A, uFire: AresPalette.CRACK, uHot: 0xFF6A8A };
+    static FLAME_SCALE = 1.3;
+    static SPIRAL_SCALE = 1.4;
+    constructor(services) { this.services = services; this.flames = null; this.spirals = null; }
+    copyOf(pool) { return new pool.constructor(pool.kit); }
+    tint(handle, tones) {
       handle.vis.root.traverse(function (o) { var u = o.material && o.material.uniforms; if (!u) return; Object.keys(tones).forEach(function (k) { if (u[k] && u[k].value && u[k].value.setHex) u[k].value.setHex(tones[k]); }); });
     }
-    attach(root) { var handle = this.poolOf().attachTo(root); this.tint(handle); return handle; }
+    dress(pool, root, tones, scale) { var handle = pool.attachTo(root); this.tint(handle, tones); handle.vis.root.scale.setScalar(scale); return handle; }
+    attach(root) { var fx = this.services.arenaFx, M = AresMarchAura;
+      if (!this.flames) { this.flames = this.copyOf(fx.berserkAuras); this.spirals = this.copyOf(fx.hunterAuras); }
+      return new AresAuraPair([this.dress(this.flames, root, M.FLAME_TONES, M.FLAME_SCALE), this.dress(this.spirals, root, M.SPIRAL_TONES, M.SPIRAL_SCALE)]);
+    }
   }
   class AresStrikeView {
     static LIFE_MS = GameTime.gameMs(0.6);
@@ -10229,7 +10240,7 @@ SinglePassMaterials.enable(THREE);
       if (ally && (!d.heal || T.id === d.owner)) return;
       if (!ally && d.spareStealth && T.isStealthed()) return;
       var stop = ally ? null : services.shieldWalls.strikeStop(T, d, services.clock.now());
-      if (stop) { services.shieldWalls.showBlock(stop, d.dmg); return; }
+      if (stop) { services.shieldWalls.showBlock(stop, AresAirZone.dmgFor(T, d)); return; }
       if (!ally && d.air && !T.isProtected() && AresAirZone.covers(T, d)) services.airborneLift.lift(T, d);
       if (!ally && d.kb && !T.minion) T.knockedAt = Date.now();
       if (!services.match.me || services.match.me.team === T.team || services.vision.visibleTo(T, services.match.me)) services.fxView.spark(T.x, T.y, ally ? Palette.HEAL_SPARK : (services.charTypes.of(who).meleeSpark || "#FFFFFF"), services.charTypes.of(who).heavyStrikeSpark || d.u ? 1.5 : 1);
@@ -10240,9 +10251,9 @@ SinglePassMaterials.enable(THREE);
       if (T.isProtected()) return;
       if (d.spareStealth && T.isStealthed()) return;
       var stop = services.shieldWalls.strikeStop(T, d, services.clock.now());
-      if (stop) { services.shieldWalls.credit(stop, d.dmg || 0); return; }
+      if (stop) { services.shieldWalls.credit(stop, AresAirZone.dmgFor(T, d) || 0); return; }
       if (d.slam && !d.dmg) services.status.afflict(T, d.fx, d.owner);
-      else services.damage.damage(T, d.dmg, d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), AresAirZone.fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, d.ownRate ? { base: d.ownBase, rate: d.ownRate } : null, undefined, d.m ? { x: d.x, y: d.y } : null);
+      else services.damage.damage(T, AresAirZone.dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), AresAirZone.fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, AresAirZone.ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
       if (services.session.players[d.owner]) services.charTypes.of(services.session.players[d.owner].characterType).afterStrike(T, d);
       if (d.kb && T.alive) {
         var dd = MathKit.hyp(dx, dy) || 1, kbAt = services.clock.now(), shoveEnd = T.shove ? T.shove.at + GuardianType.ULT.gdKbMs : 0;
