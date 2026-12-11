@@ -10429,10 +10429,13 @@ class AresTests {
       if (!s || !self.near(s.angle, want, 0.05)) bad.push("찍기 방향 " + (s && s.angle) + " (기대 " + want.toFixed(2) + ")");
       self.verdict(done, bad, "위로 돌진 → 착지 자리에서 적 쪽(" + want.toFixed(2) + ")으로 찍기");
     });
-    run(G, "2단은 제자리, 3단은 수동·탭 모두 조준 방향(탭은 적 쪽, 적이 없으면 이동 방향, 멈춤이면 바라보는 방향)으로 돌진하는가", function (done) {
+    run(G, "2단은 1단처럼 돌진(이동 중이면 이동 방향), 3단은 수동·탭 모두 조준 방향(탭은 적 쪽, 적이 없으면 이동 방향, 멈춤이면 바라보는 방향)으로 돌진하는가", function (done) {
       var bad = [], W = self.scene([]), ar = self.setStep(W, 2), x0 = ar.x, y0 = ar.y;
       self.swing(W, 0, 100, -Math.PI / 2);
-      if (!self.near(ar.x, x0, 0.5) || !self.near(ar.y, y0, 0.5)) bad.push("2단 위치 변화");
+      if (!self.near(ar.x, x0, 2) || !self.near(y0 - ar.y, C.dashDist, 2)) bad.push("2단 이동 중 착지 " + Math.round(ar.x - x0) + "," + Math.round(ar.y - y0));
+      var W2 = self.scene([]), a2 = self.setStep(W2, 2);
+      self.swing(W2, 0, 100, null);
+      if (!self.near(a2.x - AresTests.AX, C.dashDist, 2)) bad.push("2단 멈춤 착지 " + Math.round(a2.x - AresTests.AX));
       var W3 = self.scene([self.foe("f", -300, 0)]), a3 = self.setStep(W3, 3);
       W3.ent("f").cdUntil = Infinity;
       self.swing(W3, 0, undefined, -Math.PI / 2);
@@ -10446,7 +10449,7 @@ class AresTests {
       var W6 = self.scene([]), a6 = self.setStep(W6, 3);
       self.swing(W6, 0, 100, -Math.PI / 2);
       if (!self.near(a6.x, AresTests.AX + C.dashDist, 2) || !self.near(a6.y, self.y, 2)) bad.push("3단 수동(이동 중) 착지 " + Math.round(a6.x - AresTests.AX) + "," + Math.round(a6.y - self.y));
-      self.verdict(done, bad, "2단 제자리, 3단: 탭 적 쪽 · 적 없으면 이동 방향 · 멈춤이면 바라보는 방향 · 수동은 조준 방향");
+      self.verdict(done, bad, "2단 돌진(이동·조준 방향), 3단: 탭 적 쪽 · 적 없으면 이동 방향 · 멈춤이면 바라보는 방향 · 수동은 조준 방향");
     });
     run(G, "돌진: 벽 앞에서는 짧아지고, 돌진 중 기절하면 그 자리에서 멈추고 찍기가 나가지 않는가", function (done) {
       var bad = [], q = null, map = null, api = self.api;
@@ -10471,10 +10474,11 @@ class AresTests {
       ar.cdUntil = 0; api.fireBasic(ar, 0, 100, null);
       var fx = W.log.filter(function (p) { return p.path === "effects" && p.v.type === "aresWind"; }).map(function (p) { return p.v; });
       if (fx.length !== 1) bad.push("예고 효과 " + fx.length + "개");
-      else if (fx[0].step !== 2 || fx[0].angle !== 0 || fx[0].windMs !== C.windMs || fx[0].dashAng != null) bad.push("예고 효과 내용 " + JSON.stringify(fx[0]));
+      else if (fx[0].step !== 2 || fx[0].angle !== 0 || fx[0].windMs !== C.windMs || fx[0].dashAng !== 0 || fx[0].len !== C.dashDist) bad.push("예고 효과 내용 " + JSON.stringify(fx[0]));
       W.step(C.windMs - 50);
       if (self.lost(f)) bad.push("예고 중 피해 " + self.lost(f));
       if (!ar.type.isRooted(ar, W.t()) || !ar.type.cannotAttack(ar, W.t())) bad.push("예고 중 걷기·공격이 막히지 않음");
+      f.x = ar.x + 100; f.y = ar.y;
       W.step(100);
       if (ar.type.isRooted(ar, W.t())) bad.push("타격 뒤에도 묶임");
       if (self.lost(f) !== C.dmg) bad.push("예고 뒤 피해 " + self.lost(f));
@@ -10499,13 +10503,13 @@ class AresTests {
       if (self.lost(W.ent("side"))) bad.push("옆 바깥 피해 " + self.lost(W.ent("side")));
       self.verdict(done, bad, "띠 끝 안 " + C.dmg + ", 끝 밖·옆 밖 0");
     });
-    run(G, "2단: 반경 " + C.range + "·" + Math.round(C.fanArc * 180 / Math.PI) + "° 부채꼴 안은 맞고 반경 밖·뒤쪽은 안 맞는가", function (done) {
-      var R = self.R, bad = [], W = self.scene([self.foe("in", C.range + R - 1), self.foe("out", -(C.range + R - 1)), self.foe("far", 0, C.range + R + 1)]);
+    run(G, "2단: " + C.dashDist + " 돌진 뒤 착지 자리에서 반경 " + C.range + "·" + Math.round(C.fanArc * 180 / Math.PI) + "° 부채꼴 안은 맞고 반경 밖·뒤쪽은 안 맞는가", function (done) {
+      var R = self.R, L = C.dashDist, bad = [], W = self.scene([self.foe("in", L + C.range + R - 1), self.foe("out", L - (C.range + R - 1) + 40, 0), self.foe("far", L, C.range + R + 1)]);
       self.setStep(W, 2); self.swing(W, 0, 100, null);
       if (self.lost(W.ent("in")) !== C.dmg) bad.push("앞 끝 피해 " + self.lost(W.ent("in")));
       if (self.lost(W.ent("out"))) bad.push("뒤 피해 " + self.lost(W.ent("out")));
       if (self.lost(W.ent("far"))) bad.push("옆 반경 밖 피해 " + self.lost(W.ent("far")));
-      self.verdict(done, bad, "앞 " + (C.range - 1) + " 맞음, 뒤·반경 밖 0");
+      self.verdict(done, bad, "착지 자리 앞 " + (C.range + R - 1) + " 맞음, 뒤·옆 반경 밖 0");
     });
     run(G, "3단: 착지 자리 중심 반경 " + C.range + "(몸 가장자리 기준) 원 안은 모두 맞고 밖은 0", function (done) {
       var R = self.R, land = C.dashDist, bad = [], W = self.scene([self.foe("a", land - (C.range + R - 1)), self.foe("b", land, C.range + R - 1), self.foe("out", land + C.range + R + 1)]);
@@ -10528,7 +10532,7 @@ class AresTests {
       var one = airAt(1, [self.foe("n", land + C.airEdge - 1), self.foe("f", land + C.airEdge + 1, 60)]);
       if (!one.n.dmg || one.n.air) bad.push("1단 99: " + JSON.stringify(one.n));
       if (!one.f.dmg || !one.f.air) bad.push("1단 101: " + JSON.stringify(one.f));
-      var two = airAt(2, [self.polar("n", C.airEdge - 1, -0.5), self.polar("f", C.airEdge + 1, 0.5)]);
+      var two = airAt(2, [self.foe("n", land + Math.cos(-0.5) * (C.airEdge - 1), Math.sin(-0.5) * (C.airEdge - 1)), self.foe("f", land + Math.cos(0.5) * (C.airEdge + 1), Math.sin(0.5) * (C.airEdge + 1))]);
       if (!two.n.dmg || two.n.air) bad.push("2단 99: " + JSON.stringify(two.n));
       if (!two.f.dmg || !two.f.air) bad.push("2단 101: " + JSON.stringify(two.f));
       var three = airAt(3, [self.foe("n", land + C.airEdge - 1), self.foe("f", land, C.airEdge + 1)]);
@@ -10537,7 +10541,7 @@ class AresTests {
       self.verdict(done, bad, "1단 99 피해만·101 에어본, 2단 99 피해만·101 에어본, 3단 99 에어본·101 피해만");
     });
     run(G, "에어본은 " + C.airMs / 1000 + "초 기절이라 칼날 폭풍이 끊기고 군중 제어 기여로 세며, 연속으로 맞혀도 매번 뜨는가(보호 시간 없음)", function (done) {
-      var bad = [], W = self.scene([self.foe("f", C.airEdge + 50, 0, "dancer")]), ar = self.setStep(W, 2), f = W.ent("f"), t0;
+      var bad = [], W = self.scene([self.foe("f", C.dashDist + C.airEdge + 50, 0, "dancer")]), ar = self.setStep(W, 2), f = W.ent("f"), t0;
       f.gauge = api.GAUGE_MAX; api.useUlt(f, Math.PI); W.step(50);
       var storming = f.isBladeStorming(W.t());
       t0 = W.t(); self.swing(W, 0, 100, null);
@@ -10546,7 +10550,7 @@ class AresTests {
       if (!(ar.stunDealt > 0)) bad.push("군중 제어 기여 " + ar.stunDealt);
       W.step(C.airMs + 100);
       if (self.stunned(f, W)) bad.push("기절이 " + C.airMs + "ms 보다 김");
-      self.setStep(W, 2); f.x = AresTests.AX + C.airEdge + 50; f.y = self.y;
+      self.setStep(W, 2); f.x = ar.x + C.dashDist + C.airEdge + 50; f.y = ar.y;
       self.swing(W, 0, 100, null);
       if (!self.stunned(f, W)) bad.push("두 번째 에어본 없음");
       self.verdict(done, bad, "기절 " + C.airMs + "ms, 칼날 폭풍 끊김, 기여 " + (ar.stunDealt || 0).toFixed(2) + "초, 연속 두 번 모두 뜸");
@@ -10555,18 +10559,18 @@ class AresTests {
   registerGuards() {
     var self = this, api = this.api, run = this.kit.run, G = AresTests.GROUP, C = this.C;
     run(G, "방패병은 본인만 막고(피해·에어본·회복 0) 방패 뒤 적은 맞으며, 은신 적·부활 보호 중인 적은 안 맞고, 해골 병사는 맞고 뜨는가", function (done) {
-      var bad = [], W = self.scene([self.foe("sh", 60, 0, "shielder"), self.foe("al", 150, 0), self.foe("hid", 120, 60, "rogue"), self.foe("pr", 100, -70), { id: "nc", team: "red", char: "necro", x: AresTests.AX, y: self.y + 700, gauge: api.GAUGE_MAX }]);
+      var bad = [], W = self.scene([self.foe("sh", 160, 0, "shielder"), self.foe("al", 250, 0), self.foe("hid", 220, 60, "rogue"), self.foe("pr", 200, -70), { id: "nc", team: "red", char: "necro", x: AresTests.AX, y: self.y + 700, gauge: api.GAUGE_MAX }]);
       var ar = W.ent("ar"), sh = W.ent("sh"), hid = W.ent("hid"), pr = W.ent("pr"), nc = W.ent("nc");
       api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
       if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
       var M = nc.minions[0]; nc.minions.forEach(function (m, i) { m.x = i ? AresTests.AX + 700 + i * 40 : AresTests.AX + 60; m.y = i ? self.y + 500 : self.y + 110; m.cdUntil = Infinity; });
       var hp0 = M.hp;
       sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0; sh.cdUntil = Infinity;
-      W.step(400); ar.shove = null; ar.stunUntil = 0; ar.x = AresTests.AX; ar.y = self.y; sh.x = AresTests.AX + 60; sh.y = self.y; M.x = AresTests.AX + 40; M.y = self.y + 50; M.cdUntil = Infinity; hp0 = M.hp;
+      W.step(400); ar.shove = null; ar.stunUntil = 0; ar.x = AresTests.AX; ar.y = self.y; sh.x = AresTests.AX + 160; sh.y = self.y; M.x = AresTests.AX + 40; M.y = self.y + 50; M.cdUntil = Infinity; hp0 = M.hp;
       hid.stealthUntil = W.t() + api.ULT.asDur; pr.protectUntil = W.t() + 5000;
       ar.hp = 100; var heal0 = ar.heal || 0;
       self.setStep(W, 2); ar.cdUntil = 0; api.fireBasic(ar, 0, 100, null);
-      W.step(C.windMs - 40); M.x = AresTests.AX + 40; M.y = self.y + 50;
+      W.step(C.windMs - 40); M.x = AresTests.AX + 140; M.y = self.y + 50;
       W.step(140);
       var heal1 = ar.heal || 0;
       if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
@@ -10577,7 +10581,7 @@ class AresTests {
       if (hp0 - M.hp !== Math.min(hp0, C.dmg)) bad.push("해골 피해 " + (hp0 - M.hp));
       self.verdict(done, bad, "방패병 0·뒤 적 " + C.dmg + "·은신 0·보호 0·해골 " + C.dmg + " (회복 +" + (heal1 - heal0) + ")");
     });
-    run(G, "게이지는 한 번 휘두를 때 여럿을 맞혀도 한 번만 오르고, 속박 중에는 1·3단을 못 쓰고 2단은 쓸 수 있는가", function (done) {
+    run(G, "게이지는 한 번 휘두를 때 여럿을 맞혀도 한 번만 오르고, 속박 중에는 세 단계 모두(모두 돌진) 못 쓰는가", function (done) {
       var bad = [], W1 = self.scene([self.foe("a", 150)]), one = self.setStep(W1, 2);
       one.gauge = 0; self.swing(W1, 0, 100, null);
       var W = self.scene([self.foe("a", 150), self.foe("b", 150, 60), self.foe("c", 150, -60)]), ar = self.setStep(W, 2);
@@ -10585,8 +10589,8 @@ class AresTests {
       if (ar.gauge !== one.gauge || !one.gauge) bad.push("게이지 여럿 " + ar.gauge + " / 하나 " + one.gauge);
       var W2 = self.scene([]), a2 = W2.ent("ar");
       a2.snareUntil = W2.t() + 3000;
-      [1, 2, 3].forEach(function (step) { self.setStep(W2, step); var n0 = self.strikes(W2).length; self.swing(W2, 0, 100, null); var fired = self.strikes(W2).length > n0; if (fired !== (step === 2)) bad.push(step + "단 속박 중 " + (fired ? "나감" : "안 나감")); });
-      self.verdict(done, bad, "게이지 +" + ar.gauge + "(여럿·하나 같음), 속박 중 2단만 나감");
+      [1, 2, 3].forEach(function (step) { self.setStep(W2, step); var n0 = self.strikes(W2).length; self.swing(W2, 0, 100, null); var fired = self.strikes(W2).length > n0; if (fired) bad.push(step + "단 속박 중 나감"); });
+      self.verdict(done, bad, "게이지 +" + ar.gauge + "(여럿·하나 같음), 속박 중에는 세 단계 모두 안 나감(모두 돌진)");
     });
   }
   registerLife() {
@@ -10623,7 +10627,7 @@ class AresTests {
       if (ar.gauge) bad.push("지속 중 게이지 " + ar.gauge);
       W.step(U.arDur);
       if (ar.speed() !== base) bad.push("끝난 뒤 속도 " + ar.speed());
-      f.hp = f.maxHp; self.setStep(W, 2); ar.hp = 100; f.x = AresTests.AX + 150; f.y = self.y;
+      f.hp = f.maxHp; self.setStep(W, 2); ar.hp = 100; f.x = ar.x + 150; f.y = ar.y;
       self.swing(W, 0, 100, null);
       if (self.lost(f) !== C.dmg) bad.push("끝난 뒤 피해 " + self.lost(f));
       if (ar.hp - 100 !== Math.round(C.dmg * C.lifeRate)) bad.push("끝난 뒤 회복 " + (ar.hp - 100));
@@ -10632,15 +10636,15 @@ class AresTests {
   }
   registerBot() {
     var self = this, api = this.api, run = this.kit.run, G = AresTests.GROUP, C = this.C;
-    run(G, "AI: 단계별 에어본 구역 거리에서 치고(2단 150 은 바로, 60 은 기다림), 이어 치기 시간이 1초 안쪽이면 구역 밖이어도 치는가", function (done) {
+    run(G, "AI: 단계별 에어본 구역 거리에서 치고(3단 260 은 기다림), 이어 치기 시간이 1초 안쪽이면 구역 밖이어도 치는가", function (done) {
       var bad = [], bot = api.ARES_BOT;
       function planAt(step, dx, left) { var W = self.scene([self.foe("f", dx)]), ar = self.setStep(W, step); if (left != null) ar.aresLastAt = W.t() - (C.comboMs - left); ar.bot.aresWaitFrom = 0; return bot.plan(ar, W.ent("f"), W.t()); }
-      if (!planAt(2, 150)) bad.push("2단 150 안 침");
-      if (planAt(2, 60)) bad.push("2단 60 바로 침");
-      if (!planAt(2, 60, 500)) bad.push("2단 60 시간 끝나 가는데 안 침");
+      if (!planAt(2, 200)) bad.push("2단 200 안 침");
+      if (planAt(3, 260)) bad.push("3단 260(착지 뒤 160, 구역 밖) 바로 침");
+      if (!planAt(3, 260, 500)) bad.push("3단 260 시간 끝나 가는데 안 침");
       if (!planAt(3, 160)) bad.push("3단 160 안 침");
       if (!planAt(1, 250)) bad.push("1단 250 안 침");
-      self.verdict(done, bad, "2단 150 침·60 기다림·시간 0.5초 남으면 침, 3단 160 침, 1단 250 침");
+      self.verdict(done, bad, "2단 200 침, 3단 260 기다림·시간 0.5초 남으면 침, 3단 160 침, 1단 250 침");
     });
     run(G, "AI 진군: 게이지가 차고 체력 60% 이하에 300 안에 적이 있으면 쓰고, 체력이 많으면 아끼는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 200)]), ar = W.ent("ar"), f = W.ent("f");
