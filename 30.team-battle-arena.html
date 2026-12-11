@@ -5716,10 +5716,10 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AresType extends CharacterType {
-    static MODEL = { file: "Tiefling", right: "sword_2handed" };
+    static MODEL = { file: "Tiefling", right: "sword_2handed", portraitPlant: true };
     static MELEE = { color: 0xC0283C, spark: "#E0405A" };
-    static ULT = { arDur: GameTime.gameMs(6), arSpeedUp: GameTime.gameSpeed(50), arDmgMul: 1.3, arLifeRate: 0.7 };
-    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 35, range: 200,
+    static ULT = { arDur: GameTime.gameMs(8), arSpeedUp: GameTime.gameSpeed(50), arDmgMul: 1.3, arLifeRate: 0.7 };
+    static STATS = { name: "아레스", role: "fighter", icon: "😈", hp: 300, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.5), dmg: 30, range: 200,
                dashDist: 100, dashMs: GameTime.gameMs(0.25), windMs: GameTime.gameMs(0.7), lineWidth: 100, fanArc: Math.PI * 2 / 3, airEdge: 100, airMs: GameTime.gameMs(1), comboMs: GameTime.gameMs(7), lifeRate: 0.3, ultName: "진군", heals: true };
     static STEP_CLIPS = {
       1: { clip: "Melee_2H_Attack_Chop", fallback: "Melee_1H_Attack_Chop", fromSec: 0.6, speed: 1.8 },
@@ -5731,8 +5731,9 @@ SinglePassMaterials.enable(THREE);
     marching(E, t) { return E.buffUntil > t; }
     speedBonus(E, t) { return this.marching(E, t) ? AresType.ULT.arSpeedUp : 0; }
     skillAuraOn(E, t) { return this.marching(E, t); }
+    dressPortrait(m) { this.services.aresBlade.dressPortrait(m); }
     skillGlow(E, t) { return this.marching(E, t) ? 0x3A0818 : 0; }
-    basicMoves(E, t) { return this.services.aresCombo.nextStep(E, t) !== 2; }
+    basicMoves(E, t) { return true; }
     isRooted(E, t) { return !!E.aresWind; }
     cannotAttack(E, t) { return !!E.aresWind; }
     locksFacing(E, t) { return !!E.aresWind; }
@@ -5765,7 +5766,7 @@ SinglePassMaterials.enable(THREE);
     }
     statSkillDamage(c) { return Math.round(c.dmg * AresType.ULT.arDmgMul); }
     basicDesc() { var services = this.services, c = this.data;
-      return "3단 연속 공격, 누르면 " + services.skilltext.secs(c.windMs) + " 동안 범위를 예고한 뒤 단계마다 " + c.dmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: 예고 중 " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 제자리 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
+      return "3단 연속 공격, 누르면 " + services.skilltext.secs(c.windMs) + " 동안 범위를 예고한 뒤 단계마다 " + c.dmg + "의 피해(" + services.skilltext.secs(c.comboMs) + " 안에 이어 쳐야 단계 유지). 1단: 예고 중 " + c.dashDist + " 돌진 후 길이 " + c.range + " 찍기, 끝 " + c.airEdge + "에 맞으면 에어본. 2단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 부채꼴 베기, 바깥 절반에 맞으면 에어본. 3단: 예고 중 " + c.dashDist + " 돌진 후 반경 " + c.range + " 내려찍기, 안쪽 " + c.airEdge + "에 맞으면 에어본. 에어본은 " + services.skilltext.secs(c.airMs) + " 기절";
     }
     passiveDesc() { return "입힌 피해의 " + Math.round(this.data.lifeRate * 100) + "%만큼 체력 회복"; }
     ultDesc() { var services = this.services, u = AresType.ULT;
@@ -5802,8 +5803,7 @@ SinglePassMaterials.enable(THREE);
     foeAngle(E) { var T = this.services.autoAim.target(E); return T ? Math.atan2(T.y - E.y, T.x - E.x) : null; }
     aimFrom(E, land, tap) { var T = this.services.autoAim.target(E); return T ? Math.atan2(T.y - land.y, T.x - land.x) : tap; }
     plan(E, ang, manual, moveAng, t) { var step = this.nextStep(E, t), moving = moveAng === undefined ? this.services.hunterRoll.movingAngle(E, t) : moveAng;
-      if (step === 2) return { step: 2, dash: null, strike: ang };
-      if (step === 1) return { step: 1, dash: moving != null ? moving : ang, strike: manual ? ang : null, tap: ang };
+      if (step !== 3) return { step: step, dash: moving != null ? moving : ang, strike: manual ? ang : null, tap: ang };
       if (manual) return { step: 3, dash: ang, strike: ang };
       var foe = this.foeAngle(E), dash = foe != null ? foe : moving != null ? moving : ang;
       return { step: 3, dash: dash, strike: dash };
@@ -5868,8 +5868,8 @@ SinglePassMaterials.enable(THREE);
       return guess;
     }
     showGuide(E) { var services = this.services, c = AresType.STATS, t = services.clock.now(), g = services.aimGuide, p = this.plan(E, E.angle, true, services.input.moveAim(), t);
-      if (p.step === 2) { g.showAimSector(c.range + AimGuide.HALF_IN, c.fanArc); return; }
       var land = this.landingOf(E, p.dash);
+      if (p.step === 2) { g.showAimSectorAt(E, land, c.range + AimGuide.HALF_IN, c.fanArc); return; }
       if (p.step === 3) { g.showAimArea(E, land, c.range + AimGuide.HALF_IN); return; }
       var ahead = (land.x - E.x) * Math.cos(E.angle) + (land.y - E.y) * Math.sin(E.angle);
       g.showAimStrip(ahead, c.range + AimGuide.HALF_IN, c.lineWidth);
@@ -5979,7 +5979,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class AresBotMind {
-    static GAP = { 1: 230, 2: 150, 3: 140 };
+    static GAP = { 1: 230, 2: 200, 3: 140 };
     static WAIT_MS = 600;
     static LATE_MS = 1000;
     static ULT_HP_RATE = 0.6;
@@ -6009,7 +6009,6 @@ SinglePassMaterials.enable(THREE);
     inZone(step, dist) { var c = AresType.STATS; return step === 3 ? dist <= c.airEdge : dist >= c.airEdge; }
     plan(B, target, t) { var services = this.services, combo = services.aresCombo, c = AresType.STATS, step = combo.nextStep(B, t), r = target.hitR;
       var d = MathKit.hyp(target.x - B.x, target.y - B.y), toward = Math.atan2(target.y - B.y, target.x - B.x);
-      if (step === 2) return this.choose(B, step, t, [{ dash: null, land: B }], target, d);
       if (step === 3) return this.choose(B, step, t, [{ dash: toward, land: combo.landingOf(B, toward) }], target, d);
       var side = (Math.floor(B.bot.seed * 10) % 2 ? 1 : -1) * Math.PI / 2, order = B.hp <= B.maxHp * AresBotMind.FLEE_HP_RATE ? [toward + Math.PI, toward + side, toward - side, toward] : [toward + side, toward, toward - side, toward + Math.PI];
       return this.choose(B, step, t, order.map(function (a) { return { dash: a, land: combo.landingOf(B, a) }; }), target, d);
@@ -6062,9 +6061,11 @@ SinglePassMaterials.enable(THREE);
     static CRACK_FROM = 0.5;
     static CRACK_TO = 1.8;
     static CRACK_SEGMENTS = 7;
-    static CRACK_SWAY = 0.035;
-    static CRACK_WIDTH = 0.045;
-    static CRACK_DEPTH = 0.14;
+    static CRACK_SWAY = 0.025;
+    static CRACK_WIDTH = 0.04;
+    static CRACK_RAISE = 0.012;
+    static BLADE_FROM = { y: 0.5, half: 0.065, width: 0.26 };
+    static BLADE_TO = { y: 1.7, half: 0.048, width: 0.139 };
     constructor(services) { this.services = services; this.tinted = new Map(); this.mats = null; this.crackGeo = null; this.crackMats = null; }
     tintOf(mat) {
       if (!this.tinted.has(mat)) { var copy = mat.clone(); copy.color.setHex(AresPalette.BLADE); if (copy.emissive) copy.emissive.setHex(AresPalette.BLADE_GLOW); this.tinted.set(mat, copy); }
@@ -6076,7 +6077,7 @@ SinglePassMaterials.enable(THREE);
     }
     crackParts() { var B = AresBladeAura;
       if (!this.crackGeo) {
-        this.crackGeo = new THREE.BoxGeometry(B.CRACK_WIDTH, 1, B.CRACK_DEPTH);
+        this.crackGeo = new THREE.BoxGeometry(B.CRACK_WIDTH, 1, 1);
         this.crackMats = [AresPalette.CRACK, AresPalette.CRACK_HOT].map(function (col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); });
       }
       return { geo: this.crackGeo, mats: this.crackMats };
@@ -6085,19 +6086,33 @@ SinglePassMaterials.enable(THREE);
       for (var i = 0; i <= n; i++) pts.push({ x: i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * B.CRACK_SWAY, y: B.CRACK_FROM + (B.CRACK_TO - B.CRACK_FROM) * i / n });
       return pts;
     }
-    buildCrack(group) { var parts = this.crackParts(), pts = this.crackPoints(), segs = [];
+    faceAt(x, y) { var B = AresBladeAura, from = B.BLADE_FROM, to = B.BLADE_TO, k = MathKit.clamp((y - from.y) / (to.y - from.y), 0, 1);
+      var half = from.half + (to.half - from.half) * k, width = from.width + (to.width - from.width) * k;
+      return half * Math.max(0, 1 - (Math.abs(x) + B.CRACK_WIDTH / 2) / width);
+    }
+    buildCrack(group) { var B = AresBladeAura, parts = this.crackParts(), pts = this.crackPoints(), segs = [];
       for (var i = 0; i + 1 < pts.length; i++) {
-        var a = pts[i], b = pts[i + 1], m = new THREE.Mesh(parts.geo, parts.mats[0]);
-        m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
-        m.scale.y = MathKit.hyp(b.x - a.x, b.y - a.y);
+        var a = pts[i], b = pts[i + 1], m = new THREE.Mesh(parts.geo, parts.mats[0]), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        m.position.set(mx, my, 0);
+        m.scale.set(1, MathKit.hyp(b.x - a.x, b.y - a.y), 2 * (Math.min(this.faceAt(a.x, a.y), this.faceAt(b.x, b.y)) + B.CRACK_RAISE));
         m.rotation.z = -Math.atan2(b.x - a.x, b.y - a.y);
         group.add(m); segs.push(m);
       }
       return segs;
     }
+    paintBlade(held) { var self = this;
+      held.traverse(function (o) { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(self.tintOf.bind(self)) : self.tintOf(o.material); });
+    }
+    dressPortrait(m) { var held = m.getObjectByName("mainhand"), group = new THREE.Group();
+      if (!held) return;
+      this.paintBlade(held);
+      this.buildCrack(group);
+      held.add(group);
+      m.updateMatrixWorld(true);
+    }
     attach(v, root) { var self = this, held = root.getObjectByName("mainhand");
       if (!held) return;
-      held.traverse(function (o) { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(self.tintOf.bind(self)) : self.tintOf(o.material); });
+      this.paintBlade(held);
       var mats = this.materials(), group = new THREE.Group(), sprites = AresBladeAura.SPOTS.map(function (y, i) {
         var s = new THREE.Sprite(mats[i % 2]); s.position.set(0, y, 0); s.scale.setScalar(AresBladeAura.SIZE); group.add(s); return s;
       });
@@ -16058,7 +16073,14 @@ SinglePassMaterials.enable(THREE);
         part.front.scale.set(lens[i] + r * 2, ArenaSize.TILE + r * 2, 1); part.back.scale.set(lens[i] + r * 2 + AimGuide.AIM_BACK_PAD * 2, ArenaSize.TILE + r * 2 + AimGuide.AIM_BACK_PAD * 2, 1);
       });
     }
+    showAimSectorAt(E, spot, radius, arc) { var at = this.toLocal(E, spot);
+      this.showAimSector(radius, arc);
+      this.sector.front.position.x = this.sector.back.position.x = at.x;
+      this.sector.front.position.z = this.sector.back.position.z = at.z;
+    }
     showAimSector(radius, arc) { var services = this.services;
+      services.aimGuide.sector.front.position.x = services.aimGuide.sector.back.position.x = 0;
+      services.aimGuide.sector.front.position.z = services.aimGuide.sector.back.position.z = 0;
       services.aimGuide.sector.front.visible = services.aimGuide.sector.back.visible = true;
       services.aimGuide.sector.front.geometry = services.models.sectorGeo(radius, arc);
       services.aimGuide.sector.back.geometry = services.models.sectorGeo(radius + AimGuide.AIM_BACK_PAD, arc + 0.1);
