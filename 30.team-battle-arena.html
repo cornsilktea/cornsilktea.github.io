@@ -5682,8 +5682,7 @@ SinglePassMaterials.enable(THREE);
     isRooted(E, t) { return E.ultUntil > t; }
     cannotAttack(E, t) { return E.ultUntil > t; }
     aimRange(btn) { return btn === "ult" ? [this.zoneLength(), this.zoneLength()] : [JupiterType.ULT.jpMin, this.data.range]; }
-    boltSpot(E, ang, reach) { return this.services.attack.burstSpot(E, ang, reach == null && !this.foeInRange(E) ? this.data.range : reach, this.data.range, JupiterType.ULT.jpMin); }
-    foeInRange(E) { var T = this.services.autoAim.target(E); return !!T && MathKit.hyp(T.x - E.x, T.y - E.y) <= this.data.range; }
+    boltSpot(E, ang, reach) { return this.services.attack.burstSpot(E, ang, reach, this.data.range, JupiterType.ULT.jpMin); }
     showAimGuide(E, ult, c) { var services = this.services;
       if (ult) { services.aimGuide.showAimLanes(StormRows.fullLanes()); return true; }
       services.aimGuide.showAimArea(E, this.boltSpot(E, E.angle, services.input.aimReach(E, services.input.aim.btn)), JupiterType.ULT.jpBoltR + AimGuide.HALF_IN);
@@ -11179,7 +11178,7 @@ SinglePassMaterials.enable(THREE);
       if (reach == null) {
         var T = services.autoAim.target(E);
         if (T && MathKit.hyp(T.x - E.x, T.y - E.y) <= maxR) return { x: T.x, y: T.y };
-        reach = maxR * 0.6;
+        reach = maxR;
       }
       reach = MathKit.clamp(reach, minR, maxR);
       return { x: MathKit.clamp(E.x + Math.cos(ang) * reach, ArenaSize.BOUND.l, ArenaSize.BOUND.r), y: MathKit.clamp(E.y + Math.sin(ang) * reach, ArenaSize.BOUND.t, ArenaSize.BOUND.b) };
