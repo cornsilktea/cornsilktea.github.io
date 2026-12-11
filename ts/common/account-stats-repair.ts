@@ -46,6 +46,8 @@ interface AccountRepairSkip {
 interface AccountRepairIo {
   read(path: string): Promise<unknown>;
   patch(values: Record<string, unknown>): Promise<void>;
+  keys?(path: string): Promise<string[]>;
+  query?(path: string, params: string): Promise<unknown>;
 }
 
 interface AccountRepairResult {
@@ -56,8 +58,8 @@ interface AccountRepairResult {
   additions: Array<{ name: string; list: AccountRepairAddition[] }>;
   skips: AccountRepairSkip[];
   agedOutLines: number;
-  removed?: Array<{ name: string; list: Array<{ at: number; win: boolean }> }>;
-  removedSkips?: AccountRepairSkip[];
+  moved?: number;
+  pruned?: number;
 }
 
 class AccountRepairNames {
@@ -390,7 +392,7 @@ class AccountRepairPlanner<R, P extends AccountMatchPlanBase, N, E extends Accou
 /* 한 게임의 정상화를 한 번 해 보고 결과를 돌려준다. 반 별 통계의 새로고침 버튼이 누를 때마다 부른다(2026-11-03).
    users 를 읽어 빠진 판을 찾고 → 바로 채우고(다시 읽어 확인) → 무엇을 채웠는지 요약을 돌려준다. 채울 게 없으면 쓰지 않는다. */
 class AccountStatsNormalizer {
-  private readonly planners: Record<string, (users: Record<string, AccountRepairUserRaw>) => { patch(): Record<string, unknown>; summary(): AccountRepairResult }> = {};
+  private readonly planners: Record<string, (users: Record<string, AccountRepairUserRaw>, archive: TeamBattleArchivedMatch[]) => { patch(): Record<string, unknown>; summary(): AccountRepairResult }> = {};
 
   constructor(private readonly io: AccountRepairIo) {
     this.register(new ZombieRepairGame());
@@ -398,8 +400,8 @@ class AccountStatsNormalizer {
     this.register(new FpsRepairGame());
     this.register(new SnowRepairGame());
     this.register(new BalloonRepairGame());
-    this.planners["teambattle"] = (users) => {
-      const plan = new TeamBattleRepairPlanner(true).plan(users as unknown as Record<string, TeamBattleRepairUserRaw>);
+    this.planners["teambattle"] = (users, archive) => {
+      const plan = new TeamBattleRepairPlanner(true).plan(users as unknown as Record<string, TeamBattleRepairUserRaw>, archive);
       return { patch: () => plan.patch(), summary: () => AccountStatsNormalizer.teamSummary(plan) };
     };
   }
@@ -409,32 +411,34 @@ class AccountStatsNormalizer {
     return !!this.planners[gameKey];
   }
 
-  /* 30번은 먼저 같은 판이 두 번 올라간 중복을 지우고(2026-11-06), 그 뒤 깨끗한 자료로 빠진 판을 채운다 */
+  /* 30번은 먼저 경기 보관소를 돌보고(옛 최근 20매치 옮기기·넘친 판 지우기, 2026-12-11) 최근 보관 경기로 빠진 판을 함께 채운다.
+     옛 "같은 판 두 번 기록" 중복 정리는 보관소 열쇠가 한 판에 하나뿐이라 없앴다(선생님 결정). */
   async normalize(gameKey: string): Promise<AccountRepairResult | null> {
     const make = this.planners[gameKey];
     if (!make) return null;
-    const duplicates = gameKey === "teambattle" ? await this.removeTeamBattleDuplicates() : null;
-    const first = make(await this.readUsers());
-    if (!first.summary().studentCount) return AccountStatsNormalizer.withDuplicates(first.summary(), duplicates);
-    const fresh = make(await this.readUsers());
+    const upkeep = gameKey === "teambattle" ? await this.archiveUpkeep() : null;
+    const archive = upkeep ? upkeep.matches : [];
+    const first = make(await this.readUsers(), archive);
+    if (!first.summary().studentCount) return AccountStatsNormalizer.withUpkeep(first.summary(), upkeep);
+    const fresh = make(await this.readUsers(), archive);
     const values = fresh.patch();
     if (Object.keys(values).length) await this.io.patch(values);
-    return AccountStatsNormalizer.withDuplicates(fresh.summary(), duplicates);
+    return AccountStatsNormalizer.withUpkeep(fresh.summary(), upkeep);
   }
 
-  private async removeTeamBattleDuplicates(): Promise<TeamBattleDuplicatePlan | null> {
-    const first = TeamBattleDuplicatePlan.build(await this.readUsers() as unknown as Record<string, TeamBattleRepairUserRaw>);
-    if (!first.removedCount) return first;
-    const fresh = TeamBattleDuplicatePlan.build(await this.readUsers() as unknown as Record<string, TeamBattleRepairUserRaw>);
-    const values = fresh.patch();
-    if (Object.keys(values).length) await this.io.patch(values);
-    return fresh;
+  private async archiveUpkeep(): Promise<TeamBattleArchiveUpkeep | null> {
+    const io = this.io;
+    if (!io.keys || !io.query) return null;
+    const keys = io.keys.bind(io);
+    const query = io.query.bind(io);
+    const keeper = new TeamBattleArchiveKeeper({ read: (path) => io.read(path), patch: (values) => io.patch(values), keys, query });
+    return keeper.upkeep(await this.readUsers() as unknown as Record<string, TeamBattleRepairUserRaw>);
   }
 
-  private static withDuplicates(result: AccountRepairResult, duplicates: TeamBattleDuplicatePlan | null): AccountRepairResult {
-    if (!duplicates) return result;
-    result.removed = duplicates.fixes.filter((fix) => fix.removals.length).map((fix) => ({ name: fix.name, list: fix.removals.map((removal) => ({ at: removal.at, win: removal.win })) }));
-    result.removedSkips = duplicates.skips.map((skip) => ({ name: skip.name, key: skip.key, reason: skip.reason }));
+  private static withUpkeep(result: AccountRepairResult, upkeep: TeamBattleArchiveUpkeep | null): AccountRepairResult {
+    if (!upkeep) return result;
+    result.moved = upkeep.moved;
+    result.pruned = upkeep.pruned;
     return result;
   }
 
@@ -466,20 +470,17 @@ class AccountRepairReport {
   static line(result: AccountRepairResult | null): string {
     if (!result) return "";
     const added = result.additions.reduce((sum, item) => sum + item.list.length, 0);
-    const removed = (result.removed || []).reduce((sum, item) => sum + item.list.length, 0);
-    const removedText = removed ? "같은 판이 두 번 기록된 " + removed + "판(학생 " + (result.removed || []).length + "명)을 지워 통계에서 뺐습니다. " : "";
-    if (!added) return "통계 정상화: " + removedText + "빠진 기록이 없습니다.";
-    return "통계 정상화: " + removedText + "학생 " + result.studentCount + "명의 빠진 판 " + added + "개를 채웠습니다." + (result.skips.length ? " (건너뜀 " + result.skips.length + "줄)" : "");
+    const archiveText = (result.moved ? "옛 최근 매치 " + result.moved + "경기를 경기 보관소로 옮겼습니다. " : "") + (result.pruned ? "보관 한도를 넘은 오래된 " + result.pruned + "경기를 지웠습니다. " : "");
+    if (!added) return "통계 정상화: " + archiveText + "빠진 기록이 없습니다.";
+    return "통계 정상화: " + archiveText + "학생 " + result.studentCount + "명의 빠진 판 " + added + "개를 채웠습니다." + (result.skips.length ? " (건너뜀 " + result.skips.length + "줄)" : "");
   }
 
   static html(result: AccountRepairResult | null): string {
     if (!result) return "";
     const row = (name: string, count: string, text: string) => "<tr><td>" + AccountHtml.esc(name) + "</td><td>" + count + "</td><td>" + AccountHtml.esc(text) + "</td></tr>";
-    const removedRows = (result.removed || []).map((item) => row(item.name, String(item.list.length), "중복 삭제: " + item.list.map((one) => RecentBlockList.whenText(one.at) + " " + (one.win ? "승" : "패")).join(", ")))
-      .concat((result.removedSkips || []).map((skip) => row(skip.name, "-", skip.reason)));
     const addedRows = result.additions.map((item) => row(item.name, String(item.list.length), "채움: " + item.list.map((addition) => RecentBlockList.whenText(addition.at) + " " + (addition.win ? "승" : "패") + (addition.countsStats ? "" : "(AI 판)")).join(", ")));
     const skipRows = result.skips.map((skip) => row(skip.name, "-", skip.reason));
-    const rows = removedRows.concat(addedRows, skipRows);
+    const rows = addedRows.concat(skipRows);
     if (!rows.length) return "";
     return "<table><thead><tr><th>학생</th><th>판</th><th>정리한 내용 / 건너뛴 까닭</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
   }

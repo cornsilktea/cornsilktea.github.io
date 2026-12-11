@@ -9291,6 +9291,14 @@ class AccountStatsTests {
 
   plan(report) { return new this.A.Plan(report, this.judge()); }
 
+  fakeSource(matches, rows, legacy, writes) {
+    return { uid: "u1",
+      readList: function () { return Promise.resolve(JSON.parse(JSON.stringify(rows))); },
+      readLegacy: function () { return Promise.resolve(legacy ? JSON.parse(JSON.stringify(legacy)) : null); },
+      readMatch: function (key) { return Promise.resolve(matches[key] ? JSON.parse(JSON.stringify(matches[key])) : null); },
+      writeRoot: writes ? function (values) { writes.push(values); return Promise.resolve(); } : null };
+  }
+
   fakeStore(data) {
     var writes = [];
     var database = { read: function (path) { return Promise.resolve(data[path] === undefined ? null : JSON.parse(JSON.stringify(data[path]))); }, updateRoot: function (values) { writes.push(values); return Promise.resolve(); } };
@@ -9459,7 +9467,10 @@ class AccountStatsTests {
       var first = self.fakeStore({ "profile/cls": "2-5" });
       return first.store.record(self.report(), judge).then(function (status) {
         var w = first.writes[0] || {};
-        if (status !== "stats" || first.writes.length !== 1) bad.push("상태 " + status + " 쓰기 " + first.writes.length);
+        if (status !== "stats" || first.writes.length !== 3) bad.push("상태 " + status + " 쓰기 " + first.writes.length);
+        var row = (first.writes[1] || {})["users/u1/matches/teambattle/room1_1000"], kept = (first.writes[2] || {})["matchArchive/teambattle/room1_1000"];
+        if (!row || row.r !== 1 || row.i !== 0 || row.n !== "나,다,라,마,바" || !row.at || row.at[".sv"] !== "timestamp") bad.push("목록 줄 " + JSON.stringify(row));
+        if (!kept || kept.v !== 2 || kept.w !== 0 || kept.p.length !== 6 || kept.p[0][0] !== "u1" || kept.p[1][0] !== "") bad.push("보관소 " + JSON.stringify(kept && kept.p[0]));
         if (!w["users/u1/recent/teambattle/0"] || w["users/u1/recent/teambattle/0"].r !== 1) bad.push("최근 매치 칸");
         if (w["users/u1/stats/teambattle/g"] !== 1 || w["users/u1/stats/teambattle/w"] !== 1 || w["users/u1/stats/teambattle/m"] !== 1) bad.push("요약 g·w·m");
         if (!w["users/u1/stats/teambattle/ids/room1_1000"]) bad.push("경기 열쇠");
@@ -9478,7 +9489,7 @@ class AccountStatsTests {
             var early = self.fakeStore({});
             return early.store.record(self.report({ iLeft: true, progress: 0.3 }), judge).then(function (s5) {
               if (s5 !== "skip" || early.writes.length) bad.push("절반 전 나감 " + s5);
-              done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "쓰기 1번(최근 매치+통계+반 요약), 한 팀 사람 1명 AI 경기 → 최근 매치만, 중복·절반 전 → 쓰기 없음 (반 없음 → " + s3 + ")");
+              done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "쓰기 1번(최근 매치+통계+반 요약) 뒤 목록 줄·보관소 따로 1번씩, 한 팀 사람 1명 AI 경기 → 최근 매치만, 중복·절반 전 → 쓰기 없음 (반 없음 → " + s3 + ")");
             });
           });
         });
@@ -9513,7 +9524,7 @@ class AccountStatsTests {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "6명 환산점수 일치, MVP 표시 4가지(공동·피해량 가르기·없음) 일치, 블록에 점수·순위·MVP·요약 줄");
     });
 
-    run(G, "학생 화면: 캐릭터 칸 버튼이 패치노트·전체 통계·모의밴픽·확대·모든 카드 뒤집기 순이고, 시작 화면 방 코드 아래 내 통계 · 최근 20매치 버튼 창에서 서로 오가며, 로그인 전에는 안내만 뜨는가", function (done) {
+    runAsync(G, "학생 화면: 캐릭터 칸 버튼이 패치노트·전체 통계·모의밴픽·확대·모든 카드 뒤집기 순이고, 시작 화면 방 코드 아래 내 통계 · 최근 매치 버튼 창에서 서로 오가며, 로그인 전에는 안내만 뜨는가", async function (done) {
       var bad = [], userBefore = window.PORTAL_USER;
       var ids = Array.prototype.map.call(document.querySelectorAll(".charBtns button"), function (b) { return b.id + ":" + b.textContent; });
       if (ids.join() !== "btnPatchNote:패치노트,btnStats:전체 통계,btnMockDraft:모의밴픽,btnZoomChars:확대,btnFlipAll:모든 카드 뒤집기") bad.push("버튼 " + ids.join());
@@ -9527,8 +9538,12 @@ class AccountStatsTests {
         document.getElementById("btnRecentStats").click();
         if (document.getElementById("myStatsModal").hidden || !document.getElementById("recentModal").hidden) bad.push("내 통계로 돌아가기");
         document.getElementById("btnMyStatsRecent").click();
-        A.recent.render([A.Codec.decode(Object.assign(JSON.parse(JSON.stringify(A.Codec.encode(self.report({ players: self.players({ 0: { kills: 2 }, 4: { ai: true } }) }), "k", false))), { at: 1700000000000 }))]);
+        var lost = self.report({ matchId: "k", winnerTeam: 1, players: self.players({ 0: { kills: 2 }, 4: { ai: true } }) });
+        A.recent.view().open(self.fakeSource({ k: TeamBattleArchive.encode(lost, 1700000000000) }, { k: TeamBattleArchive.rowOf(lost.players, 0, false, 1700000000000) }, null), "");
+        for (var wait = 0; wait < 40 && !document.querySelector("#rmList .rmItem"); wait++) await new Promise(function (ok) { setTimeout(ok, 50); });
         var item = document.querySelector("#rmList .rmItem");
+        if (document.getElementById("btnMyStats").textContent.indexOf("최근 매치") < 0 || document.getElementById("btnMyStats").textContent.indexOf("20") >= 0) bad.push("시작 버튼 글자");
+        if (!document.querySelector("#rmFilter .tbm-chip.on") || !document.querySelector("#rmFilter .tbm-search")) bad.push("필터 칸");
         if (!item || !item.classList.contains("lose") || item.textContent.indexOf("마") < 0 || item.textContent.indexOf("패배") < 0) bad.push("최근 매치 블록");
         item && item.click();
         if (document.getElementById("recentResultModal").hidden || document.querySelectorAll("#rmBoardBody tr").length !== 6 || document.getElementById("rmTitle").textContent !== "패배") bad.push("결과 창");
@@ -9537,6 +9552,39 @@ class AccountStatsTests {
         ["myStatsModal", "recentModal", "recentResultModal"].forEach(function (id) { document.getElementById(id).hidden = true; });
       }
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "캐릭터 칸 버튼 3개 순서·방 코드 아래 내 통계 버튼·통계↔최근 매치 전환·로그인 안내 2곳·최근 매치 블록(패배 빨강)·결과 창 6줄");
+    });
+
+    runAsync(G, "경기 보관소: 한 판이 uid·반·반 이름과 함께 한 번만 남고, 목록 줄로 캐릭터 필터·이름 검색을 하며, 옛 최근 20매치 칸은 보관소로 옮겨지는가", async function (done) {
+      var bad = [], L = api.CHAR_LIST;
+      var won = self.report({ matchId: "m1", teamNames: { blue: "3반", red: "기본" }, build: 77, players: self.players({ 0: { kills: 3, uid: "u1", cls: "2-5" }, 1: { uid: "u9", cls: "1-1" } }) });
+      var left = self.report({ matchId: "m2", iLeft: true, players: self.players({ 0: { left: true } }) });
+      var writes = TeamBattleArchive.sideWrites({ uid: "u1" }, won, "m1", true), leftWrites = TeamBattleArchive.sideWrites({ uid: "u1" }, left, "m2", false);
+      if (writes.length !== 2 || leftWrites.length !== 1 || !leftWrites[0]["users/u1/matches/teambattle/m2"]) bad.push("쓰기 수 " + writes.length + "·나간 판 " + leftWrites.length);
+      var stored = JSON.parse(JSON.stringify(TeamBattleArchive.encode(won, 1700000000000)));
+      if (stored.tn.blue !== "3반" || stored.tn.red !== "기본" || stored.build !== 77 || stored.p[0][1] !== "2-5" || stored.p[1][1] !== "1-1") bad.push("보관 칸 " + JSON.stringify([stored.tn, stored.build, stored.p[0].slice(0, 2)]));
+      var match = TeamBattleArchive.decode(stored, "m1"), asU9 = TeamBattleArchive.entryOf(match, null, "u9");
+      if (!asU9 || asU9.myIndex !== 1 || !asU9.win || TeamBattleRecentBlock.teamName(asU9, 0) !== "3반" || TeamBattleRecentBlock.teamName(asU9, 1) !== "레드팀") bad.push("다른 학생 시점 " + JSON.stringify(asU9 && [asU9.myIndex, asU9.win]));
+      if (TeamBattleArchive.decode(Object.assign({}, stored, { v: 9 }), "m1") !== null) bad.push("모르는 버전도 읽음");
+      var rows = { m1: TeamBattleArchive.rowOf(won.players, 0, true, 3000), m3: { at: 2000, c: L[1], n: "철수,영희", i: 0, r: 0 } };
+      var legacy = { 0: JSON.parse(JSON.stringify(A.Codec.encode(self.report({ matchId: "old" }), "old", true))) };
+      legacy[0].at = 1000;
+      var moved = [], lib = new TeamBattleMatchLibrary(self.fakeSource({ m1: stored }, rows, legacy, moved));
+      var list = await lib.load();
+      if (list.map(function (r) { return r.key; }).join() !== "m1,m3,old") bad.push("목록 순서 " + list.map(function (r) { return r.key; }).join());
+      var entries = await lib.entries(list);
+      if (entries.length !== 2 || entries[0].id !== "m1" || entries[1].id !== "old") bad.push("보관소 + 옛 칸 " + entries.map(function (e) { return e.id; }).join());
+      var movedKeys = moved.map(function (w) { return Object.keys(w).join("+"); }).join(" | ");
+      if (movedKeys !== "matchArchive/teambattle/old | users/u1/matches/teambattle/old" || moved[0]["matchArchive/teambattle/old"].p[0][0] !== "u1") bad.push("옮기기 " + movedKeys);
+      var filter = new TeamBattleMatchFilter();
+      var counts = TeamBattleMatchFilter.charCounts(list).map(function (c) { return c.char + ":" + c.count; }).join();
+      if (counts !== L[0] + ":2," + L[1] + ":1") bad.push("캐릭터 개수 " + counts);
+      filter.char = L[1];
+      if (list.filter(function (r) { return filter.matches(r); }).length !== 1) bad.push("캐릭터 필터");
+      filter.char = ""; filter.text = "영";
+      if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m3") bad.push("이름 검색");
+      filter.text = "라";
+      if (list.filter(function (r) { return filter.matches(r); }).length !== 2) bad.push("이름 검색 2");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 보관소+옛 칸 합쳐 최신순, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색");
     });
   }
 }

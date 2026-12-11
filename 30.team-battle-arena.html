@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121102">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121104">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -55,7 +55,7 @@
           <button id="btnJoin" class="primary" type="button">입장하기</button>
         </div>
       </div>
-      <button id="btnMyStats" class="big" type="button">📊 내 통계 · 최근 20매치</button>
+      <button id="btnMyStats" class="big" type="button">📊 내 통계 · 최근 매치</button>
       <div id="startMsg" class="msg"></div>
       <div class="keys quickKeys">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>이동</span>
@@ -251,7 +251,7 @@
 <div id="myStatsModal" class="modal" hidden>
   <div class="modalBox statsBox">
     <div class="statsTop"><h3>팀 배틀 아레나</h3><div class="statsTopBtns"><button id="btnMyStatsRefresh" class="mini" type="button">새로고침</button><button id="btnMyStatsClose" class="mini" type="button">닫기</button></div></div>
-    <div class="statsTabs"><button class="on" type="button">내 통계</button><button id="btnMyStatsRecent" type="button">최근 20매치</button></div>
+    <div class="statsTabs"><button class="on" type="button">내 통계</button><button id="btnMyStatsRecent" type="button">최근 매치</button></div>
     <div id="myStatsMsg" class="statsMsg"></div>
     <div class="boardWrap"><table class="board statsTable"><thead id="myStatsHead"></thead><tbody id="myStatsBody"></tbody></table></div>
     <ul class="statsNotes">
@@ -266,10 +266,12 @@
 <div id="recentModal" class="modal" hidden>
   <div class="modalBox statsBox">
     <div class="statsTop"><h3>팀 배틀 아레나</h3><div class="statsTopBtns"><button id="btnRecentClose" class="mini" type="button">닫기</button></div></div>
-    <div class="statsTabs"><button id="btnRecentStats" type="button">내 통계</button><button class="on" type="button">최근 20매치</button></div>
+    <div class="statsTabs"><button id="btnRecentStats" type="button">내 통계</button><button class="on" type="button">최근 매치</button></div>
     <div id="rmMsg" class="statsMsg"></div>
+    <div id="rmFilter" class="tbm-filter"></div>
     <div id="rmList" class="rmList"></div>
-    <ul class="statsNotes"><li>최근 대회모드 20경기가 남습니다(AI가 함께한 경기 포함). 랜덤 매칭은 언제 나가도 패배, 다른 방은 절반 전에 나간 경기는 남지 않습니다.</li></ul>
+    <button id="btnRmMore" class="mini tbm-more" type="button" hidden></button>
+    <ul class="statsNotes"><li>학교 전체에서 가장 최근 대회모드 10000경기가 남고, 그 안에서 내가 뛴 경기를 모두 볼 수 있습니다(AI가 함께한 경기 포함). 랜덤 매칭은 언제 나가도 패배, 다른 방은 절반 전에 나간 경기는 남지 않습니다.</li><li>캐릭터를 누르면 그 캐릭터로 뛴 경기만, 이름을 검색하면 그 사람과 같이 뛴 경기만 보입니다.</li></ul>
   </div>
 </div>
 
@@ -277,7 +279,7 @@
   <div id="rmResultBox" class="endBox rmResult">
     <div id="rmTitle" class="rmTitle"></div>
     <div id="rmWhen" class="rmWhen"></div>
-    <div class="scoreRow"><div class="sb">블루팀<b id="rmBlue">0</b></div><div class="sr">레드팀<b id="rmRed">0</b></div></div>
+    <div class="scoreRow"><div class="sb"><span id="rmBlueName">블루팀</span><b id="rmBlue">0</b></div><div class="sr"><span id="rmRedName">레드팀</span><b id="rmRed">0</b></div></div>
     <div class="boardWrap"><table class="board"><thead><tr><th>팀</th><th class="nm">닉네임</th><th class="nm">직업</th><th>처치</th><th>쓰러짐</th><th>어시스트</th><th>입힌 피해</th><th>회복</th><th>막은 피해</th><th>받은 피해</th><th>기절</th><th>둔화 점수</th><th>환산점수</th></tr></thead><tbody id="rmBoardBody"></tbody></table></div>
     <div id="rmMvp" class="mvpBox"></div>
     <div class="endBtns"><button id="btnRmResultClose" type="button">닫기</button></div>
@@ -317,8 +319,9 @@
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
 <script>new CharacterMakerDialog(undefined, false);</script>
-<script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="common/account-stats.js?v=20261202a"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
+<script charset="utf-8" src="common/account-stats.js?v=20261211a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261211a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
@@ -1162,8 +1165,8 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(ref.child("pong/" + services.session.myId), "value", function (x) { services.clock.onPong(x); });
 
       var pref = ref.child("players");
-      services.session.sub(pref, "child_added", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); } services.lobby.playersChanged(); });
-      services.session.sub(pref, "child_changed", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); } if (!services.match.game || services.session.room.status === "lobby") services.lobby.playersChanged(); });
+      services.session.sub(pref, "child_added", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); services.accountTag.sync(); } services.lobby.playersChanged(); });
+      services.session.sub(pref, "child_changed", function (s) { services.session.players[s.key] = s.val(); if (s.key === services.session.myId) { services.resume.saveResume(); services.builds.sync(); services.accountTag.sync(); } if (!services.match.game || services.session.room.status === "lobby") services.lobby.playersChanged(); });
       services.session.sub(pref, "child_removed", function (s) {
         if (s.key === services.session.myId && !services.session.leaving) { services.session.rejoinAfterDrop(s.val() || services.session.players[services.session.myId]); return; }
         delete services.session.players[s.key]; delete services.match.remotes[s.key]; delete services.match.bots[s.key];
@@ -1878,7 +1881,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121102;
+    static NUMBER = 2026121104;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -1911,6 +1914,22 @@ SinglePassMaterials.enable(THREE);
       if (code === null) return;
       this.services.lobby.keepJoinCode(/^[0-9]{5}$/.test(code) ? code : "");
       this.services.lobby.startMsg("새 버전으로 바꿨어요. 하려던 버튼을 다시 눌러 주세요.");
+    }
+  }
+  class RoomAccountTag {
+    constructor(services) { this.services = services; this.enabled = !Environment.SILENT_RUN; this.cls = null; this.asking = null; }
+    sync() { var services = this.services, room = services.session.room, me = room && services.session.players[services.session.myId], user = window.PORTAL_USER;
+      if (!this.enabled || !user || !me || me.isAI || services.session.leaving) return;
+      if (this.cls === null) { this.lookUpClass(); return; }
+      var tag = { u: user.uid, k: this.cls };
+      if (me.acct && me.acct.u === tag.u && me.acct.k === tag.k) return;
+      room.ref.child("players/" + services.session.myId + "/acct").set(tag).catch(function () { return undefined; });
+    }
+    lookUpClass() { var self = this, user = window.PORTAL_USER;
+      if (this.asking) return;
+      if (typeof AccountDatabase !== "function") { this.cls = ClassStatsSummary.NONE; this.sync(); return; }
+      this.asking = new AccountDatabase(user).read("profile/cls").then(function (cls) { return ClassStatsSummary.classKey(cls); }, function () { return ClassStatsSummary.NONE; })
+        .then(function (cls) { self.cls = cls; self.asking = null; self.sync(); });
     }
   }
   class StatsPatches {
@@ -17228,7 +17247,7 @@ SinglePassMaterials.enable(THREE);
       var E = row.ent, d = row.player || {};
       return { name: String(d.nickname || E.nickname || ""), team: d.team === "red" ? 1 : 0, char: E.char,
         kills: +E.kills || 0, deaths: +E.deaths || 0, assists: +E.assists || 0, dmg: +E.dmg || 0, skillDmg: +E.skillDmg || 0, heal: +E.heal || 0, blocked: +E.blocked || 0,
-        stun: +E.stunDealt || 0, slow: +E.slowDealt || 0, slowWeight: +E.slowWeight || 0, taken: +E.taken || 0, left: !!left, ai: !!d.isAI || !!rosterAi };
+        stun: +E.stunDealt || 0, slow: +E.slowDealt || 0, slowWeight: +E.slowWeight || 0, taken: +E.taken || 0, left: !!left, ai: !!d.isAI || !!rosterAi, uid: String(d.acct && d.acct.u || ""), cls: String(d.acct && d.acct.k || "") };
     }
     entOf(line) {
       return { char: line.char, team: AccountReportBuilder.TEAMS[line.team], nickname: line.name, kills: line.kills, deaths: line.deaths, assists: line.assists,
@@ -17249,7 +17268,7 @@ SinglePassMaterials.enable(THREE);
     snapshot() { var services = this.services, room = services.session.room, myId = services.session.myId;
       if (!room || !room.roster || !room.roster[myId]) return null;
       return { entries: services.resultBoard.roster.entries, present: Object.assign({}, services.session.players), roster: Object.assign({}, room.roster), myId: myId,
-               mode: room.mode, winner: room.winner, final: room.final, matchId: this.matchIdOf(room) };
+               mode: room.mode, winner: room.winner, final: room.final, matchId: this.matchIdOf(room), teamNames: room.teamNames || null };
     }
     build(snap, iLeft, progress, liveScore) { var self = this;
       var myIndex = -1, rows = this.services.resultBoard.roster.rows(snap.entries), f = snap.final || liveScore || {};
@@ -17258,7 +17277,7 @@ SinglePassMaterials.enable(THREE);
         return self.lineOf(row, row.id === snap.myId ? iLeft : !snap.present[row.id], snap.roster[row.id] && snap.roster[row.id].ai);
       });
       return { matchId: snap.matchId, mode: snap.mode, winnerTeam: AccountReportBuilder.TEAMS.indexOf(snap.winner), myIndex: myIndex, players: players,
-               score: [+f.blue || 0, +f.red || 0], progress: progress, iLeft: iLeft };
+               score: [+f.blue || 0, +f.red || 0], progress: progress, iLeft: iLeft, teamNames: snap.teamNames || null, build: ArenaBuild.NUMBER };
     }
   }
   class AccountMatchRecorder {
@@ -17375,48 +17394,49 @@ SinglePassMaterials.enable(THREE);
   class RecentMatchWindow {
     static LOGIN_NEEDED = AccountLoginNotice.RECENT_LOGIN_NEEDED;
     static NOT_READY = AccountLoginNotice.NOT_READY;
-    static EMPTY = "아직 기록된 대회모드 경기가 없어요.";
-    static FAILED = AccountLoginNotice.RECENT_FAILED;
-    constructor(services) { this.services = services; this.loadSeq = 0; this.entries = []; }
+    constructor(services) { this.services = services; this.browser = null; }
     bind() { var self = this;
       Dom.$("btnMyStatsRecent").onclick = function () { Dom.show(Dom.$("myStatsModal"), false); self.open(); };
-      Dom.$("rmList").onclick = function (e) {
-        var b = e.target.closest ? e.target.closest("[data-recent]") : null;
-        if (b) self.showResult(+b.getAttribute("data-recent"));
-      };
       AccountWindows.bindClose("recentModal", "btnRecentClose");
       AccountWindows.bindClose("recentResultModal", "btnRmResultClose");
+    }
+    look() { var services = this.services;
+      return {
+        labelOf: function (id) { var stats = services.charTypes.statsOf(id); return stats ? { name: stats.name, heals: !!stats.heals, blocks: !!stats.blocks } : { name: String(id), heals: false, blocks: false }; },
+        faceOf: function (id) { return services.charTypes.statsOf(id) ? services.catalog.faceImgSrc(id) : ""; }
+      };
+    }
+    view() { var self = this;
+      if (!this.browser) this.browser = new TeamBattleMatchBrowser({ msg: Dom.$("rmMsg"), filter: Dom.$("rmFilter"), list: Dom.$("rmList"), more: Dom.$("btnRmMore") }, this.look(), function (entry) { self.showResult(entry); });
+      return this.browser;
+    }
+    source() { var user = window.PORTAL_USER;
+      if (!user || typeof AccountDatabase !== "function" || typeof AccountDatabase.prototype.readRoot !== "function") return null;
+      var db = new AccountDatabase(user);
+      return { uid: user.uid,
+        readList: function () { return db.read(TeamBattleArchive.LIST_PATH); },
+        readLegacy: function () { return db.read(TeamBattleArchive.LEGACY_PATH); },
+        readMatch: function (key) { return db.readRoot(TeamBattleArchive.pathOf(key)); },
+        writeRoot: function (values) { return db.updateRoot(values); } };
     }
     open() {
       Dom.show(Dom.$("recentModal"), true);
       Dom.$("recentModal").querySelector(".statsBox").scrollTop = 0;
       this.load();
     }
-    load() { var self = this, seq = ++this.loadSeq, store = AccountStatsStore.open();
-      this.entries = [];
-      Dom.setHtml(Dom.$("rmList"), "");
-      if (!window.PORTAL_USER) { Dom.setText(Dom.$("rmMsg"), RecentMatchWindow.LOGIN_NEEDED); return; }
-      if (!store) { Dom.setText(Dom.$("rmMsg"), RecentMatchWindow.NOT_READY); return; }
-      Dom.setText(Dom.$("rmMsg"), "불러오는 중…");
-      store.loadRecent().then(function (list) { if (seq === self.loadSeq) self.render(list); })
-        .catch(function () { if (seq === self.loadSeq) Dom.setText(Dom.$("rmMsg"), RecentMatchWindow.FAILED); });
-    }
-    render(list) { var services = this.services;
-      this.entries = list;
-      Dom.setText(Dom.$("rmMsg"), list.length ? "최근 " + list.length + "경기 · " + TeamBattleRecentDigest.text(list) + " · 누르면 그 경기 결과표가 열려요" : RecentMatchWindow.EMPTY);
-      Dom.setHtml(Dom.$("rmList"), TeamBattleRecentBlock.listHtml(list, function (id) {
-        var stats = services.charTypes.statsOf(id);
-        return { name: stats.name, heals: !!stats.heals, blocks: !!stats.blocks };
-      }));
+    load() {
+      if (!window.PORTAL_USER) { this.view().showMessage(RecentMatchWindow.LOGIN_NEEDED); return; }
+      this.view().open(this.source(), RecentMatchWindow.NOT_READY);
     }
     whenText(at) { return RecentBlockList.whenText(at); }
-    showResult(i) { var services = this.services, entry = this.entries[i];
+    showResult(entry) { var services = this.services;
       if (!entry) return;
       var rows = services.accountReport.rowsOf(entry.players), mine = entry.players[entry.myIndex].team, winner = entry.win ? mine : 1 - mine;
       Dom.$("rmResultBox").className = "endBox rmResult " + AccountReportBuilder.TEAMS[winner];
       ResultTitle.paint(Dom.$("rmTitle"), AccountReportBuilder.TEAMS[winner], AccountReportBuilder.TEAMS[mine]);
       Dom.setText(Dom.$("rmWhen"), (entry.win ? "내 결과: 승리" : "내 결과: 패배") + " · " + this.whenText(entry.at) + (entry.withAi ? " · AI 포함 경기(내 통계에는 안 들어감)" : ""));
       Dom.setText(Dom.$("rmBlue"), String(entry.score[0])); Dom.setText(Dom.$("rmRed"), String(entry.score[1]));
+      Dom.setText(Dom.$("rmBlueName"), TeamBattleRecentBlock.teamName(entry, 0)); Dom.setText(Dom.$("rmRedName"), TeamBattleRecentBlock.teamName(entry, 1));
       Dom.setHtml(Dom.$("rmBoardBody"), services.resultBoard.boardRows(rows, "p" + entry.myIndex));
       Dom.setHtml(Dom.$("rmMvp"), services.resultBoard.mvpHtml(rows, AccountReportBuilder.TEAMS[winner]));
       Dom.show(Dom.$("recentResultModal"), true);
@@ -19226,6 +19246,7 @@ SinglePassMaterials.enable(THREE);
       services.randomMatch = new ArenaRandomMatch(services);
       services.versus = new ArenaVersusCurtain(services);
       services.builds = new RoomBuilds(services);
+      services.accountTag = new RoomAccountTag(services);
       services.accountReport = new AccountReportBuilder(services);
       services.accountRecorder = new AccountMatchRecorder(services);
       services.myStats = new MyStatsWindow(services);
