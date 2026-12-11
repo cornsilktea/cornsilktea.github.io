@@ -3,6 +3,8 @@ class SpectatorDraftView {
     constructor(root) {
         this.root = root;
         this.shownKey = "";
+        this.bannedIds = [];
+        this.pickedIds = [];
     }
     reset() {
         this.shownKey = "";
@@ -13,6 +15,8 @@ class SpectatorDraftView {
         if (key === this.shownKey)
             return;
         this.shownKey = key;
+        this.bannedIds = [blue.ban.charId, red.ban.charId].filter((id) => !!id);
+        this.pickedIds = blue.seats.concat(red.seats).map((seat) => seat.pickId).filter((id) => !!id);
         this.root.innerHTML = '<div class="sdv-vs">VS</div>' + this.sideHtml(blue) + this.sideHtml(red);
     }
     sideHtml(side) {
@@ -42,10 +46,17 @@ class SpectatorDraftView {
             return '<div class="sdv-mosts"><span class="sdv-none">기록 없음</span></div>';
         return '<div class="sdv-mosts">' + seat.mosts.slice(0, SpectatorDraftView.MOST_SHOWN).map((most) => this.mostHtml(most, seat.pickId)).join("") + "</div>";
     }
+    mostState(charId, pickId) {
+        if (charId === pickId)
+            return " hit";
+        if (this.bannedIds.indexOf(charId) >= 0)
+            return " banned";
+        return this.pickedIds.indexOf(charId) >= 0 ? " taken" : "";
+    }
     mostHtml(most, pickId) {
         const rate = most.games ? Math.round(most.wins / most.games * 100) : 0;
-        return '<div class="sdv-most' + (most.charId === pickId ? " hit" : "") + '" title="' + AccountHtml.esc(most.name) + '"><span class="sdv-face">'
-            + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><span class=\"sdv-rate\"><em>" + rate + "%</em><small>(" + most.games + "판)</small></span></div>";
+        return '<div class="sdv-most' + this.mostState(most.charId, pickId) + '" title="' + AccountHtml.esc(most.name) + '"><span class="sdv-face">'
+            + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><span class=\"sdv-rate\"><em>" + rate + "%</em><small>(" + most.wins + "/" + most.games + ")</small></span></div>";
     }
     faceHtml(src, name) {
         return '<img src="' + AccountHtml.esc(src) + '" alt="' + AccountHtml.esc(name) + '">';

@@ -23,6 +23,7 @@ type SpectatorDraftBanState = "done" | "none" | "now" | "wait";
 
 interface SpectatorDraftBan {
   state: SpectatorDraftBanState;
+  charId: string;
   name: string;
   face: string;
 }
@@ -37,6 +38,8 @@ interface SpectatorDraftSide {
 class SpectatorDraftView {
   static readonly MOST_SHOWN = 4;
   private shownKey = "";
+  private bannedIds: string[] = [];
+  private pickedIds: string[] = [];
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -49,6 +52,8 @@ class SpectatorDraftView {
     const key = JSON.stringify([blue, red]);
     if (key === this.shownKey) return;
     this.shownKey = key;
+    this.bannedIds = [blue.ban.charId, red.ban.charId].filter((id) => !!id);
+    this.pickedIds = blue.seats.concat(red.seats).map((seat) => seat.pickId).filter((id) => !!id);
     this.root.innerHTML = '<div class="sdv-vs">VS</div>' + this.sideHtml(blue) + this.sideHtml(red);
   }
 
@@ -80,10 +85,16 @@ class SpectatorDraftView {
     return '<div class="sdv-mosts">' + seat.mosts.slice(0, SpectatorDraftView.MOST_SHOWN).map((most) => this.mostHtml(most, seat.pickId)).join("") + "</div>";
   }
 
+  private mostState(charId: string, pickId: string): string {
+    if (charId === pickId) return " hit";
+    if (this.bannedIds.indexOf(charId) >= 0) return " banned";
+    return this.pickedIds.indexOf(charId) >= 0 ? " taken" : "";
+  }
+
   private mostHtml(most: SpectatorDraftMost, pickId: string): string {
     const rate = most.games ? Math.round(most.wins / most.games * 100) : 0;
-    return '<div class="sdv-most' + (most.charId === pickId ? " hit" : "") + '" title="' + AccountHtml.esc(most.name) + '"><span class="sdv-face">'
-      + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><span class=\"sdv-rate\"><em>" + rate + "%</em><small>(" + most.games + "판)</small></span></div>";
+    return '<div class="sdv-most' + this.mostState(most.charId, pickId) + '" title="' + AccountHtml.esc(most.name) + '"><span class="sdv-face">'
+      + this.faceHtml(most.face, most.name) + "</span><b>" + AccountHtml.esc(most.name) + "</b><span class=\"sdv-rate\"><em>" + rate + "%</em><small>(" + most.wins + "/" + most.games + ")</small></span></div>";
   }
 
   private faceHtml(src: string, name: string): string {
