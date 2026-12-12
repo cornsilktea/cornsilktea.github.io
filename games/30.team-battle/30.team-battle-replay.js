@@ -717,6 +717,7 @@ ReplayControls.STYLE = [
 ].join("\n");
 class ReplayNotice {
     static show(text, closable) {
+        ReplayControls.ensureStyle();
         let note = document.getElementById("rpNote");
         if (!note) {
             note = document.createElement("div");
@@ -970,6 +971,7 @@ class ArenaReplayCenter {
             decoded = blob ? await ReplayFormat.decode(blob) : { kind: "empty" };
         }
         catch (error) {
+            console.warn("replay download", error);
             if (opening === this.opening)
                 ReplayNotice.show(ArenaReplayCenter.FAILED_TEXT, true);
             return;
@@ -981,7 +983,14 @@ class ArenaReplayCenter {
             return;
         }
         ReplayNotice.hide();
-        this.play(decoded.file, followUid);
+        try {
+            this.play(decoded.file, followUid);
+        }
+        catch (error) {
+            console.warn("replay play", error);
+            this.session.close();
+            ReplayNotice.show(ArenaReplayCenter.BROKEN_TEXT, true);
+        }
     }
     play(file, followUid) {
         this.session.begin(file, followUid);
