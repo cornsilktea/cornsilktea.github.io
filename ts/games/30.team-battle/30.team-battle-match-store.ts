@@ -3,6 +3,7 @@ interface TeamBattleMatchSource {
   readList(): Promise<unknown>;
   readLegacy(): Promise<unknown>;
   readMatch(key: string): Promise<unknown>;
+  readStats?(): Promise<unknown>;
   writeRoot: ((values: Record<string, unknown>) => Promise<void>) | null;
 }
 
@@ -56,18 +57,61 @@ class TeamBattleMatchFilter {
   }
 }
 
+interface TeamBattleSummaryCount {
+  games: number;
+  wins: number;
+  losses: number;
+  mvps: number;
+}
+
+class TeamBattleFilterSummary {
+  static readonly STATS_PATH = "stats/teambattle";
+
+  constructor(private readonly node: Record<string, unknown> | null) {}
+
+  static from(raw: unknown): TeamBattleFilterSummary {
+    return new TeamBattleFilterSummary(raw && typeof raw === "object" ? raw as Record<string, unknown> : null);
+  }
+
+  text(filter: TeamBattleMatchFilter): string {
+    if (filter.text.trim()) return "";
+    const count = this.countOf(filter.char);
+    if (!count || count.games <= 0) return "";
+    const rate = Math.round(count.mvps / count.games * 1000) / 10;
+    return count.wins + "승 " + count.losses + "패 · MVP " + count.mvps + "회(" + rate + "%)";
+  }
+
+  private countOf(char: string): TeamBattleSummaryCount | null {
+    const node = this.node;
+    if (!node) return null;
+    const num = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
+    if (!char) {
+      const games = num(node.g), wins = num(node.w);
+      return { games, wins, losses: "l" in node ? num(node.l) : Math.max(0, games - wins), mvps: num(node.m) };
+    }
+    const chars = node.c && typeof node.c === "object" ? node.c as Record<string, unknown> : {};
+    const one = chars[char] && typeof chars[char] === "object" ? chars[char] as Record<string, unknown> : null;
+    if (!one) return null;
+    const games = num(one.n), wins = num(one.w);
+    return { games, wins, losses: Math.max(0, games - wins), mvps: num(one.m) };
+  }
+}
+
 class TeamBattleMatchLibrary {
   static readonly PARALLEL = 6;
   static readonly SHOWS_LEGACY = false;
 
   rows: TeamBattleMatchRow[] = [];
+  summary = TeamBattleFilterSummary.from(null);
   private readonly legacy: Record<string, RecentMatchEntry> = {};
   private readonly cache: Record<string, RecentMatchEntry | null> = {};
 
   constructor(private readonly source: TeamBattleMatchSource) {}
 
   async load(): Promise<TeamBattleMatchRow[]> {
-    const [listRaw, legacyRaw] = await Promise.all([this.source.readList(), this.source.readLegacy().catch(() => null)]);
+    const readStats = this.source.readStats ? this.source.readStats().catch(() => null) : Promise.resolve(null);
+    const [listRaw, legacyRaw, statsRaw] = await Promise.all([this.source.readList(), this.source.readLegacy().catch(() => null), readStats]);
+    this.summary = TeamBattleFilterSummary.from(statsRaw);
     const rows = TeamBattleArchive.rows(listRaw);
     const listed: Record<string, boolean> = {};
     rows.forEach((row) => { listed[row.key] = true; });
@@ -188,6 +232,8 @@ class TeamBattleMatchBrowser {
     ".tbm-chip.on small{color:#FBE3D6;}",
     ".tbm-chip.tbm-pick{padding-left:10px;}",
     ".tbm-chip.tbm-pick:has(img){padding-left:4px;}",
+    ".tbm-sum{margin-left:4px;font-size:13px;font-weight:700;color:#C9D3CB;white-space:nowrap;}",
+    ".tbm-sum:empty{display:none;}",
     ".tbm-search{margin-left:auto;flex:0 1 220px;min-width:140px;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
     ".tbm-search::placeholder{color:#8E9A91;}",
     ".tbm-pop{margin-top:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(238,242,238,.25);background:#1B231F;color:#EEF2EE;box-shadow:0 6px 20px rgba(0,0,0,.35);}",
@@ -285,7 +331,7 @@ class TeamBattleMatchBrowser {
   private buildFilter(): void {
     const library = this.library;
     if (!library || !library.rows.length) { this.parts.filter.innerHTML = ""; return; }
-    this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button>'
+    this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button><span class="tbm-sum"></span>'
       + '<input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '"></div><div class="tbm-pop" hidden></div>';
     const box = this.parts.filter.querySelector("input");
     if (box) box.oninput = () => {
@@ -324,6 +370,7 @@ class TeamBattleMatchBrowser {
     if (!library) return;
     ++this.seq;
     this.picked = library.rows.filter((row) => this.filter.matches(row));
+    this.paintSummary(library);
     this.shown = [];
     this.loadedRows = 0;
     this.parts.list.innerHTML = "";
@@ -332,6 +379,11 @@ class TeamBattleMatchBrowser {
     if (!this.picked.length) { this.setMessage(TeamBattleMatchBrowser.NO_MATCH); return; }
     this.setMessage("");
     this.showMore();
+  }
+
+  private paintSummary(library: TeamBattleMatchLibrary): void {
+    const box = this.parts.filter.querySelector(".tbm-sum");
+    if (box) box.textContent = library.summary.text(this.filter);
   }
 
   private showMore(): void {
