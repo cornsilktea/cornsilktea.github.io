@@ -902,6 +902,7 @@ class ArenaReplayCenter {
   static readonly LOGIN_TEXT = "다시보기는 학교 계정으로 로그인해야 볼 수 있어요.";
   static readonly BUSY_TEXT = "방에서 나온 뒤에 다시보기를 열어 주세요.";
   static readonly URL_KEY = /[?&]replay=([^&#]+)/;
+  static readonly USER_EVENT = "portal-user-changed";
 
   readonly recorder: ReplayRecorder;
   readonly session: ReplaySession;
@@ -1026,10 +1027,10 @@ class ArenaReplayCenter {
     if (window.PORTAL_USER) { this.open(key, ""); return; }
     const once = () => {
       if (!window.PORTAL_USER) return;
-      document.removeEventListener(AccountGate.USER_EVENT, once);
+      document.removeEventListener(ArenaReplayCenter.USER_EVENT, once);
       this.open(key, "");
     };
-    document.addEventListener(AccountGate.USER_EVENT, once);
+    document.addEventListener(ArenaReplayCenter.USER_EVENT, once);
   }
 
   private uploadIfMine(file: ReplayFile, facts: ReplayRoomFacts): void {
