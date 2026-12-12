@@ -1992,7 +1992,7 @@
             }
           },
           "build": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999999999"
           },
           "rp": {
             ".write": "auth != null && auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && data.parent().exists() && newData.val() === 1",
