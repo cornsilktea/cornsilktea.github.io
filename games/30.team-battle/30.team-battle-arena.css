@@ -586,6 +586,8 @@
   .modalBox .row input { font-size: 24px; letter-spacing: 1px; }
   .modalBox .cancel { display: block; margin: 12px auto 0; }
   .statsBox { max-width: 1060px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+  #myStatsModal, #recentModal { align-items: flex-start; padding-top: var(--pin-top, 16px); }
+  #myStatsModal .statsBox, #recentModal .statsBox { max-height: calc(100vh - var(--pin-top, 16px) - 16px); }
   .statsTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .statsTop h3 { margin: 0; text-align: left; }
   .statsTopBtns { display: flex; align-items: center; gap: 6px; }

@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121204">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121205">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -17246,6 +17246,12 @@ SinglePassMaterials.enable(THREE);
       Dom.show(Dom.$(open), false);
       return true;
     }
+    static PIN_MIN = 16;
+    static pinTop(modalId) {
+      var anchor = Dom.$("startCols"), top = AccountWindows.PIN_MIN;
+      if (anchor && anchor.offsetParent) top = Math.max(top, Math.round(anchor.getBoundingClientRect().top));
+      Dom.$(modalId).style.setProperty("--pin-top", top + "px");
+    }
     static bindClose(modalId, buttonId) {
       Dom.$(buttonId).onclick = function () { Dom.show(Dom.$(modalId), false); };
       Dom.$(modalId).addEventListener("click", function (e) { if (e.target === Dom.$(modalId)) Dom.show(Dom.$(modalId), false); });
@@ -17381,6 +17387,7 @@ SinglePassMaterials.enable(THREE);
       AccountWindows.bindClose("myStatsModal", "btnMyStatsClose");
     }
     open() {
+      AccountWindows.pinTop("myStatsModal");
       Dom.show(Dom.$("myStatsModal"), true);
       Dom.$("myStatsModal").querySelector(".statsBox").scrollTop = 0;
       this.load();
@@ -17493,6 +17500,7 @@ SinglePassMaterials.enable(THREE);
         writeRoot: function (values) { return db.updateRoot(values); } };
     }
     open() {
+      AccountWindows.pinTop("recentModal");
       Dom.show(Dom.$("recentModal"), true);
       Dom.$("recentModal").querySelector(".statsBox").scrollTop = 0;
       this.load();
