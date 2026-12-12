@@ -910,6 +910,14 @@ const duplicateChecks = (async () => {
   Object.defineProperty(K.TeamBattleArchive, "KEEP", savedKeep);
   check("보관소 정리: 옛 칸을 옮긴 뒤 한도를 넘은 만큼 가장 오래된 판부터 지움", upkeep.moved === 2 && upkeep.pruned === 2 && !archiveDb.old0 && !archiveDb.old1 && !!archiveDb.old2 && !!archiveDb["L-1"] && !!archiveDb["L-2"], { upkeep: { moved: upkeep.moved, pruned: upkeep.pruned }, keys: Object.keys(archiveDb) });
   check("보관소 정리: 빠진 판 채우기용 최근 경기를 at 순으로 읽어 돌려줌", upkeep.matches.length === 3 && queries.some((q) => q.indexOf("limitToLast=" + K.TeamBattleArchiveKeeper.REPAIR_WINDOW) >= 0));
+  const archiveRule = JSON.parse(fs.readFileSync(path.join(root, "데이터베이스규칙.json"), "utf8")).rules.matchArchive.teambattle.$key;
+  const liveBuild = JSON.parse(fs.readFileSync(path.join(root, "games/30.team-battle/build.json"), "utf8")).build;
+  const aiReport = report({ build: liveBuild, players: players({ 0: { kills: 11, dmg: 2730, skillDmg: 1200, taken: 900, stun: 19.7 }, 3: { ai: true }, 4: { ai: true }, 5: { ai: true } }) });
+  const archiveWrite = K.TeamBattleArchive.sideWrites({ uid: "u1", name: "홍", email: "a@b", getToken: () => Promise.resolve("") }, aiReport, "room1_1000", true)[1] || {};
+  const archiveValue = archiveWrite[K.TeamBattleArchive.pathOf("room1_1000")];
+  const archiveErrors = [];
+  if (archiveValue) RuleChecker.validate(archiveRule, JSON.parse(JSON.stringify(archiveValue)), undefined, { $key: "room1_1000" }, "matchArchive", archiveErrors);
+  check("보관소 쓰기: 지금 빌드 번호(" + liveBuild + ")·AI 포함 판이 데이터베이스규칙.json 을 통과", !!archiveValue && archiveValue.build === liveBuild && archiveErrors.length === 0, archiveErrors);
   const offline = await new K.TeamBattleArchiveKeeper({ read: () => Promise.resolve(null), patch: () => Promise.resolve(), keys: () => Promise.reject(new Error("401")), query: () => Promise.reject(new Error("400")) }).upkeep(legacyUsers());
   check("보관소 정리: 규칙이 아직 없어 읽기가 막히면 아무것도 쓰지 않고 넘어감", offline.moved === 0 && offline.pruned === 0 && offline.matches.length === 0);
   const db = { users: legacyUsers() }; const writes = [];
