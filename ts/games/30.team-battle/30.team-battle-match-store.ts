@@ -6,9 +6,16 @@ interface TeamBattleMatchSource {
   writeRoot: ((values: Record<string, unknown>) => Promise<void>) | null;
 }
 
+interface TeamBattleCharGroup {
+  id: string;
+  name: string;
+  order: number;
+}
+
 interface TeamBattleMatchLook {
   labelOf(charId: string): TeamBattleCharLabel;
   faceOf(charId: string): string;
+  groupOf?(charId: string): TeamBattleCharGroup;
 }
 
 interface TeamBattleMatchParts {
@@ -39,9 +46,13 @@ class TeamBattleMatchFilter {
 
   matches(row: TeamBattleMatchRow): boolean {
     if (this.char && row.c !== this.char) return false;
-    const word = this.text.trim().toLowerCase();
+    const word = TeamBattleMatchFilter.squeeze(this.text);
     if (!word) return true;
-    return row.n.split(",").some((name) => name.toLowerCase().indexOf(word) >= 0);
+    return row.n.split(",").some((name) => TeamBattleMatchFilter.squeeze(name).indexOf(word) >= 0);
+  }
+
+  static squeeze(text: string): string {
+    return String(text || "").replace(/\s+/g, "").toLowerCase();
   }
 }
 
@@ -118,6 +129,44 @@ class TeamBattleMatchLibrary {
   }
 }
 
+class TeamBattleCharPicker {
+  static readonly TITLE = "캐릭터 필터";
+  static readonly CLOSE = "닫기";
+  static readonly OTHER: TeamBattleCharGroup = { id: "", name: "기타", order: 99 };
+
+  constructor(private readonly look: TeamBattleMatchLook) {}
+
+  buttonHtml(chosen: string, count: number): string {
+    if (!chosen) return TeamBattleCharPicker.TITLE + " ▾";
+    return this.faceHtml(chosen) + AccountHtml.esc(this.look.labelOf(chosen).name) + " <small>" + count + "</small> ▾";
+  }
+
+  panelHtml(counts: TeamBattleCharCount[], chosen: string): string {
+    const groups: { group: TeamBattleCharGroup; items: TeamBattleCharCount[] }[] = [];
+    counts.forEach((item) => {
+      const group = this.look.groupOf ? this.look.groupOf(item.char) : TeamBattleCharPicker.OTHER;
+      let slot = groups.find((g) => g.group.id === group.id);
+      if (!slot) { slot = { group, items: [] }; groups.push(slot); }
+      slot.items.push(item);
+    });
+    groups.sort((a, b) => a.group.order - b.group.order);
+    const rows = groups.map((slot) => '<tr><th>' + AccountHtml.esc(slot.group.name) + '</th><td><div class="tbm-grid">'
+      + slot.items.map((item) => this.chipHtml(item, chosen)).join("") + "</div></td></tr>").join("");
+    return '<div class="tbm-pop-head"><b>' + TeamBattleCharPicker.TITLE + '</b><button type="button" class="tbm-pop-close" data-picker-close>' + TeamBattleCharPicker.CLOSE + "</button></div>"
+      + '<table class="tbm-groups"><tbody>' + rows + "</tbody></table>";
+  }
+
+  private chipHtml(item: TeamBattleCharCount, chosen: string): string {
+    return '<button type="button" class="tbm-chip' + (chosen === item.char ? " on" : "") + '" data-char="' + AccountHtml.esc(item.char) + '">'
+      + this.faceHtml(item.char) + AccountHtml.esc(this.look.labelOf(item.char).name) + " <small>" + item.count + "</small></button>";
+  }
+
+  private faceHtml(char: string): string {
+    const face = this.look.faceOf(char);
+    return face ? '<img alt="" src="' + AccountHtml.esc(face) + '">' : "";
+  }
+}
+
 class TeamBattleMatchBrowser {
   static readonly PAGE = 20;
   static readonly SEARCH_DELAY_MS = 250;
@@ -125,21 +174,32 @@ class TeamBattleMatchBrowser {
   static readonly NO_MATCH = "조건에 맞는 경기가 없어요.";
   static readonly LOADING = "불러오는 중…";
   static readonly FAILED = "최근 매치를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
-  static readonly HINT = "누르면 그 경기 결과표가 열려요";
   static readonly ALL = "전체";
   static readonly SEARCH_PLACEHOLDER = "같이 뛴 사람 이름 검색";
   private static readonly STYLE_ID = "tbmStyle";
   private static readonly STYLE = [
-    ".tbm-filter{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px;}",
-    ".tbm-chips{display:flex;flex-wrap:wrap;gap:6px;}",
+    ".tbm-filter{margin:8px 0 10px;}",
+    ".tbm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}",
     ".tbm-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid rgba(238,242,238,.25);background:rgba(255,255,255,.06);color:#EEF2EE;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}",
     ".tbm-chip.tbm-all{padding-left:10px;}",
     ".tbm-chip img{width:26px;height:26px;border-radius:50%;object-fit:cover;background:rgba(0,0,0,.3);}",
     ".tbm-chip small{font-size:11px;color:#A3B0A6;}",
     ".tbm-chip.on{background:#D97B4F;border-color:#D97B4F;color:#fff;}",
     ".tbm-chip.on small{color:#FBE3D6;}",
-    ".tbm-search{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
+    ".tbm-chip.tbm-pick{padding-left:10px;}",
+    ".tbm-chip.tbm-pick:has(img){padding-left:4px;}",
+    ".tbm-search{margin-left:auto;flex:0 1 220px;min-width:140px;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
     ".tbm-search::placeholder{color:#8E9A91;}",
+    ".tbm-pop{margin-top:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(238,242,238,.25);background:#1B231F;color:#EEF2EE;box-shadow:0 6px 20px rgba(0,0,0,.35);}",
+    ".tbm-pop[hidden]{display:none;}",
+    ".tbm-pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:15px;}",
+    ".tbm-pop-close{padding:4px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}",
+    ".tbm-groups{border-collapse:collapse;}",
+    ".tbm-groups th{padding:6px 10px 6px 0;text-align:left;vertical-align:top;white-space:nowrap;font-size:13px;color:#D97B4F;}",
+    ".tbm-groups td{padding:4px 0;}",
+    ".tbm-groups tr+tr th,.tbm-groups tr+tr td{border-top:1px solid rgba(238,242,238,.12);}",
+    ".tbm-grid{display:grid;grid-template-columns:repeat(4,max-content);gap:6px;}",
+    "@media (max-width:640px){.tbm-grid{grid-template-columns:repeat(2,max-content);}.tbm-search{flex-basis:100%;margin-left:0;}}",
     ".tbm-more{display:block;width:100%;margin-top:10px;}"
   ].join("\n");
 
@@ -150,9 +210,11 @@ class TeamBattleMatchBrowser {
   private seq = 0;
   private searchTimer = 0;
   private loadedRows = 0;
+  private readonly picker: TeamBattleCharPicker;
 
   constructor(private readonly parts: TeamBattleMatchParts, private readonly look: TeamBattleMatchLook, private readonly onPick: (entry: RecentMatchEntry) => void, private readonly onReplay: ((entry: RecentMatchEntry) => void) | null = null) {
     TeamBattleMatchBrowser.ensureStyle();
+    this.picker = new TeamBattleCharPicker(look);
     parts.list.onclick = (event) => {
       const target = event.target as HTMLElement | null;
       const replay = target && target.closest ? target.closest("[data-replay]") : null;
@@ -169,9 +231,13 @@ class TeamBattleMatchBrowser {
     parts.more.onclick = () => { this.showMore(); };
     parts.filter.onclick = (event) => {
       const target = event.target as HTMLElement | null;
-      const chip = target && target.closest ? target.closest("[data-char]") : null;
+      if (!target || !target.closest) return;
+      if (target.closest("[data-picker]")) { this.togglePicker(); return; }
+      if (target.closest("[data-picker-close]")) { this.showPicker(false); return; }
+      const chip = target.closest("[data-char]");
       if (!chip) return;
       this.filter.char = chip.getAttribute("data-char") || "";
+      this.showPicker(false);
       this.paintChips();
       this.restart();
     };
@@ -217,7 +283,8 @@ class TeamBattleMatchBrowser {
   private buildFilter(): void {
     const library = this.library;
     if (!library || !library.rows.length) { this.parts.filter.innerHTML = ""; return; }
-    this.parts.filter.innerHTML = '<div class="tbm-chips"></div><input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '">';
+    this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button>'
+      + '<input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '"></div><div class="tbm-pop" hidden></div>';
     const box = this.parts.filter.querySelector("input");
     if (box) box.oninput = () => {
       window.clearTimeout(this.searchTimer);
@@ -227,15 +294,27 @@ class TeamBattleMatchBrowser {
   }
 
   private paintChips(): void {
-    const library = this.library, holder = this.parts.filter.querySelector(".tbm-chips");
-    if (!library || !holder) return;
-    const all = '<button type="button" class="tbm-chip tbm-all' + (this.filter.char ? "" : " on") + '" data-char="">' + TeamBattleMatchBrowser.ALL + " <small>" + library.rows.length + "</small></button>";
-    holder.innerHTML = all + TeamBattleMatchFilter.charCounts(library.rows).map((item) => {
-      const face = this.look.faceOf(item.char);
-      return '<button type="button" class="tbm-chip' + (this.filter.char === item.char ? " on" : "") + '" data-char="' + AccountHtml.esc(item.char) + '">'
-        + (face ? '<img alt="" src="' + AccountHtml.esc(face) + '">' : "")
-        + AccountHtml.esc(this.look.labelOf(item.char).name) + " <small>" + item.count + "</small></button>";
-    }).join("");
+    const library = this.library, root = this.parts.filter;
+    const all = root.querySelector(".tbm-all"), pick = root.querySelector(".tbm-pick"), pop = root.querySelector(".tbm-pop");
+    if (!library || !all || !pick || !pop) return;
+    const counts = TeamBattleMatchFilter.charCounts(library.rows);
+    const chosen = counts.find((item) => item.char === this.filter.char);
+    all.classList.toggle("on", !this.filter.char);
+    all.innerHTML = TeamBattleMatchBrowser.ALL + " <small>" + library.rows.length + "</small>";
+    pick.classList.toggle("on", !!this.filter.char);
+    pick.innerHTML = this.picker.buttonHtml(this.filter.char, chosen ? chosen.count : 0);
+    pop.innerHTML = this.picker.panelHtml(counts, this.filter.char);
+  }
+
+  private togglePicker(): void {
+    const pop = this.parts.filter.querySelector(".tbm-pop") as HTMLElement | null;
+    if (pop) this.showPicker(pop.hasAttribute("hidden"));
+  }
+
+  private showPicker(open: boolean): void {
+    const pop = this.parts.filter.querySelector(".tbm-pop") as HTMLElement | null, pick = this.parts.filter.querySelector(".tbm-pick");
+    if (pop) pop.hidden = !open;
+    if (pick) pick.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   private restart(): void {
@@ -249,14 +328,8 @@ class TeamBattleMatchBrowser {
     this.parts.more.hidden = true;
     if (!library.rows.length) { this.setMessage(TeamBattleMatchBrowser.EMPTY); return; }
     if (!this.picked.length) { this.setMessage(TeamBattleMatchBrowser.NO_MATCH); return; }
-    this.setMessage(this.summaryText());
+    this.setMessage("");
     this.showMore();
-  }
-
-  private summaryText(): string {
-    const wins = this.picked.filter((row) => row.r === 1).length;
-    const head = this.filter.active() ? "조건에 맞는 경기 " + this.picked.length + "개" : "전체 " + this.picked.length + "경기";
-    return head + " · " + wins + "승 " + (this.picked.length - wins) + "패 · " + TeamBattleMatchBrowser.HINT;
   }
 
   private showMore(): void {

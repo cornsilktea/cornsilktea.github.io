@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121203">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121204">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -254,12 +254,6 @@
     <div class="statsTabs"><button class="on" type="button">내 통계</button><button id="btnMyStatsRecent" type="button">최근 매치</button></div>
     <div id="myStatsMsg" class="statsMsg"></div>
     <div class="boardWrap"><table class="board statsTable"><thead id="myStatsHead"></thead><tbody id="myStatsBody"></tbody></table></div>
-    <ul class="statsNotes">
-      <li>내 계정으로 AI 없이 치른 대회모드 경기만 집계합니다(랜덤 매칭 포함).</li>
-      <li>경기가 절반 넘게 진행된 뒤 나가면 패배로 세고, 절반 전에 나간 경기는 세지 않습니다.</li>
-      <li>MVP는 결과 화면의 환산점수가 가장 높은 사람 한 명이고, 점수가 같으면 이긴 팀 → 처치 → 입힌 피해 → 어시스트 → 이름 가나다순으로 정합니다. 중간에 나간 사람은 MVP가 될 수 없습니다.</li>
-      <li>평균 MVP 점수는 결과 화면 환산점수의 평균입니다. 2026년 10월 29일 v3 패치에서 바뀐 계산식으로 지난 경기도 다시 계산했습니다.</li>
-    </ul>
   </div>
 </div>
 
@@ -271,7 +265,6 @@
     <div id="rmFilter" class="tbm-filter"></div>
     <div id="rmList" class="rmList"></div>
     <button id="btnRmMore" class="mini tbm-more" type="button" hidden></button>
-    <ul class="statsNotes"><li>학교 전체에서 가장 최근 대회모드 10000경기가 남고, 그 안에서 내가 뛴 경기를 모두 볼 수 있습니다(AI가 함께한 경기 포함). 랜덤 매칭은 언제 나가도 패배, 다른 방은 절반 전에 나간 경기는 남지 않습니다.</li><li>캐릭터를 누르면 그 캐릭터로 뛴 경기만, 이름을 검색하면 그 사람과 같이 뛴 경기만 보입니다.</li></ul>
   </div>
 </div>
 
@@ -322,7 +315,7 @@
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
@@ -17473,7 +17466,9 @@ SinglePassMaterials.enable(THREE);
     look() { var services = this.services;
       return {
         labelOf: function (id) { var stats = services.charTypes.statsOf(id); return stats ? { name: stats.name, heals: !!stats.heals, blocks: !!stats.blocks } : { name: String(id), heals: false, blocks: false }; },
-        faceOf: function (id) { return services.charTypes.statsOf(id) ? services.catalog.faceImgSrc(id) : ""; }
+        faceOf: function (id) { return services.charTypes.statsOf(id) ? services.catalog.faceImgSrc(id) : ""; },
+        groupOf: function (id) { var stats = services.charTypes.statsOf(id), at = stats ? RoleKinds.LIST.indexOf(stats.role) : -1;
+          return at < 0 ? { id: "", name: "기타", order: 99 } : { id: stats.role, name: RoleKinds.TABLE[stats.role].name, order: at }; }
       };
     }
     view() { var self = this;
