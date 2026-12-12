@@ -2,7 +2,7 @@ rules_version = '2';
 
 // 30번 다시보기 녹화 파일(2026-12-12): Firebase 콘솔 → Storage → 규칙 에 이 내용을 통째로 붙여 넣고 게시한다.
 // - 읽기: 로그인한 계정이면 된다(학생 최근 매치·교사 목록의 ▶ 다시보기).
-// - 올리기: 학교 계정(@dongma.sen.ms.kr, 이메일 확인)만, 같은 이름 파일이 없을 때만(덮어쓰기 금지), gzip 2MB 미만만.
+// - 올리기: 학교 계정(@dongma.sen.ms.kr, 이메일 확인)과 교사 계정 둘만(교사 혼자 + AI 판도 녹화되게, 2026-12-12), 같은 이름 파일이 없을 때만(덮어쓰기 금지), gzip 2MB 미만만.
 // - 지우기: 교사 계정 둘만(경기 보관소 1만 경기 정리 때 제어판이 지운다).
 // - 그 밖의 경로는 모두 막는다.
 service firebase.storage {
@@ -10,8 +10,10 @@ service firebase.storage {
     match /replays/teambattle/{file} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.matches('.*@dongma[.]sen[.]ms[.]kr$')
+        && ((request.auth.token.email_verified == true
+             && request.auth.token.email.matches('.*@dongma[.]sen[.]ms[.]kr$'))
+            || request.auth.uid == 'use16pcii5RbEATuPtWhRDArmoj2'
+            || request.auth.uid == 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')
         && resource == null
         && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType == 'application/gzip';
