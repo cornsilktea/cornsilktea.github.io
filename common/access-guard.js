@@ -161,7 +161,13 @@
     ? { id: "contest", grade: 0, cls: 0, label: "대회서버", contest: true }
     : /[?&]c=testserver(?:&|$)/.test(location.search)
     ? { id: "testserver", grade: 0, cls: 0, label: "테스트서버", test: true, testserver: true }
+    : /[?&]c=teacher(?:&|$)/.test(location.search)
+    ? { id: "teacher", grade: 0, cls: 0, label: "교사용", test: true, teacher: true }
     : null);
+  /* 교사용 링크(?c=teacher, 2026-12-12): 제어판에서 30번 다시보기를 열 때 쓴다. 배포용(?c=test) 주소가 선생님 화면에 드러나
+     학생에게 알려지지 않도록 따로 두었다. 잠금 값(portal/classes)은 보지 않고, 로그인한 계정이 선생님 계정일 때만 열린다.
+     학생이 이 주소를 알아도 로그인 뒤 막힌다. 기록 등록은 배포용처럼 막는다(test:true). 선생님 uid 는 account-login.ts 의 ADMIN_UIDS 와 같다. */
+  var TEACHER_UIDS = ["use16pcii5RbEATuPtWhRDArmoj2", "HFcjiyXAl1YWzm3AyrZmzo4uMdG3"];
   window.PORTAL_CLASS = klass;
   /* 대회서버(?c=contest)에서 들어온 자료는 반 목록이 아니라 대회서버 화면(contest.html)으로 돌아갑니다 */
   var homeHref = !klass ? "index.html"
@@ -173,7 +179,7 @@
      로그인 화면과 계정 정보(window.PORTAL_USER)는 common/account-login.js 가 맡고, 이 가드는 그 파일을 불러온 뒤
      로그인이 끝날 때까지 잠금 확인을 미룹니다(로그인하면 "portal-user-changed" 이벤트로 이어 감).
      file:// 미리보기는 common/account-login.js 가 알아서 건너뜁니다. */
-  var loginRequired = !!klass && !klass.test;
+  var loginRequired = !!klass && (!klass.test || !!klass.teacher);
   var loginScript = null;
   /* 40번(동마의 숲) 배포용 링크는 로그인을 요구하지 않지만 익명 계정이 필요해서 같은 파일을 불러온다(2026-10-30) */
   var guestLink = !!script && script.getAttribute("data-game") === "dongmaforest" && /[?&]c=test(?:&|$)/.test(location.search);
@@ -418,6 +424,12 @@
     if (!klass) {
       lock("🏫", "학년·반이 정해지지 않았어요",
            "전자칠판의 QR 코드를 찍거나, 목록 화면에서 우리 반을 고른 뒤 들어와 주세요.");
+      return;
+    }
+    if (klass.teacher) {
+      if (TEACHER_UIDS.indexOf(window.PORTAL_USER.uid) >= 0) unlock();
+      else lock("🔒", "선생님 계정만 열 수 있는 주소예요",
+                "우리 반 링크로 들어와 주세요.");
       return;
     }
     function read(path) {

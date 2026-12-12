@@ -46,7 +46,7 @@ class AccountPolicy {
 }
 AccountPolicy.DOMAIN = "dongma.sen.ms.kr";
 AccountPolicy.ADMIN_UIDS = ["use16pcii5RbEATuPtWhRDArmoj2", "HFcjiyXAl1YWzm3AyrZmzo4uMdG3"];
-AccountPolicy.LOGIN_CLASS_PATTERN = /[?&]c=(?:[1-3]-[1-5]|contest)(?:&|$)/;
+AccountPolicy.LOGIN_CLASS_PATTERN = /[?&]c=(?:[1-3]-[1-5]|contest|teacher)(?:&|$)/;
 /* 30번 다시보기 주소(?c=test&replay=열쇠, 2026-12-12). 파일이 로그인한 계정만 읽는 Storage 에 있어서
    배포용 링크라도 replay= 가 붙으면 로그인부터 받는다 */
 AccountPolicy.LOGIN_REPLAY_PATTERN = /[?&]replay=[^&]/;
