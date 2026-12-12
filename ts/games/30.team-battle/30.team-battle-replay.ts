@@ -737,7 +737,7 @@ class ReplayControls {
 
   private lastPicked = "";
 
-  private static ensureStyle(): void {
+  static ensureStyle(): void {
     if (document.getElementById(ReplayControls.STYLE_ID)) return;
     const style = document.createElement("style");
     style.id = ReplayControls.STYLE_ID;
@@ -748,6 +748,7 @@ class ReplayControls {
 
 class ReplayNotice {
   static show(text: string, closable: boolean): void {
+    ReplayControls.ensureStyle();
     let note = document.getElementById("rpNote");
     if (!note) { note = document.createElement("div"); note.id = "rpNote"; document.body.appendChild(note); }
     note.innerHTML = AccountHtml.esc(text) + (closable ? '<br><button type="button" class="st-btn">확인</button>' : "");
@@ -992,6 +993,7 @@ class ArenaReplayCenter {
       const blob = await store.download(key);
       decoded = blob ? await ReplayFormat.decode(blob) : { kind: "empty" };
     } catch (error) {
+      console.warn("replay download", error);
       if (opening === this.opening) ReplayNotice.show(ArenaReplayCenter.FAILED_TEXT, true);
       return;
     }
@@ -1001,7 +1003,13 @@ class ArenaReplayCenter {
       return;
     }
     ReplayNotice.hide();
-    this.play(decoded.file, followUid);
+    try {
+      this.play(decoded.file, followUid);
+    } catch (error) {
+      console.warn("replay play", error);
+      this.session.close();
+      ReplayNotice.show(ArenaReplayCenter.BROKEN_TEXT, true);
+    }
   }
 
   play(file: ReplayFile, followUid: string): void {
