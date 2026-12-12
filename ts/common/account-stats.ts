@@ -334,6 +334,7 @@ class TeamBattleArchive {
   static readonly VERSION = 2;
   static readonly LEGACY_VERSION = 1;
   static readonly NAMES_MAX = 80;
+  static readonly NAME_CHARS = 5;
   static readonly CHAR_MAX = 20;
   static readonly UID_MAX = 40;
   static readonly MODE_MAX = 12;
@@ -427,7 +428,7 @@ class TeamBattleArchive {
   /* 같이 뛴 사람 이름(내 이름·AI 빼고)을 쉼표로 — 이름 검색이 이 글자만 보고 거른다 */
   static namesOf(players: AccountPlayerLine[], myIndex: number): string {
     return players.filter((line, index) => index !== myIndex && !line.ai)
-      .map((line) => String(line.name || "").replace(/,/g, " ").trim()).filter((name) => !!name)
+      .map((line) => String(line.name || "").replace(/[,\s]+/g, "").slice(0, TeamBattleArchive.NAME_CHARS)).filter((name) => !!name)
       .join(",").slice(0, TeamBattleArchive.NAMES_MAX);
   }
 
