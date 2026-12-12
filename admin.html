@@ -230,6 +230,8 @@
   .student-stats .tbm-chip.on { background: #D97B4F; border-color: #D97B4F; }
   .student-stats .tbm-chip.on, .student-stats .tbm-chip.on small { color: #fff; }
   .student-stats .tbm-search { color: var(--sg-ink); border-color: var(--sg-line-strong); background: var(--sg-panel); }
+  .student-stats .tbm-pop { color: var(--sg-ink); border-color: var(--sg-line-strong); background: var(--sg-panel); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .student-stats .tbm-pop-close { border-color: var(--sg-line-strong); background: var(--sg-panel-alt); }
   .student-detail:not(:empty) { margin: var(--sg-s3) 0; }
   .student-recent { display: flex; flex-direction: column; gap: var(--sg-s2); margin: var(--sg-s3) 0; }
   /* 펼친 경기 결과표: 30번 게임 결과 창(.endBox)과 같은 어두운 판·색. 팀 칸은 팀 색 바탕(2026-10-28 선생님 요청) */
@@ -838,7 +840,7 @@
      통계가 있는 새 게임을 만들면 그 게임의 통계 .js 를 여기 한 줄 더하고 ClassRankPanel.GAMES 에 account 를 넘긴다. -->
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261212a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261212a"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1871,7 +1873,9 @@ class StudentStatsWindow {
     let openId = "";
     const browser = new TeamBattleMatchBrowser({ msg: this.msg, filter, list, more }, {
       labelOf: (id) => { const role = StudentStatsWindow.roleOf(id); return { name: role.name, heals: !!role.heal, blocks: !!role.block }; },
-      faceOf: () => ""
+      faceOf: () => "",
+      groupOf: (id) => { const groups = STATS_GAMES.teambattle.groups, at = groups.findIndex((g) => g.id === StudentStatsWindow.roleOf(id).group);
+        return at < 0 ? { id: "", name: "기타", order: 99 } : { id: groups[at].id, name: groups[at].name, order: at }; }
     }, (entry) => {
       detail.innerHTML = "";
       if (openId === entry.id) { openId = ""; return; }

@@ -9584,7 +9584,20 @@ class AccountStatsTests {
       if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m3") bad.push("이름 검색");
       filter.text = "라";
       if (list.filter(function (r) { return filter.matches(r); }).map(function (r) { return r.key; }).join() !== "m1") bad.push("이름 검색 2");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색");
+      var names = TeamBattleArchive.namesOf([{ name: "나" }, { name: "김민수" }, { name: "AI_3", ai: true }, { name: "Lee, Jun" }], 0);
+      if (names !== "김민수,Lee  Jun") bad.push("같이 뛴 이름 " + names);
+      var friendRows = [];
+      for (var fi = 0; fi < 45; fi++) friendRows.push({ key: "f" + fi, at: fi, c: L[fi % 3], n: fi % 5 === 0 ? "김민수,박지우" : "최하늘,오세영", i: 0, r: 1 });
+      var friend = new TeamBattleMatchFilter(), hits = function () { return friendRows.filter(function (r) { return friend.matches(r); }).length; };
+      friend.text = "김 민수"; var spaced = hits();
+      friend.text = "  민수 "; var trimmed = hits();
+      friend.text = "lee"; var nobody = hits();
+      friend.text = "나"; var self0 = hits();
+      friend.text = "민수"; friend.char = L[0]; var both = hits();
+      friend.char = ""; friend.text = "AI";
+      var aiHits = hits();
+      if (spaced !== 9 || trimmed !== 9 || nobody !== 0 || self0 !== 0 || both !== 3 || aiHits !== 0) bad.push("친구 검색 " + [spaced, trimmed, nobody, self0, both, aiHits].join());
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색, 친구 검색(띄어쓰기 무시·앞뒤 공백·45판 전체에서 9판·캐릭터와 함께 3판·내 이름과 AI 는 안 걸림)");
     });
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {

@@ -15,10 +15,13 @@ class TeamBattleMatchFilter {
     matches(row) {
         if (this.char && row.c !== this.char)
             return false;
-        const word = this.text.trim().toLowerCase();
+        const word = TeamBattleMatchFilter.squeeze(this.text);
         if (!word)
             return true;
-        return row.n.split(",").some((name) => name.toLowerCase().indexOf(word) >= 0);
+        return row.n.split(",").some((name) => TeamBattleMatchFilter.squeeze(name).indexOf(word) >= 0);
+    }
+    static squeeze(text) {
+        return String(text || "").replace(/\s+/g, "").toLowerCase();
     }
 }
 class TeamBattleMatchLibrary {
@@ -96,6 +99,44 @@ class TeamBattleMatchLibrary {
 }
 TeamBattleMatchLibrary.PARALLEL = 6;
 TeamBattleMatchLibrary.SHOWS_LEGACY = false;
+class TeamBattleCharPicker {
+    constructor(look) {
+        this.look = look;
+    }
+    buttonHtml(chosen, count) {
+        if (!chosen)
+            return TeamBattleCharPicker.TITLE + " ▾";
+        return this.faceHtml(chosen) + AccountHtml.esc(this.look.labelOf(chosen).name) + " <small>" + count + "</small> ▾";
+    }
+    panelHtml(counts, chosen) {
+        const groups = [];
+        counts.forEach((item) => {
+            const group = this.look.groupOf ? this.look.groupOf(item.char) : TeamBattleCharPicker.OTHER;
+            let slot = groups.find((g) => g.group.id === group.id);
+            if (!slot) {
+                slot = { group, items: [] };
+                groups.push(slot);
+            }
+            slot.items.push(item);
+        });
+        groups.sort((a, b) => a.group.order - b.group.order);
+        const rows = groups.map((slot) => '<tr><th>' + AccountHtml.esc(slot.group.name) + '</th><td><div class="tbm-grid">'
+            + slot.items.map((item) => this.chipHtml(item, chosen)).join("") + "</div></td></tr>").join("");
+        return '<div class="tbm-pop-head"><b>' + TeamBattleCharPicker.TITLE + '</b><button type="button" class="tbm-pop-close" data-picker-close>' + TeamBattleCharPicker.CLOSE + "</button></div>"
+            + '<table class="tbm-groups"><tbody>' + rows + "</tbody></table>";
+    }
+    chipHtml(item, chosen) {
+        return '<button type="button" class="tbm-chip' + (chosen === item.char ? " on" : "") + '" data-char="' + AccountHtml.esc(item.char) + '">'
+            + this.faceHtml(item.char) + AccountHtml.esc(this.look.labelOf(item.char).name) + " <small>" + item.count + "</small></button>";
+    }
+    faceHtml(char) {
+        const face = this.look.faceOf(char);
+        return face ? '<img alt="" src="' + AccountHtml.esc(face) + '">' : "";
+    }
+}
+TeamBattleCharPicker.TITLE = "캐릭터 필터";
+TeamBattleCharPicker.CLOSE = "닫기";
+TeamBattleCharPicker.OTHER = { id: "", name: "기타", order: 99 };
 class TeamBattleMatchBrowser {
     constructor(parts, look, onPick, onReplay = null) {
         this.parts = parts;
@@ -110,6 +151,7 @@ class TeamBattleMatchBrowser {
         this.searchTimer = 0;
         this.loadedRows = 0;
         TeamBattleMatchBrowser.ensureStyle();
+        this.picker = new TeamBattleCharPicker(look);
         parts.list.onclick = (event) => {
             const target = event.target;
             const replay = target && target.closest ? target.closest("[data-replay]") : null;
@@ -129,10 +171,21 @@ class TeamBattleMatchBrowser {
         parts.more.onclick = () => { this.showMore(); };
         parts.filter.onclick = (event) => {
             const target = event.target;
-            const chip = target && target.closest ? target.closest("[data-char]") : null;
+            if (!target || !target.closest)
+                return;
+            if (target.closest("[data-picker]")) {
+                this.togglePicker();
+                return;
+            }
+            if (target.closest("[data-picker-close]")) {
+                this.showPicker(false);
+                return;
+            }
+            const chip = target.closest("[data-char]");
             if (!chip)
                 return;
             this.filter.char = chip.getAttribute("data-char") || "";
+            this.showPicker(false);
             this.paintChips();
             this.restart();
         };
@@ -181,7 +234,8 @@ class TeamBattleMatchBrowser {
             this.parts.filter.innerHTML = "";
             return;
         }
-        this.parts.filter.innerHTML = '<div class="tbm-chips"></div><input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '">';
+        this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button>'
+            + '<input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '"></div><div class="tbm-pop" hidden></div>';
         const box = this.parts.filter.querySelector("input");
         if (box)
             box.oninput = () => {
@@ -191,16 +245,29 @@ class TeamBattleMatchBrowser {
         this.paintChips();
     }
     paintChips() {
-        const library = this.library, holder = this.parts.filter.querySelector(".tbm-chips");
-        if (!library || !holder)
+        const library = this.library, root = this.parts.filter;
+        const all = root.querySelector(".tbm-all"), pick = root.querySelector(".tbm-pick"), pop = root.querySelector(".tbm-pop");
+        if (!library || !all || !pick || !pop)
             return;
-        const all = '<button type="button" class="tbm-chip tbm-all' + (this.filter.char ? "" : " on") + '" data-char="">' + TeamBattleMatchBrowser.ALL + " <small>" + library.rows.length + "</small></button>";
-        holder.innerHTML = all + TeamBattleMatchFilter.charCounts(library.rows).map((item) => {
-            const face = this.look.faceOf(item.char);
-            return '<button type="button" class="tbm-chip' + (this.filter.char === item.char ? " on" : "") + '" data-char="' + AccountHtml.esc(item.char) + '">'
-                + (face ? '<img alt="" src="' + AccountHtml.esc(face) + '">' : "")
-                + AccountHtml.esc(this.look.labelOf(item.char).name) + " <small>" + item.count + "</small></button>";
-        }).join("");
+        const counts = TeamBattleMatchFilter.charCounts(library.rows);
+        const chosen = counts.find((item) => item.char === this.filter.char);
+        all.classList.toggle("on", !this.filter.char);
+        all.innerHTML = TeamBattleMatchBrowser.ALL + " <small>" + library.rows.length + "</small>";
+        pick.classList.toggle("on", !!this.filter.char);
+        pick.innerHTML = this.picker.buttonHtml(this.filter.char, chosen ? chosen.count : 0);
+        pop.innerHTML = this.picker.panelHtml(counts, this.filter.char);
+    }
+    togglePicker() {
+        const pop = this.parts.filter.querySelector(".tbm-pop");
+        if (pop)
+            this.showPicker(pop.hasAttribute("hidden"));
+    }
+    showPicker(open) {
+        const pop = this.parts.filter.querySelector(".tbm-pop"), pick = this.parts.filter.querySelector(".tbm-pick");
+        if (pop)
+            pop.hidden = !open;
+        if (pick)
+            pick.setAttribute("aria-expanded", open ? "true" : "false");
     }
     restart() {
         const library = this.library;
@@ -220,13 +287,8 @@ class TeamBattleMatchBrowser {
             this.setMessage(TeamBattleMatchBrowser.NO_MATCH);
             return;
         }
-        this.setMessage(this.summaryText());
+        this.setMessage("");
         this.showMore();
-    }
-    summaryText() {
-        const wins = this.picked.filter((row) => row.r === 1).length;
-        const head = this.filter.active() ? "조건에 맞는 경기 " + this.picked.length + "개" : "전체 " + this.picked.length + "경기";
-        return head + " · " + wins + "승 " + (this.picked.length - wins) + "패 · " + TeamBattleMatchBrowser.HINT;
     }
     showMore() {
         const library = this.library;
@@ -272,21 +334,32 @@ TeamBattleMatchBrowser.EMPTY = "아직 기록된 대회모드 경기가 없어�
 TeamBattleMatchBrowser.NO_MATCH = "조건에 맞는 경기가 없어요.";
 TeamBattleMatchBrowser.LOADING = "불러오는 중…";
 TeamBattleMatchBrowser.FAILED = "최근 매치를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
-TeamBattleMatchBrowser.HINT = "누르면 그 경기 결과표가 열려요";
 TeamBattleMatchBrowser.ALL = "전체";
 TeamBattleMatchBrowser.SEARCH_PLACEHOLDER = "같이 뛴 사람 이름 검색";
 TeamBattleMatchBrowser.STYLE_ID = "tbmStyle";
 TeamBattleMatchBrowser.STYLE = [
-    ".tbm-filter{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px;}",
-    ".tbm-chips{display:flex;flex-wrap:wrap;gap:6px;}",
+    ".tbm-filter{margin:8px 0 10px;}",
+    ".tbm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}",
     ".tbm-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid rgba(238,242,238,.25);background:rgba(255,255,255,.06);color:#EEF2EE;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}",
     ".tbm-chip.tbm-all{padding-left:10px;}",
     ".tbm-chip img{width:26px;height:26px;border-radius:50%;object-fit:cover;background:rgba(0,0,0,.3);}",
     ".tbm-chip small{font-size:11px;color:#A3B0A6;}",
     ".tbm-chip.on{background:#D97B4F;border-color:#D97B4F;color:#fff;}",
     ".tbm-chip.on small{color:#FBE3D6;}",
-    ".tbm-search{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
+    ".tbm-chip.tbm-pick{padding-left:10px;}",
+    ".tbm-chip.tbm-pick:has(img){padding-left:4px;}",
+    ".tbm-search{margin-left:auto;flex:0 1 220px;min-width:140px;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
     ".tbm-search::placeholder{color:#8E9A91;}",
+    ".tbm-pop{margin-top:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(238,242,238,.25);background:#1B231F;color:#EEF2EE;box-shadow:0 6px 20px rgba(0,0,0,.35);}",
+    ".tbm-pop[hidden]{display:none;}",
+    ".tbm-pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:15px;}",
+    ".tbm-pop-close{padding:4px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}",
+    ".tbm-groups{border-collapse:collapse;}",
+    ".tbm-groups th{padding:6px 10px 6px 0;text-align:left;vertical-align:top;white-space:nowrap;font-size:13px;color:#D97B4F;}",
+    ".tbm-groups td{padding:4px 0;}",
+    ".tbm-groups tr+tr th,.tbm-groups tr+tr td{border-top:1px solid rgba(238,242,238,.12);}",
+    ".tbm-grid{display:grid;grid-template-columns:repeat(4,max-content);gap:6px;}",
+    "@media (max-width:640px){.tbm-grid{grid-template-columns:repeat(2,max-content);}.tbm-search{flex-basis:100%;margin-left:0;}}",
     ".tbm-more{display:block;width:100%;margin-top:10px;}"
 ].join("\n");
 class ReplayStore {
