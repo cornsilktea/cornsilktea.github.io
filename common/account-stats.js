@@ -259,7 +259,7 @@ class TeamBattleArchive {
     /* 같이 뛴 사람 이름(내 이름·AI 빼고)을 쉼표로 — 이름 검색이 이 글자만 보고 거른다 */
     static namesOf(players, myIndex) {
         return players.filter((line, index) => index !== myIndex && !line.ai)
-            .map((line) => String(line.name || "").replace(/,/g, " ").trim()).filter((name) => !!name)
+            .map((line) => String(line.name || "").replace(/[,\s]+/g, "").slice(0, TeamBattleArchive.NAME_CHARS)).filter((name) => !!name)
             .join(",").slice(0, TeamBattleArchive.NAMES_MAX);
     }
     static rowOf(players, myIndex, win, at) {
@@ -310,6 +310,7 @@ TeamBattleArchive.KEEP = 10000;
 TeamBattleArchive.VERSION = 2;
 TeamBattleArchive.LEGACY_VERSION = 1;
 TeamBattleArchive.NAMES_MAX = 80;
+TeamBattleArchive.NAME_CHARS = 5;
 TeamBattleArchive.CHAR_MAX = 20;
 TeamBattleArchive.UID_MAX = 40;
 TeamBattleArchive.MODE_MAX = 12;

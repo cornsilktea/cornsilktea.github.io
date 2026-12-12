@@ -46,7 +46,7 @@ class TeamBattleMatchFilter {
 
   matches(row: TeamBattleMatchRow): boolean {
     if (this.char && row.c !== this.char) return false;
-    const word = TeamBattleMatchFilter.squeeze(this.text);
+    const word = TeamBattleMatchFilter.squeeze(this.text).slice(0, TeamBattleArchive.NAME_CHARS);
     if (!word) return true;
     return row.n.split(",").some((name) => TeamBattleMatchFilter.squeeze(name).indexOf(word) >= 0);
   }
@@ -150,10 +150,10 @@ class TeamBattleCharPicker {
       slot.items.push(item);
     });
     groups.sort((a, b) => a.group.order - b.group.order);
-    const rows = groups.map((slot) => '<tr><th>' + AccountHtml.esc(slot.group.name) + '</th><td><div class="tbm-grid">'
-      + slot.items.map((item) => this.chipHtml(item, chosen)).join("") + "</div></td></tr>").join("");
+    const heads = groups.map((slot) => "<th>" + AccountHtml.esc(slot.group.name) + "</th>").join("");
+    const cells = groups.map((slot) => '<td><div class="tbm-cell">' + slot.items.map((item) => this.chipHtml(item, chosen)).join("") + "</div></td>").join("");
     return '<div class="tbm-pop-head"><b>' + TeamBattleCharPicker.TITLE + '</b><button type="button" class="tbm-pop-close" data-picker-close>' + TeamBattleCharPicker.CLOSE + "</button></div>"
-      + '<table class="tbm-groups"><tbody>' + rows + "</tbody></table>";
+      + '<table class="tbm-groups"><thead><tr>' + heads + "</tr></thead><tbody><tr>" + cells + "</tr></tbody></table>";
   }
 
   private chipHtml(item: TeamBattleCharCount, chosen: string): string {
@@ -195,11 +195,13 @@ class TeamBattleMatchBrowser {
     ".tbm-pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:15px;}",
     ".tbm-pop-close{padding:4px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}",
     ".tbm-groups{border-collapse:collapse;}",
-    ".tbm-groups th{padding:6px 10px 6px 0;text-align:left;vertical-align:top;white-space:nowrap;font-size:13px;color:#D97B4F;}",
-    ".tbm-groups td{padding:4px 0;}",
-    ".tbm-groups tr+tr th,.tbm-groups tr+tr td{border-top:1px solid rgba(238,242,238,.12);}",
-    ".tbm-grid{display:grid;grid-template-columns:repeat(4,max-content);gap:6px;}",
-    "@media (max-width:640px){.tbm-grid{grid-template-columns:repeat(2,max-content);}.tbm-search{flex-basis:100%;margin-left:0;}}",
+    ".tbm-groups th{padding:0 10px 6px;text-align:left;white-space:nowrap;font-size:13px;color:#D97B4F;border-bottom:1px solid rgba(238,242,238,.12);}",
+    ".tbm-groups td{padding:8px 10px 0;vertical-align:top;}",
+    ".tbm-groups th:first-child,.tbm-groups td:first-child{padding-left:0;}",
+    ".tbm-groups th+th,.tbm-groups td+td{border-left:1px solid rgba(238,242,238,.12);}",
+    ".tbm-cell{display:flex;flex-wrap:wrap;gap:6px;}",
+    ".tbm-cell .tbm-chip{white-space:nowrap;}",
+    "@media (max-width:640px){.tbm-search{flex-basis:100%;margin-left:0;}}",
     ".tbm-more{display:block;width:100%;margin-top:10px;}"
   ].join("\n");
 
