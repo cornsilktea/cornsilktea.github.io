@@ -8,6 +8,7 @@ interface ReplayFile {
   d: number;
   at: number;
   build: string;
+  patch: string;
   init: LanJson;
   ev: ReplayEvent[];
 }
@@ -41,6 +42,7 @@ interface ReplayRecordHost {
   canRecord(mode: string): boolean;
   real(): number;
   build(): string;
+  patch(): string;
   matchKey(): string;
   finished(file: ReplayFile, room: ReplayRoomFacts): void;
 }
@@ -77,6 +79,7 @@ interface ReplayHostPort {
   stage(): HTMLElement | null;
   sidePanelWidth(): number;
   build(): string;
+  patch(): string;
   matchKey(): string;
 }
 
@@ -114,7 +117,7 @@ class ReplayFormat {
     if (typeof file.b !== "number" || typeof file.d !== "number" || !Array.isArray(file.ev) || !file.init || typeof file.init !== "object") return { kind: "broken" };
     const events = file.ev.filter((item) => Array.isArray(item) && typeof item[0] === "number" && typeof item[1] === "string");
     if (!events.length && !file.d) return { kind: "empty" };
-    return { kind: "ok", file: { v: file.v, key: String(file.key || ""), b: file.b, d: Math.max(0, file.d), at: Number(file.at) || 0, build: String(file.build || ""), init: file.init as LanJson, ev: events } };
+    return { kind: "ok", file: { v: file.v, key: String(file.key || ""), b: file.b, d: Math.max(0, file.d), at: Number(file.at) || 0, build: String(file.build || ""), patch: String(file.patch || ReplayClockText.FIRST_PATCH), init: file.init as LanJson, ev: events } };
   }
 }
 
@@ -232,7 +235,7 @@ class ReplayRecorder {
     if (!events) return;
     const file: ReplayFile = {
       v: ReplayFormat.VERSION, key: this.key || this.host.matchKey(), b: this.begin, d: events.length ? events[events.length - 1][0] : 0,
-      at: Date.now(), build: this.host.build(), init: this.init, ev: events
+      at: Date.now(), build: this.host.build(), patch: this.host.patch(), init: this.init, ev: events
     };
     const plain = LanTree.plain(this.mirror.get("")) as Record<string, unknown> | null;
     const facts: ReplayRoomFacts = {
@@ -470,15 +473,11 @@ class ReplayViewPicker {
     return { lx: fighter.x, lz: fighter.y, dist: this.port.fullDist() * ReplayViewPicker.FOLLOW_RATIO };
   }
 
-  label(): string {
-    if (this.mode === ReplayViewPicker.AUTO) return "자동 추적";
-    if (this.mode === ReplayViewPicker.FREE) return "자유 시점";
-    const fighter = this.port.fighters().filter((f) => f.id === this.mode)[0];
-    return fighter ? fighter.name + " 시점" : "자동 추적";
-  }
 }
 
 class ReplayClockText {
+  static readonly FIRST_PATCH = "v7";
+
   static of(ms: number): string {
     const total = Math.max(0, Math.floor(ms / 1000));
     const seconds = total % 60;
@@ -491,18 +490,15 @@ class ReplayClockText {
     return date.getFullYear() + "." + two(date.getMonth() + 1) + "." + two(date.getDate()) + " " + two(date.getHours()) + ":" + two(date.getMinutes());
   }
 
-  static patchOf(build: string): string {
-    const digits = String(build || "").replace(/\D/g, "").slice(0, 8);
-    return digits.length === 8 ? digits.slice(0, 4) + "." + digits.slice(4, 6) + "." + digits.slice(6, 8) : "알 수 없음";
-  }
 }
 
 class ReplayControls {
   static readonly STYLE_ID = "rpStyle";
   static readonly IDLE_MS = 2500;
-  static readonly JUMP_MS = 10000;
+  static readonly JUMP_MS = 5000;
   static readonly KILL_LEAD_MS = 2000;
-  static readonly SPEEDS = [0.5, 1, 2, 4];
+  static readonly VIEWS_GAP_PX = 12;
+  static readonly SPEEDS = [0.25, 0.5, 1, 2, 4];
   static readonly STYLE = [
     "#rpBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;width:min(760px,calc(100vw - 2*var(--rp-side,0px) - 24px));box-sizing:border-box;padding:10px 14px 12px;border-radius:12px;background:rgba(16,24,19,.86);border:1px solid rgba(255,255,255,.14);border-top:3px solid #D97B4F;color:#EEF2EE;font:700 14px/1.3 var(--sg-font);transition:opacity .35s;user-select:none;-webkit-user-select:none;touch-action:none;}",
     "#rpBar.dim{opacity:.12;}",
@@ -512,7 +508,13 @@ class ReplayControls {
     "#rpBar button.on{background:#D97B4F;border-color:#D97B4F;color:#fff;}",
     "#rpBar .rp-time{min-width:92px;text-align:center;font-variant-numeric:tabular-nums;}",
     "#rpBar .rp-grow{flex:1;}",
-    "#rpBar .rp-view{font-size:12px;color:#C3CCC5;margin-top:6px;}",
+    "#rpViews{position:fixed;z-index:40;display:flex;gap:10px;box-sizing:border-box;}",
+    "#rpViews[hidden]{display:none;}",
+    "#rpViews button{flex:1;height:52px;border-radius:12px;border:2px solid rgba(214,69,61,.55);background:rgba(16,24,19,.86);color:#EEF2EE;font:800 18px/1 var(--sg-font);cursor:pointer;}",
+    "#rpViews button:hover{filter:brightness(1.15);}",
+    "#rpViews button.on{outline:3px solid #D97B4F;outline-offset:-3px;}",
+    "body.rp-on .specPanel{bottom:92px;}",
+    "@media (max-width:900px){#rpViews{gap:6px;}#rpViews button{height:34px;font-size:13px;border-radius:8px;}body.rp-on .specPanel{bottom:68px;}}",
     "#rpTrack{position:relative;height:22px;margin:8px 2px 2px;cursor:pointer;}",
     "#rpTrack .rp-rail{position:absolute;left:0;right:0;top:9px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);}",
     "#rpTrack .rp-fill{position:absolute;left:0;top:9px;height:5px;border-radius:3px;background:#D97B4F;}",
@@ -530,6 +532,7 @@ class ReplayControls {
   ].join("\n");
 
   private bar: HTMLDivElement | null = null;
+  private views: HTMLDivElement | null = null;
   private idleTimer = 0;
   private dragging = false;
   private dragPos = 0;
@@ -542,6 +545,7 @@ class ReplayControls {
     const bar = this.bar as HTMLDivElement;
     bar.hidden = false;
     bar.classList.remove("hide", "dim");
+    (this.views as HTMLDivElement).hidden = false;
     document.body.classList.add("rp-on");
     this.paintDots();
     this.wake();
@@ -549,6 +553,7 @@ class ReplayControls {
 
   hide(): void {
     if (this.bar) this.bar.hidden = true;
+    if (this.views) this.views.hidden = true;
     document.body.classList.remove("rp-on");
     window.clearTimeout(this.idleTimer);
     ["specL", "specR"].forEach((id) => { const panel = document.getElementById(id); if (panel) panel.removeAttribute("data-rp-pick"); });
@@ -564,8 +569,8 @@ class ReplayControls {
     (bar.querySelector(".rp-time") as HTMLElement).textContent = ReplayClockText.of(position) + " / " + ReplayClockText.of(length);
     (bar.querySelector("[data-rp='play']") as HTMLElement).textContent = session.playing() ? "⏸" : "▶";
     bar.querySelectorAll("[data-speed]").forEach((button) => button.classList.toggle("on", Number(button.getAttribute("data-speed")) === session.speed));
-    (bar.querySelector(".rp-view") as HTMLElement).textContent = "시점: " + session.view.label() + " · 1~6 선수 · 7 자유 시점 · 0 자동 추적";
     this.paintPick();
+    this.paintViews();
   }
 
   refreshDots(): void {
@@ -634,15 +639,13 @@ class ReplayControls {
     bar.innerHTML =
       '<div class="rp-row">' +
       '<button type="button" data-rp="start" title="처음으로">⏮</button>' +
-      '<button type="button" data-rp="back" title="10초 뒤로">−10</button>' +
+      '<button type="button" data-rp="back" title="5초 뒤로">−5</button>' +
       '<button type="button" data-rp="play" title="재생/일시정지">▶</button>' +
-      '<button type="button" data-rp="ahead" title="10초 앞으로">+10</button>' +
+      '<button type="button" data-rp="ahead" title="5초 앞으로">+5</button>' +
       '<span class="rp-time"></span><span class="rp-grow"></span>' +
       ReplayControls.SPEEDS.map((speed) => '<button type="button" data-speed="' + speed + '">' + speed + "×</button>").join("") +
-      '<button type="button" data-rp="close" title="닫기">닫기</button>' +
       "</div>" +
-      '<div id="rpTrack"><div class="rp-rail"></div><div class="rp-fill"></div><div class="rp-dots"></div><div class="rp-knob"></div></div>' +
-      '<div class="rp-view"></div>';
+      '<div id="rpTrack"><div class="rp-rail"></div><div class="rp-fill"></div><div class="rp-dots"></div><div class="rp-knob"></div></div>';
     document.body.appendChild(bar);
     this.bar = bar;
     bar.addEventListener("pointerdown", () => this.wake());
@@ -657,11 +660,43 @@ class ReplayControls {
       else if (action === "back") session.jump(-ReplayControls.JUMP_MS);
       else if (action === "ahead") session.jump(ReplayControls.JUMP_MS);
       else if (action === "play") session.toggle();
-      else if (action === "close") { session.close(); return; }
       button.blur();
       this.paint();
     });
     this.bindTrack(bar.querySelector("#rpTrack") as HTMLElement);
+    this.buildViews();
+  }
+
+  private buildViews(): void {
+    const views = document.createElement("div");
+    views.id = "rpViews";
+    views.innerHTML = '<button type="button" data-view="' + ReplayViewPicker.FREE + '">자유 시점</button><button type="button" data-view="' + ReplayViewPicker.AUTO + '">자동 추적</button>';
+    document.body.appendChild(views);
+    this.views = views;
+    views.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target && target.closest ? target.closest("button") : null;
+      if (!button) return;
+      this.session.view.pick(button.getAttribute("data-view") || ReplayViewPicker.AUTO);
+      button.blur();
+      this.paint();
+    });
+  }
+
+  private paintViews(): void {
+    const views = this.views, panel = document.getElementById("specR");
+    if (!views) return;
+    const cards = panel && !panel.hidden ? panel.querySelectorAll(".spCard") : null;
+    const last = cards && cards.length ? cards[cards.length - 1] as HTMLElement : null;
+    views.style.visibility = last ? "visible" : "hidden";
+    if (last) {
+      const box = last.getBoundingClientRect();
+      views.style.left = box.left + "px";
+      views.style.top = (box.bottom + ReplayControls.VIEWS_GAP_PX) + "px";
+      views.style.width = box.width + "px";
+    }
+    const mode = this.session.view.mode;
+    views.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("on", button.getAttribute("data-view") === mode));
   }
 
   private bindTrack(track: HTMLElement): void {
@@ -907,16 +942,18 @@ class ArenaReplayCenter {
   readonly recorder: ReplayRecorder;
   readonly session: ReplaySession;
   private opening = 0;
+  private afterClose: (() => void) | null = null;
 
   constructor(private readonly port: ReplayHostPort, private readonly markSaved: (key: string) => Promise<void>) {
     this.recorder = new ReplayRecorder({
       canRecord: (mode) => mode === "cup" && !!window.PORTAL_USER && !port.silent(),
       real: () => port.liveReal(),
       build: () => port.build(),
+      patch: () => port.patch(),
       matchKey: () => port.matchKey(),
       finished: (file, facts) => { this.uploadIfMine(file, facts); }
     });
-    this.session = new ReplaySession(port, () => undefined);
+    this.session = new ReplaySession(port, () => this.closed());
   }
 
   active(): boolean {
@@ -979,11 +1016,12 @@ class ArenaReplayCenter {
   }
 
   tagText(file: ReplayFile): string {
-    return "다시보기 · 패치 " + ReplayClockText.patchOf(file.build) + " · " + ReplayClockText.dateOf(file.at);
+    return "다시보기 · 패치 " + file.patch + " · " + ReplayClockText.dateOf(file.at);
   }
 
-  async open(key: string, followUid: string): Promise<void> {
+  async open(key: string, followUid: string, afterClose?: () => void): Promise<void> {
     if (this.active()) return;
+    this.afterClose = afterClose || null;
     if (this.port.inRoom()) { ReplayNotice.show(ArenaReplayCenter.BUSY_TEXT, true); return; }
     const store = ReplayStore.current();
     if (!store) { ReplayNotice.show(ArenaReplayCenter.LOGIN_TEXT, true); return; }
@@ -1018,6 +1056,12 @@ class ArenaReplayCenter {
     const tag = document.getElementById("hudRoomCode");
     if (tag) tag.textContent = this.tagText(file);
     this.paintEndButtons();
+  }
+
+  private closed(): void {
+    const after = this.afterClose;
+    this.afterClose = null;
+    if (after) after();
   }
 
   openFromAddress(): void {
