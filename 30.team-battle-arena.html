@@ -323,7 +323,7 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212b"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212d"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
@@ -3349,6 +3349,8 @@ SinglePassMaterials.enable(THREE);
     };
     static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 37, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 탄환", ultAim: true };
     get idleClip() { return "Ranged_2H_Aiming"; }
+    get runClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.RUN, "Running_A"); }
+    get walkClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.WALK, "Walking_A"); }
     dressPortrait(m) { var spec = SniperType.MODEL, mixer = new THREE.AnimationMixer(m);
       mixer.clipAction(this.clips[spec.portraitClip]).play(); mixer.update(0.3);
       m.rotation.y = spec.portraitTurn; m.updateMatrixWorld(true);
@@ -5883,6 +5885,15 @@ SinglePassMaterials.enable(THREE);
         if (sec <= b[0]) return a[1] + (sec - a[0]) / Math.max(1e-6, b[0] - a[0]) * (b[1] - a[1]);
       }
       return timing[timing.length - 1][1];
+    }
+  }
+  class RifleCarryClips {
+    static RUN = "Rifle_Running_2H";
+    static WALK = "Rifle_Walking_2H";
+    static HOLD = "Ranged_2H_Aiming";
+    static build(clips) { var K = RifleCarryClips, hold = clips[K.HOLD];
+      if (!hold || clips[K.RUN]) return;
+      [[K.RUN, clips.Running_A], [K.WALK, clips.Walking_A]].forEach(function (pair) { if (pair[1]) clips[pair[0]] = AresTwoHandClips.merge(pair[0], pair[1], hold, [[0, 0], [hold.duration, pair[1].duration]]); });
     }
   }
   class AresClipPack {
@@ -12513,6 +12524,7 @@ SinglePassMaterials.enable(THREE);
         services.charTypes.list.forEach(function (c) { var spec = services.charTypes.modelOf(c); if (spec.muzzle && !spec.launchPose) services.models.kit.muzzle[c] = services.models.aimedMuzzle(c); else if (spec.launchPose) services.models.kit.muzzle[c] = services.models.posedPoint(c, spec.launchPose.clip, spec.launchPose.sec, spec.launchPose.node); });
         new AresArmorFitter(services).fit();
         AresTwoHandClips.build(services.models.kit.clips);
+        RifleCarryClips.build(services.models.kit.clips);
         services.models.kit.ready = true; services.models.kit.failed = false;
         services.portraits.start();
         services.shaderWarmup.warmEffects();
@@ -17398,7 +17410,8 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaReplayPort {
-    constructor(services) { this.services = services; this.liveDb = undefined; }
+    static VIEWER_ID = "replayViewer";
+    constructor(services) { this.services = services; this.liveDb = undefined; this.liveId = ""; }
     myId() { return this.services.session.myId; }
     silent() { return !!Environment.SILENT_RUN; }
     liveReal() { return GameClock.prototype.real.call(this.services.clock); }
@@ -17410,6 +17423,8 @@ SinglePassMaterials.enable(THREE);
     }
     enterSpectator(code) { var services = this.services;
       services.session.unsubAll();
+      if (!this.liveId) this.liveId = services.session.myId;
+      services.session.myId = ArenaReplayPort.VIEWER_ID;
       services.session.enterRoom(code);
       services.session.players[services.session.myId] = { team: "spec", nickname: services.nick.name || "", isAI: false, joinedAt: Date.now() };
     }
@@ -17421,6 +17436,7 @@ SinglePassMaterials.enable(THREE);
       services.session.unsubAll();
       services.clock.stopBurst();
       services.session.room = null; services.session.resetLocal();
+      if (this.liveId) { services.session.myId = this.liveId; this.liveId = ""; }
       Dom.show(Dom.$("endOv"), false);
       Dom.setText(Dom.$("hudRoomCode"), "");
       Dom.setText(Dom.$("btnLeaveEnd"), "방 나가기"); Dom.setText(Dom.$("btnLeaveGame"), "방 나가기");
@@ -17440,13 +17456,14 @@ SinglePassMaterials.enable(THREE);
     stage() { return Canvases.overlay; }
     sidePanelWidth() { return this.services.hud.specPanelW(); }
     build() { return String(ArenaBuild.NUMBER); }
+    patch() { return StatsPatches.current.id; }
     matchKey() { var room = this.services.session.room; return room ? AccountMatchKey.of(this.services.accountReport.matchIdOf(room)) : ""; }
     static markSaved(key) { return new AccountDatabase(window.PORTAL_USER).updateRoot({ [TeamBattleArchive.pathOf(key) + "/rp"]: 1 }); }
   }
   class RecentMatchWindow {
     static LOGIN_NEEDED = AccountLoginNotice.RECENT_LOGIN_NEEDED;
     static NOT_READY = AccountLoginNotice.NOT_READY;
-    constructor(services) { this.services = services; this.browser = null; this.shownEntry = null; }
+    constructor(services) { this.services = services; this.browser = null; this.shownEntry = null; this.listScroll = 0; }
     bind() { var self = this;
       Dom.$("btnRmReplay").onclick = function () { if (!self.shownEntry) return; Dom.show(Dom.$("recentResultModal"), false); self.playReplay(self.shownEntry); };
       Dom.$("btnMyStatsRecent").onclick = function () { Dom.show(Dom.$("myStatsModal"), false); self.open(); };
@@ -17463,11 +17480,14 @@ SinglePassMaterials.enable(THREE);
       if (!this.browser) this.browser = new TeamBattleMatchBrowser({ msg: Dom.$("rmMsg"), filter: Dom.$("rmFilter"), list: Dom.$("rmList"), more: Dom.$("btnRmMore") }, this.look(), function (entry) { self.showResult(entry); }, function (entry) { self.playReplay(entry); });
       return this.browser;
     }
-    playReplay(entry) { var user = window.PORTAL_USER;
+    playReplay(entry) { var self = this, user = window.PORTAL_USER;
       if (!user) return;
+      this.listScroll = this.listBox().scrollTop;
       Dom.show(Dom.$("recentModal"), false);
-      this.services.replay.open(entry.id, user.uid);
+      this.services.replay.open(entry.id, user.uid, function () { self.returnToList(); });
     }
+    listBox() { return Dom.$("recentModal").querySelector(".statsBox"); }
+    returnToList() { Dom.show(Dom.$("recentModal"), true); this.listBox().scrollTop = this.listScroll; }
     source() { var user = window.PORTAL_USER;
       if (!user || typeof AccountDatabase !== "function" || typeof AccountDatabase.prototype.readRoot !== "function") return null;
       var db = new AccountDatabase(user);
@@ -18837,7 +18857,7 @@ SinglePassMaterials.enable(THREE);
       onKillFeed: services.killfeed.onKillFeed.bind(services.killfeed), multiKillTag: services.killfeed.multiKillTag.bind(services.killfeed), KILL_FEED_MAX: KillFeed.KILL_FEED_MAX, KILL_FEED_MS: KillFeed.KILL_FEED_MS,
       mvpScore: services.resultBoard.mvpScore.bind(services.resultBoard), boardRows: services.resultBoard.boardRows.bind(services.resultBoard), mvpHtml: services.resultBoard.mvpHtml.bind(services.resultBoard), RESULT_ROSTER: services.resultBoard.roster,
       ACCOUNT: { report: services.accountReport, recorder: services.accountRecorder, myStats: services.myStats, recent: services.recentMatches, myRowsHtml: services.statsView.myRowsHtml.bind(services.statsView),
-                 Plan: TeamBattlePlan, Judge: AccountMvpJudge, Codec: TeamBattleCodec, Ring: TeamBattleRing, Math: AccountStatsMath, Table: AccountStatsTable, Rates: TeamBattleRates, ClassSummary: ClassStatsSummary, Key: AccountMatchKey, Store: AccountStatsStore },
+                 Plan: TeamBattlePlan, Judge: AccountMvpJudge, Codec: TeamBattleCodec, Ring: TeamBattleRing, Math: AccountStatsMath, Table: AccountStatsTable, Rates: TeamBattleRates, ClassSummary: ClassStatsSummary, Key: AccountMatchKey, Store: AccountStatsStore, ReplayPort: ArenaReplayPort },
       setClock: function (ms) { services.clock.testTime = ms; },
       currentMap: function () { return services.arenaMap.id; },
       finish: function (mapId) { services.clock.testTime = null; services.session.room = null; services.session.resetLocal(); services.arenaMap.load(mapId); }

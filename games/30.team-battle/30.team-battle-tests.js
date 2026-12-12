@@ -9589,7 +9589,7 @@ class AccountStatsTests {
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {
       var bad = [];
-      var file = { v: 1, key: "m9", b: 1000, d: 9000, at: 1700000000000, build: "77", init: { status: "playing", players: { a: { hp: 10 } }, kills: {} },
+      var file = { v: 1, key: "m9", b: 1000, d: 9000, at: 1700000000000, build: "77", patch: "v7", init: { status: "playing", players: { a: { hp: 10 } }, kills: {} },
         ev: [[100, "players/a", { hp: 8 }], [200, "kills/k1", { k: "a", v: "b" }], [300, "shots/s1", { x: 1 }], [5000, "players/a", { hp: 3 }], [8000, "status", "ended"]] };
       var packed = await ReplayFormat.encode(file);
       if (packed.type !== ReplayStore.MIME || !packed.size) bad.push("묶음 " + packed.type);
@@ -9610,7 +9610,15 @@ class AccountStatsTests {
       ].join();
       if (kinds !== "broken,newer,empty,broken,empty") bad.push("안내 종류 " + kinds);
       if (ReplayStore.forToken(function () { return Promise.resolve(""); }) === null && window.PORTAL_CONFIG && window.PORTAL_CONFIG.STORAGE_BUCKET) bad.push("저장소 주소");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "gzip 왕복 같음, 4초로 건너뛰면 체력 8·처치 목록만(3초 지난 발사 빠짐), 끝 상태, 잘림·새 버전·빈 파일·글자·빈 기록 구분");
+      var shown = [], session = { myId: "pMine", room: null, players: {}, subs: [], unsubAll: function () {}, enterRoom: function () { session.players = {}; }, resetLocal: function () { session.players = {}; } };
+      var port = new api.ACCOUNT.ReplayPort({ session: session, nick: { name: "나" }, clock: { stopBurst: function () {} }, screens: { showScreen: function (name) { shown.push(name); } } });
+      port.enterSpectator("RPLAY");
+      var viewing = session.myId, seat = session.players[viewing];
+      port.enterSpectator("RPLAY");
+      if (viewing === "pMine" || session.myId !== viewing || !seat || seat.team !== "spec" || session.players.pMine) bad.push("보는 중 내 번호 " + viewing);
+      port.leave();
+      if (session.myId !== "pMine" || shown.join() !== "start") bad.push("닫은 뒤 내 번호 " + session.myId);
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보는 동안은 관전용 번호(녹화 속 내 선수를 조종 캐릭터로 잡지 않음)·닫으면 원래 번호, gzip 왕복 같음, 4초로 건너뛰면 체력 8·처치 목록만(3초 지난 발사 빠짐), 끝 상태, 잘림·새 버전·빈 파일·글자·빈 기록 구분");
     });
   }
 }
