@@ -315,7 +315,7 @@
 <script>new CharacterMakerDialog(undefined, false);</script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212e"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
@@ -17497,6 +17497,7 @@ SinglePassMaterials.enable(THREE);
         readList: function () { return db.read(TeamBattleArchive.LIST_PATH); },
         readLegacy: function () { return db.read(TeamBattleArchive.LEGACY_PATH); },
         readMatch: function (key) { return db.readRoot(TeamBattleArchive.pathOf(key)); },
+        readStats: function () { return db.read(TeamBattleFilterSummary.STATS_PATH); },
         writeRoot: function (values) { return db.updateRoot(values); } };
     }
     open() {

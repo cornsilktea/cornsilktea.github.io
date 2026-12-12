@@ -24,15 +24,52 @@ class TeamBattleMatchFilter {
         return String(text || "").replace(/\s+/g, "").toLowerCase();
     }
 }
+class TeamBattleFilterSummary {
+    constructor(node) {
+        this.node = node;
+    }
+    static from(raw) {
+        return new TeamBattleFilterSummary(raw && typeof raw === "object" ? raw : null);
+    }
+    text(filter) {
+        if (filter.text.trim())
+            return "";
+        const count = this.countOf(filter.char);
+        if (!count || count.games <= 0)
+            return "";
+        const rate = Math.round(count.mvps / count.games * 1000) / 10;
+        return count.wins + "승 " + count.losses + "패 · MVP " + count.mvps + "회(" + rate + "%)";
+    }
+    countOf(char) {
+        const node = this.node;
+        if (!node)
+            return null;
+        const num = (value) => Math.max(0, Math.floor(Number(value) || 0));
+        if (!char) {
+            const games = num(node.g), wins = num(node.w);
+            return { games, wins, losses: "l" in node ? num(node.l) : Math.max(0, games - wins), mvps: num(node.m) };
+        }
+        const chars = node.c && typeof node.c === "object" ? node.c : {};
+        const one = chars[char] && typeof chars[char] === "object" ? chars[char] : null;
+        if (!one)
+            return null;
+        const games = num(one.n), wins = num(one.w);
+        return { games, wins, losses: Math.max(0, games - wins), mvps: num(one.m) };
+    }
+}
+TeamBattleFilterSummary.STATS_PATH = "stats/teambattle";
 class TeamBattleMatchLibrary {
     constructor(source) {
         this.source = source;
         this.rows = [];
+        this.summary = TeamBattleFilterSummary.from(null);
         this.legacy = {};
         this.cache = {};
     }
     async load() {
-        const [listRaw, legacyRaw] = await Promise.all([this.source.readList(), this.source.readLegacy().catch(() => null)]);
+        const readStats = this.source.readStats ? this.source.readStats().catch(() => null) : Promise.resolve(null);
+        const [listRaw, legacyRaw, statsRaw] = await Promise.all([this.source.readList(), this.source.readLegacy().catch(() => null), readStats]);
+        this.summary = TeamBattleFilterSummary.from(statsRaw);
         const rows = TeamBattleArchive.rows(listRaw);
         const listed = {};
         rows.forEach((row) => { listed[row.key] = true; });
@@ -234,7 +271,7 @@ class TeamBattleMatchBrowser {
             this.parts.filter.innerHTML = "";
             return;
         }
-        this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button>'
+        this.parts.filter.innerHTML = '<div class="tbm-bar"><button type="button" class="tbm-chip tbm-all" data-char=""></button><button type="button" class="tbm-chip tbm-pick" data-picker aria-haspopup="true"></button><span class="tbm-sum"></span>'
             + '<input class="tbm-search" type="search" autocomplete="off" placeholder="' + AccountHtml.esc(TeamBattleMatchBrowser.SEARCH_PLACEHOLDER) + '"></div><div class="tbm-pop" hidden></div>';
         const box = this.parts.filter.querySelector("input");
         if (box)
@@ -275,6 +312,7 @@ class TeamBattleMatchBrowser {
             return;
         ++this.seq;
         this.picked = library.rows.filter((row) => this.filter.matches(row));
+        this.paintSummary(library);
         this.shown = [];
         this.loadedRows = 0;
         this.parts.list.innerHTML = "";
@@ -289,6 +327,11 @@ class TeamBattleMatchBrowser {
         }
         this.setMessage("");
         this.showMore();
+    }
+    paintSummary(library) {
+        const box = this.parts.filter.querySelector(".tbm-sum");
+        if (box)
+            box.textContent = library.summary.text(this.filter);
     }
     showMore() {
         const library = this.library;
@@ -348,6 +391,8 @@ TeamBattleMatchBrowser.STYLE = [
     ".tbm-chip.on small{color:#FBE3D6;}",
     ".tbm-chip.tbm-pick{padding-left:10px;}",
     ".tbm-chip.tbm-pick:has(img){padding-left:4px;}",
+    ".tbm-sum{margin-left:4px;font-size:13px;font-weight:700;color:#C9D3CB;white-space:nowrap;}",
+    ".tbm-sum:empty{display:none;}",
     ".tbm-search{margin-left:auto;flex:0 1 220px;min-width:140px;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid rgba(238,242,238,.3);background:rgba(0,0,0,.3);color:#EEF2EE;font:inherit;font-size:14px;}",
     ".tbm-search::placeholder{color:#8E9A91;}",
     ".tbm-pop{margin-top:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(238,242,238,.25);background:#1B231F;color:#EEF2EE;box-shadow:0 6px 20px rgba(0,0,0,.35);}",

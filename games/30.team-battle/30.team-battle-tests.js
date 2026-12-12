@@ -9598,8 +9598,12 @@ class AccountStatsTests {
       friend.text = "민수"; friend.char = L[0]; var both = hits();
       friend.char = ""; friend.text = "AI";
       var aiHits = hits();
+      var sumFilter = new TeamBattleMatchFilter(), summary = TeamBattleFilterSummary.from({ g: 12, w: 8, l: 4, m: 2, c: { a: { n: 5, w: 3, m: 1 } } });
+      var sumAll = summary.text(sumFilter); sumFilter.char = "a"; var sumChar = summary.text(sumFilter); sumFilter.char = "zz"; var sumNone = summary.text(sumFilter);
+      sumFilter.char = ""; sumFilter.text = "민수"; var sumSearch = summary.text(sumFilter), sumEmpty = TeamBattleFilterSummary.from(null).text(new TeamBattleMatchFilter());
+      if (sumAll !== "8승 4패 · MVP 2회(16.7%)" || sumChar !== "3승 2패 · MVP 1회(20%)" || sumNone !== "" || sumSearch !== "" || sumEmpty !== "") bad.push("필터 요약 " + [sumAll, sumChar, sumNone, sumSearch, sumEmpty].join("|"));
       if (spaced !== 9 || trimmed !== 9 || nobody !== 0 || self0 !== 0 || both !== 3 || aiHits !== 0) bad.push("친구 검색 " + [spaced, trimmed, nobody, self0, both, aiHits].join());
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색, 친구 검색(띄어쓰기 무시·앞뒤 공백·이름은 5글자까지·긴 검색어도 앞 5글자로, 45판 전체에서 9판·캐릭터와 함께 3판·내 이름과 AI 는 안 걸림)");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색, 친구 검색(띄어쓰기 무시·앞뒤 공백·이름은 5글자까지·긴 검색어도 앞 5글자로, 45판 전체에서 9판·캐릭터와 함께 3판·내 이름과 AI 는 안 걸림), 필터 옆 요약(전체·캐릭터 승패·MVP율, 이름 검색 중엔 숨김)");
     });
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {
