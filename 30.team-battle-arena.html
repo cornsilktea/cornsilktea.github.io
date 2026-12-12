@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121202">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121203">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -277,6 +277,7 @@
 
 <div id="recentResultModal" class="modal" hidden>
   <div id="rmResultBox" class="endBox rmResult">
+    <button id="btnRmReplay" class="rmReplay" type="button" hidden>▶ 다시보기</button>
     <div id="rmTitle" class="rmTitle"></div>
     <div id="rmWhen" class="rmWhen"></div>
     <div class="scoreRow"><div class="sb"><span id="rmBlueName">블루팀</span><b id="rmBlue">0</b></div><div class="sr"><span id="rmRedName">레드팀</span><b id="rmRed">0</b></div></div>
@@ -17445,8 +17446,9 @@ SinglePassMaterials.enable(THREE);
   class RecentMatchWindow {
     static LOGIN_NEEDED = AccountLoginNotice.RECENT_LOGIN_NEEDED;
     static NOT_READY = AccountLoginNotice.NOT_READY;
-    constructor(services) { this.services = services; this.browser = null; }
+    constructor(services) { this.services = services; this.browser = null; this.shownEntry = null; }
     bind() { var self = this;
+      Dom.$("btnRmReplay").onclick = function () { if (!self.shownEntry) return; Dom.show(Dom.$("recentResultModal"), false); self.playReplay(self.shownEntry); };
       Dom.$("btnMyStatsRecent").onclick = function () { Dom.show(Dom.$("myStatsModal"), false); self.open(); };
       AccountWindows.bindClose("recentModal", "btnRecentClose");
       AccountWindows.bindClose("recentResultModal", "btnRmResultClose");
@@ -17487,6 +17489,8 @@ SinglePassMaterials.enable(THREE);
     whenText(at) { return RecentBlockList.whenText(at); }
     showResult(entry) { var services = this.services;
       if (!entry) return;
+      this.shownEntry = entry;
+      Dom.$("btnRmReplay").hidden = !entry.replay;
       var rows = services.accountReport.rowsOf(entry.players), mine = entry.players[entry.myIndex].team, winner = entry.win ? mine : 1 - mine;
       Dom.$("rmResultBox").className = "endBox rmResult " + AccountReportBuilder.TEAMS[winner];
       ResultTitle.paint(Dom.$("rmTitle"), AccountReportBuilder.TEAMS[winner], AccountReportBuilder.TEAMS[mine]);

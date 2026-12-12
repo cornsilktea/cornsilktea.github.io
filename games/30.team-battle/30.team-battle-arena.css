@@ -705,6 +705,23 @@
   .rmResult.red { border-color: rgba(255,122,112,.7); }
   .rmTitle { font-size: 34px; font-weight: 800; margin-bottom: 4px; }
   .rmWhen { font-size: 14px; color: #A3B0A6; margin-bottom: 14px; }
+  #recentResultModal { background: rgba(8, 14, 11, .9); }
+  .rmResult { position: relative; max-width: 1240px; padding: 28px 28px 24px; }
+  .rmResult .rmTitle { font-size: 46px; }
+  .rmResult .rmWhen { font-size: 17px; margin-bottom: 18px; }
+  .rmResult .scoreRow div { font-size: 26px; padding: 12px 8px; }
+  .rmResult .scoreRow b { font-size: 54px; }
+  .rmResult .board th { font-size: 15px; padding: 6px; }
+  .rmResult .board td { font-size: 20px; padding: 10px 6px; }
+  .rmResult .board td.job { font-size: 16px; }
+  .rmResult .mvpBox .mvpLab { font-size: 17px; }
+  .rmResult .mvpBox .mvpName { font-size: 42px; }
+  .rmResult .mvpBox .mvpName small { font-size: 24px; }
+  .rmResult .endBtns button { font-size: 20px; }
+  .rmReplay { position: absolute; top: 18px; right: 20px; padding: 8px 18px; border: 0; border-radius: 999px; background: #D97B4F; color: #fff; font-family: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .rmReplay:hover { filter: brightness(1.12); }
+  .rmReplay[hidden] { display: none; }
+  @media (max-width: 640px) { .rmResult .rmTitle { font-size: 32px; padding-top: 36px; } .rmResult .board td { font-size: 15px; } .rmReplay { top: 12px; right: 12px; } }
   @media (max-width: 640px) { .rmItem { grid-template-columns: 1fr; gap: 4px; } }
   .tbv-curtain { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 54px) 3vw 24px;
     background: radial-gradient(ellipse at center, rgba(22, 34, 26, .98), rgba(6, 10, 8, .995)); color: #EEF2EE; font-family: var(--sg-font); transition: opacity .35s ease; }
