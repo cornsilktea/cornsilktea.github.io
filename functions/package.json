@@ -4,7 +4,8 @@
   "main": "lib/functions/src/index.js",
   "engines": { "node": "22" },
   "scripts": {
-    "build": "node scripts/copy-texts.js && tsc -p ."
+    "compile": "node scripts/copy-texts.js && tsc -p .",
+    "gcp-build": ""
   },
   "dependencies": {
     "firebase-admin": "^14.6.0",

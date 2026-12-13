@@ -1,5 +1,5 @@
 // 44번 타자 서버 검증(Cloud Functions submitTypingRecord) 검사 — 배포 없이 가짜 DB 로 함수를 돌린다.
-// 먼저: cd functions; npm install; npm run build   그다음: node tools/typing-server-unit.js
+// 먼저: cd functions; npm install; npm run compile   그다음: node tools/typing-server-unit.js
 const fs = require("fs"), vm = require("vm"), path = require("path"), Module = require("module");
 const root = path.join(__dirname, "..");
 const fnRoot = path.join(root, "functions");
@@ -38,7 +38,7 @@ Module._load = function (request, parent, isMain) {
 };
 
 const built = path.join(fnRoot, "lib", "functions", "src", "index.js");
-if (!fs.existsSync(built)) { console.log("먼저 functions 폴더에서 npm install; npm run build 를 실행하세요."); process.exit(1); }
+if (!fs.existsSync(built)) { console.log("먼저 functions 폴더에서 npm install; npm run compile 를 실행하세요."); process.exit(1); }
 const { submitTypingRecord } = require(built);
 
 const names = ["TypingSession", "TypingReplay"];

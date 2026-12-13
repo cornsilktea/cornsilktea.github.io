@@ -8,7 +8,7 @@
 
 - 계산 코드는 게임과 같은 `ts/games/44.typing/44.typing-core.ts` 를 빌드할 때 함께 컴파일해 쓴다(따로 복사하지 않음).
 - 긴 글 원문은 빌드할 때 `games/44.typing/texts/*.json` 을 `functions/shared/` 로 복사한다. **글을 고치면 함수도 다시 배포**해야 서버가 새 글로 계산한다.
-- 검사: `cd functions; npm install; npm run build` 뒤 저장소 루트에서 `node tools/typing-server-unit.js`(가짜 DB, 배포 불필요).
+- 검사: `cd functions; npm install; npm run compile` 뒤 저장소 루트에서 `node tools/typing-server-unit.js`(가짜 DB, 배포 불필요).
 
 ## 처음 배포(한 번만)
 
