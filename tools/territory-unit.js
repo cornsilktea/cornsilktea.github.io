@@ -1,0 +1,74 @@
+// 44번 낱말 영토전 규칙 엔진 단위 검사. 실행: node tools/territory-unit.js
+const fs = require("fs"), vm = require("vm"), path = require("path");
+const root = path.join(__dirname, "..");
+const files = ["44.typing-core.js", "44.typing-meteor-words.js", "44.typing-territory-rules.js"];
+const context = vm.createContext({ Math, Set, Map, Array, Number, String, Object, JSON, Infinity, console });
+vm.runInContext(files.map((f) => fs.readFileSync(path.join(root, "games/44.typing", f), "utf8")).join("\n") + "\n;this.T = { WordTerritoryRules, WordTerritoryMatch };", context);
+const { WordTerritoryRules: Rules, WordTerritoryMatch: Match } = context.T;
+
+let pass = 0, fail = 0;
+const check = (name, ok, detail) => { if (ok) pass++; else { fail++; console.log("  실패: " + name + (detail === undefined ? "" : " — " + JSON.stringify(detail))); } };
+
+class Board {
+  static plain(match) { match.cells.forEach((cell) => { if (!cell.home) cell.kind = "plain"; }); return match; }
+  static claimCell(match, seat, index, now) { const text = match.display(seat, index); return text === null ? null : match.claim(seat, text, now); }
+}
+
+const m = Board.plain(new Match("ko", 7));
+check("판 61칸", m.board.size === 61, m.board.size);
+check("시작 칸 4개는 각자 본진", m.board.corners.every((c, seat) => m.cells[c].owner === seat && m.cells[c].home));
+check("모서리 칸 이웃 3개", m.board.neighbors[m.board.corners[0]].length === 3);
+const home0 = m.board.corners[0];
+const near = m.board.neighbors[home0];
+check("내 땅 옆 칸에만 낱말", near.every((n) => m.display(0, n) !== null) && m.display(0, home0) === null);
+check("멀리 떨어진 칸은 안 보임", m.display(0, m.board.corners[2]) === null && m.display(0, m.board.at(0, 0)) === null);
+const words = m.cells.filter((c) => !c.home).flatMap((c) => [c.word, c.easy]);
+check("판 전체 낱말이 겹치지 않음", new Set(words).size === words.length);
+check("빈 칸 낱말은 2~3글자", m.cells.filter((c) => !c.home && c.owner < 0).every((c) => [...c.word].length >= 2 && [...c.word].length <= 3));
+check("틀린 낱말은 아무 일 없음", m.claim(0, "없는낱말", 1000) === null);
+const target = near[0];
+const event = Board.claimCell(m, 0, target, 1000);
+check("낱말을 치면 그 칸 차지", event && event.kind === "claim" && m.cells[target].owner === 0);
+check("남의 칸 낱말은 4~5글자", [...m.cells[target].word].length >= 4);
+check("1번 자리에게는 안 보임(맞닿지 않음)", m.display(1, target) === null);
+m.tick(1000 + Rules.WALL_MS);
+check("15초 지키면 성벽(문장)", m.cells[target].wall && m.cells[target].word.includes(" "));
+check("본진은 뺏을 수 없음", m.display(1, m.board.corners[0]) === null);
+
+const s = Board.plain(new Match("ko", 11));
+const a = s.board.at(3, -3);
+s.cells[a].owner = 1; s.cells[a].heldAt = 0;
+s.seats[1].shieldUntil = 5000;
+const blocked = Board.claimCell(s, 0, a, 1000);
+check("방패 중인 칸은 못 뺏음", blocked && blocked.kind === "blocked" && s.cells[a].owner === 1);
+s.seats[1].shieldUntil = 0;
+const stolen = Board.claimCell(s, 0, a, 6000);
+check("방패가 끝나면 뺏음", stolen && stolen.kind === "steal" && stolen.from === 1);
+
+const e = Board.plain(new Match("ko", 13));
+const hole = e.board.at(0, 0);
+const ring = e.board.neighbors[hole];
+ring.slice(1).forEach((n) => { e.cells[n].owner = 0; });
+const last = ring[0];
+e.cells[e.board.neighbors[last].find((n) => n !== hole && e.cells[n].owner !== 0) ?? last].owner = 0;
+Board.claimCell(e, 0, last, 2000);
+check("둘러싼 빈 칸은 저절로 내 것", e.cells[hole].owner === 0, e.cells[hole].owner);
+
+const short = Board.plain(new Match("en", 17));
+short.seats[0].shortLeft = 1;
+const one = short.display(0, short.board.neighbors[short.board.corners[0]][0]);
+check("1글자 효과면 한 글자만 보임", one.length === 1, one);
+check("영어 낱말은 영문만", short.cells.filter((c) => !c.home).every((c) => /^[A-Za-z ,.'?!]+$/.test(c.word)));
+
+const t = new Match("ko", 19);
+for (let now = 0; now <= Rules.MATCH_MS; now += 500) t.tick(now);
+const kinds = t.events.map((ev) => ev.kind);
+check("별똥별 예고 뒤 떨어짐", kinds.filter((k) => k === "meteorWarn").length === kinds.filter((k) => k === "meteor").length && kinds.includes("meteor"));
+check("별똥별은 20초부터 30초마다", t.events.filter((ev) => ev.kind === "meteor").map((ev) => ev.at).join(",") === "20000,50000,80000,110000,140000,170000");
+check("3분에 끝남", t.ended && kinds[kinds.length - 1] === "end");
+const replay = new Match("ko", 19);
+for (let now = 0; now <= Rules.MATCH_MS; now += 500) replay.tick(now);
+check("같은 시드면 같은 판", JSON.stringify(replay.cells) === JSON.stringify(t.cells));
+
+console.log("통과 " + pass + "개, 실패 " + fail + "개");
+process.exitCode = fail ? 1 : 0;
