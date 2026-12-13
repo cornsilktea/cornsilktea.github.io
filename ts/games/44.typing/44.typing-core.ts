@@ -17,9 +17,12 @@ interface TypingKeyRhythm {
   minMs: number;
 }
 
+type TypingLogEvent = [0, number] | [1, number] | [2, number, string] | [3, number, number] | [4];
+
 interface TypingResult extends TypingProgress {
   rhythm: TypingKeyRhythm;
   blurs: number;
+  log: TypingLogEvent[];
 }
 
 interface TypingAttempt {
@@ -126,6 +129,8 @@ class TypingSession {
   private readonly committed: boolean[];
   private readonly rhythm = new KeyRhythmMeter();
   private readonly totalChars: number;
+  private readonly log: TypingLogEvent[] = [];
+  private origin = -1;
   private startedAt = -1;
   private finishedAt = -1;
   private blurs = 0;
@@ -139,25 +144,45 @@ class TypingSession {
   get started(): boolean { return this.startedAt >= 0; }
   get finished(): boolean { return this.finishedAt >= 0; }
 
-  pressKey(at: number): void {
-    if (this.finished) return;
-    if (!this.started) this.startedAt = at;
-    this.rhythm.press(at);
+  private stamp(at: number): number {
+    const rounded = Math.round(at);
+    if (this.origin < 0) this.origin = rounded;
+    return Math.max(0, rounded - this.origin);
   }
 
-  begin(at: number): void { if (!this.started && !this.finished) this.startedAt = at; }
+  pressKey(at: number): void {
+    if (this.finished) return;
+    const time = this.stamp(at);
+    this.log.push([0, time]);
+    if (!this.started) this.startedAt = time;
+    this.rhythm.press(time);
+  }
 
-  noteBlur(): void { if (this.started && !this.finished) this.blurs++; }
+  begin(at: number): void {
+    if (this.started || this.finished) return;
+    const time = this.stamp(at);
+    this.log.push([1, time]);
+    this.startedAt = time;
+  }
+
+  noteBlur(): void {
+    if (!this.started || this.finished) return;
+    this.log.push([4]);
+    this.blurs++;
+  }
 
   setLine(index: number, value: string): void {
-    if (this.finished || index < 0 || index >= this.lines.length) return;
+    if (this.finished || index < 0 || index >= this.lines.length || this.typed[index] === value) return;
+    this.log.push([2, index, value]);
     this.typed[index] = value;
   }
 
   commitLine(index: number, at: number): boolean {
-    if (index < 0 || index >= this.lines.length) return false;
+    if (index < 0 || index >= this.lines.length || this.finished) return this.finished;
+    const time = this.stamp(at);
+    this.log.push([3, index, time]);
     this.committed[index] = true;
-    if (index === this.lines.length - 1) this.finishedAt = at;
+    if (index === this.lines.length - 1) this.finishedAt = time;
     return this.finished;
   }
 
@@ -179,7 +204,7 @@ class TypingSession {
       reached += Math.min(typed.length, target.length);
       if (this.committed[index] && index < this.lines.length - 1) keystrokes++;
     });
-    const end = this.finished ? this.finishedAt : at;
+    const end = this.finished ? this.finishedAt : this.origin < 0 ? 0 : Math.round(at) - this.origin;
     const elapsedMs = this.started ? Math.max(0, end - this.startedAt) : 0;
     const kpm = elapsedMs >= 1000 ? Math.round(keystrokes / (elapsedMs / 60000)) : 0;
     const accuracy = this.totalChars ? Math.round((correct / this.totalChars) * 1000) / 10 : 0;
@@ -188,7 +213,52 @@ class TypingSession {
   }
 
   result(): TypingResult {
-    return { ...this.progress(this.finishedAt), rhythm: this.rhythm.summary(), blurs: this.blurs };
+    return { ...this.progress(0), rhythm: this.rhythm.summary(), blurs: this.blurs, log: this.log.slice() };
+  }
+}
+
+class TypingReplay {
+  static readonly MAX_EVENTS = 40000;
+  static readonly MAX_MS = 30 * 60 * 1000;
+  static readonly LINE_SLACK = 2;
+
+  static run(lines: readonly string[], log: unknown): TypingResult | string {
+    if (!Array.isArray(log) || !log.length || log.length > TypingReplay.MAX_EVENTS) return "기록 길이가 맞지 않아요";
+    const session = new TypingSession(lines);
+    const limits = lines.map((line) => Array.from(line).length + TypingReplay.LINE_SLACK);
+    let last = 0;
+    for (const event of log) {
+      if (!Array.isArray(event)) return "기록 모양이 맞지 않아요";
+      const time = (value: unknown): number | null => typeof value === "number" && Number.isInteger(value) && value >= last && value <= TypingReplay.MAX_MS ? value : null;
+      const line = (value: unknown): number | null => typeof value === "number" && Number.isInteger(value) && value >= 0 && value < lines.length ? value : null;
+      switch (event[0]) {
+        case 0: case 1: {
+          const at = time(event[1]);
+          if (at === null) return "시간 순서가 맞지 않아요";
+          last = at;
+          if (event[0] === 0) session.pressKey(at); else session.begin(at);
+          break;
+        }
+        case 2: {
+          const index = line(event[1]);
+          if (index === null || typeof event[2] !== "string" || Array.from(event[2]).length > limits[index]) return "입력한 줄이 맞지 않아요";
+          session.setLine(index, event[2]);
+          break;
+        }
+        case 3: {
+          const index = line(event[1]);
+          const at = time(event[2]);
+          if (index === null || at === null) return "줄 넘김이 맞지 않아요";
+          last = at;
+          session.commitLine(index, at);
+          break;
+        }
+        case 4: session.noteBlur(); break;
+        default: return "알 수 없는 기록이 있어요";
+      }
+    }
+    if (!session.finished) return "글을 끝까지 치지 않았어요";
+    return session.result();
   }
 }
 
@@ -318,4 +388,142 @@ class TypingLanguageLabel {
 
 class AttemptKey {
   static make(at: number): string { return at.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0"); }
+}
+
+interface TypingStoredAttempt {
+  key: string;
+  x: string;
+  t: number;
+  a: number;
+  at: number;
+  e: number;
+  m: number;
+  d: number;
+  n: number;
+  k: number;
+  b: number;
+}
+
+interface TypingSuspicionRow {
+  x: string;
+  t: number;
+  v: number;
+  r: string;
+  at: number;
+}
+
+interface TypingBoardRow {
+  n: string;
+  at: number;
+  b?: Record<string, number>;
+  ka?: number;
+  ea?: number;
+  s?: Record<string, TypingSuspicionRow>;
+}
+
+interface TypingClassBestRow {
+  t: number;
+  n: string;
+  u: string;
+}
+
+interface TypingStoredRecords {
+  best?: Record<string, TypingBest>;
+  recent?: Record<string, unknown>;
+}
+
+interface TypingAbsorbResult {
+  counted: boolean;
+  newBest: boolean;
+  previousBest: number | null;
+}
+
+class TypingAttemptCodec {
+  static encode(attempt: TypingAttempt): TypingStoredAttempt {
+    return { key: attempt.key, x: attempt.textId, t: attempt.kpm, a: attempt.accuracy, at: attempt.at, e: attempt.rhythm.events, m: attempt.rhythm.meanMs, d: attempt.rhythm.sdMs, n: attempt.rhythm.minMs, k: attempt.keystrokes, b: attempt.blurs };
+  }
+
+  static decode(row: TypingStoredAttempt): TypingAttempt {
+    return { key: row.key, textId: row.x, kpm: row.t, accuracy: row.a, at: row.at, rhythm: { events: row.e ?? 0, meanMs: row.m ?? 0, sdMs: row.d ?? 0, minMs: row.n ?? 0 }, keystrokes: row.k ?? 0, blurs: row.b ?? 0 };
+  }
+
+  static list(raw: unknown): TypingAttempt[] {
+    const values = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw as Record<string, unknown>) : [];
+    return values.filter((row): row is TypingStoredAttempt => !!row && typeof row === "object" && typeof (row as TypingStoredAttempt).x === "string").map((row) => TypingAttemptCodec.decode(row)).sort((a, b) => b.at - a.at);
+  }
+}
+
+class AccountName {
+  static person(name: string): string { return name.replace(/^\s*[0-9]{5}\s*/, "").trim().slice(0, 20) || "학생"; }
+}
+
+class TypingClassId {
+  static readonly NONE = "none";
+
+  static of(accountName: string, hint: string | undefined): string {
+    const number = StudentNumber.parse(accountName);
+    const id = number ? number.classId : hint ?? "";
+    return /^[1-3]-[1-5]$/.test(id) ? id : TypingClassId.NONE;
+  }
+}
+
+class TypingLedger {
+  static readonly RECENT_SLOTS = 20;
+  static readonly SUSPICION_KEEP = 10;
+  bests: Record<string, TypingBest> = {};
+  recent: Record<TypingLanguage, TypingAttempt[]> = { ko: [], en: [] };
+  suspicions: Record<string, TypingSuspicionRow> = {};
+  private voided = new Set<string>();
+
+  static from(mine: TypingStoredRecords | null, review: Record<string, string> | null, board: TypingBoardRow | null): TypingLedger {
+    const ledger = new TypingLedger();
+    ledger.voided = new Set(Object.entries(review ?? {}).filter(([, value]) => value === "void").map(([key]) => key));
+    ledger.recent = { ko: TypingAttemptCodec.list(mine?.recent?.ko), en: TypingAttemptCodec.list(mine?.recent?.en) };
+    Object.entries(mine?.best ?? {}).forEach(([textId, best]) => {
+      if (!best || typeof best.kpm !== "number") return;
+      if (!ledger.voided.has(best.key)) { ledger.bests[textId] = best; return; }
+      const fallback = AssessmentAggregator.bestFrom(ledger.recent[TypingAssessmentRules.languageOf(textId)].filter((attempt) => attempt.textId === textId), ledger.voided);
+      if (fallback) ledger.bests[textId] = fallback;
+    });
+    ledger.suspicions = board?.s ?? {};
+    return ledger;
+  }
+
+  absorb(attempt: TypingAttempt): TypingAbsorbResult {
+    const language = TypingAssessmentRules.languageOf(attempt.textId);
+    this.recent[language] = [attempt, ...this.recent[language]].slice(0, TypingLedger.RECENT_SLOTS);
+    const previous = this.bests[attempt.textId];
+    const counted = TypingAssessmentRules.counts(attempt, language);
+    const newBest = counted && (!previous || attempt.kpm > previous.kpm);
+    if (newBest) this.bests[attempt.textId] = { key: attempt.key, kpm: attempt.kpm, accuracy: attempt.accuracy, at: attempt.at };
+    return { counted, newBest, previousBest: previous ? previous.kpm : null };
+  }
+
+  absorbWatched(attempt: TypingAttempt): TypingAbsorbResult {
+    const history = this.recent[TypingAssessmentRules.languageOf(attempt.textId)].slice();
+    const result = this.absorb(attempt);
+    const reasons = CheatSuspicionAnalyzer.check(attempt, history);
+    if (reasons.length) {
+      this.suspicions[attempt.key] = { x: attempt.textId, t: attempt.kpm, v: CheatSuspicionAnalyzer.recentAverage(history) ?? 0, r: reasons.join(","), at: attempt.at };
+      this.suspicions = Object.fromEntries(Object.entries(this.suspicions).sort((a, b) => b[1].at - a[1].at).slice(0, TypingLedger.SUSPICION_KEEP));
+    }
+    return result;
+  }
+
+  boardRow(accountName: string, now: number): TypingBoardRow {
+    const bests: Record<string, number> = {};
+    Object.entries(this.bests).forEach(([textId, best]) => { bests[textId] = best.kpm; });
+    const average = (list: readonly TypingAttempt[]): number => list.length ? Math.round(list.reduce((sum, attempt) => sum + attempt.kpm, 0) / list.length) : 0;
+    return { n: accountName, at: now, b: bests, ka: average(this.recent.ko), ea: average(this.recent.en), s: this.suspicions };
+  }
+
+  writes(uid: string, classId: string, accountName: string, attempt: TypingAttempt, result: TypingAbsorbResult, now: number): Record<string, unknown> {
+    const language = TypingAssessmentRules.languageOf(attempt.textId);
+    const values: Record<string, unknown> = {
+      ["users/" + uid + "/typing/recent/" + language]: this.recent[language].map(TypingAttemptCodec.encode),
+      ["typingBoard/" + classId + "/" + uid]: this.boardRow(accountName, now)
+    };
+    if (result.newBest) values["users/" + uid + "/typing/best/" + attempt.textId] = this.bests[attempt.textId];
+    return values;
+  }
 }

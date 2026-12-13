@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "moduleDetection": "auto",
+    "lib": ["ES2022"],
+    "strict": true,
+    "noEmitOnError": true,
+    "skipLibCheck": true,
+    "rootDir": "..",
+    "outDir": "lib",
+    "newLine": "crlf",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "../ts/games/44.typing/44.typing-core.ts"]
+}

@@ -91,6 +91,7 @@ interface PortalConfig {
   API_KEY: string;
   AUTH_DOMAIN: string;
   STORAGE_BUCKET?: string;
+  FUNCTIONS_URL?: string;
   isReady(): boolean;
 }
 

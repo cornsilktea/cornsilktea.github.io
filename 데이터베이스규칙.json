@@ -1697,37 +1697,8 @@
           }
         },
         "typing": {
-          "best": {
-            "$text": {
-              ".validate": "$text.matches(/^(ko|en)-[a-z0-9]{1,24}$/) && newData.hasChildren(['key', 'kpm', 'accuracy', 'at'])",
-              "key": { ".validate": "newData.isString() && newData.val().length <= 16" },
-              "kpm": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= ($text.beginsWith('en') ? 800 : 1200)" },
-              "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 92 && newData.val() <= 100" },
-              "at": { ".validate": "newData.isNumber()" },
-              "$other": { ".validate": false }
-            }
-          },
-          "recent": {
-            "$lang": {
-              ".validate": "$lang.matches(/^(ko|en)$/)",
-              "$slot": {
-                ".validate": "$slot.matches(/^([0-9]|1[0-9])$/) && newData.hasChildren(['key', 'x', 't', 'a', 'at'])",
-                "key": { ".validate": "newData.isString() && newData.val().length <= 16" },
-                "x": { ".validate": "newData.isString() && newData.val().matches(/^(ko|en)-[a-z0-9]{1,24}$/)" },
-                "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1200" },
-                "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
-                "at": { ".validate": "newData.isNumber()" },
-                "e": { ".validate": "newData.isNumber()" },
-                "m": { ".validate": "newData.isNumber()" },
-                "d": { ".validate": "newData.isNumber()" },
-                "n": { ".validate": "newData.isNumber()" },
-                "k": { ".validate": "newData.isNumber()" },
-                "b": { ".validate": "newData.isNumber()" },
-                "$other": { ".validate": false }
-              }
-            }
-          },
-          "$other": { ".validate": false }
+          ".validate": false,
+          "$any": { ".validate": false }
         },
         "$other": { ".validate": false }
       }
@@ -1881,7 +1852,7 @@
       ".read": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
       "$cls": {
         "$uid": {
-          ".write": "auth != null && ((auth.uid === $uid && auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr')) || auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+          ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
           ".validate": "$cls.matches(/^([1-3]-[1-5]|none)$/) && (!newData.exists() || (newData.hasChildren(['n', 'at']) && newData.child('n').isString() && newData.child('n').val().length <= 40 && newData.child('at').isNumber()))"
         }
       }
@@ -1898,8 +1869,8 @@
       ".read": "auth != null",
       "$cls": {
         "$text": {
-          ".write": "auth != null && ((auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr')) || auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
-          ".validate": "$cls.matches(/^[1-3]-[1-5]$/) && $text.matches(/^(ko|en)-[a-z0-9]{1,24}$/) && newData.hasChildren(['t', 'n', 'u']) && newData.child('u').val() === auth.uid && newData.child('t').isNumber() && newData.child('t').val() <= ($text.beginsWith('en') ? 800 : 1200) && newData.child('n').isString() && newData.child('n').val().length <= 20 && (!data.exists() || newData.child('t').val() > data.child('t').val() || auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')"
+          ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+          ".validate": "$cls.matches(/^[1-3]-[1-5]$/) && $text.matches(/^(ko|en)-[a-z0-9]{1,24}$/) && newData.hasChildren(['t', 'n', 'u'])"
         }
       }
     },

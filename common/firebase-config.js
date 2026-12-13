@@ -21,6 +21,10 @@ window.PORTAL_CONFIG = {
   /* 30번 다시보기 파일을 두는 Storage 버킷(2026-12-12). 규칙은 저장소규칙.txt 를 콘솔에 게시한다 */
   STORAGE_BUCKET: "cornsilktea.firebasestorage.app",
 
+  /* Cloud Functions 주소(2026-12-13, 서울 지역). 44번 타자 기록은 이 서버가 키 기록을 다시 계산해 저장한다.
+     함수 배포 방법은 functions/README.md */
+  FUNCTIONS_URL: "https://asia-northeast3-cornsilktea.cloudfunctions.net",
+
   /* 잠금 상태를 다시 확인하는 주기(초). 10을 권합니다(무료 한도 여유). */
   POLL_SECONDS: 10
 };

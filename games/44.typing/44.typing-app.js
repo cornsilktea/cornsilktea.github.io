@@ -188,7 +188,11 @@ class TypingApp {
         TypingDom.byId("resultNew").hidden = true;
         TypingDom.byId("resultMsg").textContent = "기록 저장 중…";
         this.result.show();
-        const outcome = await this.keeper.save(attempt);
+        const outcome = await this.keeper.save(attempt, result.log);
+        if (outcome.attempt.kpm !== result.kpm || outcome.attempt.accuracy !== result.accuracy) {
+            TypingDom.byId("resultKpm").textContent = String(outcome.attempt.kpm);
+            TypingDom.byId("resultAccuracy").textContent = outcome.attempt.accuracy.toFixed(1) + "%";
+        }
         const best = this.keeper.best(text.id);
         TypingDom.byId("resultBest").textContent = best ? String(best.kpm) : "-";
         TypingDom.byId("resultNew").hidden = !outcome.newBest;

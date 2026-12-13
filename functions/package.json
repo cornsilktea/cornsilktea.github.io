@@ -1,0 +1,17 @@
+{
+  "name": "cornsilktea-functions",
+  "private": true,
+  "main": "lib/functions/src/index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "build": "node scripts/copy-texts.js && tsc -p ."
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}

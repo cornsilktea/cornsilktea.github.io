@@ -1,16 +1,4 @@
 "use strict";
-class TypingAttemptCodec {
-    static encode(attempt) {
-        return { key: attempt.key, x: attempt.textId, t: attempt.kpm, a: attempt.accuracy, at: attempt.at, e: attempt.rhythm.events, m: attempt.rhythm.meanMs, d: attempt.rhythm.sdMs, n: attempt.rhythm.minMs, k: attempt.keystrokes, b: attempt.blurs };
-    }
-    static decode(row) {
-        return { key: row.key, textId: row.x, kpm: row.t, accuracy: row.a, at: row.at, rhythm: { events: row.e ?? 0, meanMs: row.m ?? 0, sdMs: row.d ?? 0, minMs: row.n ?? 0 }, keystrokes: row.k ?? 0, blurs: row.b ?? 0 };
-    }
-    static list(raw) {
-        const values = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw) : [];
-        return values.filter((row) => !!row && typeof row === "object" && typeof row.x === "string").map((row) => TypingAttemptCodec.decode(row)).sort((a, b) => b.at - a.at);
-    }
-}
 class TypingPublicData {
     static async read(path) {
         const config = window.PORTAL_CONFIG;
@@ -28,46 +16,65 @@ class TypingPublicData {
         return TypingAssessmentRules.setupFrom(await TypingPublicData.read("portal/typing"));
     }
 }
-class TypingRecordKeeper {
-    constructor() {
-        this.bestMap = {};
-        this.recentMap = { ko: [], en: [] };
+class TypingServerUnreachable extends Error {
+}
+class TypingRecordServer {
+    constructor(user) {
+        this.user = user;
     }
-    bests() { return this.bestMap; }
-    best(textId) { return this.bestMap[textId]; }
-    recent(language) { return this.recentMap[language]; }
-    classBest(_textId) { return Promise.resolve(null); }
-    absorb(attempt) {
-        const language = TypingAssessmentRules.languageOf(attempt.textId);
-        this.recentMap[language] = [attempt, ...this.recentMap[language]].slice(0, TypingRecordKeeper.RECENT_SLOTS);
-        const previous = this.bestMap[attempt.textId];
-        const counted = TypingAssessmentRules.counts(attempt, language);
-        const newBest = counted && (!previous || attempt.kpm > previous.kpm);
-        if (newBest)
-            this.bestMap[attempt.textId] = { key: attempt.key, kpm: attempt.kpm, accuracy: attempt.accuracy, at: attempt.at };
-        return { counted, newBest, previousBest: previous ? previous.kpm : null };
+    get url() {
+        const base = window.PORTAL_CONFIG?.FUNCTIONS_URL ?? "";
+        return base ? base.replace(/\/+$/, "") + "/" + TypingRecordServer.FUNCTION : "";
+    }
+    async submit(textId, log, classHint) {
+        if (!this.url)
+            throw new TypingServerUnreachable("no server");
+        let response;
+        try {
+            response = await fetch(this.url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: "Bearer " + await this.user.getToken() },
+                body: JSON.stringify({ data: { textId, log, classHint } })
+            });
+        }
+        catch (error) {
+            throw new TypingServerUnreachable(String(error instanceof Error ? error.message : error));
+        }
+        const body = await response.json().catch(() => null);
+        if (response.ok && body?.result)
+            return body.result;
+        if (response.status === 404 || !body?.error)
+            throw new TypingServerUnreachable("HTTP " + response.status);
+        throw new Error(body.error.message || body.error.status || "HTTP " + response.status);
     }
 }
-TypingRecordKeeper.RECENT_SLOTS = 20;
+TypingRecordServer.FUNCTION = "submitTypingRecord";
+class TypingRecordKeeper {
+    constructor() {
+        this.ledger = new TypingLedger();
+    }
+    bests() { return this.ledger.bests; }
+    best(textId) { return this.ledger.bests[textId]; }
+    recent(language) { return this.ledger.recent[language]; }
+    classBest(_textId) { return Promise.resolve(null); }
+}
 class DeviceTypingRecords extends TypingRecordKeeper {
     get signedIn() { return false; }
     async load() {
         try {
-            const raw = JSON.parse(localStorage.getItem(DeviceTypingRecords.STORAGE_KEY) || "{}");
-            this.bestMap = raw.best ?? {};
-            this.recentMap = { ko: TypingAttemptCodec.list(raw.recent?.ko), en: TypingAttemptCodec.list(raw.recent?.en) };
+            this.ledger = TypingLedger.from(JSON.parse(localStorage.getItem(DeviceTypingRecords.STORAGE_KEY) || "{}"), null, null);
         }
         catch {
-            this.bestMap = {};
+            this.ledger = new TypingLedger();
         }
     }
     async save(attempt) {
-        const result = this.absorb(attempt);
+        const result = this.ledger.absorb(attempt);
         try {
-            localStorage.setItem(DeviceTypingRecords.STORAGE_KEY, JSON.stringify({ best: this.bestMap, recent: { ko: this.recentMap.ko.map(TypingAttemptCodec.encode), en: this.recentMap.en.map(TypingAttemptCodec.encode) } }));
+            localStorage.setItem(DeviceTypingRecords.STORAGE_KEY, JSON.stringify({ best: this.ledger.bests, recent: { ko: this.ledger.recent.ko.map(TypingAttemptCodec.encode), en: this.ledger.recent.en.map(TypingAttemptCodec.encode) } }));
         }
         catch { }
-        return { ...result, saved: false, classBest: null, failure: "" };
+        return { ...result, saved: false, classBest: null, failure: "", attempt };
     }
 }
 DeviceTypingRecords.STORAGE_KEY = "typing_best_v1";
@@ -76,71 +83,54 @@ class AccountTypingRecords extends TypingRecordKeeper {
         super();
         this.user = user;
         this.database = database;
-        this.voided = new Set();
-        this.suspicions = {};
+        this.server = new TypingRecordServer(user);
     }
     get signedIn() { return true; }
-    get classId() {
-        const number = StudentNumber.parse(this.user.name);
-        const id = number ? number.classId : window.PORTAL_CLASS?.id ?? "";
-        return /^[1-3]-[1-5]$/.test(id) ? id : "none";
-    }
+    get classHint() { return window.PORTAL_CLASS?.id ?? ""; }
+    get classId() { return TypingClassId.of(this.user.name, this.classHint); }
     async load() {
         const [mine, review, board] = await Promise.all([
             this.database.read("typing").catch(() => null),
             this.database.readRoot("typingReview/" + this.user.uid).catch(() => null),
             this.database.readRoot("typingBoard/" + this.classId + "/" + this.user.uid).catch(() => null)
         ]);
-        this.voided = new Set(Object.entries(review ?? {}).filter(([, value]) => value === "void").map(([key]) => key));
-        this.recentMap = { ko: TypingAttemptCodec.list(mine?.recent?.ko), en: TypingAttemptCodec.list(mine?.recent?.en) };
-        this.bestMap = {};
-        Object.entries(mine?.best ?? {}).forEach(([textId, best]) => {
-            if (!this.voided.has(best.key)) {
-                this.bestMap[textId] = best;
-                return;
-            }
-            const fallback = AssessmentAggregator.bestFrom(this.recentMap[TypingAssessmentRules.languageOf(textId)].filter((attempt) => attempt.textId === textId), this.voided);
-            if (fallback)
-                this.bestMap[textId] = fallback;
-        });
-        this.suspicions = board?.s ?? {};
+        this.ledger = TypingLedger.from(mine, review, board);
     }
-    async save(attempt) {
-        const language = TypingAssessmentRules.languageOf(attempt.textId);
-        const history = this.recentMap[language].slice();
-        const result = this.absorb(attempt);
-        const reasons = CheatSuspicionAnalyzer.check(attempt, history);
-        const average = CheatSuspicionAnalyzer.recentAverage(history);
-        if (reasons.length) {
-            this.suspicions[attempt.key] = { x: attempt.textId, t: attempt.kpm, v: average ?? 0, r: reasons.join(","), at: attempt.at };
-            const keep = Object.entries(this.suspicions).sort((a, b) => b[1].at - a[1].at).slice(0, AccountTypingRecords.SUSPICION_KEEP);
-            this.suspicions = Object.fromEntries(keep);
+    async save(attempt, log) {
+        try {
+            const reply = await this.server.submit(attempt.textId, log, this.classHint);
+            const confirmed = TypingAttemptCodec.decode(reply.attempt);
+            this.ledger.absorbWatched(confirmed);
+            return { counted: reply.counted, newBest: reply.newBest, previousBest: reply.previousBest, saved: true, classBest: reply.classBest, failure: "", attempt: confirmed };
         }
-        const uid = this.user.uid;
-        const values = {
-            ["users/" + uid + "/typing/recent/" + language]: this.recentMap[language].map(TypingAttemptCodec.encode),
-            ["typingBoard/" + this.classId + "/" + uid]: this.boardRow()
-        };
-        if (result.newBest)
-            values["users/" + uid + "/typing/best/" + attempt.textId] = this.bestMap[attempt.textId];
+        catch (error) {
+            if (!(error instanceof TypingServerUnreachable)) {
+                return { counted: false, newBest: false, previousBest: this.best(attempt.textId)?.kpm ?? null, saved: false, classBest: null, failure: error instanceof Error ? error.message : String(error), attempt };
+            }
+        }
+        return this.saveDirect(attempt);
+    }
+    async saveDirect(attempt) {
+        const now = Date.now();
+        const result = this.ledger.absorbWatched(attempt);
         let failure = "";
         try {
-            await this.database.updateRoot(values);
+            await this.database.updateRoot(this.ledger.writes(this.user.uid, this.classId, this.user.name, attempt, result, now));
         }
         catch (error) {
             failure = String(error instanceof Error ? error.message : error);
         }
         const classBest = result.counted && !failure ? await this.offerClassBest(attempt) : null;
-        return { ...result, saved: !failure, classBest, failure };
+        return { ...result, saved: !failure, classBest, failure, attempt };
     }
     async classBest(textId) {
-        if (this.classId === "none")
+        if (this.classId === TypingClassId.NONE)
             return null;
         return this.database.readRoot("typingClassBest/" + this.classId + "/" + textId).catch(() => null);
     }
     async offerClassBest(attempt) {
         const current = await this.classBest(attempt.textId);
-        if (this.classId === "none" || (current && current.t >= attempt.kpm))
+        if (this.classId === TypingClassId.NONE || (current && current.t >= attempt.kpm))
             return current;
         const row = { t: attempt.kpm, n: this.user.nick || AccountName.person(this.user.name), u: this.user.uid };
         try {
@@ -151,16 +141,6 @@ class AccountTypingRecords extends TypingRecordKeeper {
             return current;
         }
     }
-    boardRow() {
-        const bests = {};
-        Object.entries(this.bestMap).forEach(([textId, best]) => { bests[textId] = best.kpm; });
-        const average = (list) => list.length ? Math.round(list.reduce((sum, attempt) => sum + attempt.kpm, 0) / list.length) : 0;
-        return { n: this.user.name, at: Date.now(), b: bests, ka: average(this.recentMap.ko), ea: average(this.recentMap.en), s: this.suspicions };
-    }
-}
-AccountTypingRecords.SUSPICION_KEEP = 10;
-class AccountName {
-    static person(name) { return name.replace(/^\s*[0-9]{5}\s*/, "").trim().slice(0, 20) || "학생"; }
 }
 class TypingRecordFactory {
     static async create() {

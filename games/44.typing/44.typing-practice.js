@@ -176,7 +176,7 @@ class LongTextPracticeView {
         if (!this.composing && chars.length > targetLength) {
             input.value = chars.slice(0, targetLength).join("");
             session.setLine(this.lineIndex, input.value);
-            this.commit();
+            this.commit(chars.slice(targetLength).join("").replace(/^ /, ""));
             return;
         }
         session.setLine(this.lineIndex, input.value);
@@ -198,7 +198,7 @@ class LongTextPracticeView {
             mirror.appendChild(span);
         });
     }
-    commit() {
+    commit(carry = "") {
         const session = this.session;
         const text = this.text;
         if (!session || !text || !this.input)
@@ -215,6 +215,8 @@ class LongTextPracticeView {
             return;
         }
         this.lineIndex++;
+        if (carry)
+            session.setLine(this.lineIndex, Array.from(carry).slice(0, Array.from(text.lines[this.lineIndex]).length).join(""));
         this.render();
         this.updateHud(true);
     }
