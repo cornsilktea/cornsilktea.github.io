@@ -1245,6 +1245,7 @@ class WordTerritoryRoomController {
 }
 
 class WordTerritoryArena {
+  static readonly HIDDEN_DRIVE_MS = 250;
   private readonly startScreen = TypingDom.byId("terrStart");
   private readonly partyScreen = TypingDom.byId("terrParty");
   private readonly roomScreen = TypingDom.byId("terrRoom");
@@ -1253,6 +1254,8 @@ class WordTerritoryArena {
   private controller: WordTerritoryRoomController | null = null;
   private running = false;
   private resumed = false;
+  private hiddenDriver = 0;
+  private lastLoopAt = 0;
   private readonly demoSource: WordTerritoryViewSource;
 
   constructor(private readonly account: TerritoryAccount, private readonly hooks: { back(): void }) {
@@ -1278,6 +1281,13 @@ class WordTerritoryArena {
       this.running = true;
       requestAnimationFrame(() => this.loop());
     }
+    if (!this.hiddenDriver) this.hiddenDriver = window.setInterval(() => this.driveHidden(), WordTerritoryArena.HIDDEN_DRIVE_MS);
+  }
+
+  private driveHidden(): void {
+    const controller = this.controller;
+    const stalled = performance.now() - this.lastLoopAt > WordTerritoryArena.HIDDEN_DRIVE_MS * 2;
+    if (this.running && stalled && controller && controller.net) controller.update();
   }
 
   static hasSavedRoom(): boolean {
@@ -1324,6 +1334,7 @@ class WordTerritoryArena {
 
   private loop(): void {
     if (!this.running) return;
+    this.lastLoopAt = performance.now();
     const controller = this.controller;
     if (controller && controller.net) {
       controller.update();

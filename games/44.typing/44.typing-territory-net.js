@@ -1173,6 +1173,8 @@ class WordTerritoryArena {
         this.controller = null;
         this.running = false;
         this.resumed = false;
+        this.hiddenDriver = 0;
+        this.lastLoopAt = 0;
         const demo = this.demo;
         this.demoSource = {
             get match() { return demo.match; },
@@ -1195,6 +1197,14 @@ class WordTerritoryArena {
             this.running = true;
             requestAnimationFrame(() => this.loop());
         }
+        if (!this.hiddenDriver)
+            this.hiddenDriver = window.setInterval(() => this.driveHidden(), WordTerritoryArena.HIDDEN_DRIVE_MS);
+    }
+    driveHidden() {
+        const controller = this.controller;
+        const stalled = performance.now() - this.lastLoopAt > WordTerritoryArena.HIDDEN_DRIVE_MS * 2;
+        if (this.running && stalled && controller && controller.net)
+            controller.update();
     }
     static hasSavedRoom() {
         return !!RkReloadResume.store(WordTerritoryRoomRules.RULES).read();
@@ -1238,6 +1248,7 @@ class WordTerritoryArena {
     loop() {
         if (!this.running)
             return;
+        this.lastLoopAt = performance.now();
         const controller = this.controller;
         if (controller && controller.net) {
             controller.update();
@@ -1249,3 +1260,4 @@ class WordTerritoryArena {
         requestAnimationFrame(() => this.loop());
     }
 }
+WordTerritoryArena.HIDDEN_DRIVE_MS = 250;
