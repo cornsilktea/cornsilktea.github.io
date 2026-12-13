@@ -32,7 +32,7 @@ check("낱말을 치면 그 칸 차지", event && event.kind === "claim" && m.ce
 check("남의 칸 낱말은 4~5글자", [...m.cells[target].word].length >= 4);
 check("1번 자리에게는 안 보임(맞닿지 않음)", m.display(1, target) === null);
 m.tick(1000 + Rules.WALL_MS);
-check("15초 지키면 성벽(문장)", m.cells[target].wall && m.cells[target].word.includes(" "));
+check("10초 지키면 성벽(문장)", m.cells[target].wall && m.cells[target].word.includes(" "));
 check("본진은 뺏을 수 없음", m.display(1, m.board.corners[0]) === null);
 
 const s = Board.plain(new Match("ko", 11));
@@ -64,8 +64,8 @@ const t = new Match("ko", 19);
 for (let now = 0; now <= Rules.MATCH_MS; now += 500) t.tick(now);
 const kinds = t.events.map((ev) => ev.kind);
 check("별똥별 예고 뒤 떨어짐", kinds.filter((k) => k === "meteorWarn").length === kinds.filter((k) => k === "meteor").length && kinds.includes("meteor"));
-check("별똥별은 20초부터 30초마다", t.events.filter((ev) => ev.kind === "meteor").map((ev) => ev.at).join(",") === "20000,50000,80000,110000,140000,170000");
-check("3분에 끝남", t.ended && kinds[kinds.length - 1] === "end");
+check("별똥별은 20초부터 20초마다", t.events.filter((ev) => ev.kind === "meteor").map((ev) => ev.at).join(",") === "20000,40000,60000,80000");
+check("1분 30초에 끝남", t.ended && kinds[kinds.length - 1] === "end");
 const replay = new Match("ko", 19);
 for (let now = 0; now <= Rules.MATCH_MS; now += 500) replay.tick(now);
 check("같은 시드면 같은 판", JSON.stringify(replay.cells) === JSON.stringify(t.cells));
