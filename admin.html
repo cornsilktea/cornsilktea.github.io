@@ -871,6 +871,7 @@
 <script charset="utf-8" src="games/41.baseball-duel/41.baseball-teacher.js?v=20261115b"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208acct"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-account.js?v=20261208acct"></script>
+<script charset="utf-8" src="games/44.typing/44.typing-territory-account.js?v=20261214terr"></script>
 <script charset="utf-8" src="common/account-stats-repair.js?v=20261212a"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-core.js?v=20261214a"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-records.js?v=20261214a"></script>
@@ -1472,7 +1473,9 @@ class ClassRankPanel {
     new RankGame("baseballduel", "야구(41)", { label: "홈런" }, "사람과 한 경기(일반 방·랜덤 매칭)만 셉니다. AI 대전·연습은 빠집니다. 무승부는 승/패에 넣지 않습니다.",
       () => ({ profile: new BbStatsProfile(), view: new BbStatsView(() => true) })),
     new RankGame("arenachess", "아레나 체스(43)", { label: "2등 안" }, "사람이 2명 이상 함께한 온라인 판(일반 방·랜덤 매칭)만 셉니다. 승 = 1등. AI 만 상대한 판은 학생의 최근 매치에만 남습니다.",
-      () => ({ profile: new ChessAccountProfile(), view: new ChessAccountView() }))
+      () => ({ profile: new ChessAccountProfile(), view: new ChessAccountView() })),
+    new RankGame("typingterritory", "낱말 영토전(44)", { label: "평균 타수" }, "사람이 2명 이상 함께한 온라인 판(일반 방·랜덤 매칭)만 셉니다. 승 = 1위. AI 만 상대한 판은 학생의 최근 매치에만 남습니다.",
+      () => ({ profile: new TerritoryAccountProfile(), view: new TerritoryAccountView() }))
   ];
 
   constructor() {

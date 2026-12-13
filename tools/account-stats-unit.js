@@ -1,12 +1,12 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
 const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyLedger", "AccountForfeit", "AccountShape", "AccountRecentHeadCodec", "RecentMatchRing", "AccountLoginNotice", "RecentBlockList", "AccountGameProfile", "AccountMatchStore",
   "TeamBattleRates", "TeamBattleSkillShare", "AccountMvpJudge", "TeamBattlePlan", "TeamBattleCodec", "TeamBattleRing", "AccountStatsMath", "AccountStatsTable", "ClassStatsSummary", "TeamBattleProfile", "AccountStatsStore",
   "TurboLapPlan", "TurboLapCodec", "TurboLapStatsMath", "TurboLapProfile", "TurboLapStatsView", "FpsPlan", "FpsCodec", "FpsStatsMath", "FpsProfile", "FpsStatsView",
   "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
   "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
-  "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder",
+  "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder", "TerritoryAccountPlan", "TerritoryAccountCodec", "TerritoryAccountMath", "TerritoryAccountProfile", "TerritoryAccountView", "TerritoryResultTable",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
   "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TurboLapOutcome", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
 const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
@@ -1001,7 +1001,47 @@ const chessChecks = (async () => {
   const global = new K.ChessGlobalBoard({ a: { n: "가", c: "1-1", g: 2, u: b.node.u }, b: { n: "나", c: "1-2", g: 0, u: {} } });
   check("43번 전체 기물 표: 판 수·학생 수·24종 줄", global.games === 2 && global.students === 1 && global.rows.length === 24 && global.rows[0].unit === "knight" && global.html().indexOf("<table") >= 0, [global.games, global.students, global.rows[0]]);
 })();
-Promise.all([done, gameChecks, chessChecks, pendingChecks, repairChecks, outboxChecks, duplicateChecks]).then(() => {
+const terrLine = (name, rank, extra) => Object.assign({ name, rank, cells: 30 - rank * 5, kpm: 320 - rank * 40, claims: 20 - rank, steals: 4 - rank, left: false, ai: false }, extra || {});
+const terrReport = (extra, lines) => Object.assign({ matchId: "m44", language: "ko", myIndex: 0, players: lines || [terrLine("가", 1), terrLine("나", 2), terrLine("다", 3, { ai: true }), terrLine("라", 4)],
+  progress: 1, iLeft: false, random: false }, extra || {});
+const territoryChecks = (async () => {
+  const terr = new GameCase("44번", new K.TerritoryAccountProfile(), K.TerritoryAccountCodec, "typingterritory");
+  const plan = new K.TerritoryAccountPlan(terrReport());
+  check("44번 판정: 사람 3명 판 1위는 최근·누적·승", plan.recordsRecent && plan.countsStats && plan.win);
+  const aiOnly = terrReport({}, [terrLine("가", 2), terrLine("나", 1, { ai: true }), terrLine("다", 3, { ai: true }), terrLine("라", 4, { ai: true })]);
+  check("44번 판정: 사람 1명 판은 최근 매치만", (() => { const p = new K.TerritoryAccountPlan(aiOnly); return p.recordsRecent && !p.countsStats && !p.win; })());
+  check("44번 판정: 절반 전에 나가면 기록 없음, 나가면 1위여도 승 아님", !new K.TerritoryAccountPlan(terrReport({ iLeft: true, progress: 0.3 })).recordsRecent && !new K.TerritoryAccountPlan(terrReport({ iLeft: true, progress: 1 })).win);
+  const r = terr.roundTrip(terrReport(), true);
+  check("44번 값 배열: 왕복(순위·칸·타수·영어 여부)", r.back.place === 1 && r.back.players.length === 4 && r.back.players[0].kpm === 280 && r.back.players[2].ai && r.back.withAi && r.back.language === "ko" && r.size < 600, r.size);
+  const a = K.TerritoryAccountMath.apply(null, terrReport(), true, "k1", 1);
+  const b = K.TerritoryAccountMath.apply(JSON.parse(JSON.stringify(a.node)), terrReport({ myIndex: 3, random: true, language: "en" }), false, "k2", 2);
+  check("44번 누적: 판·1위·2위 안·등수 합·칸·타수·한영", b.node.g === 2 && b.node.w === 1 && b.node.l === 1 && b.node.t2 === 1 && b.node.rk === 5 && b.node.cl === 35 && b.node.kp === 440 && b.node.ko === 1 && b.node.en === 1 && b.node.mc === 25, b.node);
+  check("44번 누적: 랜덤 매칭 판만 rm 에", b.node.rm.g === 1 && b.node.rm.s === 4 && b.node.rm.f === 0 && b.node.rm.k === 160, b.node.rm);
+  check("44번 누적: 같은 열쇠는 무시", K.TerritoryAccountMath.apply(b.node, terrReport(), true, "k1", 3) === null);
+  await terr.verifyStore(terrReport());
+  await new GameCase("44번 랜덤 매칭", new K.TerritoryAccountProfile(), K.TerritoryAccountCodec, "typingterritory").verifyStore(terrReport({ random: true }));
+  {
+    const first = terr.store({}), status = await first.store.record(terrReport(), null), w = first.writes[0] || {};
+    check("44번 저장: 반별 순위 x = 평균 타수", status === "stats" && w["gameRanks/typingterritory/none/u1"].x === 280, Object.keys(w));
+    const ruled = RuleChecker.check("typingterritory", w, undefined, undefined);
+    check("44번 규칙: 첫 판 통과", ruled.errors.length === 0, ruled.errors);
+    const second = terr.store({ "stats/typingterritory": ruled.stats, "recent/typingterritory": ruled.slots });
+    await second.store.record(terrReport({ matchId: "m44b", myIndex: 3, random: true, language: "en" }), null);
+    const ruled2 = RuleChecker.check("typingterritory", second.writes[0], ruled.stats, ruled.slots);
+    check("44번 규칙: 4위 영어 랜덤 판도 통과", ruled2.errors.length === 0 && ruled2.stats.en === 1, ruled2.errors);
+    const cheat = JSON.parse(JSON.stringify(second.writes[0])); cheat["users/u1/stats/typingterritory/w"] = 2; cheat["users/u1/stats/typingterritory/l"] = 0;
+    check("44번 규칙: 승패 합이 판 수와 안 맞으면 거부", RuleChecker.check("typingterritory", cheat, ruled.stats, ruled.slots).errors.length > 0);
+    const cheat2 = JSON.parse(JSON.stringify(second.writes[0])); cheat2["users/u1/stats/typingterritory/kp"] = 99999;
+    check("44번 규칙: 타수를 한 번에 크게 올리면 거부", RuleChecker.check("typingterritory", cheat2, ruled.stats, ruled.slots).errors.length > 0);
+  }
+  await pendingCase("44번", "typingterritory", (db) => new K.AccountMatchStore(db, pendingUser, new K.TerritoryAccountProfile()),
+    terrReport({ iLeft: true, random: true, progress: 1 }, [terrLine("가", 4, { left: true }), terrLine("나", 1), terrLine("다", 2), terrLine("라", 3)]), terrReport({ random: true }), null);
+  const view = new K.TerritoryAccountView();
+  const entry = K.TerritoryAccountCodec.decode(Object.assign(JSON.parse(JSON.stringify(K.TerritoryAccountCodec.encode(terrReport(), "k", true))), { at: 5 }));
+  const html = view.statsHtml(b.node) + view.blockBodyHtml(entry) + view.resultHtml(entry) + view.resultTitle(entry);
+  check("44번 화면: 통계·최근 블록·결과표에 칸·타수", html.indexOf("평균 타수") >= 0 && html.indexOf("25칸") >= 0, html.slice(0, 200));
+})();
+Promise.all([done, gameChecks, chessChecks, territoryChecks,pendingChecks, repairChecks, outboxChecks, duplicateChecks]).then(() => {
   if (failures.length) { console.log("실패 " + failures.length + "개\n" + failures.join("\n")); process.exit(1); }
   console.log("통과 " + passed + " · 문제 0");
 }).catch((e) => { console.log("오류", e); process.exit(1); });
