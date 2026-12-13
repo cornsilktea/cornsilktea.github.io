@@ -34,6 +34,13 @@ class WordTerritoryRules {
   static readonly LUCK_SHORT = 20;
   static readonly LUCK_MISS = 15;
 
+  static readonly OPTIONAL_END = /\.$/;
+
+  static sameText(shown: string, typed: string): boolean {
+    const plain = (text: string): string => text.trim().replace(WordTerritoryRules.OPTIONAL_END, "");
+    return plain(shown) === plain(typed);
+  }
+
   static catchupFactor(rank: number, strength: number): number {
     return 1 + strength * (Math.max(1, Math.min(WordTerritoryRules.SEATS, rank)) - 1) / (WordTerritoryRules.SEATS - 1);
   }
@@ -117,8 +124,7 @@ class WordTerritoryWordDeck {
       this.easyPools = { empty: words.filter((w) => length(w) === 2), steal: words.filter((w) => length(w) === 3), wall: words.filter((w) => length(w) >= 4) };
     } else {
       const words = MeteorWordBank.EN_WORDS;
-      const lines = MeteorWordBank.EN_LINES;
-      this.pools = { empty: words.filter((w) => w.length >= 3 && w.length <= 5), steal: words.filter((w) => w.length >= 6), wall: lines.filter((l) => l.length <= 26) };
+      this.pools = { empty: words.filter((w) => w.length >= 3 && w.length <= 5), steal: words.filter((w) => w.length >= 6), wall: words.filter((w) => w.length >= 7) };
       this.easyPools = { empty: words.filter((w) => w.length <= 3), steal: words.filter((w) => w.length >= 4 && w.length <= 5), wall: words.filter((w) => w.length >= 6) };
     }
   }
@@ -248,7 +254,7 @@ class WordTerritoryMatch {
     if (this.ended) return null;
     const text = typed.trim();
     if (!text) return null;
-    const hit = this.targets(seat).filter((target) => target.text === text).map((target) => target.index).sort((a, b) => this.priority(b) - this.priority(a))[0];
+    const hit = this.targets(seat).filter((target) => WordTerritoryRules.sameText(target.text, text)).map((target) => target.index).sort((a, b) => this.priority(b) - this.priority(a))[0];
     if (hit === undefined) return null;
     const cell = this.cells[hit] as WordTerritoryCell;
     const from = cell.owner;
