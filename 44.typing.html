@@ -82,6 +82,9 @@
   .result-new { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #D97B4F; color: #fff; font-size: 13px; vertical-align: middle; }
   .result-new[hidden] { display: none; }
   .result-msg { margin: 14px 0 0; font-size: 16px; color: var(--st-ink-mid); }
+  .result-msg[hidden], #resultStats[hidden] { display: none; }
+  .result-keys { margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--st-ink-soft); }
+  .result-keys kbd { font: 800 12px var(--sg-font); padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; }
   .my-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
   .my-head h2 { margin: 0; }
   .my-sum { font-size: 15px; color: #FFB48A; font-weight: 800; }
@@ -215,6 +218,7 @@
         <kbd>글자 입력</kbd><span>위 줄의 글을 아래 줄에 똑같이 칩니다</span>
         <kbd>줄 끝</kbd><span>줄을 끝까지 치고 다음 글자를 치면 바로 다음 줄로 넘어갑니다(띄어쓰기·Enter 를 쳐도 됨)</span>
         <kbd>Backspace</kbd><span>틀린 글자를 고칩니다. 고친 글자는 맞은 것으로 셉니다</span>
+        <kbd>Esc</kbd><span>그만두기 — 이어서 Enter 는 다시 하기, Esc 는 다른 글 고르기</span>
       </div>
     </div>
     <div class="st-card">
@@ -259,6 +263,7 @@
 <div class="st-screen" id="resultScreen" hidden>
   <div class="st-card result-card">
     <h2><span id="resultTitle"></span><span class="result-new" id="resultNew" hidden>NEW</span></h2>
+    <div id="resultStats">
     <div class="st-recs two" style="margin-top:0">
       <div class="st-rec"><span>이번 타수</span><b id="resultKpm">-</b></div>
       <div class="st-rec"><span>정확도</span><b id="resultAccuracy">-</b></div>
@@ -268,8 +273,10 @@
       <div class="st-rec"><span>우리 반 최고</span><b id="resultClass">-</b><small id="resultClassWho"></small></div>
       <div class="st-rec"><span>세계 신기록</span><b id="resultWorld">-</b><small id="resultWorldWho"></small></div>
     </div>
+    </div>
     <p class="result-msg" id="resultMsg"></p>
     <div class="st-row"><button class="st-btn primary" id="resultAgain" type="button">다시 하기</button><button class="st-btn" id="resultPick" type="button">다른 글 고르기</button></div>
+    <p class="result-keys"><kbd>Enter</kbd> 다시 하기 · <kbd>Esc</kbd> 다른 글 고르기</p>
   </div>
 </div>
 
@@ -460,13 +467,13 @@
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
 <script src="games/44.typing/44.typing-core.js?v=20261214terr"></script>
 <script src="games/44.typing/44.typing-records.js?v=20261214terr"></script>
-<script src="games/44.typing/44.typing-practice.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-practice.js?v=20261213esc"></script>
 <script src="games/44.typing/44.typing-meteor-words.js?v=20261214terr"></script>
 <script src="games/44.typing/44.typing-meteor.js?v=20261214terr"></script>
 <script src="games/44.typing/44.typing-territory-rules.js?v=20261213b"></script>
 <script src="games/44.typing/44.typing-territory-account.js?v=20261214terr"></script>
 <script src="games/44.typing/44.typing-territory-view.js?v=20261214terr"></script>
 <script src="games/44.typing/44.typing-territory-net.js?v=20261213b"></script>
-<script src="games/44.typing/44.typing-app.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-app.js?v=20261213esc"></script>
 </body>
 </html>

@@ -19,6 +19,39 @@ class TypingScreen {
   hide(): void { this.element.hidden = true; }
 }
 
+interface LongTextEndActions { again(): void; pick(): void }
+
+class LongTextEndCard {
+  private static readonly ARM_MS = 300;
+  private armedAt = 0;
+
+  constructor(private readonly screen: TypingScreen, private readonly actions: LongTextEndActions) {
+    TypingDom.byId("resultAgain").addEventListener("click", () => actions.again());
+    TypingDom.byId("resultPick").addEventListener("click", () => actions.pick());
+    document.addEventListener("keydown", (event) => this.pressKey(event));
+  }
+
+  showFinished(title: string): void { this.open(title, true); }
+  showStopped(title: string): void { this.open(title, false); }
+
+  private open(title: string, finished: boolean): void {
+    TypingDom.byId("resultTitle").textContent = title;
+    TypingDom.byId("resultNew").hidden = true;
+    TypingDom.byId("resultStats").hidden = !finished;
+    TypingDom.byId("resultMsg").textContent = "";
+    TypingDom.byId("resultMsg").hidden = !finished;
+    this.screen.show();
+    this.armedAt = performance.now() + LongTextEndCard.ARM_MS;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  private pressKey(event: KeyboardEvent): void {
+    if (this.screen.element.hidden || event.repeat || event.isComposing || performance.now() < this.armedAt) return;
+    if (event.key === "Enter") { event.preventDefault(); this.actions.again(); }
+    else if (event.key === "Escape") { event.preventDefault(); this.actions.pick(); }
+  }
+}
+
 class TypingAssessmentView {
   constructor(private readonly catalog: LongTextCatalog) {}
 
@@ -67,6 +100,7 @@ class TypingApp {
   private readonly mine = new TypingScreen(TypingDom.byId("myScreen"));
   private readonly result = new TypingScreen(TypingDom.byId("resultScreen"));
   private readonly practice: LongTextPracticeView;
+  private readonly endCard: LongTextEndCard;
   private readonly meteor = new MeteorArcade({ back: () => this.openMenu() });
   private readonly territoryAccount = new TerritoryAccount();
   private readonly territory = new WordTerritoryArena(this.territoryAccount, { back: () => this.openMenu() });
@@ -79,7 +113,11 @@ class TypingApp {
     this.practice = new LongTextPracticeView(this.practiceScreen.element, {
       bestOf: (id) => this.keeper.best(id)?.kpm ?? null,
       finished: (text, result) => void this.finish(text, result),
-      quit: () => this.openPicker()
+      quit: (text) => this.endCard.showStopped(text.title)
+    });
+    this.endCard = new LongTextEndCard(this.result, {
+      again: () => { if (this.lastText) this.startText(this.lastText); },
+      pick: () => this.openPicker()
     });
     this.territoryAccount.bind();
     this.bind();
@@ -98,8 +136,6 @@ class TypingApp {
       this.language = tab.dataset.lang === "en" ? "en" : "ko";
       this.renderPicker();
     }));
-    TypingDom.byId("resultAgain").addEventListener("click", () => { if (this.lastText) this.startText(this.lastText); });
-    TypingDom.byId("resultPick").addEventListener("click", () => this.openPicker());
     document.addEventListener("portal-user-changed", () => void this.reloadRecords());
   }
 
@@ -205,7 +241,7 @@ class TypingApp {
 
   private async finish(text: LongTextEntry, result: TypingResult): Promise<void> {
     const attempt: TypingAttempt = { key: AttemptKey.make(Date.now()), textId: text.id, kpm: result.kpm, accuracy: result.accuracy, at: Date.now(), rhythm: result.rhythm, keystrokes: result.keystrokes, blurs: result.blurs };
-    TypingDom.byId("resultTitle").textContent = text.title;
+    this.endCard.showFinished(text.title);
     TypingDom.byId("resultKpm").textContent = String(result.kpm);
     TypingDom.byId("resultAccuracy").textContent = result.accuracy.toFixed(1) + "%";
     TypingDom.byId("resultBest").textContent = "…";
@@ -213,9 +249,7 @@ class TypingApp {
     TypingDom.byId("resultClassWho").textContent = "";
     TypingDom.byId("resultWorld").textContent = "…";
     TypingDom.byId("resultWorldWho").textContent = "";
-    TypingDom.byId("resultNew").hidden = true;
     TypingDom.byId("resultMsg").textContent = "기록 저장 중…";
-    this.result.show();
     const outcome = await this.keeper.save(attempt, result.log);
     if (outcome.attempt.kpm !== result.kpm || outcome.attempt.accuracy !== result.accuracy) {
       TypingDom.byId("resultKpm").textContent = String(outcome.attempt.kpm);

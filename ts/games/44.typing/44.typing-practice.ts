@@ -11,7 +11,7 @@ interface LongTextEntry {
 interface TypingPracticeHooks {
   bestOf(textId: string): number | null;
   finished(text: LongTextEntry, result: TypingResult): void;
-  quit(): void;
+  quit(text: LongTextEntry): void;
 }
 
 class LongTextCatalog {
@@ -75,7 +75,7 @@ class LongTextPracticeView {
     this.after = this.make("div", "lines-after");
     this.part("practiceText").append(this.before, current, this.after);
     this.bindInput();
-    this.part("practiceQuit").addEventListener("click", () => { this.stop(); this.hooks.quit(); });
+    this.part("practiceQuit").addEventListener("click", () => this.abandon());
     this.part("practiceText").addEventListener("pointerdown", (event) => { if (event.target !== this.input) { event.preventDefault(); this.input.focus(); } });
     window.addEventListener("blur", () => this.session?.noteBlur());
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.session?.noteBlur(); });
@@ -122,6 +122,14 @@ class LongTextPracticeView {
   stop(): void {
     this.running = false;
     this.session = null;
+  }
+
+  private abandon(): void {
+    const text = this.text;
+    this.stop();
+    this.input.value = "";
+    this.input.blur();
+    if (text) this.hooks.quit(text);
   }
 
   private part(id: string): HTMLElement {
@@ -185,6 +193,7 @@ class LongTextPracticeView {
     const input = this.input;
     input.addEventListener("keydown", (event) => {
       if (!this.session) return;
+      if (event.key === "Escape") { event.preventDefault(); this.abandon(); return; }
       if (TypingKeyFilter.counts(event)) this.session.pressKey(performance.now());
       if (event.key !== "Enter") return;
       event.preventDefault();

@@ -22,6 +22,42 @@ class TypingScreen {
     show() { this.element.hidden = false; this.element.scrollTop = 0; }
     hide() { this.element.hidden = true; }
 }
+class LongTextEndCard {
+    constructor(screen, actions) {
+        this.screen = screen;
+        this.actions = actions;
+        this.armedAt = 0;
+        TypingDom.byId("resultAgain").addEventListener("click", () => actions.again());
+        TypingDom.byId("resultPick").addEventListener("click", () => actions.pick());
+        document.addEventListener("keydown", (event) => this.pressKey(event));
+    }
+    showFinished(title) { this.open(title, true); }
+    showStopped(title) { this.open(title, false); }
+    open(title, finished) {
+        TypingDom.byId("resultTitle").textContent = title;
+        TypingDom.byId("resultNew").hidden = true;
+        TypingDom.byId("resultStats").hidden = !finished;
+        TypingDom.byId("resultMsg").textContent = "";
+        TypingDom.byId("resultMsg").hidden = !finished;
+        this.screen.show();
+        this.armedAt = performance.now() + LongTextEndCard.ARM_MS;
+        if (document.activeElement instanceof HTMLElement)
+            document.activeElement.blur();
+    }
+    pressKey(event) {
+        if (this.screen.element.hidden || event.repeat || event.isComposing || performance.now() < this.armedAt)
+            return;
+        if (event.key === "Enter") {
+            event.preventDefault();
+            this.actions.again();
+        }
+        else if (event.key === "Escape") {
+            event.preventDefault();
+            this.actions.pick();
+        }
+    }
+}
+LongTextEndCard.ARM_MS = 300;
 class TypingAssessmentView {
     constructor(catalog) {
         this.catalog = catalog;
@@ -81,7 +117,12 @@ class TypingApp {
         this.practice = new LongTextPracticeView(this.practiceScreen.element, {
             bestOf: (id) => this.keeper.best(id)?.kpm ?? null,
             finished: (text, result) => void this.finish(text, result),
-            quit: () => this.openPicker()
+            quit: (text) => this.endCard.showStopped(text.title)
+        });
+        this.endCard = new LongTextEndCard(this.result, {
+            again: () => { if (this.lastText)
+                this.startText(this.lastText); },
+            pick: () => this.openPicker()
         });
         this.territoryAccount.bind();
         this.bind();
@@ -100,9 +141,6 @@ class TypingApp {
             this.language = tab.dataset.lang === "en" ? "en" : "ko";
             this.renderPicker();
         }));
-        TypingDom.byId("resultAgain").addEventListener("click", () => { if (this.lastText)
-            this.startText(this.lastText); });
-        TypingDom.byId("resultPick").addEventListener("click", () => this.openPicker());
         document.addEventListener("portal-user-changed", () => void this.reloadRecords());
     }
     async boot() {
@@ -201,7 +239,7 @@ class TypingApp {
     }
     async finish(text, result) {
         const attempt = { key: AttemptKey.make(Date.now()), textId: text.id, kpm: result.kpm, accuracy: result.accuracy, at: Date.now(), rhythm: result.rhythm, keystrokes: result.keystrokes, blurs: result.blurs };
-        TypingDom.byId("resultTitle").textContent = text.title;
+        this.endCard.showFinished(text.title);
         TypingDom.byId("resultKpm").textContent = String(result.kpm);
         TypingDom.byId("resultAccuracy").textContent = result.accuracy.toFixed(1) + "%";
         TypingDom.byId("resultBest").textContent = "…";
@@ -209,9 +247,7 @@ class TypingApp {
         TypingDom.byId("resultClassWho").textContent = "";
         TypingDom.byId("resultWorld").textContent = "…";
         TypingDom.byId("resultWorldWho").textContent = "";
-        TypingDom.byId("resultNew").hidden = true;
         TypingDom.byId("resultMsg").textContent = "기록 저장 중…";
-        this.result.show();
         const outcome = await this.keeper.save(attempt, result.log);
         if (outcome.attempt.kpm !== result.kpm || outcome.attempt.accuracy !== result.accuracy) {
             TypingDom.byId("resultKpm").textContent = String(outcome.attempt.kpm);

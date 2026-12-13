@@ -47,7 +47,7 @@ class LongTextPracticeView {
         this.after = this.make("div", "lines-after");
         this.part("practiceText").append(this.before, current, this.after);
         this.bindInput();
-        this.part("practiceQuit").addEventListener("click", () => { this.stop(); this.hooks.quit(); });
+        this.part("practiceQuit").addEventListener("click", () => this.abandon());
         this.part("practiceText").addEventListener("pointerdown", (event) => { if (event.target !== this.input) {
             event.preventDefault();
             this.input.focus();
@@ -93,6 +93,14 @@ class LongTextPracticeView {
     stop() {
         this.running = false;
         this.session = null;
+    }
+    abandon() {
+        const text = this.text;
+        this.stop();
+        this.input.value = "";
+        this.input.blur();
+        if (text)
+            this.hooks.quit(text);
     }
     part(id) {
         const element = this.root.querySelector("#" + id);
@@ -158,6 +166,11 @@ class LongTextPracticeView {
         input.addEventListener("keydown", (event) => {
             if (!this.session)
                 return;
+            if (event.key === "Escape") {
+                event.preventDefault();
+                this.abandon();
+                return;
+            }
             if (TypingKeyFilter.counts(event))
                 this.session.pressKey(performance.now());
             if (event.key !== "Enter")
