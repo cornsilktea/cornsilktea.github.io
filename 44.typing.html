@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script charset="utf-8" src="common/firebase-config.js"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="typing"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- 링크 미리보기(제어판 제목) 시작 — 링크제목맞추기.ps1 이 채웁니다. 손으로 고치지 마세요. -->
+<title>타자 연습</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="정보 수업용 링크 모음">
+<meta property="og:title" content="타자 연습">
+<meta property="og:description" content="한컴타자연습 같은 타자 연습(수행평가용) / 긴 글 연습 한글 14편·영어 10편, 구글 계정에 글마다 최고 타수 저장(정확도 92% 이상) / 교사 제어판 '타자 수행평가' 탭에서 언어별 평가 글 5편 지정·점수표·확인 필요 알림 / 낱말 운석·짧은 글 운석·4인 낱말 영토전은 이어서 추가">
+<meta property="og:url" content="https://cornsilktea.github.io/44.typing.html">
+<meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
+<meta name="twitter:card" content="summary">
+<!-- 링크 미리보기 끝 -->
+<link rel="stylesheet" href="common/theme.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #13242a; color: #fff; font-family: var(--sg-font); }
+  body { -webkit-user-select: none; user-select: none; }
+  .st-screen { --st-bg: 10, 22, 28; --st-accent: #D97B4F; --st-title2: #F2B48C; --st-glow: rgba(217,123,79,.35); --st-panel: rgba(12,24,30,.82); padding-top: 54px; background: radial-gradient(circle at 70% 20%, #1d3a44 0%, #13242a 55%, #0d1a1f 100%); }
+  .st-wrap.wide { max-width: 860px; }
+  @media (min-width:1000px) { .st-wrap.wide { margin: 0 auto; max-width: 860px; } }
+  .st-btn.soon { opacity: .5; cursor: default; }
+  .st-btn.soon small { opacity: 1; }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .menu-grid .st-btn { margin-top: 0; }
+  .login-note { margin: 10px 0 0; font-size: 14px; color: var(--st-ink-soft); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { font: 800 16px var(--sg-font); color: var(--st-ink-mid); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 8px 18px; cursor: pointer; }
+  .tabs button.on { color: #fff; border-color: #D97B4F; background: rgba(217,123,79,.22); }
+  .pick-head { margin: 4px 0 8px; font-size: 14px; font-weight: 800; color: var(--st-ink-soft); }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .text-card { text-align: left; font-family: var(--sg-font); color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 10px 12px; cursor: pointer; min-height: 78px; }
+  .text-card:hover { border-color: rgba(255,255,255,.4); }
+  .text-card.chosen { border-color: #D97B4F; }
+  .text-card b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .text-card span { display: block; font-size: 12px; color: var(--st-ink-soft); margin-top: 2px; }
+  .text-card small { display: block; font-size: 12px; color: #F2B48C; margin-top: 6px; }
+  #practiceScreen { position: fixed; inset: 0; overflow-y: auto; padding: 54px 16px 24px; background: radial-gradient(circle at 70% 20%, #1d3a44 0%, #13242a 55%, #0d1a1f 100%); }
+  .practice-wrap { max-width: 900px; margin: 0 auto; }
+  .practice-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .practice-top h1 { margin: 0; font-size: 18px; color: var(--st-ink, #EEF2EE); }
+  .practice-top button { font: 800 14px var(--sg-font); color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  .hud { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .hud-box { background: rgba(0,0,0,.45); border-left: 3px solid #D97B4F; border-radius: 6px; padding: 7px 12px; }
+  .hud-box span { display: block; font-size: 12px; color: #9fb0b8; }
+  .hud-box b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .hud-box.now b { color: #FFB48A; }
+  .bar { height: 3px; margin-top: 3px; background: #2c3d45; border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #D97B4F; transform-origin: left; transform: scaleX(0); }
+  #practiceText { background: rgba(0,0,0,.3); border-radius: 10px; padding: 14px 18px; cursor: text; }
+  .line-text { font: 400 24px/1.55 var(--sg-font); letter-spacing: 0; white-space: pre; min-height: 1.55em; overflow: hidden; }
+  .line-text.next { color: #6f838b; }
+  .line-group.done .line-text { color: #5f727a; font-size: 18px; }
+  .line-group.done .typed span.bad { color: #a35a5a; }
+  .line-group { margin: 4px 0; }
+  .line-group.current { margin: 10px 0; }
+  .line-group.current .target { color: #fff; }
+  .input-row { position: relative; border-bottom: 2px solid #D97B4F; }
+  .typed span.ok { color: #9fe0c0; }
+  .typed span.bad { color: #ff6b6b; text-decoration: underline; }
+  .typed span.pend { color: #b9c4c9; }
+  .line-input { position: absolute; inset: 0; width: 100%; border: none; outline: none; background: transparent; color: transparent; caret-color: #D97B4F; padding: 0; margin: 0; -webkit-user-select: text; user-select: text; }
+  .practice-note { margin-top: 8px; text-align: center; font-size: 13px; color: #9fb0b8; }
+  #resultScreen { z-index: 60; background: rgba(5,12,15,.72); display: flex; align-items: center; justify-content: center; }
+  #resultScreen[hidden] { display: none; }
+  .result-card { width: min(460px, 100%); margin: auto; }
+  .result-new { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #D97B4F; color: #fff; font-size: 13px; vertical-align: middle; }
+  .result-new[hidden] { display: none; }
+  .result-msg { margin: 12px 0 0; font-size: 14px; color: var(--st-ink-mid); }
+  .my-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .my-head h2 { margin: 0; }
+  .my-sum { font-size: 15px; color: #FFB48A; font-weight: 800; }
+  .my-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 15px; }
+  .my-row.empty { color: var(--st-ink-soft); }
+  @media (max-width: 640px) {
+    .hud { grid-template-columns: repeat(3, 1fr); }
+    .line-text { font-size: 19px; }
+    .menu-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="st-screen" id="menuScreen">
+  <div class="st-wrap">
+    <div class="st-hero"><h1 class="st-title">타자 연습</h1></div>
+    <div class="st-card">
+      <button class="st-btn primary" id="openLong" type="button">긴 글 연습<small>수행평가 반영 · 한글 14편 · 영어 10편</small></button>
+      <div class="menu-grid">
+        <button class="st-btn soon" type="button" disabled>낱말 운석<small>준비 중</small></button>
+        <button class="st-btn soon" type="button" disabled>짧은 글 운석<small>준비 중</small></button>
+      </div>
+      <button class="st-btn soon" type="button" disabled>낱말 영토전 (4인)<small>준비 중</small></button>
+      <button class="st-btn" id="openMine" type="button">📝 내 수행평가 기록</button>
+      <p class="login-note" id="menuLoginNote" hidden>로그인하지 않은 링크라 기록이 이 기기에만 남고 수행평가에는 반영되지 않아요.</p>
+    </div>
+    <div class="st-card">
+      <h2>내 수행평가 평균</h2>
+      <div class="st-recs" style="margin-top:0">
+        <div class="st-rec"><span>한글 (지정 5편)</span><b id="menuAvgKo">-</b></div>
+        <div class="st-rec"><span>영어 (지정 5편)</span><b id="menuAvgEn">-</b></div>
+      </div>
+    </div>
+    <div class="st-card">
+      <h2>조작 방법</h2>
+      <div class="st-keys">
+        <kbd>글자 입력</kbd><span>위 줄의 글을 아래 줄에 똑같이 칩니다</span>
+        <kbd>Enter</kbd><span>다음 줄로 넘어갑니다(줄 끝에서 띄어쓰기를 쳐도 넘어감)</span>
+        <kbd>Backspace</kbd><span>틀린 글자를 고칩니다. 고친 글자는 맞은 것으로 셉니다</span>
+      </div>
+    </div>
+    <div class="st-card">
+      <h2>규칙</h2>
+      <ul class="st-rules">
+        <li>타수는 <b>1분 동안 맞게 친 키 수</b>입니다. 틀린 채로 남은 글자는 세지 않아요.</li>
+        <li>수행평가는 선생님이 정한 <b>언어별 5편</b>의 최고 타수 평균으로 매깁니다. 치지 않은 글은 평균에서 빠져요.</li>
+        <li><b>정확도 92% 이상</b>인 기록만 최고 기록이 됩니다.</li>
+        <li>붙여넣기는 막혀 있고, 연습 중 다른 창으로 4번 이상 나가면 그 기록은 최고 기록에 들어가지 않아요.</li>
+        <li>타수 계산 방식이 한컴타자연습과 조금 다를 수 있어요.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="st-screen" id="pickScreen" hidden>
+  <div class="st-wrap wide">
+    <div class="practice-top"><h1 class="st-title" style="font-size:32px">긴 글 연습</h1><button class="st-btn" style="width:auto;min-height:0;margin:0" type="button" data-back-menu>← 메뉴</button></div>
+    <div class="tabs"><button type="button" data-lang="ko" class="on">한글</button><button type="button" data-lang="en">영어</button></div>
+    <div class="pick-head" id="pickAssessHead" hidden>★ 수행평가 글 (정확도 92% 이상 최고 기록이 반영돼요)</div>
+    <div class="card-grid" id="pickAssess"></div>
+    <div class="pick-head" id="pickRestHead">글 고르기</div>
+    <div class="card-grid" id="pickRest"></div>
+  </div>
+</div>
+
+<div id="practiceScreen" hidden>
+  <div class="practice-wrap">
+    <div class="practice-top"><h1 id="practiceTitle"></h1><button type="button" id="practiceQuit">그만하기</button></div>
+    <div class="hud">
+      <div class="hud-box now"><span>현재 타수</span><b id="hudKpm">0</b></div>
+      <div class="hud-box"><span>최고 타수</span><b id="hudBest">-</b></div>
+      <div class="hud-box"><span>정확도</span><b id="hudAccuracy">100%</b></div>
+      <div class="hud-box"><span>진행률</span><b id="hudProgress">0%</b><div class="bar"><i id="hudBar"></i></div></div>
+      <div class="hud-box"><span>경과 시간</span><b id="hudTime">0:00</b></div>
+    </div>
+    <div id="practiceText"></div>
+    <div class="practice-note" id="practiceNote"></div>
+  </div>
+</div>
+
+<div class="st-screen" id="resultScreen" hidden>
+  <div class="st-card result-card">
+    <h2><span id="resultTitle"></span><span class="result-new" id="resultNew" hidden>NEW</span></h2>
+    <div class="st-recs" style="margin-top:0">
+      <div class="st-rec"><span>이번 타수</span><b id="resultKpm">-</b></div>
+      <div class="st-rec"><span>정확도</span><b id="resultAccuracy">-</b></div>
+    </div>
+    <div class="st-recs">
+      <div class="st-rec"><span>이 글 개인 최고</span><b id="resultBest">-</b></div>
+      <div class="st-rec"><span>우리 반 최고</span><b id="resultClass">-</b><small id="resultClassWho"></small></div>
+    </div>
+    <p class="result-msg" id="resultMsg"></p>
+    <div class="st-row"><button class="st-btn primary" id="resultAgain" type="button">다시 하기</button><button class="st-btn" id="resultPick" type="button">다른 글 고르기</button></div>
+  </div>
+</div>
+
+<div class="st-screen" id="myScreen" hidden>
+  <div class="st-wrap">
+    <div class="practice-top"><h1 class="st-title" style="font-size:32px">내 수행평가 기록</h1><button class="st-btn" style="width:auto;min-height:0;margin:0" type="button" data-back-menu>← 메뉴</button></div>
+    <p class="login-note" id="myLoginNote" hidden>로그인하지 않은 링크라 이 기기 기록만 보여요.</p>
+    <div id="myCards"></div>
+  </div>
+</div>
+
+<script src="games/44.typing/44.typing-core.js?v=20261213a"></script>
+<script src="games/44.typing/44.typing-records.js?v=20261213a"></script>
+<script src="games/44.typing/44.typing-practice.js?v=20261213a"></script>
+<script src="games/44.typing/44.typing-app.js?v=20261213a"></script>
+</body>
+</html>
