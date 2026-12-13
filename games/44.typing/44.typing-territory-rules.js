@@ -1,27 +1,25 @@
 "use strict";
 class WordTerritoryRules {
-    static sameText(shown, typed) {
-        const plain = (text) => text.trim().replace(WordTerritoryRules.OPTIONAL_END, "");
-        return plain(shown) === plain(typed);
-    }
     static catchupFactor(rank, strength) {
         return 1 + strength * (Math.max(1, Math.min(WordTerritoryRules.SEATS, rank)) - 1) / (WordTerritoryRules.SEATS - 1);
     }
 }
 WordTerritoryRules.RADIUS = 4;
 WordTerritoryRules.SEATS = 4;
-WordTerritoryRules.MATCH_MS = 90000;
+WordTerritoryRules.MATCH_MS = 60000;
 WordTerritoryRules.WALL_MS = 10000;
 WordTerritoryRules.SHIELD_MS = 7000;
 WordTerritoryRules.SHORT_COUNT = 3;
 WordTerritoryRules.ENCLOSE_MAX = 5;
 WordTerritoryRules.STEAL_COUNT = 2;
+WordTerritoryRules.STEAL_PER_RANK = 6;
+WordTerritoryRules.METEOR_ENABLED = false;
 WordTerritoryRules.METEOR_FIRST_MS = 20000;
 WordTerritoryRules.METEOR_EVERY_MS = 20000;
 WordTerritoryRules.METEOR_WARN_MS = 3000;
-WordTerritoryRules.COMEBACK_LEFT_MS = 15000;
+WordTerritoryRules.COMEBACK_LEFT_MS = 10000;
 WordTerritoryRules.CATCHUP_EASY_RANK = 3;
-WordTerritoryRules.LUCK_BOX_RATIO = 0.1;
+WordTerritoryRules.LUCK_BOX_RATIO = 0.15;
 WordTerritoryRules.LUCK_BOX_REFILL = 1;
 WordTerritoryRules.LUCK_GOLD = 8;
 WordTerritoryRules.LUCK_BOMB = 3;
@@ -29,13 +27,12 @@ WordTerritoryRules.LUCK_METEOR_MIN = 12;
 WordTerritoryRules.LUCK_METEOR_MAX = 16;
 WordTerritoryRules.LUCK_METEOR_EMPTY = 0;
 WordTerritoryRules.LUCK_METEOR_CATCHUP = 12;
-WordTerritoryRules.LUCK_CATCHUP = 1;
+WordTerritoryRules.LUCK_CATCHUP = 8;
 WordTerritoryRules.LUCK_SPREAD = 25;
 WordTerritoryRules.LUCK_STEAL = 20;
 WordTerritoryRules.LUCK_SHIELD = 20;
 WordTerritoryRules.LUCK_SHORT = 20;
-WordTerritoryRules.LUCK_MISS = 15;
-WordTerritoryRules.OPTIONAL_END = /\.$/;
+WordTerritoryRules.LUCK_MISS = 0;
 class WordTerritoryRandom {
     constructor(seed) { this.state = (seed >>> 0) || 1; }
     next() {
@@ -99,7 +96,8 @@ class WordTerritoryWordDeck {
         if (language === "ko") {
             const words = MeteorWordBank.KO_WORDS;
             const lines = MeteorWordBank.KO_LINES;
-            this.pools = { empty: words.filter((w) => length(w) <= 3), steal: words.filter((w) => length(w) >= 4), wall: lines.filter((l) => length(l) <= 16) };
+            const wallLines = lines.map((l) => l.replace(WordTerritoryWordDeck.SENTENCE_END, "")).filter((l) => length(l) <= 16);
+            this.pools = { empty: words.filter((w) => length(w) <= 3), steal: words.filter((w) => length(w) >= 4), wall: wallLines };
             this.easyPools = { empty: words.filter((w) => length(w) === 2), steal: words.filter((w) => length(w) === 3), wall: words.filter((w) => length(w) >= 4) };
         }
         else {
@@ -121,6 +119,7 @@ class WordTerritoryWordDeck {
     }
     release(word) { this.used.delete(word); }
 }
+WordTerritoryWordDeck.SENTENCE_END = /\.$/;
 class WordTerritoryCell {
     constructor() {
         this.owner = -1;
@@ -231,7 +230,7 @@ class WordTerritoryMatch {
         const text = typed.trim();
         if (!text)
             return null;
-        const hit = this.targets(seat).filter((target) => WordTerritoryRules.sameText(target.text, text)).map((target) => target.index).sort((a, b) => this.priority(b) - this.priority(a))[0];
+        const hit = this.targets(seat).filter((target) => target.text === text).map((target) => target.index).sort((a, b) => this.priority(b) - this.priority(a))[0];
         if (hit === undefined)
             return null;
         const cell = this.cells[hit];
@@ -308,7 +307,7 @@ class WordTerritoryMatch {
             const mine = this.rankOf(seat, scores);
             const pool = this.cells.map((_, i) => i).filter((i) => this.takeable(i, seat, now) && this.cells[i].owner >= 0);
             const ahead = pool.filter((i) => this.rankOf(this.cells[i].owner, scores) < mine);
-            cells = this.rng.shuffle(ahead.length ? ahead : pool).slice(0, WordTerritoryRules.STEAL_COUNT);
+            cells = this.rng.shuffle(ahead.length ? ahead : pool).slice(0, WordTerritoryRules.STEAL_COUNT + WordTerritoryRules.STEAL_PER_RANK * (mine - 1));
             cells.forEach((n) => this.take(n, seat, now));
         }
         else if (luck === "shield")
@@ -371,7 +370,7 @@ class WordTerritoryMatch {
                 this.rewordCell(cell);
             }
         });
-        if (this.meteorAt < WordTerritoryRules.MATCH_MS) {
+        if (WordTerritoryRules.METEOR_ENABLED && this.meteorAt < WordTerritoryRules.MATCH_MS) {
             if (!this.warned && now >= this.meteorAt - WordTerritoryRules.METEOR_WARN_MS) {
                 this.warned = true;
                 const count = WordTerritoryRules.LUCK_METEOR_MIN + this.rng.int(WordTerritoryRules.LUCK_METEOR_MAX - WordTerritoryRules.LUCK_METEOR_MIN + 1);

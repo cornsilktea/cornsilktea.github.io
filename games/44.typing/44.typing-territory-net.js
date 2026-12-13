@@ -457,7 +457,7 @@ class WordTerritoryPlayView {
             return;
         if (source.clock() < 0 || source.match.ended)
             return;
-        const hit = source.match.targets(source.mySeat).find((target) => WordTerritoryRules.sameText(target.text, text));
+        const hit = source.match.targets(source.mySeat).find((target) => target.text === text);
         this.input.value = "";
         this.inputRow.classList.remove("hit", "miss");
         void this.inputRow.offsetWidth;
