@@ -185,6 +185,8 @@ class TypingApp {
         TypingDom.byId("resultBest").textContent = "…";
         TypingDom.byId("resultClass").textContent = "…";
         TypingDom.byId("resultClassWho").textContent = "";
+        TypingDom.byId("resultWorld").textContent = "…";
+        TypingDom.byId("resultWorldWho").textContent = "";
         TypingDom.byId("resultNew").hidden = true;
         TypingDom.byId("resultMsg").textContent = "기록 저장 중…";
         this.result.show();
@@ -199,6 +201,9 @@ class TypingApp {
         const classBest = outcome.classBest ?? (this.keeper.signedIn ? await this.keeper.classBest(text.id) : null);
         TypingDom.byId("resultClass").textContent = classBest ? String(classBest.t) : "-";
         TypingDom.byId("resultClassWho").textContent = classBest ? classBest.n : "";
+        const worldBest = outcome.worldBest ?? await this.keeper.worldBest(text.id);
+        TypingDom.byId("resultWorld").textContent = worldBest ? String(worldBest.t) : "-";
+        TypingDom.byId("resultWorldWho").textContent = worldBest ? "(" + TypingClassLabel.who(worldBest) + ")" : "";
         TypingDom.byId("resultMsg").textContent = this.outcomeMessage(result, outcome);
     }
     outcomeMessage(result, outcome) {

@@ -29,8 +29,8 @@ check("줄바꿈 1타", KeystrokeCounter.ofLines(["가", "나"]) === 5);
   const done = s.commitLine(1, 60000);
   const r = s.result();
   check("끝까지 치면 끝남", done && s.finished);
-  check("정타 키 = 2+2+1(줄바꿈)+2", r.keystrokes === 7, r);
-  check("1분에 7타", r.kpm === 7, r);
+  check("정타 키 = 2+2+2(줄바꿈은 안 셈)", r.keystrokes === 6, r);
+  check("줄마다 타수 평균: 첫 줄 30초 4타=8, 둘째 줄 30초 2타=4 → 6", r.kpm === 6, r);
   check("정확도 100", r.accuracy === 100, r);
 }
 {
@@ -92,7 +92,7 @@ check("기록 없음 → 점수 없음", AssessmentScale.score(null, ko) === nul
 {
   for (const lang of ["ko", "en"]) {
     const list = JSON.parse(fs.readFileSync(path.join(root, "games/44.typing/texts/" + lang + ".json"), "utf8"));
-    check(lang + " 글 수", list.length === (lang === "ko" ? 14 : 10), list.length);
+    check(lang + " 글 수", list.length === (lang === "ko" ? 13 : 10), list.length);
     list.forEach((t) => {
       check(t.id + " 아이디 모양", new RegExp("^" + lang + "-[a-z0-9]+$").test(t.id));
       check(t.id + " 타수 기록 일치", KeystrokeCounter.ofLines(t.lines) === t.keystrokes);

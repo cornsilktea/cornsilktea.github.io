@@ -13,6 +13,7 @@ interface TypingCoreClasses {
   TypingAssessmentRules: typeof TypingAssessmentRules;
   AccountName: typeof AccountName;
   AttemptKey: typeof AttemptKey;
+  TypingClassLabel: typeof TypingClassLabel;
 }
 
 interface TypingSubmitData {
@@ -27,6 +28,7 @@ interface TypingSubmitReply {
   newBest: boolean;
   previousBest: number | null;
   classBest: TypingClassBestRow | null;
+  worldBest: TypingWorldBestRow | null;
 }
 
 interface TypingTextFile {
@@ -49,7 +51,7 @@ class TypingServerCore {
     if (!TypingServerCore.loaded) {
       const file = path.join(__dirname, "..", "..", "ts", "games", "44.typing", "44.typing-core.js");
       const code = fs.readFileSync(file, "utf8");
-      TypingServerCore.loaded = vm.runInThisContext(code + "\n;({ TypingReplay, TypingLedger, TypingAttemptCodec, TypingClassId, TypingAssessmentRules, AccountName, AttemptKey });", { filename: file }) as TypingCoreClasses;
+      TypingServerCore.loaded = vm.runInThisContext(code + "\n;({ TypingReplay, TypingLedger, TypingAttemptCodec, TypingClassId, TypingAssessmentRules, AccountName, AttemptKey, TypingClassLabel });", { filename: file }) as TypingCoreClasses;
     }
     return TypingServerCore.loaded;
   }
@@ -118,7 +120,14 @@ class TypingRecordService {
     await this.db.ref().update(JSON.parse(JSON.stringify(values)) as Record<string, unknown>);
 
     const classBest = outcome.counted && classId !== this.core.TypingClassId.NONE ? await this.offerClassBest(classId, attempt, caller) : null;
-    return { attempt: this.core.TypingAttemptCodec.encode(attempt), counted: outcome.counted, newBest: outcome.newBest, previousBest: outcome.previousBest, classBest };
+    const worldBest = outcome.counted ? await this.offerWorldBest(classId, attempt, caller) : await this.read<TypingWorldBestRow>("typingWorldBest/" + textId);
+    return { attempt: this.core.TypingAttemptCodec.encode(attempt), counted: outcome.counted, newBest: outcome.newBest, previousBest: outcome.previousBest, classBest, worldBest };
+  }
+
+  private async offerWorldBest(classId: string, attempt: TypingAttempt, caller: TypingCaller): Promise<TypingWorldBestRow | null> {
+    const row: TypingWorldBestRow = { t: attempt.kpm, n: this.core.AccountName.person(caller.accountName), c: this.core.TypingClassLabel.of(caller.accountName, classId), u: caller.uid };
+    const outcome = await this.db.ref("typingWorldBest/" + attempt.textId).transaction((current: TypingWorldBestRow | null) => (current && current.t >= attempt.kpm ? undefined : row));
+    return outcome.snapshot.val() as TypingWorldBestRow | null;
   }
 
   private async read<T>(at: string): Promise<T | null> {

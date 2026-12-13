@@ -5,7 +5,7 @@ class LongTextCatalog {
     }
     async load() {
         await Promise.all(LongTextCatalog.LANGUAGES.map(async (language) => {
-            const response = await fetch("games/44.typing/texts/" + language + ".json?v=20261213a", { cache: "no-cache" });
+            const response = await fetch("games/44.typing/texts/" + language + ".json?v=20261214a", { cache: "no-cache" });
             this.lists[language] = response.ok ? (await response.json()) : [];
         }));
     }
@@ -33,14 +33,24 @@ class LongTextPracticeView {
         this.text = null;
         this.lineIndex = 0;
         this.composing = false;
-        this.input = null;
-        this.mirror = null;
+        this.enterPending = false;
         this.lastHud = 0;
         this.running = false;
+        this.before = this.make("div", "lines-before");
+        const current = this.make("div", "line-group current");
+        this.target = this.make("div", "line-text target");
+        this.inputRow = this.make("div", "input-row");
+        this.mirror = this.make("div", "line-text typed");
+        this.input = this.makeInput();
+        this.inputRow.append(this.mirror, this.input);
+        current.append(this.target, this.inputRow);
+        this.after = this.make("div", "lines-after");
+        this.part("practiceText").append(this.before, current, this.after);
+        this.bindInput();
         this.part("practiceQuit").addEventListener("click", () => { this.stop(); this.hooks.quit(); });
         this.part("practiceText").addEventListener("pointerdown", (event) => { if (event.target !== this.input) {
             event.preventDefault();
-            this.input?.focus();
+            this.input.focus();
         } });
         window.addEventListener("blur", () => this.session?.noteBlur());
         document.addEventListener("visibilitychange", () => { if (document.hidden)
@@ -51,6 +61,8 @@ class LongTextPracticeView {
         this.session = new TypingSession(text.lines);
         this.lineIndex = 0;
         this.composing = false;
+        this.enterPending = false;
+        this.input.value = "";
         this.part("practiceTitle").textContent = text.title + " · " + text.author;
         this.part("practiceNote").textContent = "약 " + text.keystrokes + "타 · " + text.note;
         const best = this.hooks.bestOf(text.id);
@@ -60,6 +72,24 @@ class LongTextPracticeView {
         this.running = true;
         requestAnimationFrame(() => this.tick());
     }
+    make(tag, className) {
+        const element = document.createElement(tag);
+        element.className = className;
+        return element;
+    }
+    makeInput() {
+        const input = document.createElement("input");
+        input.className = "line-text line-input";
+        input.type = "text";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("autocorrect", "off");
+        input.setAttribute("autocapitalize", "off");
+        input.setAttribute("aria-label", "이 줄을 입력하세요");
+        return input;
+    }
+    get targetLength() { return this.text ? Array.from(this.text.lines[this.lineIndex] ?? "").length : 0; }
+    get onLastLine() { return !!this.text && this.lineIndex === this.text.lines.length - 1; }
     stop() {
         this.running = false;
         this.session = null;
@@ -97,19 +127,16 @@ class LongTextPracticeView {
         const session = this.session;
         if (!text || !session)
             return;
-        const box = this.part("practiceText");
-        box.textContent = "";
-        const from = Math.max(0, this.lineIndex - LongTextPracticeView.BEFORE);
-        const to = Math.min(text.lines.length - 1, this.lineIndex + LongTextPracticeView.AFTER);
-        for (let i = from; i <= to; i++) {
-            if (i < this.lineIndex)
-                box.appendChild(this.doneLine(text.lines[i], session.typedLine(i)));
-            else if (i === this.lineIndex)
-                box.appendChild(this.currentLine(text.lines[i]));
-            else
-                box.appendChild(this.lineOf("line-text next", text.lines[i]));
-        }
-        this.input?.focus();
+        this.before.textContent = "";
+        this.after.textContent = "";
+        for (let i = Math.max(0, this.lineIndex - LongTextPracticeView.BEFORE); i < this.lineIndex; i++)
+            this.before.appendChild(this.doneLine(text.lines[i], session.typedLine(i)));
+        for (let i = this.lineIndex + 1; i <= Math.min(text.lines.length - 1, this.lineIndex + LongTextPracticeView.AFTER); i++)
+            this.after.appendChild(this.lineOf("line-text next", text.lines[i]));
+        this.target.textContent = text.lines[this.lineIndex];
+        this.paint(this.mirror, text.lines[this.lineIndex], this.input.value, this.composing);
+        if (document.activeElement !== this.input)
+            this.input.focus();
     }
     lineOf(className, content) {
         const line = document.createElement("div");
@@ -126,62 +153,68 @@ class LongTextPracticeView {
         group.appendChild(mirror);
         return group;
     }
-    currentLine(target) {
-        const group = document.createElement("div");
-        group.className = "line-group current";
-        group.appendChild(this.lineOf("line-text target", target));
-        const row = document.createElement("div");
-        row.className = "input-row";
-        const mirror = this.lineOf("line-text typed", "");
-        const input = document.createElement("input");
-        input.className = "line-text line-input";
-        input.type = "text";
-        input.autocomplete = "off";
-        input.spellcheck = false;
-        input.setAttribute("autocorrect", "off");
-        input.setAttribute("autocapitalize", "off");
-        input.setAttribute("aria-label", "이 줄을 입력하세요");
-        input.value = this.session?.typedLine(this.lineIndex) ?? "";
-        row.append(mirror, input);
-        group.appendChild(row);
-        this.input = input;
-        this.mirror = mirror;
-        this.bindInput(input, target);
-        this.paint(mirror, target, input.value, false);
-        return group;
-    }
-    bindInput(input, target) {
-        const targetLength = Array.from(target).length;
+    bindInput() {
+        const input = this.input;
         input.addEventListener("keydown", (event) => {
+            if (!this.session)
+                return;
             if (TypingKeyFilter.counts(event))
-                this.session?.pressKey(performance.now());
-            if (event.key === "Enter" && !event.isComposing && !this.composing) {
-                event.preventDefault();
-                this.commit();
+                this.session.pressKey(performance.now());
+            if (event.key !== "Enter")
+                return;
+            event.preventDefault();
+            if (event.isComposing || this.composing) {
+                this.enterPending = true;
+                return;
             }
+            this.pressEnter();
         });
         input.addEventListener("beforeinput", (event) => { if (TypingKeyFilter.blocksInput(event))
             event.preventDefault(); });
         ["paste", "drop", "contextmenu", "dragover"].forEach((name) => input.addEventListener(name, (event) => event.preventDefault()));
         input.addEventListener("compositionstart", () => { this.composing = true; });
-        input.addEventListener("compositionend", () => { this.composing = false; this.changed(input, target, targetLength); });
-        input.addEventListener("input", () => this.changed(input, target, targetLength));
+        input.addEventListener("compositionend", () => {
+            this.composing = false;
+            this.changed();
+            if (this.enterPending) {
+                this.enterPending = false;
+                this.pressEnter();
+            }
+        });
+        input.addEventListener("input", () => this.changed());
     }
-    changed(input, target, targetLength) {
-        const session = this.session;
-        if (!session)
+    pressEnter() {
+        if (!this.session || !this.text)
             return;
-        session.begin(performance.now());
-        const chars = Array.from(input.value);
-        if (!this.composing && chars.length > targetLength) {
-            input.value = chars.slice(0, targetLength).join("");
-            session.setLine(this.lineIndex, input.value);
-            this.commit(chars.slice(targetLength).join("").replace(/^ /, ""));
+        if (Array.from(this.input.value).length >= this.targetLength) {
+            this.advance("");
             return;
         }
-        session.setLine(this.lineIndex, input.value);
-        if (this.mirror)
-            this.paint(this.mirror, target, input.value, this.composing);
+        this.inputRow.classList.remove("nudge");
+        void this.inputRow.offsetWidth;
+        this.inputRow.classList.add("nudge");
+        setTimeout(() => this.inputRow.classList.remove("nudge"), LongTextPracticeView.NUDGE_MS);
+    }
+    changed() {
+        const session = this.session;
+        const text = this.text;
+        if (!session || !text)
+            return;
+        session.begin(performance.now());
+        const limit = this.targetLength;
+        const chars = Array.from(this.input.value);
+        if (!this.composing && chars.length > limit) {
+            this.input.value = chars.slice(0, limit).join("");
+            session.setLine(this.lineIndex, this.input.value);
+            this.advance(chars.slice(limit).join("").replace(/^ /, ""));
+            return;
+        }
+        session.setLine(this.lineIndex, this.input.value);
+        if (this.onLastLine && !this.composing && this.input.value === text.lines[this.lineIndex]) {
+            this.advance("");
+            return;
+        }
+        this.paint(this.mirror, text.lines[this.lineIndex], this.input.value, this.composing);
         this.updateHud(true);
     }
     paint(mirror, target, typed, composing) {
@@ -198,12 +231,10 @@ class LongTextPracticeView {
             mirror.appendChild(span);
         });
     }
-    commit(carry = "") {
+    advance(carry) {
         const session = this.session;
         const text = this.text;
-        if (!session || !text || !this.input)
-            return;
-        if (!session.started)
+        if (!session || !text || !session.started)
             return;
         session.setLine(this.lineIndex, this.input.value);
         const done = session.commitLine(this.lineIndex, performance.now());
@@ -211,12 +242,15 @@ class LongTextPracticeView {
             this.updateHud(true);
             const result = session.result();
             this.stop();
+            this.input.value = "";
             this.hooks.finished(text, result);
             return;
         }
         this.lineIndex++;
-        if (carry)
-            session.setLine(this.lineIndex, Array.from(carry).slice(0, Array.from(text.lines[this.lineIndex]).length).join(""));
+        const next = Array.from(carry).slice(0, this.targetLength).join("");
+        this.input.value = next;
+        if (next)
+            session.setLine(this.lineIndex, next);
         this.render();
         this.updateHud(true);
     }
@@ -224,3 +258,4 @@ class LongTextPracticeView {
 LongTextPracticeView.BEFORE = 2;
 LongTextPracticeView.AFTER = 3;
 LongTextPracticeView.HUD_EVERY_MS = 200;
+LongTextPracticeView.NUDGE_MS = 400;

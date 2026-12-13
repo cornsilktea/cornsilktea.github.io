@@ -62,11 +62,14 @@ class TypingSession {
         this.rhythm = new KeyRhythmMeter();
         this.log = [];
         this.origin = -1;
+        this.lastStamp = 0;
         this.startedAt = -1;
         this.finishedAt = -1;
         this.blurs = 0;
         this.typed = lines.map(() => "");
         this.committed = lines.map(() => false);
+        this.lineStart = lines.map(() => -1);
+        this.lineEnd = lines.map(() => -1);
         this.totalChars = lines.reduce((sum, line) => sum + Array.from(line).length, 0);
     }
     get started() { return this.startedAt >= 0; }
@@ -75,7 +78,8 @@ class TypingSession {
         const rounded = Math.round(at);
         if (this.origin < 0)
             this.origin = rounded;
-        return Math.max(0, rounded - this.origin);
+        this.lastStamp = Math.max(this.lastStamp, rounded - this.origin);
+        return this.lastStamp;
     }
     pressKey(at) {
         if (this.finished)
@@ -104,6 +108,8 @@ class TypingSession {
             return;
         this.log.push([2, index, value]);
         this.typed[index] = value;
+        if (value && this.lineStart[index] < 0)
+            this.lineStart[index] = this.lastStamp;
     }
     commitLine(index, at) {
         if (index < 0 || index >= this.lines.length || this.finished)
@@ -111,6 +117,7 @@ class TypingSession {
         const time = this.stamp(at);
         this.log.push([3, index, time]);
         this.committed[index] = true;
+        this.lineEnd[index] = time;
         if (index === this.lines.length - 1)
             this.finishedAt = time;
         return this.finished;
@@ -121,24 +128,34 @@ class TypingSession {
         let keystrokes = 0;
         let reached = 0;
         let judgedTotal = 0;
+        const now = this.finished ? this.finishedAt : this.origin < 0 ? 0 : Math.round(at) - this.origin;
+        const lineSpeeds = [];
         this.lines.forEach((line, index) => {
             const target = Array.from(line);
             const typed = Array.from(this.typed[index]);
             const judged = Math.min(target.length, this.committed[index] ? typed.length : Math.max(0, typed.length - pendingChars));
+            let lineKeys = 0;
             for (let i = 0; i < judged; i++) {
                 if (typed[i] === target[i]) {
                     correct++;
-                    keystrokes += KeystrokeCounter.ofChar(target[i]);
+                    lineKeys += KeystrokeCounter.ofChar(target[i]);
                 }
             }
+            keystrokes += lineKeys;
             judgedTotal += judged;
             reached += Math.min(typed.length, target.length);
-            if (this.committed[index] && index < this.lines.length - 1)
-                keystrokes++;
+            const start = this.lineStart[index];
+            if (start < 0)
+                return;
+            const end = this.committed[index] ? this.lineEnd[index] : now;
+            const span = end - start;
+            if (this.committed[index])
+                lineSpeeds.push(lineKeys / (Math.max(TypingSession.MIN_LINE_MS, span) / 60000));
+            else if (span >= TypingSession.MIN_LINE_MS)
+                lineSpeeds.push(lineKeys / (span / 60000));
         });
-        const end = this.finished ? this.finishedAt : this.origin < 0 ? 0 : Math.round(at) - this.origin;
-        const elapsedMs = this.started ? Math.max(0, end - this.startedAt) : 0;
-        const kpm = elapsedMs >= 1000 ? Math.round(keystrokes / (elapsedMs / 60000)) : 0;
+        const elapsedMs = this.started ? Math.max(0, now - this.startedAt) : 0;
+        const kpm = lineSpeeds.length ? Math.round(lineSpeeds.reduce((a, b) => a + b, 0) / lineSpeeds.length) : 0;
         const accuracy = this.totalChars ? Math.round((correct / this.totalChars) * 1000) / 10 : 0;
         const typedAccuracy = judgedTotal ? Math.round((correct / judgedTotal) * 1000) / 10 : 100;
         return { keystrokes, correctChars: correct, totalChars: this.totalChars, elapsedMs, kpm, accuracy: this.finished ? accuracy : typedAccuracy, progress: this.totalChars ? reached / this.totalChars : 0 };
@@ -147,6 +164,7 @@ class TypingSession {
         return { ...this.progress(0), rhythm: this.rhythm.summary(), blurs: this.blurs, log: this.log.slice() };
     }
 }
+TypingSession.MIN_LINE_MS = 1000;
 class TypingReplay {
     static run(lines, log) {
         if (!Array.isArray(log) || !log.length || log.length > TypingReplay.MAX_EVENTS)
@@ -327,6 +345,16 @@ class TypingLanguageLabel {
 TypingLanguageLabel.NAMES = { ko: "한글", en: "영어" };
 class AttemptKey {
     static make(at) { return at.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0"); }
+}
+class TypingClassLabel {
+    static of(accountName, classId) {
+        const number = StudentNumber.parse(accountName);
+        if (number)
+            return number.grade + "학년 " + number.cls + "반";
+        const match = /^([1-3])-([1-5])$/.exec(classId);
+        return match ? match[1] + "학년 " + match[2] + "반" : "";
+    }
+    static who(row) { return row.c ? row.c + " " + row.n : row.n; }
 }
 class TypingAttemptCodec {
     static encode(attempt) {

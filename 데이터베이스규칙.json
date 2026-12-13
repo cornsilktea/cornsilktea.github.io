@@ -1865,6 +1865,13 @@
         "$key": { ".validate": "$key.matches(/^[a-z0-9]{1,16}$/) && newData.isString() && newData.val().matches(/^(ok|void)$/)" }
       }
     },
+    "typingWorldBest": {
+      ".read": true,
+      "$text": {
+        ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+        ".validate": "$text.matches(/^(ko|en)-[a-z0-9]{1,24}$/) && newData.hasChildren(['t', 'n', 'u'])"
+      }
+    },
     "typingClassBest": {
       ".read": "auth != null",
       "$cls": {

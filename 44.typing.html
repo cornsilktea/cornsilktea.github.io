@@ -53,7 +53,7 @@
   .bar { height: 3px; margin-top: 3px; background: #2c3d45; border-radius: 2px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: #D97B4F; transform-origin: left; transform: scaleX(0); }
   #practiceText { background: rgba(0,0,0,.3); border-radius: 10px; padding: 14px 18px; cursor: text; }
-  .line-text { font: 400 24px/1.55 var(--sg-font); letter-spacing: 0; white-space: pre; min-height: 1.55em; overflow: hidden; }
+  .line-text { font: 400 24px/1.6 "Nanum Gothic Coding", "D2Coding", Consolas, monospace; letter-spacing: 0; font-kerning: none; font-variant-ligatures: none; white-space: pre; min-height: 1.6em; overflow: hidden; }
   .line-text.next { color: #6f838b; }
   .line-group.done .line-text { color: #5f727a; font-size: 18px; }
   .line-group.done .typed span.bad { color: #a35a5a; }
@@ -61,6 +61,8 @@
   .line-group.current { margin: 10px 0; }
   .line-group.current .target { color: #fff; }
   .input-row { position: relative; border-bottom: 2px solid #D97B4F; }
+  .input-row.nudge { animation: nudge .4s; border-bottom-color: #ff6b6b; }
+  @keyframes nudge { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
   .typed span.ok { color: #9fe0c0; }
   .typed span.bad { color: #ff6b6b; text-decoration: underline; }
   .typed span.pend { color: #b9c4c9; }
@@ -68,10 +70,15 @@
   .practice-note { margin-top: 8px; text-align: center; font-size: 13px; color: #9fb0b8; }
   #resultScreen { z-index: 60; background: rgba(5,12,15,.72); display: flex; align-items: center; justify-content: center; }
   #resultScreen[hidden] { display: none; }
-  .result-card { width: min(460px, 100%); margin: auto; }
+  .result-card { width: min(680px, 94vw); margin: auto; padding: 26px 28px; }
+  .result-card h2 { font-size: 26px; }
+  .result-card .st-rec b { font-size: 34px; }
+  .result-card .st-rec small { display: block; margin-top: 2px; font-size: 13px; color: var(--st-ink-soft); }
+  .result-card .st-recs { grid-template-columns: repeat(3, 1fr); }
+  .result-card .st-recs.two { grid-template-columns: repeat(2, 1fr); }
   .result-new { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #D97B4F; color: #fff; font-size: 13px; vertical-align: middle; }
   .result-new[hidden] { display: none; }
-  .result-msg { margin: 12px 0 0; font-size: 14px; color: var(--st-ink-mid); }
+  .result-msg { margin: 14px 0 0; font-size: 16px; color: var(--st-ink-mid); }
   .my-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
   .my-head h2 { margin: 0; }
   .my-sum { font-size: 15px; color: #FFB48A; font-weight: 800; }
@@ -83,6 +90,7 @@
     .menu-grid { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
 </head>
 <body>
 
@@ -90,7 +98,7 @@
   <div class="st-wrap">
     <div class="st-hero"><h1 class="st-title">타자 연습</h1></div>
     <div class="st-card">
-      <button class="st-btn primary" id="openLong" type="button">긴 글 연습<small>수행평가 반영 · 한글 14편 · 영어 10편</small></button>
+      <button class="st-btn primary" id="openLong" type="button">긴 글 연습<small>수행평가 반영 · 한글 13편 · 영어 10편</small></button>
       <div class="menu-grid">
         <button class="st-btn soon" type="button" disabled>낱말 운석<small>준비 중</small></button>
         <button class="st-btn soon" type="button" disabled>짧은 글 운석<small>준비 중</small></button>
@@ -110,14 +118,15 @@
       <h2>조작 방법</h2>
       <div class="st-keys">
         <kbd>글자 입력</kbd><span>위 줄의 글을 아래 줄에 똑같이 칩니다</span>
-        <kbd>Enter</kbd><span>다음 줄로 넘어갑니다(줄 끝에서 띄어쓰기를 쳐도 넘어감)</span>
+        <kbd>줄 끝</kbd><span>줄을 끝까지 치고 다음 글자를 치면 바로 다음 줄로 넘어갑니다(띄어쓰기·Enter 를 쳐도 됨)</span>
         <kbd>Backspace</kbd><span>틀린 글자를 고칩니다. 고친 글자는 맞은 것으로 셉니다</span>
       </div>
     </div>
     <div class="st-card">
       <h2>규칙</h2>
       <ul class="st-rules">
-        <li>타수는 <b>1분 동안 맞게 친 키 수</b>입니다. 틀린 채로 남은 글자는 세지 않아요.</li>
+        <li>타수는 한컴타자연습처럼 <b>줄마다 1분에 맞게 친 키 수를 구해 평균</b>낸 값입니다. 틀린 채로 남은 글자는 세지 않아요.</li>
+        <li>줄을 끝까지 치기 전에는 다음 줄로 넘어가지 않고, 넘어간 줄은 다시 고칠 수 없어요.</li>
         <li>수행평가는 선생님이 정한 <b>언어별 5편</b>의 최고 타수 평균으로 매깁니다. 치지 않은 글은 평균에서 빠져요.</li>
         <li><b>정확도 92% 이상</b>인 기록만 최고 기록이 됩니다.</li>
         <li>붙여넣기는 막혀 있고, 연습 중 다른 창으로 4번 이상 나가면 그 기록은 최고 기록에 들어가지 않아요.</li>
@@ -156,13 +165,14 @@
 <div class="st-screen" id="resultScreen" hidden>
   <div class="st-card result-card">
     <h2><span id="resultTitle"></span><span class="result-new" id="resultNew" hidden>NEW</span></h2>
-    <div class="st-recs" style="margin-top:0">
+    <div class="st-recs two" style="margin-top:0">
       <div class="st-rec"><span>이번 타수</span><b id="resultKpm">-</b></div>
       <div class="st-rec"><span>정확도</span><b id="resultAccuracy">-</b></div>
     </div>
     <div class="st-recs">
       <div class="st-rec"><span>이 글 개인 최고</span><b id="resultBest">-</b></div>
       <div class="st-rec"><span>우리 반 최고</span><b id="resultClass">-</b><small id="resultClassWho"></small></div>
+      <div class="st-rec"><span>세계 신기록</span><b id="resultWorld">-</b><small id="resultWorldWho"></small></div>
     </div>
     <p class="result-msg" id="resultMsg"></p>
     <div class="st-row"><button class="st-btn primary" id="resultAgain" type="button">다시 하기</button><button class="st-btn" id="resultPick" type="button">다른 글 고르기</button></div>
@@ -177,9 +187,9 @@
   </div>
 </div>
 
-<script src="games/44.typing/44.typing-core.js?v=20261213b"></script>
-<script src="games/44.typing/44.typing-records.js?v=20261213b"></script>
-<script src="games/44.typing/44.typing-practice.js?v=20261213b"></script>
-<script src="games/44.typing/44.typing-app.js?v=20261213b"></script>
+<script src="games/44.typing/44.typing-core.js?v=20261214a"></script>
+<script src="games/44.typing/44.typing-records.js?v=20261214a"></script>
+<script src="games/44.typing/44.typing-practice.js?v=20261214a"></script>
+<script src="games/44.typing/44.typing-app.js?v=20261214a"></script>
 </body>
 </html>

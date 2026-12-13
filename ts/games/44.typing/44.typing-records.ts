@@ -6,6 +6,7 @@ interface TypingSaveOutcome {
   classBest: TypingClassBestRow | null;
   failure: string;
   attempt: TypingAttempt;
+  worldBest?: TypingWorldBestRow | null;
 }
 
 interface TypingServerReply {
@@ -14,6 +15,7 @@ interface TypingServerReply {
   newBest: boolean;
   previousBest: number | null;
   classBest: TypingClassBestRow | null;
+  worldBest: TypingWorldBestRow | null;
 }
 
 class TypingPublicData {
@@ -74,6 +76,7 @@ abstract class TypingRecordKeeper {
   recent(language: TypingLanguage): readonly TypingAttempt[] { return this.ledger.recent[language]; }
 
   classBest(_textId: string): Promise<TypingClassBestRow | null> { return Promise.resolve(null); }
+  worldBest(textId: string): Promise<TypingWorldBestRow | null> { return TypingPublicData.read<TypingWorldBestRow>("typingWorldBest/" + textId); }
 }
 
 class DeviceTypingRecords extends TypingRecordKeeper {
@@ -123,7 +126,7 @@ class AccountTypingRecords extends TypingRecordKeeper {
       const reply = await this.server.submit(attempt.textId, log, this.classHint);
       const confirmed = TypingAttemptCodec.decode(reply.attempt);
       this.ledger.absorbWatched(confirmed);
-      return { counted: reply.counted, newBest: reply.newBest, previousBest: reply.previousBest, saved: true, classBest: reply.classBest, failure: "", attempt: confirmed };
+      return { counted: reply.counted, newBest: reply.newBest, previousBest: reply.previousBest, saved: true, classBest: reply.classBest, failure: "", attempt: confirmed, worldBest: reply.worldBest };
     } catch (error) {
       if (!(error instanceof TypingServerUnreachable)) {
         return { counted: false, newBest: false, previousBest: this.best(attempt.textId)?.kpm ?? null, saved: false, classBest: null, failure: error instanceof Error ? error.message : String(error), attempt };

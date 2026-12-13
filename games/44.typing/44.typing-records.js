@@ -57,6 +57,7 @@ class TypingRecordKeeper {
     best(textId) { return this.ledger.bests[textId]; }
     recent(language) { return this.ledger.recent[language]; }
     classBest(_textId) { return Promise.resolve(null); }
+    worldBest(textId) { return TypingPublicData.read("typingWorldBest/" + textId); }
 }
 class DeviceTypingRecords extends TypingRecordKeeper {
     get signedIn() { return false; }
@@ -101,7 +102,7 @@ class AccountTypingRecords extends TypingRecordKeeper {
             const reply = await this.server.submit(attempt.textId, log, this.classHint);
             const confirmed = TypingAttemptCodec.decode(reply.attempt);
             this.ledger.absorbWatched(confirmed);
-            return { counted: reply.counted, newBest: reply.newBest, previousBest: reply.previousBest, saved: true, classBest: reply.classBest, failure: "", attempt: confirmed };
+            return { counted: reply.counted, newBest: reply.newBest, previousBest: reply.previousBest, saved: true, classBest: reply.classBest, failure: "", attempt: confirmed, worldBest: reply.worldBest };
         }
         catch (error) {
             if (!(error instanceof TypingServerUnreachable)) {

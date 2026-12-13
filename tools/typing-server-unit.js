@@ -93,7 +93,9 @@ async function call(auth, data) {
       check("처음이라 새 최고", reply.value.newBest === true && reply.value.counted === true);
       check("우리 반 최고도 등록", reply.value.classBest && reply.value.classBest.t === local.kpm && reply.value.classBest.n === "홍길동", reply.value.classBest);
     }
-    check("계정 최고 저장", fakeDb.getAt("users/s1/typing/best/en-lastleaf/kpm") === local.kpm);
+    check("세계 신기록 등록(1학년 3반 홍길동)", fakeDb.getAt("typingWorldBest/en-lastleaf/c") === "1학년 3반" && fakeDb.getAt("typingWorldBest/en-lastleaf/n") === "홍길동", fakeDb.getAt("typingWorldBest/en-lastleaf"));
+    check("세계 신기록을 답에 담아 돌려줌", reply.ok && reply.value.worldBest && reply.value.worldBest.t === local.kpm);
+    check("계정 최고 저장",fakeDb.getAt("users/s1/typing/best/en-lastleaf/kpm") === local.kpm);
     check("최근 기록 저장", Array.isArray(fakeDb.getAt("users/s1/typing/recent/en")) && fakeDb.getAt("users/s1/typing/recent/en").length === 1);
     check("반 요약은 학번의 반(1-3)", fakeDb.getAt("typingBoard/1-3/s1/b/en-lastleaf") === local.kpm);
     check("마지막 제출 시각 기록", typeof fakeDb.getAt("users/s1/typing/last") === "number");
@@ -106,7 +108,8 @@ async function call(auth, data) {
     const slow = FakeTypist.type(texts["en-lastleaf"], 300).result();
     const reply = await call(student("s1", "10313 홍길동"), { textId: "en-lastleaf", log: slow.log });
     check("느린 기록은 저장되지만 최고는 그대로", reply.ok && reply.value.newBest === false && reply.value.previousBest > slow.kpm, reply);
-    check("최근 기록 2개", (fakeDb.getAt("users/s1/typing/recent/en") || []).length === 2);
+    check("느린 기록은 세계 신기록을 바꾸지 않음", fakeDb.getAt("typingWorldBest/en-lastleaf/t") === reply.value?.previousBest);
+    check("최근 기록 2개",(fakeDb.getAt("users/s1/typing/recent/en") || []).length === 2);
   }
   {
     const lines = texts["ko-aegukga"];
