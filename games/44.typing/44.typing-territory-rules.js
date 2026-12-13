@@ -28,8 +28,8 @@ WordTerritoryRules.LUCK_METEOR_MAX = 16;
 WordTerritoryRules.LUCK_METEOR_EMPTY = 0;
 WordTerritoryRules.LUCK_METEOR_CATCHUP = 12;
 WordTerritoryRules.LUCK_CATCHUP = 8;
-WordTerritoryRules.LUCK_GROW_MAX = 2;
-WordTerritoryRules.LUCK_GROW_WEIGHTS = [4, 3, 2, 1];
+WordTerritoryRules.LUCK_GROW_MAX = 3;
+WordTerritoryRules.LUCK_GROW_WEIGHTS = [6, 3, 1];
 class WordTerritoryRandom {
     constructor(seed) { this.state = (seed >>> 0) || 1; }
     next() {

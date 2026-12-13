@@ -26,8 +26,8 @@ class WordTerritoryRules {
   static readonly LUCK_METEOR_EMPTY = 0;
   static readonly LUCK_METEOR_CATCHUP = 12;
   static readonly LUCK_CATCHUP = 8;
-  static readonly LUCK_GROW_MAX = 2;
-  static readonly LUCK_GROW_WEIGHTS: readonly number[] = [4, 3, 2, 1];
+  static readonly LUCK_GROW_MAX = 3;
+  static readonly LUCK_GROW_WEIGHTS: readonly number[] = [6, 3, 1];
 
   static growWeights(rank: number): (readonly [number, number])[] {
     const factor = WordTerritoryRules.catchupFactor(rank, WordTerritoryRules.LUCK_CATCHUP);

@@ -1,5 +1,5 @@
 // 44번 낱말 영토전 시뮬레이션. AI 네 명(정해진 타수)이 규칙 엔진으로 겨뤄 우승 확률을 센다.
-// 기준(12-13 선생님 결정, 실력 약 70 : 운 30): 300·250·200·150타 → 150타 우승 5~12%, 300타 45~57%, 같은 실력이면 자리마다 25% ± 3%.
+// 기준(12-14 선생님 결정, 행운 상자 최대 3칸 · 실력 약 60 : 운 40): 300·250·200·150타 → 150타 우승 8~16%, 300타 38~50%, 같은 실력이면 자리마다 25% ± 3%.
 // 실행: node tools/territory-sim.js [--games 1000] [--lang ko|en] [--set LUCK_CATCHUP=1.2 --set LUCK_GROW_WEIGHTS=[4,3,2,1] ...] [--noluck]
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
@@ -64,8 +64,8 @@ const started = Date.now();
 const mixed = Simulator.field([300, 250, 200, 150], "300·250·200·150타");
 const equal = Simulator.field([220, 220, 220, 220], "같은 실력 220타 네 명");
 const checks = [
-  ["150타 우승 5~12%", mixed.wins[3] >= 0.05 && mixed.wins[3] <= 0.12],
-  ["300타 우승 45~57%", mixed.wins[0] >= 0.45 && mixed.wins[0] <= 0.57],
+  ["150타 우승 8~16%", mixed.wins[3] >= 0.08 && mixed.wins[3] <= 0.16],
+  ["300타 우승 38~50%", mixed.wins[0] >= 0.38 && mixed.wins[0] <= 0.50],
   ["같은 실력 자리별 25% ± 3%", equal.seats.every((p) => Math.abs(p - 0.25) <= 0.03)]
 ];
 console.log("");
