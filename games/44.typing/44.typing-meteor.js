@@ -445,6 +445,7 @@ class MeteorScene {
         this.width = 0;
         this.height = 0;
         this.cityHeight = 100;
+        this.skyTop = 0;
         this.dpr = 1;
         this.nebula = document.createElement("canvas");
         this.skyline = document.createElement("canvas");
@@ -903,6 +904,8 @@ class MeteorTypingGame {
         this.banner = null;
         this.correctKeys = 0;
         this.wrongKeys = 0;
+        this.typingSeconds = 0;
+        this.typingSince = null;
         this.destroyed = 0;
         this.spawnTimer = 0.4;
         this.overTimer = 0;
@@ -913,7 +916,21 @@ class MeteorTypingGame {
     get multiplier() {
         return Math.min(MeteorTypingGame.MAX_MULTIPLIER, 1 + Math.floor(this.combo / MeteorTypingGame.COMBO_STEP));
     }
-    get kpm() { return this.elapsed > 1 ? Math.round(this.correctKeys / (this.elapsed / 60)) : 0; }
+    get kpm() { return this.typingSeconds > 0.5 ? Math.round(this.correctKeys / (this.typingSeconds / 60)) : 0; }
+    noteInput(hasText) {
+        if (this.demo || this.over || this.countdown > 0)
+            return;
+        if (hasText && this.typingSince === null)
+            this.typingSince = this.elapsed;
+        else if (!hasText)
+            this.closeTyping();
+    }
+    closeTyping() {
+        if (this.typingSince === null)
+            return;
+        this.typingSeconds += Math.max(0, this.elapsed - this.typingSince);
+        this.typingSince = null;
+    }
     get accuracy() {
         const total = this.correctKeys + this.wrongKeys;
         return total ? Math.round(this.correctKeys / total * 1000) / 10 : 100;
@@ -967,6 +984,7 @@ class MeteorTypingGame {
         const text = raw.trim();
         if (!text || this.countdown > 0 || this.over)
             return "empty";
+        this.closeTyping();
         const target = this.meteors.filter((meteor) => meteor.alive && meteor.text === text).sort((a, b) => b.y - a.y)[0];
         if (!target) {
             this.wrongKeys += KeystrokeCounter.ofText(text);
@@ -1039,7 +1057,7 @@ class MeteorTypingGame {
         this.hooks.changed();
     }
     advanceLevel() {
-        const level = 1 + Math.floor(this.elapsed / MeteorTypingGame.LEVEL_SECONDS);
+        const level = 1 + Math.floor(this.elapsed / this.levelSeconds);
         if (level <= this.level)
             return;
         this.level = level;
@@ -1085,14 +1103,14 @@ class MeteorTypingGame {
                 break;
             x = MeteorRandom.range(margin, width - margin);
         }
-        const distance = this.scene.domeY(x) + r;
+        const top = this.demo ? 0 : this.scene.skyTop;
+        const distance = this.scene.domeY(x) - top + r;
         const vy = distance / this.fallSeconds(this.level) * MeteorRandom.range(0.9, 1.1);
         const vx = MeteorRandom.range(-1, 1) * vy * 0.08;
-        this.meteors.push(new Meteor(text, x, -r, r, vx, vy));
+        this.meteors.push(new Meteor(text, x, top - r, r, vx, vy));
     }
 }
 MeteorTypingGame.SHIELDS = 5;
-MeteorTypingGame.LEVEL_SECONDS = 20;
 MeteorTypingGame.COUNTDOWN = 3;
 MeteorTypingGame.BANNER_SECONDS = 1.6;
 MeteorTypingGame.OVER_SECONDS = 2.4;
@@ -1103,27 +1121,38 @@ class WordMeteorMode extends MeteorTypingGame {
     constructor() {
         super(...arguments);
         this.fontPx = 22;
+        this.levelSeconds = WordMeteorMode.LEVEL_SECONDS;
     }
-    spawnGap(level) { return Math.max(0.65, 2.3 * Math.pow(0.9, level - 1)); }
-    fallSeconds(level) { return Math.max(4.2, 12 * Math.pow(0.92, level - 1)); }
-    maxOnScreen(level) { return Math.min(10, 3 + level); }
+    spawnGap(level) { return Math.max(0.42, 1.9 * Math.pow(0.86, level - 1)); }
+    fallSeconds(level) { return Math.max(3.2, 10.5 * Math.pow(0.9, level - 1)); }
+    maxOnScreen(level) { return Math.min(12, 3 + level); }
     radiusRange() { return [16, 25]; }
     pool() { return this.spec.language === "ko" ? MeteorWordBank.KO_WORDS : MeteorWordBank.EN_WORDS; }
     spaceSubmits() { return this.spec.language === "en"; }
 }
+WordMeteorMode.LEVEL_SECONDS = 18;
 class SentenceMeteorMode extends MeteorTypingGame {
     constructor() {
         super(...arguments);
         this.fontPx = 20;
+        this.levelSeconds = SentenceMeteorMode.LEVEL_SECONDS;
     }
     spawnGap(level) { return Math.max(2.2, 6 * Math.pow(0.91, level - 1)); }
     fallSeconds(level) { return Math.max(9, 24 * Math.pow(0.93, level - 1)); }
     maxOnScreen(level) { return Math.min(5, 2 + Math.floor(level / 3)); }
     radiusRange() { return [24, 33]; }
-    pool() { return this.spec.language === "ko" ? MeteorWordBank.KO_LINES : MeteorWordBank.EN_LINES; }
+    pool() { return this.spec.language === "ko" ? SentenceMeteorMode.KO_LINES : SentenceMeteorMode.EN_LINES; }
     spaceSubmits() { return false; }
+    static withoutPeriods(lines) {
+        return Array.from(new Set(lines.map((line) => line.replace(SentenceMeteorMode.PERIOD, "").replace(/\s+/g, " ").trim()).filter((line) => line.length > 0)));
+    }
 }
+SentenceMeteorMode.PERIOD = /\./g;
+SentenceMeteorMode.KO_LINES = SentenceMeteorMode.withoutPeriods(MeteorWordBank.KO_LINES);
+SentenceMeteorMode.EN_LINES = SentenceMeteorMode.withoutPeriods(MeteorWordBank.EN_LINES);
+SentenceMeteorMode.LEVEL_SECONDS = 20;
 class MeteorGameFactory {
+    static levelSeconds(kind) { return kind === "word" ? WordMeteorMode.LEVEL_SECONDS : SentenceMeteorMode.LEVEL_SECONDS; }
     static create(spec, scene, hooks, demo = false) {
         return spec.kind === "word" ? new WordMeteorMode(spec, scene, hooks, demo) : new SentenceMeteorMode(spec, scene, hooks, demo);
     }
@@ -1195,9 +1224,11 @@ class MeteorRecordTiles {
         TypingDom.byId(this.ids.world).textContent = world && world.rec ? world.text() : "-";
         TypingDom.byId(this.ids.worldWho).textContent = world && world.rec ? world.who() : world && !world.loaded ? "불러오는 중…" : "아직 기록 없음";
         const cls = world ? world.cls : null;
-        TypingDom.byId(this.ids.clsTile).hidden = !cls;
-        if (!cls)
+        if (!cls) {
+            TypingDom.byId(this.ids.cls).textContent = "-";
+            TypingDom.byId(this.ids.clsWho).textContent = "반 링크로 들어오면 보여요";
             return;
+        }
         TypingDom.byId(this.ids.cls).textContent = cls.rec ? cls.text() : "-";
         TypingDom.byId(this.ids.clsWho).textContent = cls.rec ? cls.who() : cls.loaded ? "아직 기록 없음" : "불러오는 중…";
     }
@@ -1208,21 +1239,19 @@ class MeteorHud {
         this.combo = TypingDom.byId("meteorCombo");
         this.level = TypingDom.byId("meteorLevel");
         this.kpm = TypingDom.byId("meteorKpm");
-        this.best = TypingDom.byId("meteorBest");
         this.shields = TypingDom.byId("meteorShields");
         this.shown = "";
     }
-    render(game, best) {
-        const key = [game.score, game.combo, game.level, game.shields, game.kpm, best ? best.score : -1].join("|");
+    render(game) {
+        const key = [game.score, game.combo, game.level, game.shields, game.kpm].join("|");
         if (key === this.shown)
             return;
         this.shown = key;
         this.score.textContent = game.score.toLocaleString("ko-KR");
-        this.combo.textContent = game.combo + " (×" + game.multiplier + ")";
+        this.combo.textContent = game.combo + " ×" + game.multiplier;
         this.combo.style.color = game.multiplier > 1 ? "rgb(" + MeteorColors.combo(game.multiplier) + ")" : "";
         this.level.textContent = String(game.level);
         this.kpm.textContent = String(game.kpm);
-        this.best.textContent = best ? best.score.toLocaleString("ko-KR") : "-";
         this.shields.textContent = "";
         for (let i = 0; i < MeteorTypingGame.SHIELDS; i++)
             this.shields.appendChild(TypingDom.make("i", i < game.shields ? "on" : ""));
@@ -1239,8 +1268,8 @@ class MeteorArcade {
         this.inputRow = TypingDom.byId("meteorInputRow");
         this.scene = new MeteorScene(TypingDom.byId("meteorCanvas"));
         this.hud = new MeteorHud();
-        this.startTiles = new MeteorRecordTiles({ best: "meteorStartBest", bestSub: "meteorStartBestSub", cls: "meteorStartCls", clsWho: "meteorStartClsWho", clsTile: "meteorStartClsTile", world: "meteorStartWorld", worldWho: "meteorStartWorldWho" });
-        this.resultTiles = new MeteorRecordTiles({ best: "meteorResBest", bestSub: "meteorResBestSub", cls: "meteorResCls", clsWho: "meteorResClsWho", clsTile: "meteorResClsTile", world: "meteorResWorld", worldWho: "meteorResWorldWho" });
+        this.startTiles = new MeteorRecordTiles({ best: "meteorStartBest", bestSub: "meteorStartBestSub", cls: "meteorStartCls", clsWho: "meteorStartClsWho", world: "meteorStartWorld", worldWho: "meteorStartWorldWho" });
+        this.resultTiles = new MeteorRecordTiles({ best: "meteorResBest", bestSub: "meteorResBestSub", cls: "meteorResCls", clsWho: "meteorResClsWho", world: "meteorResWorld", worldWho: "meteorResWorldWho" });
         this.books = new Map();
         this.kind = "word";
         this.language = "ko";
@@ -1248,9 +1277,9 @@ class MeteorArcade {
         this.frame = 0;
         this.last = 0;
         this.paused = false;
+        this.pauseArmedAt = 0;
         this.composing = false;
         this.enterPending = false;
-        this.roundBest = null;
         this.bind();
     }
     get spec() { return MeteorModeSpec.of(this.kind, this.language); }
@@ -1289,6 +1318,8 @@ class MeteorArcade {
         TypingDom.byId("meteorToStart").addEventListener("click", () => this.backToStart());
         TypingDom.byId("meteorResume").addEventListener("click", () => this.setPaused(false));
         TypingDom.byId("meteorQuit").addEventListener("click", () => this.backToStart());
+        this.input.addEventListener("input", () => this.game?.noteInput(this.input.value.trim().length > 0));
+        window.addEventListener("resize", () => this.measureSky());
         document.querySelectorAll("[data-meteor-back]").forEach((button) => button.addEventListener("click", () => { this.close(); this.hooks.back(); }));
         TypingDom.byId("meteorCanvas").addEventListener("pointerdown", () => this.focusInput());
         this.input.addEventListener("compositionstart", () => { this.composing = true; });
@@ -1304,10 +1335,7 @@ class MeteorArcade {
         this.input.addEventListener("drop", (event) => event.preventDefault());
         window.addEventListener("blur", () => { if (this.isPlaying())
             this.setPaused(true); });
-        document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && this.game && !this.game.demo && !this.game.over && !this.playScreen.element.hidden)
-                this.setPaused(!this.paused);
-        });
+        document.addEventListener("keydown", (event) => this.pauseKey(event));
     }
     keydown(event) {
         if (event.key === "Escape")
@@ -1328,6 +1356,32 @@ class MeteorArcade {
             event.preventDefault();
             this.submit();
         }
+    }
+    pauseKey(event) {
+        const game = this.game;
+        if (!game || game.demo || game.over || this.playScreen.element.hidden || event.repeat)
+            return;
+        if (!this.paused) {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                this.setPaused(true);
+            }
+            return;
+        }
+        if (event.isComposing || performance.now() < this.pauseArmedAt)
+            return;
+        if (event.key === "Enter") {
+            event.preventDefault();
+            this.setPaused(false);
+        }
+        else if (event.key === "Escape") {
+            event.preventDefault();
+            this.backToStart();
+        }
+    }
+    measureSky() {
+        const hud = TypingDom.byId("meteorHud");
+        this.scene.skyTop = hud.hidden ? 0 : Math.ceil(hud.getBoundingClientRect().bottom) + 4;
     }
     isPlaying() {
         return !!this.game && !this.game.demo && !this.game.over && !this.paused && !this.playScreen.element.hidden;
@@ -1352,8 +1406,11 @@ class MeteorArcade {
         if (!this.game || this.game.demo)
             return;
         this.paused = paused;
-        if (paused)
+        if (paused) {
+            this.pauseArmedAt = performance.now() + MeteorArcade.PAUSE_ARM_MS;
+            this.input.blur();
             this.pauseLayer.show();
+        }
         else {
             this.pauseLayer.hide();
             this.last = performance.now();
@@ -1365,10 +1422,10 @@ class MeteorArcade {
         this.paused = false;
         this.inputRow.hidden = true;
         TypingDom.byId("meteorHud").hidden = true;
+        this.measureSky();
     }
     startRound() {
         const spec = this.spec;
-        this.roundBest = this.book(spec).best();
         this.game = MeteorGameFactory.create(spec, this.scene, { changed: () => this.renderHud(), ended: (result) => this.finish(spec, result) });
         this.paused = false;
         this.startScreen.hide();
@@ -1376,6 +1433,7 @@ class MeteorArcade {
         this.pauseLayer.hide();
         this.inputRow.hidden = false;
         TypingDom.byId("meteorHud").hidden = false;
+        this.measureSky();
         TypingDom.byId("meteorModeTag").textContent = spec.title + " · " + TypingLanguageLabel.NAMES[spec.language];
         this.input.value = "";
         this.renderHud();
@@ -1412,6 +1470,7 @@ class MeteorArcade {
         const sentence = this.kind === "sentence";
         TypingDom.byId("meteorRuleWhat").textContent = sentence ? "속담과 짧은 문장이 적힌 운석이 내려와요. 문장을 띄어쓰기까지 똑같이 치고 Enter 를 누르면 레이저가 운석을 부숩니다." : "낱말이 적힌 운석이 내려와요. 낱말을 치고 Enter 를 누르면 레이저가 운석을 부숩니다(영어는 띄어쓰기로도 쏠 수 있어요).";
         TypingDom.byId("meteorKeySpace").hidden = sentence;
+        TypingDom.byId("meteorRuleLevel").textContent = MeteorGameFactory.levelSeconds(this.kind) + "초마다 레벨이 올라 운석이 더 빠르고 많아져요.";
         this.renderRecords();
     }
     renderRecords() {
@@ -1422,7 +1481,7 @@ class MeteorArcade {
     }
     renderHud() {
         if (this.game && !this.game.demo)
-            this.hud.render(this.game, this.roundBest);
+            this.hud.render(this.game);
     }
     runLoop() {
         if (this.frame)
@@ -1446,3 +1505,4 @@ class MeteorArcade {
         this.frame = requestAnimationFrame(tick);
     }
 }
+MeteorArcade.PAUSE_ARM_MS = 250;
