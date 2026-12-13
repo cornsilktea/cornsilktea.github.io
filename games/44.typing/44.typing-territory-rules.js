@@ -413,6 +413,10 @@ class WordTerritoryMatch {
             this.emit({ kind: "bombGift", at: now, seat, from: -1, cells: [index] });
         });
     }
+    progressMark() {
+        const walls = this.cells.filter((cell) => cell.wall).length;
+        return this.events.length + "|" + walls + "|" + this.meteorAt + "|" + this.warned + "|" + this.comebackDone + "|" + this.ended;
+    }
     standings() {
         const scores = this.scores();
         return this.seats.map((_, seat) => ({ seat, score: scores[seat], rank: this.rankOf(seat, scores) })).sort((a, b) => a.rank - b.rank || a.seat - b.seat);

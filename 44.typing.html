@@ -2,8 +2,10 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js" data-game="typing"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="typing" data-lan></script>
 <script charset="utf-8" src="common/world-record.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- 링크 미리보기(제어판 제목) 시작 — 링크제목맞추기.ps1 이 채웁니다. 손으로 고치지 마세요. -->
@@ -104,6 +106,78 @@
   #meteorResult, #meteorPause { background: rgba(3,7,14,.66); display: flex; align-items: center; justify-content: center; }
   @media (max-width: 760px) { #meteorStart { background: rgba(4,8,16,.8); } }
   .pause-card { width: min(380px, 92vw); text-align: center; }
+  #terrPlay { position: fixed; inset: 0; z-index: 20; background: radial-gradient(circle at 50% 45%, #183139 0%, #0f1f25 60%, #0a161a 100%); overflow: hidden; }
+  #terrCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #terrTop { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: rgba(4,10,14,.7); }
+  #terrClock { font-size: 26px; font-variant-numeric: tabular-nums; }
+  #terrClock.hurry { color: #ff8a6b; }
+  #terrBoard { position: absolute; top: 50px; left: 12px; width: 230px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .tr-row { display: grid; grid-template-columns: 18px 12px 1fr auto auto; align-items: center; gap: 7px; padding: 5px 9px; background: rgba(4,10,14,.66); border-left: 3px solid transparent; border-radius: 6px; font-size: 14px; }
+  .tr-row.me { border-left-color: #D97B4F; background: rgba(40,24,14,.72); }
+  .tr-row.left { opacity: .5; }
+  .tr-row b { font-size: 15px; color: #FFB48A; }
+  .tr-row i { width: 12px; height: 12px; border-radius: 3px; }
+  .tr-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-row em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tr-row small { color: #9fb0b8; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+  #terrFeed { position: absolute; top: 50px; right: 12px; width: 280px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .tr-feed-line { padding: 5px 10px; background: rgba(4,10,14,.66); border-left: 3px solid #D97B4F; border-radius: 6px; font-size: 13px; animation: trFeedIn .25s ease-out; }
+  @keyframes trFeedIn { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #terrLeave { position: absolute; top: 8px; right: 12px; font: 800 13px var(--sg-font); color: #fff; background: rgba(4,10,14,.7); border: 1px solid rgba(255,255,255,.22); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  #terrFeed { top: 48px; }
+  #terrWatch { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: rgba(4,10,14,.75); font-weight: 800; }
+  #terrInputRow { position: absolute; left: 50%; bottom: 18px; width: min(560px, 92vw); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(4,10,18,.82); border: 2px solid #D97B4F; border-radius: 10px; }
+  #terrInputRow.hit { animation: meteorHit .3s; }
+  #terrInputRow.miss { animation: nudge .4s; border-color: #ff6b6b; }
+  #terrInputRow span { font-size: 13px; color: #9fb0b8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #terrInput { flex: 1; min-width: 0; font: 800 24px var(--sg-font); color: #fff; background: transparent; border: none; outline: none; caret-color: #D97B4F; -webkit-user-select: text; user-select: text; }
+  #terrBanner { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 22px 0; text-align: center; background: linear-gradient(90deg, rgba(4,10,14,0), rgba(4,10,14,.86) 20%, rgba(4,10,14,.86) 80%, rgba(4,10,14,0)); pointer-events: none; }
+  #terrBanner.on { animation: trBanner .45s cubic-bezier(.2,.9,.3,1.3); }
+  #terrBanner b { display: block; font-size: 56px; font-weight: 900; color: #FFB48A; text-shadow: 0 0 24px rgba(217,123,79,.6); }
+  #terrBanner small { display: block; margin-top: 4px; font-size: 18px; color: #dfe7ea; }
+  @keyframes trBanner { from { transform: translateY(-50%) scaleY(0); opacity: 0; } to { transform: translateY(-50%); opacity: 1; } }
+  .terr-screen { z-index: 30; background: linear-gradient(90deg, rgba(6,14,18,.9) 0%, rgba(6,14,18,.66) 50%, rgba(6,14,18,.25) 85%); }
+  @media (max-width: 760px) { .terr-screen { background: rgba(6,14,18,.82); } }
+  .join-row { display: flex; gap: 8px; margin-top: 10px; }
+  .join-row input { flex: 1; min-width: 0; font: 800 18px var(--sg-font); letter-spacing: .2em; text-align: center; color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.22); border-radius: 8px; outline: none; -webkit-user-select: text; user-select: text; }
+  .join-row input:focus { border-color: #D97B4F; }
+  .join-row .st-btn { width: auto; margin-top: 0; padding: 0 22px; }
+  #terrStart .st-recs { grid-template-columns: repeat(4, 1fr); }
+  #terrRoomCode small { display: block; font-size: 13px; color: var(--st-ink-soft); font-weight: 400; margin-top: 2px; }
+  #terrSeats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .terr-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border: 2px solid; border-radius: 10px; background: rgba(0,0,0,.3); min-width: 0; }
+  .terr-seat.me { box-shadow: 0 0 0 2px #D97B4F inset; }
+  .terr-seat i, .tvs-head i { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; font-style: normal; font-weight: 900; font-size: 20px; color: #0b1418; }
+  .terr-seat b { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .terr-seat span { font-size: 12px; color: var(--st-ink-soft); }
+  #terrRoomOpts .tabs { margin-bottom: 8px; align-items: center; }
+  #terrRoomOpts button:disabled { opacity: .55; cursor: default; }
+  .opt-label { font-size: 14px; font-weight: 800; color: var(--st-ink-soft); margin-right: 4px; }
+  #terrVersus { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; padding: 3vh 3vw; background: radial-gradient(ellipse at center, rgba(20,40,48,.94) 0%, rgba(5,10,14,.97) 75%); animation: trBanner .35s ease-out; }
+  #terrVersus[hidden] { display: none; }
+  .tvs-title { font-size: clamp(20px, 3.6vh, 36px); font-weight: 900; text-shadow: 0 0 18px rgba(217,123,79,.5); }
+  #terrVsGrid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 3vh 8vw; width: min(94vw, 1300px); }
+  .tvs-card { display: flex; flex-direction: column; gap: 1.4vh; padding: 2.2vh 2vw; border: 3px solid; border-radius: 14px; background: rgba(0,0,0,.4); min-width: 0; }
+  .tvs-card.me { box-shadow: 0 0 26px rgba(217,123,79,.45); }
+  .tvs-head { display: flex; align-items: center; gap: 1.2vw; min-width: 0; }
+  .tvs-head i { width: clamp(44px, 9vh, 90px); height: clamp(44px, 9vh, 90px); font-size: clamp(20px, 4vh, 40px); flex: none; }
+  .tvs-info { display: flex; flex-direction: column; min-width: 0; }
+  .tvs-info b { font-size: clamp(18px, 3.6vh, 38px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tvs-info small { font-size: clamp(12px, 1.8vh, 17px); color: #FFB48A; font-weight: 800; }
+  .tvs-stats { display: flex; gap: 1vw; flex-wrap: wrap; }
+  .tvs-stat { display: flex; flex-direction: column; min-width: clamp(56px, 7vw, 110px); padding: .6vh .8vw; border-radius: 8px; background: rgba(255,255,255,.07); }
+  .tvs-stat small { font-size: clamp(10px, 1.5vh, 14px); color: #CFD8D0; }
+  .tvs-stat b { font-size: clamp(16px, 3vh, 30px); font-weight: 900; }
+  .tvs-none { font-size: clamp(14px, 2.2vh, 22px); color: #A3B0A6; font-weight: 800; }
+  .tvs-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: clamp(36px, 9vh, 110px); font-weight: 900; font-style: italic; color: #D97B4F; text-shadow: 0 0 30px rgba(217,123,79,.6); pointer-events: none; }
+  #terrResult { z-index: 60; background: rgba(5,12,15,.72); display: flex; align-items: center; justify-content: center; }
+  #terrResult[hidden] { display: none; }
+  #terrResTable .asd-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  #terrResTable th, #terrResTable td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: center; }
+  #terrResTable th { color: #FFB48A; }
+  #terrResTable .asd-result-mine { color: #FFB48A; }
+  @media (max-width: 900px) { #terrBoard { width: 190px; } #terrFeed { width: 210px; } .tr-row small { display: none; } .tr-row { grid-template-columns: 16px 10px 1fr auto; } }
+  @media (max-width: 760px) { #terrBoard { top: 50px; left: 6px; right: 6px; width: auto; flex-direction: row; flex-wrap: wrap; } .tr-row { flex: 1 1 45%; font-size: 12px; padding: 3px 6px; } #terrFeed { display: none; } #terrSeats { grid-template-columns: repeat(2, 1fr); } #terrVsGrid { grid-template-columns: 1fr; gap: 1.4vh; } .tvs-mark { display: none; } #terrStart .st-recs { grid-template-columns: repeat(2, 1fr); } #terrClock { font-size: 20px; } }
   @media (max-width: 760px) { #meteorHud { gap: 5px; flex-wrap: nowrap; } #meteorHud .hud-box { min-width: 0; padding: 4px 8px; } #meteorHud .hud-box b { font-size: 16px; } #meteorHud .wide-only { display: none; } .shield-pips i { width: 10px; height: 10px; } .meteor-tag { display: none; } }  @media (max-width: 640px) {
     .hud { grid-template-columns: repeat(3, 1fr); }
     .line-text { font-size: 19px; }
@@ -123,7 +197,8 @@
         <button class="st-btn" id="openMeteorWord" type="button">☄️ 낱말 운석<small>낱말을 쳐서 운석 격추</small></button>
         <button class="st-btn" id="openMeteorSentence" type="button">☄️ 짧은 글 운석<small>속담·짧은 문장으로 격추</small></button>
       </div>
-      <button class="st-btn soon" type="button" disabled>낱말 영토전 (4인)<small>준비 중</small></button>
+      <button class="st-btn" id="openTerritory" type="button">🗺️ 낱말 영토전 (4인)<small>낱말을 쳐서 땅 넓히기 · 랜덤 매칭</small></button>
+      <button class="st-btn" type="button" data-account-open="stats">📊 내 통계 · 최근 20매치</button>
       <button class="st-btn" id="openMine" type="button">📝 내 수행평가 기록</button>
       <p class="login-note" id="menuLoginNote" hidden>로그인하지 않은 링크라 기록이 이 기기에만 남고 수행평가에는 반영되지 않아요.</p>
     </div>
@@ -285,11 +360,114 @@
   </div>
 </div>
 
-<script src="games/44.typing/44.typing-core.js?v=20261214a"></script>
-<script src="games/44.typing/44.typing-records.js?v=20261214a"></script>
-<script src="games/44.typing/44.typing-practice.js?v=20261214a"></script>
-<script src="games/44.typing/44.typing-meteor-words.js?v=20261214a"></script>
-<script src="games/44.typing/44.typing-meteor.js?v=20261214a"></script>
-<script src="games/44.typing/44.typing-app.js?v=20261214a"></script>
+<div id="terrPlay" hidden>
+  <canvas id="terrCanvas"></canvas>
+  <div id="terrHud" hidden>
+    <div class="hud-box" id="terrTop"><b id="terrClock">1:30</b><span class="room-code-tag in-flow" id="terrRoomTag"></span></div>
+    <div id="terrBoard"></div>
+    <div id="terrFeed"></div>
+    <button type="button" id="terrLeave">나가기</button>
+    <div id="terrWatch" hidden>관전 중</div>
+  </div>
+  <div id="terrInputRow" hidden><span>입력</span><input id="terrInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><span id="terrKpm">타수 0</span></div>
+  <div id="terrBanner" hidden></div>
+</div>
+
+<div class="st-screen terr-screen" id="terrStart" hidden>
+  <div class="st-wrap">
+    <div class="practice-top"><h1 class="st-title">낱말 영토전</h1><button class="st-btn" style="width:auto;min-height:0;margin:0" type="button" data-terr-back>← 메뉴</button></div>
+    <div class="st-card">
+      <button class="st-btn primary" id="terrCreate" type="button">방 만들기</button>
+      <button class="st-btn primary" id="terrRandom" type="button">랜덤 매칭</button>
+      <div class="join-row"><input type="text" id="terrJoinCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="방 코드 5자리"><button type="button" class="st-btn" id="terrJoin">입장</button></div>
+      <button type="button" class="st-btn" data-account-open="stats">📊 내 통계 · 최근 20매치</button>
+      <p class="login-note" id="terrNote"></p>
+    </div>
+    <div class="st-card">
+      <div class="st-recs" style="margin-top:0">
+        <div class="st-rec"><span>판 수</span><b id="terrRecGames">-</b></div>
+        <div class="st-rec"><span>1위</span><b id="terrRecWins">-</b></div>
+        <div class="st-rec"><span>평균 순위</span><b id="terrRecRank">-</b></div>
+        <div class="st-rec"><span>평균 타수</span><b id="terrRecKpm">-</b></div>
+      </div>
+      <p class="login-note" id="terrRecNote" hidden>로그인한 반 링크에서만 기록이 쌓여요.</p>
+    </div>
+    <div class="st-card">
+      <h2>조작 방법</h2>
+      <div class="st-keys">
+        <kbd>글자 입력</kbd><span>내 땅과 맞닿은 칸에 보이는 낱말을 아래 입력칸에 칩니다</span>
+        <kbd>Enter</kbd><span>그 낱말이 있는 칸을 차지합니다(영어는 띄어쓰기로도 돼요)</span>
+      </div>
+    </div>
+    <div class="st-card">
+      <h2>규칙</h2>
+      <ul class="st-rules">
+        <li>4명이 네 귀퉁이에서 시작해 <b>1분 30초</b> 동안 땅을 넓혀요. 끝날 때 칸이 가장 많은 사람이 1위(⭐ 황금 칸은 2칸).</li>
+        <li>빈 칸은 짧은 낱말, <b>남의 칸</b>은 긴 낱말을 쳐야 빼앗아요. 10초 지킨 칸은 <b>성벽</b>이 되어 짧은 문장을 쳐야 해요.</li>
+        <li>내 땅으로 빙 둘러싼 칸은 저절로 내 것이 돼요. 시작 칸(집)은 뺏기지 않아요.</li>
+        <li>❓ 행운 상자: 주변 땅·빼앗기·방패·한 글자 낱말·꽝 중 하나. 💥 폭탄: 맞닿은 칸을 모두 차지.</li>
+        <li>☄️ 20초마다 별똥별이 떨어져 여러 칸의 주인이 바뀌어요. 순위가 낮을수록 땅을 받을 확률이 커요.</li>
+        <li>3·4위는 낱말이 짧아지고, 끝나기 15초 전에 대역전 폭탄을 받아요.</li>
+        <li>빈자리는 AI 가 채우고, 사람이 2명 이상인 판만 계정 통계에 들어가요. 수행평가에는 들어가지 않아요.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="st-screen terr-screen" id="terrRoom" hidden>
+  <div class="st-wrap">
+    <div class="st-card">
+      <h2 id="terrRoomCode"></h2>
+      <div id="terrSeats"></div>
+      <div id="terrRoomOpts">
+        <div class="tabs"><button type="button" data-terr-lang="ko">한글</button><button type="button" data-terr-lang="en">영어</button></div>
+        <div class="tabs"><span class="opt-label">AI</span><button type="button" data-terr-level="easy">쉬움</button><button type="button" data-terr-level="normal">보통</button><button type="button" data-terr-level="hard">어려움</button></div>
+      </div>
+      <p class="login-note" id="terrRoomNote"></p>
+      <div class="st-row"><button class="st-btn primary" id="terrRoomStart" type="button">시작</button><button class="st-btn" id="terrRoomLeave" type="button">방 나가기</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="st-screen terr-screen" id="terrParty" hidden>
+  <div class="st-wrap">
+    <div class="st-card" id="terrPartyMount"></div>
+  </div>
+</div>
+
+<div id="terrVersus" hidden>
+  <div class="tvs-title" id="terrVsTitle"></div>
+  <div id="terrVsGrid"></div>
+</div>
+
+<div class="st-screen" id="terrResult" hidden>
+  <div class="st-card result-card">
+    <h2 id="terrResTitle"></h2>
+    <div id="terrResTable"></div>
+    <p class="result-msg" id="terrResMsg"></p>
+    <div class="st-row"><button class="st-btn primary" id="terrResAgain" type="button">방으로</button><button class="st-btn" id="terrResLeave" type="button">방 나가기</button></div>
+  </div>
+</div>
+
+<script charset="utf-8" src="common/room-drop-recovery.js?v=20261214terr"></script>
+<script charset="utf-8" src="common/match-kit.js?v=20261214terr"></script>
+<script charset="utf-8" src="common/room-kit.js?v=20261214terr"></script>
+<script charset="utf-8" src="common/character-kit.js?v=20261214terr"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261214terr"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=6"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script src="games/44.typing/44.typing-core.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-records.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-practice.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-meteor-words.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-meteor.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-territory-rules.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-territory-account.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-territory-view.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-territory-net.js?v=20261214terr"></script>
+<script src="games/44.typing/44.typing-app.js?v=20261214terr"></script>
 </body>
 </html>

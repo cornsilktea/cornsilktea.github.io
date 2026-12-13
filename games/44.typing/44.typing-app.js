@@ -72,6 +72,8 @@ class TypingApp {
         this.mine = new TypingScreen(TypingDom.byId("myScreen"));
         this.result = new TypingScreen(TypingDom.byId("resultScreen"));
         this.meteor = new MeteorArcade({ back: () => this.openMenu() });
+        this.territoryAccount = new TerritoryAccount();
+        this.territory = new WordTerritoryArena(this.territoryAccount, { back: () => this.openMenu() });
         this.keeper = new DeviceTypingRecords();
         this.setup = TypingAssessmentRules.emptySetup();
         this.language = "ko";
@@ -81,14 +83,18 @@ class TypingApp {
             finished: (text, result) => void this.finish(text, result),
             quit: () => this.openPicker()
         });
+        this.territoryAccount.bind();
         this.bind();
         void this.boot();
+        if (WordTerritoryArena.hasSavedRoom())
+            this.openTerritory();
     }
     bind() {
         TypingDom.byId("openLong").addEventListener("click", () => this.openPicker());
         TypingDom.byId("openMine").addEventListener("click", () => this.openMine());
         TypingDom.byId("openMeteorWord").addEventListener("click", () => this.openMeteor("word"));
         TypingDom.byId("openMeteorSentence").addEventListener("click", () => this.openMeteor("sentence"));
+        TypingDom.byId("openTerritory").addEventListener("click", () => this.openTerritory());
         document.querySelectorAll("[data-back-menu]").forEach((button) => button.addEventListener("click", () => this.openMenu()));
         document.querySelectorAll("[data-lang]").forEach((tab) => tab.addEventListener("click", () => {
             this.language = tab.dataset.lang === "en" ? "en" : "ko";
@@ -126,7 +132,14 @@ class TypingApp {
     openMeteor(kind) {
         this.practice.stop();
         [this.menu, this.picker, this.practiceScreen, this.mine, this.result].forEach((each) => each.hide());
+        this.territory.close();
         this.meteor.open(kind);
+    }
+    openTerritory() {
+        this.practice.stop();
+        this.meteor.close();
+        [this.menu, this.picker, this.practiceScreen, this.mine, this.result].forEach((each) => each.hide());
+        this.territory.open();
     }
     openMenu() {
         this.practice.stop();

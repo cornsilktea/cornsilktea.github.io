@@ -70,5 +70,31 @@ const replay = new Match("ko", 19);
 for (let now = 0; now <= Rules.MATCH_MS; now += 500) replay.tick(now);
 check("같은 시드면 같은 판", JSON.stringify(replay.cells) === JSON.stringify(t.cells));
 
+class LockstepCheck {
+  static run(language, seed) {
+    vm.runInContext("this.Bot = WordTerritoryBot; this.Rng = WordTerritoryRandom;", context);
+    const host = new Match(language, seed), log = [];
+    const bots = [0, 1, 2, 3].map((s) => new context.Bot(s, [300, 250, 200, 150][s], new context.Rng(seed + 7919 * (s + 1))));
+    for (let now = 0; now <= Rules.MATCH_MS + 16 && !host.ended; now += 16) {
+      const at = Math.min(now, Rules.MATCH_MS);
+      const before = host.progressMark();
+      host.tick(at);
+      if (host.progressMark() !== before) log.push({ k: "t", at });
+      if (host.ended) break;
+      bots.forEach((bot) => {
+        const plan = bot.plan;
+        if (bot.step(host, at) && plan) log.push({ k: "c", p: bot.seat, w: plan.text, at });
+      });
+    }
+    const copy = new Match(language, seed);
+    log.forEach((entry) => { if (entry.k === "t") copy.tick(entry.at); else copy.claim(entry.p, entry.w, entry.at); });
+    return { same: JSON.stringify(copy.cells) === JSON.stringify(host.cells) && JSON.stringify(copy.seats) === JSON.stringify(host.seats) && copy.events.length === host.events.length && copy.ended, log: log.length };
+  }
+}
+[["ko", 3], ["ko", 41], ["en", 5], ["en", 77]].forEach(([language, seed]) => {
+  const result = LockstepCheck.run(language, seed);
+  check("기록만 다시 하면 방장과 같은 판(" + language + " " + seed + ")", result.same, result.log);
+});
+
 console.log("통과 " + pass + "개, 실패 " + fail + "개");
 process.exitCode = fail ? 1 : 0;

@@ -419,6 +419,11 @@ class WordTerritoryMatch {
     });
   }
 
+  progressMark(): string {
+    const walls = this.cells.filter((cell) => cell.wall).length;
+    return this.events.length + "|" + walls + "|" + this.meteorAt + "|" + this.warned + "|" + this.comebackDone + "|" + this.ended;
+  }
+
   standings(): { seat: number; score: number; rank: number }[] {
     const scores = this.scores();
     return this.seats.map((_, seat) => ({ seat, score: scores[seat] as number, rank: this.rankOf(seat, scores) })).sort((a, b) => a.rank - b.rank || a.seat - b.seat);
