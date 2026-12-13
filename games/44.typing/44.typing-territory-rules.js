@@ -1,5 +1,9 @@
 "use strict";
 class WordTerritoryRules {
+    static growWeights(rank) {
+        const factor = WordTerritoryRules.catchupFactor(rank, WordTerritoryRules.LUCK_CATCHUP);
+        return WordTerritoryRules.LUCK_GROW_WEIGHTS.slice(0, WordTerritoryRules.LUCK_GROW_MAX).map((weight, i) => [i + 1, weight * Math.pow(factor, i)]);
+    }
     static catchupFactor(rank, strength) {
         return 1 + strength * (Math.max(1, Math.min(WordTerritoryRules.SEATS, rank)) - 1) / (WordTerritoryRules.SEATS - 1);
     }
@@ -8,11 +12,7 @@ WordTerritoryRules.RADIUS = 4;
 WordTerritoryRules.SEATS = 4;
 WordTerritoryRules.MATCH_MS = 60000;
 WordTerritoryRules.WALL_MS = 10000;
-WordTerritoryRules.SHIELD_MS = 7000;
-WordTerritoryRules.SHORT_COUNT = 3;
 WordTerritoryRules.ENCLOSE_MAX = 5;
-WordTerritoryRules.STEAL_COUNT = 2;
-WordTerritoryRules.STEAL_PER_RANK = 6;
 WordTerritoryRules.METEOR_ENABLED = false;
 WordTerritoryRules.METEOR_FIRST_MS = 20000;
 WordTerritoryRules.METEOR_EVERY_MS = 20000;
@@ -28,11 +28,8 @@ WordTerritoryRules.LUCK_METEOR_MAX = 16;
 WordTerritoryRules.LUCK_METEOR_EMPTY = 0;
 WordTerritoryRules.LUCK_METEOR_CATCHUP = 12;
 WordTerritoryRules.LUCK_CATCHUP = 8;
-WordTerritoryRules.LUCK_SPREAD = 25;
-WordTerritoryRules.LUCK_STEAL = 20;
-WordTerritoryRules.LUCK_SHIELD = 20;
-WordTerritoryRules.LUCK_SHORT = 20;
-WordTerritoryRules.LUCK_MISS = 0;
+WordTerritoryRules.LUCK_GROW_MAX = 2;
+WordTerritoryRules.LUCK_GROW_WEIGHTS = [4, 3, 2, 1];
 class WordTerritoryRandom {
     constructor(seed) { this.state = (seed >>> 0) || 1; }
     next() {
@@ -129,7 +126,9 @@ class WordTerritoryCell {
         this.heldAt = 0;
         this.wall = false;
         this.home = false;
+        this.shown = new Array(WordTerritoryRules.SEATS).fill(null);
     }
+    forgetShown() { this.shown.fill(null); }
 }
 class WordTerritoryMatch {
     constructor(language, seed) {
@@ -149,7 +148,7 @@ class WordTerritoryMatch {
         for (let i = 0; i < this.board.size; i++)
             this.cells.push(new WordTerritoryCell());
         for (let s = 0; s < WordTerritoryRules.SEATS; s++)
-            this.seats.push({ shieldUntil: 0, shortLeft: 0, claims: 0, keys: 0 });
+            this.seats.push({ shieldUntil: 0, claims: 0, keys: 0 });
         this.setup();
     }
     setup() {
@@ -167,6 +166,19 @@ class WordTerritoryMatch {
         take(WordTerritoryRules.LUCK_GOLD, "gold");
         take(WordTerritoryRules.LUCK_BOMB, "bomb");
         this.cells.forEach((cell) => this.rewordCell(cell));
+        this.refreshSight();
+    }
+    refreshSight() {
+        const scores = this.scores();
+        this.seats.forEach((_, seat) => {
+            const easy = this.rankOf(seat, scores) >= WordTerritoryRules.CATCHUP_EASY_RANK && WordTerritoryRules.LUCK_CATCHUP > 0;
+            this.cells.forEach((cell, index) => {
+                if (!this.visibleTo(seat, index))
+                    cell.shown[seat] = null;
+                else if (cell.shown[seat] === null)
+                    cell.shown[seat] = easy ? cell.easy : cell.word;
+            });
+        });
     }
     luckyTarget() { return Math.round(this.board.size * WordTerritoryRules.LUCK_BOX_RATIO); }
     nearHome(index) {
@@ -176,9 +188,9 @@ class WordTerritoryMatch {
         return cell.owner < 0 ? "empty" : cell.wall ? "wall" : "steal";
     }
     rewordCell(cell) {
-        if (cell.word)
+        if (cell.word && !cell.shown.includes(cell.word))
             this.deck.release(cell.word);
-        if (cell.easy)
+        if (cell.easy && !cell.shown.includes(cell.easy))
             this.deck.release(cell.easy);
         if (cell.home) {
             cell.word = cell.easy = "";
@@ -206,19 +218,13 @@ class WordTerritoryMatch {
             return false;
         return this.board.neighbors[index].some((n) => this.cells[n].owner === seat);
     }
-    display(seat, index, scores = this.scores()) {
-        if (!this.visibleTo(seat, index))
-            return null;
-        const cell = this.cells[index];
-        const easy = this.rankOf(seat, scores) >= WordTerritoryRules.CATCHUP_EASY_RANK && WordTerritoryRules.LUCK_CATCHUP > 0;
-        const text = easy ? cell.easy : cell.word;
-        return this.seats[seat].shortLeft > 0 ? Array.from(text)[0] : text;
+    display(seat, index) {
+        return this.cells[index].shown[seat] ?? null;
     }
     targets(seat) {
-        const scores = this.scores();
         const list = [];
         for (let i = 0; i < this.cells.length; i++) {
-            const text = this.display(seat, i, scores);
+            const text = this.display(seat, i);
             if (text !== null)
                 list.push({ index: i, text });
         }
@@ -238,8 +244,6 @@ class WordTerritoryMatch {
         if (from >= 0 && this.shielded(from, now))
             return this.emit({ kind: "blocked", at: now, seat, from, cells: [hit] });
         const state = this.seats[seat];
-        if (state.shortLeft > 0)
-            state.shortLeft--;
         state.claims++;
         state.keys += KeystrokeCounter.ofText(text);
         const kind = cell.kind;
@@ -255,6 +259,7 @@ class WordTerritoryMatch {
             this.blast(seat, hit, now);
         }
         this.encloseAround(seat, hit, now);
+        this.refreshSight();
         return event;
     }
     priority(index) {
@@ -270,12 +275,14 @@ class WordTerritoryMatch {
         cell.owner = seat;
         cell.heldAt = now;
         cell.wall = false;
+        cell.forgetShown();
         this.rewordCell(cell);
     }
     release(index) {
         const cell = this.cells[index];
         cell.owner = -1;
         cell.wall = false;
+        cell.forgetShown();
         this.rewordCell(cell);
     }
     takeable(index, seat, now) {
@@ -288,33 +295,19 @@ class WordTerritoryMatch {
         this.emit({ kind: "bomb", at: now, seat, from: -1, cells: won });
     }
     rollLuck(seat, index, now) {
-        const factor = WordTerritoryRules.catchupFactor(this.rankOf(seat), WordTerritoryRules.LUCK_CATCHUP);
-        const luck = this.rng.weighted([
-            ["spread", WordTerritoryRules.LUCK_SPREAD * factor],
-            ["steal", WordTerritoryRules.LUCK_STEAL * factor],
-            ["shield", WordTerritoryRules.LUCK_SHIELD * factor],
-            ["short", WordTerritoryRules.LUCK_SHORT * factor],
-            ["miss", WordTerritoryRules.LUCK_MISS / factor]
-        ]);
-        const state = this.seats[seat];
-        let cells = [];
-        if (luck === "spread") {
-            cells = this.board.neighbors[index].filter((n) => this.cells[n].owner < 0 && !this.cells[n].home);
-            cells.forEach((n) => this.take(n, seat, now));
-        }
-        else if (luck === "steal") {
-            const scores = this.scores();
-            const mine = this.rankOf(seat, scores);
-            const pool = this.cells.map((_, i) => i).filter((i) => this.takeable(i, seat, now) && this.cells[i].owner >= 0);
-            const ahead = pool.filter((i) => this.rankOf(this.cells[i].owner, scores) < mine);
-            cells = this.rng.shuffle(ahead.length ? ahead : pool).slice(0, WordTerritoryRules.STEAL_COUNT + WordTerritoryRules.STEAL_PER_RANK * (mine - 1));
-            cells.forEach((n) => this.take(n, seat, now));
-        }
-        else if (luck === "shield")
-            state.shieldUntil = now + WordTerritoryRules.SHIELD_MS;
-        else if (luck === "short")
-            state.shortLeft = WordTerritoryRules.SHORT_COUNT;
-        this.emit({ kind: "luck", at: now, seat, from: -1, cells, luck });
+        const size = this.rng.weighted(WordTerritoryRules.growWeights(this.rankOf(seat)));
+        const cells = this.within(index, size).filter((n) => this.takeable(n, seat, now));
+        cells.forEach((n) => this.take(n, seat, now));
+        this.emit({ kind: "luck", at: now, seat, from: -1, cells, luck: "grow", size });
+    }
+    within(index, radius) {
+        const q = this.board.q[index];
+        const r = this.board.r[index];
+        return this.cells.map((_, i) => i).filter((i) => {
+            const dq = this.board.q[i] - q;
+            const dr = this.board.r[i] - r;
+            return i !== index && (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2 <= radius;
+        });
     }
     refillLucky() {
         if (!WordTerritoryRules.LUCK_BOX_REFILL)
@@ -400,6 +393,7 @@ class WordTerritoryMatch {
         });
         this.emit({ kind: "meteor", at: now, seat: -1, from: -1, cells: this.meteorCells.slice() });
         this.meteorCells = [];
+        this.refreshSight();
         this.meteorAt += WordTerritoryRules.METEOR_EVERY_MS;
         this.warned = false;
     }

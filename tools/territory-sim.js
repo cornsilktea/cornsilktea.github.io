@@ -1,6 +1,6 @@
 // 44번 낱말 영토전 시뮬레이션. AI 네 명(정해진 타수)이 규칙 엔진으로 겨뤄 우승 확률을 센다.
 // 기준(12-13 선생님 결정, 실력 약 70 : 운 30): 300·250·200·150타 → 150타 우승 5~12%, 300타 45~57%, 같은 실력이면 자리마다 25% ± 3%.
-// 실행: node tools/territory-sim.js [--games 1000] [--lang ko|en] [--set LUCK_CATCHUP=1.2 ...] [--noluck]
+// 실행: node tools/territory-sim.js [--games 1000] [--lang ko|en] [--set LUCK_CATCHUP=1.2 --set LUCK_GROW_WEIGHTS=[4,3,2,1] ...] [--noluck]
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
 const files = ["44.typing-core.js", "44.typing-meteor-words.js", "44.typing-territory-rules.js"];
@@ -16,10 +16,10 @@ args.forEach((arg, i) => {
   if (arg !== "--set") return;
   const [name, value] = args[i + 1].split("=");
   if (!(name in WordTerritoryRules)) throw new Error("없는 수치: " + name);
-  WordTerritoryRules[name] = Number(value);
+  WordTerritoryRules[name] = value.startsWith("[") ? JSON.parse(value) : Number(value);
 });
 if (args.includes("--noluck")) {
-  Object.assign(WordTerritoryRules, { LUCK_BOX_RATIO: 0, LUCK_GOLD: 0, LUCK_BOMB: 0, LUCK_METEOR_MIN: 0, LUCK_METEOR_MAX: 0, LUCK_CATCHUP: 0, LUCK_METEOR_CATCHUP: 0, STEAL_PER_RANK: 0, COMEBACK_LEFT_MS: -1 });
+  Object.assign(WordTerritoryRules, { LUCK_BOX_RATIO: 0, LUCK_GOLD: 0, LUCK_BOMB: 0, LUCK_METEOR_MIN: 0, LUCK_METEOR_MAX: 0, LUCK_CATCHUP: 0, LUCK_METEOR_CATCHUP: 0, COMEBACK_LEFT_MS: -1 });
 }
 
 class Simulator {

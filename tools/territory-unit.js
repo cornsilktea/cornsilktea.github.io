@@ -10,7 +10,7 @@ let pass = 0, fail = 0;
 const check = (name, ok, detail) => { if (ok) pass++; else { fail++; console.log("  실패: " + name + (detail === undefined ? "" : " — " + JSON.stringify(detail))); } };
 
 class Board {
-  static plain(match) { match.cells.forEach((cell) => { if (!cell.home) cell.kind = "plain"; }); return match; }
+  static plain(match) { match.cells.forEach((cell) => { if (!cell.home) cell.kind = "plain"; }); match.refreshSight(); return match; }
   static claimCell(match, seat, index, now) { const text = match.display(seat, index); return text === null ? null : match.claim(seat, text, now); }
 }
 
@@ -31,8 +31,15 @@ const event = Board.claimCell(m, 0, target, 1000);
 check("낱말을 치면 그 칸 차지", event && event.kind === "claim" && m.cells[target].owner === 0);
 check("남의 칸 낱말은 4~5글자", [...m.cells[target].word].length >= 4);
 check("1번 자리에게는 안 보임(맞닿지 않음)", m.display(1, target) === null);
+m.cells.forEach((c, i) => { if (!c.home && i !== target) { c.owner = -1; c.forgetShown(); } });
+m.refreshSight();
+const enemyView = m.board.neighbors[target].find((n) => !m.cells[n].home);
+m.cells[enemyView].owner = 1; m.cells[enemyView].forgetShown();
+m.refreshSight();
+const before = m.display(1, target);
 m.tick(1000 + Rules.WALL_MS);
 check("10초 지키면 성벽(문장)", m.cells[target].wall && m.cells[target].word.includes(" "));
+check("이미 보던 낱말은 성벽이 돼도 그대로", before !== null && m.display(1, target) === before, [before, m.display(1, target)]);
 check("본진은 뺏을 수 없음", m.display(1, m.board.corners[0]) === null);
 
 const s = Board.plain(new Match("ko", 11));
@@ -51,13 +58,11 @@ const ring = e.board.neighbors[hole];
 ring.slice(1).forEach((n) => { e.cells[n].owner = 0; });
 const last = ring[0];
 e.cells[e.board.neighbors[last].find((n) => n !== hole && e.cells[n].owner !== 0) ?? last].owner = 0;
+e.refreshSight();
 Board.claimCell(e, 0, last, 2000);
 check("둘러싼 빈 칸은 저절로 내 것", e.cells[hole].owner === 0, e.cells[hole].owner);
 
 const short = Board.plain(new Match("en", 17));
-short.seats[0].shortLeft = 1;
-const one = short.display(0, short.board.neighbors[short.board.corners[0]][0]);
-check("1글자 효과면 한 글자만 보임", one.length === 1, one);
 check("영어 낱말은 영문만", short.cells.filter((c) => !c.home).every((c) => /^[A-Za-z ,.'?!]+$/.test(c.word)));
 
 const t = new Match("ko", 19);
@@ -66,6 +71,23 @@ const kinds = t.events.map((ev) => ev.kind);
 check("별똥별은 꺼져 있음", !kinds.includes("meteorWarn") && !kinds.includes("meteor"));
 check("1분에 끝남", Rules.MATCH_MS === 60000 && t.ended && kinds[kinds.length - 1] === "end");
 check("성벽 문장 끝에 온점이 없음", t.cells.every((c) => !/\.$/.test(c.word) && !/\.$/.test(c.easy)));
+const g = Board.plain(new Match("ko", 23));
+const box = g.board.neighbors[g.board.corners[0]].find((n) => !g.cells[n].home);
+g.cells[box].kind = "lucky";
+g.refreshSight();
+Board.claimCell(g, 0, box, 1000);
+const grow = g.events.find((ev) => ev.kind === "luck");
+check("행운 상자는 그 칸 둘레를 내 땅으로", grow && grow.size >= 1 && grow.cells.length > 0 && grow.cells.every((i) => g.cells[i].owner === 0), grow);
+const rankShift = Rules.growWeights(4).map(([, w]) => w), rankTop = Rules.growWeights(1).map(([, w]) => w);
+const widest = (list) => list[list.length - 1] / list.reduce((a, b) => a + b);
+check("순위가 낮으면 넓게 퍼질 확률이 큼", widest(rankShift) > widest(rankTop), [rankShift, rankTop]);
+const fixed = Board.plain(new Match("ko", 29));
+const fixCell = fixed.board.neighbors[fixed.board.corners[0]].find((n) => !fixed.cells[n].home);
+const fixText = fixed.display(0, fixCell);
+fixed.cells[fixed.board.corners[1]].owner = 1;
+fixed.seats.forEach((_, seat) => { if (seat) fixed.cells.forEach((c, i) => { if (!c.home && fixed.board.neighbors[i].includes(fixed.board.corners[seat])) c.owner = seat; }); });
+fixed.refreshSight();
+check("순위가 바뀌어도 보던 낱말은 그대로", fixed.display(0, fixCell) === fixText, [fixText, fixed.display(0, fixCell)]);
 Rules.METEOR_ENABLED = true;
 const sky = new Match("ko", 19);
 for (let now = 0; now <= Rules.MATCH_MS; now += 500) sky.tick(now);

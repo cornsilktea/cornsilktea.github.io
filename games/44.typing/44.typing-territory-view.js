@@ -226,16 +226,15 @@ class WordTerritoryBoardPainter {
         context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
         context.clearRect(0, 0, this.width, this.height);
         const match = state.match;
-        const scores = match.scores();
         const typed = state.typed.trim();
         for (let i = 0; i < match.cells.length; i++)
-            this.paintCell(state, i, now, scores, typed);
+            this.paintCell(state, i, now, typed);
         this.paintMeteorWarning(match, now);
         this.effects.draw(context, layout, now);
         if (state.countdown > 0)
             this.paintCountdown(state.countdown);
     }
-    paintCell(state, index, now, scores, typed) {
+    paintCell(state, index, now, typed) {
         const context = this.context, layout = this.layout, match = state.match;
         const cell = match.cells[index];
         const pulseAt = this.effects.pulse.get(index);
@@ -271,7 +270,7 @@ class WordTerritoryBoardPainter {
             context.stroke();
             context.restore();
         }
-        const text = state.viewer >= 0 ? match.display(state.viewer, index, scores) : null;
+        const text = state.viewer >= 0 ? match.display(state.viewer, index) : null;
         const target = text !== null && typed.length > 0 && text.startsWith(typed);
         if (target || index === state.pending) {
             context.save();
@@ -380,10 +379,7 @@ WordTerritoryBoardPainter.ASIDE_FOCUS = 0.7;
 WordTerritoryBoardPainter.ASIDE_MIN_WIDTH = 1000;
 class WordTerritoryEventText {
     static luckLabel(event) {
-        const luck = event.luck || "miss";
-        if (luck === "spread" || luck === "steal")
-            return WordTerritoryEventText.LUCK_TEXT[luck] + " +" + event.cells.length;
-        return WordTerritoryEventText.LUCK_TEXT[luck];
+        return "주변 " + (event.size ?? 1) + "칸까지 확장 +" + event.cells.length;
     }
     static feed(event, name) {
         const who = event.seat >= 0 ? name(event.seat) : "";
@@ -400,7 +396,6 @@ class WordTerritoryEventText {
         }
     }
 }
-WordTerritoryEventText.LUCK_TEXT = { spread: "주변 땅 차지", steal: "앞선 친구 땅 빼앗기", shield: "방패 7초", short: "다음 3번 한 글자", miss: "꽝" };
 class WordTerritoryScoreboard {
     constructor(root) {
         this.root = root;
