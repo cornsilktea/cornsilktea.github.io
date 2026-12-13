@@ -67,6 +67,7 @@ class TypingApp {
   private readonly mine = new TypingScreen(TypingDom.byId("myScreen"));
   private readonly result = new TypingScreen(TypingDom.byId("resultScreen"));
   private readonly practice: LongTextPracticeView;
+  private readonly meteor = new MeteorArcade({ back: () => this.openMenu() });
   private keeper: TypingRecordKeeper = new DeviceTypingRecords();
   private setup: TypingAssessmentSetup = TypingAssessmentRules.emptySetup();
   private language: TypingLanguage = "ko";
@@ -85,6 +86,8 @@ class TypingApp {
   private bind(): void {
     TypingDom.byId("openLong").addEventListener("click", () => this.openPicker());
     TypingDom.byId("openMine").addEventListener("click", () => this.openMine());
+    TypingDom.byId("openMeteorWord").addEventListener("click", () => this.openMeteor("word"));
+    TypingDom.byId("openMeteorSentence").addEventListener("click", () => this.openMeteor("sentence"));
     document.querySelectorAll<HTMLElement>("[data-back-menu]").forEach((button) => button.addEventListener("click", () => this.openMenu()));
     document.querySelectorAll<HTMLElement>("[data-lang]").forEach((tab) => tab.addEventListener("click", () => {
       this.language = tab.dataset.lang === "en" ? "en" : "ko";
@@ -115,8 +118,15 @@ class TypingApp {
     screen.show();
   }
 
+  private openMeteor(kind: MeteorKind): void {
+    this.practice.stop();
+    [this.menu, this.picker, this.practiceScreen, this.mine, this.result].forEach((each) => each.hide());
+    this.meteor.open(kind);
+  }
+
   private openMenu(): void {
     this.practice.stop();
+    this.meteor.close();
     this.renderMenu();
     this.showOnly(this.menu);
   }
