@@ -54,6 +54,8 @@ class LongTextPracticeView {
   private lineIndex = 0;
   private composing = false;
   private enterPending = false;
+  private settling = false;
+  private waitingAtLineStart = false;
   private readonly input: HTMLInputElement;
   private readonly mirror: HTMLElement;
   private readonly target: HTMLElement;
@@ -87,6 +89,8 @@ class LongTextPracticeView {
     this.lineIndex = 0;
     this.composing = false;
     this.enterPending = false;
+    this.settling = false;
+    this.waitingAtLineStart = false;
     this.input.value = "";
     this.part("practiceTitle").textContent = text.title + " · " + text.author;
     this.part("practiceNote").textContent = "약 " + text.keystrokes + "타 · " + text.note;
@@ -205,6 +209,7 @@ class LongTextPracticeView {
     input.addEventListener("compositionstart", () => { this.composing = true; });
     input.addEventListener("compositionend", () => {
       this.composing = false;
+      if (this.settling) return;
       this.changed();
       if (this.enterPending) { this.enterPending = false; this.pressEnter(); }
     });
@@ -213,7 +218,12 @@ class LongTextPracticeView {
 
   private pressEnter(): void {
     if (!this.session || !this.text) return;
+    if (this.waitingAtLineStart && !this.input.value) { this.waitingAtLineStart = false; return; }
     if (Array.from(this.input.value).length >= this.targetLength) { this.advance(""); return; }
+    this.nudge();
+  }
+
+  private nudge(): void {
     this.inputRow.classList.remove("nudge");
     void this.inputRow.offsetWidth;
     this.inputRow.classList.add("nudge");
@@ -225,18 +235,38 @@ class LongTextPracticeView {
     const text = this.text;
     if (!session || !text) return;
     session.begin(performance.now());
+    const target = text.lines[this.lineIndex];
+    if (this.waitingAtLineStart && this.input.value) this.leaveLineStart(target);
     const limit = this.targetLength;
     const chars = Array.from(this.input.value);
     if (!this.composing && chars.length > limit) {
-      this.input.value = chars.slice(0, limit).join("");
-      session.setLine(this.lineIndex, this.input.value);
-      this.advance(chars.slice(limit).join("").replace(/^ /, ""));
+      const head = chars.slice(0, limit).join("");
+      this.input.value = head;
+      session.setLine(this.lineIndex, head);
+      if (head === target) { this.advance(chars.slice(limit).join("").replace(/^ /, "")); return; }
+      this.nudge();
+    } else session.setLine(this.lineIndex, this.input.value);
+    if (this.input.value === target) {
+      if (this.composing) this.settleComposition();
+      else this.advance("");
       return;
     }
-    session.setLine(this.lineIndex, this.input.value);
-    if (this.onLastLine && !this.composing && this.input.value === text.lines[this.lineIndex]) { this.advance(""); return; }
-    this.paint(this.mirror, text.lines[this.lineIndex], this.input.value, this.composing);
+    this.paint(this.mirror, target, this.input.value, this.composing);
     this.updateHud(true);
+  }
+
+  private leaveLineStart(target: string): void {
+    this.waitingAtLineStart = false;
+    if (this.input.value.startsWith(" ") && !target.startsWith(" ")) this.input.value = this.input.value.slice(1);
+  }
+
+  private settleComposition(): void {
+    this.settling = true;
+    this.input.blur();
+    this.input.focus();
+    this.settling = false;
+    this.composing = false;
+    this.changed();
   }
 
   private paint(mirror: HTMLElement, target: string, typed: string, composing: boolean): void {
@@ -269,6 +299,7 @@ class LongTextPracticeView {
     this.lineIndex++;
     const next = Array.from(carry).slice(0, this.targetLength).join("");
     this.input.value = next;
+    this.waitingAtLineStart = !next;
     if (next) session.setLine(this.lineIndex, next);
     this.render();
     this.updateHud(true);
