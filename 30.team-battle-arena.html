@@ -952,6 +952,7 @@ SinglePassMaterials.enable(THREE);
       this.bots = {}; this.remotes = {}; this.fx = []; this.ccPending = {};
       this.handled = {};
       services.field.reset();
+      services.vegaDodge.forget();
     }
   }
   class GameClock {
@@ -2753,7 +2754,7 @@ SinglePassMaterials.enable(THREE);
       services.vegaWarnView.dropAll();
       services.vegaBeamView.dropAll();
       services.vegaBurstView.dropAll();
-      services.vegaDodge.live = [];
+      services.vegaDodge.forget();
       services.jupiterSkyView.dropAll();
       services.phantomView.dropAll();
       services.hunterEchoes.dropAll();
@@ -5936,7 +5937,7 @@ SinglePassMaterials.enable(THREE);
     static MODEL = { file: "SpaceRanger", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] };
     static ALT_KEY = "vegaFlight";
     static FORM_MODELS = { vegaFlight: { file: "SpaceRanger_FlightMode", right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] } };
-    static ULT = { vgDelay: GameTime.gameMs(0.5), vgFlyDelay: GameTime.gameMs(0.25), vgPierceDmg: 0.3, vgPierceSlowMul: 0.7, vgPierceSlowMs: GameTime.gameMs(1), vgAllyHeal: 10, vgAimSpread: Math.PI / 18, vgAimStep: Math.PI / 90, vgBotLead: 0.5,
+    static ULT = { vgDelay: GameTime.gameMs(0.8), vgFlyDelay: GameTime.gameMs(0.8), vgPierceDmg: 0.3, vgPierceSlowMul: 0.7, vgPierceSlowMs: GameTime.gameMs(1), vgAllyHeal: 10, vgAimSpread: Math.PI / 18, vgAimStep: Math.PI / 90, vgBotLead: 0.5,
                vgFlyR: 150, vgFlyStunDmg: 20, vgFlyStunMs: GameTime.gameMs(1), vgFlyMs: GameTime.gameMs(4), vgFlySpeed: GameTime.gameSpeed(100), vgBotUltNear: 150, vgBotUltHp: 0.4 };
     static STATS = { name: "베가", role: "shooter", icon: "🛰️", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1.4), dmg: 30, range: 600, beamWidth: 60, ultName: "비행 모드", heals: true };
     static SHOOT_MS = 330;
@@ -6122,7 +6123,8 @@ SinglePassMaterials.enable(THREE);
   }
   class VegaBeamDodge {
     static PAD = 10;
-    constructor(services) { this.services = services; this.live = []; }
+    constructor(services) { this.services = services; this.forget(); }
+    forget() { this.live = []; }
     add(e, t) { if (t < e.fireAt) this.live.push(e); }
     originOf(e) { var A = e.fly ? this.services.targets.ent(e.owner) : null; return A ? { x: A.x, y: A.y } : { x: e.x, y: e.y }; }
     steer(B, held, t) {
