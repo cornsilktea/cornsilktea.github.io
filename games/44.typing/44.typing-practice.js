@@ -34,6 +34,8 @@ class LongTextPracticeView {
         this.lineIndex = 0;
         this.composing = false;
         this.enterPending = false;
+        this.settling = false;
+        this.waitingAtLineStart = false;
         this.lastHud = 0;
         this.running = false;
         this.before = this.make("div", "lines-before");
@@ -62,6 +64,8 @@ class LongTextPracticeView {
         this.lineIndex = 0;
         this.composing = false;
         this.enterPending = false;
+        this.settling = false;
+        this.waitingAtLineStart = false;
         this.input.value = "";
         this.part("practiceTitle").textContent = text.title + " · " + text.author;
         this.part("practiceNote").textContent = "약 " + text.keystrokes + "타 · " + text.note;
@@ -188,6 +192,8 @@ class LongTextPracticeView {
         input.addEventListener("compositionstart", () => { this.composing = true; });
         input.addEventListener("compositionend", () => {
             this.composing = false;
+            if (this.settling)
+                return;
             this.changed();
             if (this.enterPending) {
                 this.enterPending = false;
@@ -199,10 +205,17 @@ class LongTextPracticeView {
     pressEnter() {
         if (!this.session || !this.text)
             return;
+        if (this.waitingAtLineStart && !this.input.value) {
+            this.waitingAtLineStart = false;
+            return;
+        }
         if (Array.from(this.input.value).length >= this.targetLength) {
             this.advance("");
             return;
         }
+        this.nudge();
+    }
+    nudge() {
         this.inputRow.classList.remove("nudge");
         void this.inputRow.offsetWidth;
         this.inputRow.classList.add("nudge");
@@ -214,21 +227,45 @@ class LongTextPracticeView {
         if (!session || !text)
             return;
         session.begin(performance.now());
+        const target = text.lines[this.lineIndex];
+        if (this.waitingAtLineStart && this.input.value)
+            this.leaveLineStart(target);
         const limit = this.targetLength;
         const chars = Array.from(this.input.value);
         if (!this.composing && chars.length > limit) {
-            this.input.value = chars.slice(0, limit).join("");
+            const head = chars.slice(0, limit).join("");
+            this.input.value = head;
+            session.setLine(this.lineIndex, head);
+            if (head === target) {
+                this.advance(chars.slice(limit).join("").replace(/^ /, ""));
+                return;
+            }
+            this.nudge();
+        }
+        else
             session.setLine(this.lineIndex, this.input.value);
-            this.advance(chars.slice(limit).join("").replace(/^ /, ""));
+        if (this.input.value === target) {
+            if (this.composing)
+                this.settleComposition();
+            else
+                this.advance("");
             return;
         }
-        session.setLine(this.lineIndex, this.input.value);
-        if (this.onLastLine && !this.composing && this.input.value === text.lines[this.lineIndex]) {
-            this.advance("");
-            return;
-        }
-        this.paint(this.mirror, text.lines[this.lineIndex], this.input.value, this.composing);
+        this.paint(this.mirror, target, this.input.value, this.composing);
         this.updateHud(true);
+    }
+    leaveLineStart(target) {
+        this.waitingAtLineStart = false;
+        if (this.input.value.startsWith(" ") && !target.startsWith(" "))
+            this.input.value = this.input.value.slice(1);
+    }
+    settleComposition() {
+        this.settling = true;
+        this.input.blur();
+        this.input.focus();
+        this.settling = false;
+        this.composing = false;
+        this.changed();
     }
     paint(mirror, target, typed, composing) {
         const goal = Array.from(target);
@@ -262,6 +299,7 @@ class LongTextPracticeView {
         this.lineIndex++;
         const next = Array.from(carry).slice(0, this.targetLength).join("");
         this.input.value = next;
+        this.waitingAtLineStart = !next;
         if (next)
             session.setLine(this.lineIndex, next);
         this.render();
