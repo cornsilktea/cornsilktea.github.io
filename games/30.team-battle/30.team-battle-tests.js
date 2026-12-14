@@ -3519,6 +3519,7 @@ class ResultCollector {
     if (api.CHARS.victor) want.victor = "front";
     if (api.CHARS.jupiter) want.jupiter = "back";
     if (api.CHARS.ares) want.ares = "front";
+    if (api.CHARS.vega) want.vega = "back";
     Object.keys(want).forEach(function (c) { var got = api.CHAR_TYPES.of(c).botRole; if (got !== want[c]) bad.push(c + " " + got + " (기대 " + want[c] + ")"); });
     api.CHAR_LIST.forEach(function (c) { if (!want[c]) bad.push(c + " 역할이 정해지지 않음"); });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : Object.keys(want).length + "명 역할이 맞음");
@@ -5593,6 +5594,7 @@ class ResultCollector {
   new VictorTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
   new JupiterTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
   new AresTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
+  new VegaTests(api, { world: world, run: run, runAsync: runAsync, FRAME: FRAME, OPEN_Y: OPEN_Y, autoMelee: autoMelee, singleRowWall: singleRowWall }).register();
   run(AUTO, "AI 6명 60초 난전 — 강 맵 + 헌터 고정 (시드 2047)", function (done) {
     var r = autoMelee("river", 60, 2047, "hunter"), kinds = Object.keys(r.issues);
     var roster = r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·");
@@ -11429,6 +11431,203 @@ class JupiterTests {
     run(JupiterTests.AUTO, "AI 6명 60초 난전 — 강 맵 + 유피테르 고정 (시드 3034)", function (done) {
       var r = self.kit.autoMelee("river", 60, 3034, "jupiter"), kinds = Object.keys(r.issues);
       done(kinds.length ? "fail" : "pass", "출전: " + r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·") + " / 킬 " + r.kills + ", 궁극기 " + r.ults + "번" + (kinds.length ? " / " + kinds.map(function (k) { return k + " " + r.issues[k].n + "회 (" + r.issues[k].first + ")"; }).join(", ") : ""));
+    });
+  }
+}
+class VegaTests {
+  static GROUP = "베가";
+  static AUTO = "자동 난전";
+  static HIDDEN_GROUP = "숨김 캐릭터";
+  static VX = 300;
+  constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
+  get C() { return this.api.VegaType.STATS; }
+  get U() { return this.api.VegaType.ULT; }
+  get R() { return this.api.BODY_R; }
+  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("vega"); }
+  foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: VegaTests.VX + dx, y: this.y + (dy || 0) }; }
+  mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: VegaTests.VX + dx, y: this.y + (dy || 0) }; }
+  scene(list, map) { return this.kit.world(map || "testfield", [{ id: "vg", team: "blue", char: "vega", x: VegaTests.VX, y: this.y, angle: 0 }].concat(list || [])); }
+  lost(E) { return E.maxHp - E.hp; }
+  shoot(W, ang, reach) { var vg = W.ent("vg"); vg.cdUntil = 0; this.api.fireBasic(vg, ang, reach); W.step(this.U.vgDelay + 100); return vg; }
+  beams(W) { return W.log.filter(function (p) { return p.path === "meleeHits" && p.v.vgShot; }).map(function (p) { return p.v; }); }
+  warns(W) { return W.log.filter(function (p) { return p.path === "effects" && p.v.type === "vegaBeam"; }).map(function (p) { return p.v; }); }
+  gaugeHits(W) { return W.log.filter(function (p) { return p.path === "hits/vg" && p.v.b; }).map(function (p) { return p.v; }); }
+  verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
+  register() {
+    this.registerHidden();
+    if (!this.unlocked) return;
+    this.registerShot();
+    this.registerPierce();
+    this.registerAim();
+    this.registerFlight();
+    this.registerBot();
+    this.registerAuto();
+  }
+  registerHidden() {
+    var self = this, api = this.api;
+    this.kit.run(VegaTests.HIDDEN_GROUP, "베가는 테스트 서버(?c=testserver 또는 &hidden=vega)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var want = self.unlocked, bad = [];
+      if (!!api.CHARS.vega !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
+      if ((api.CHAR_LIST.indexOf("vega") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
+      if (api.CHAR_TYPES.availableIds().indexOf("vega") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
+      self.verdict(done, bad, want ? "테스트 서버: 베가가 목록·능력치·뽑기에 있음" : "일반 화면: 베가가 목록·능력치·뽑기 어디에도 없음");
+    });
+  }
+  registerShot() {
+    var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP, C = this.C, U = this.U;
+    run(G, "땅: 쏘면 " + api.secs(U.vgDelay) + " 동안 경고 박스를 띄우고 제자리에 서 있다가 발사해 " + C.dmg + "의 피해를 주는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 300)]), vg = W.ent("vg"), f = W.ent("f"), x0 = vg.x;
+      f.cdUntil = Infinity;
+      vg.cdUntil = 0; api.fireBasic(vg, 0, 300);
+      var warn = self.warns(W)[0];
+      if (!warn || warn.fly || warn.len !== C.range || warn.w !== C.beamWidth) bad.push("경고 " + JSON.stringify(warn));
+      if (!vg.type.isRooted(vg, W.t())) bad.push("조준 중 고정 아님");
+      W.step(U.vgDelay - 50);
+      if (self.beams(W).length) bad.push("예고 전에 발사");
+      if (Math.abs(vg.x - x0) > 0.5) bad.push("조준 중 움직임 " + (vg.x - x0));
+      W.step(150);
+      var b = self.beams(W)[0];
+      if (!b) bad.push("발사 안 됨");
+      if (self.lost(f) !== C.dmg) bad.push("피해 " + self.lost(f));
+      self.verdict(done, bad, api.secs(U.vgDelay) + " 뒤 발사, 피해 " + self.lost(f));
+    });
+    run(G, "땅 조준 중 기절하면 레이저가 취소되고, 적도 다친 아군도 없으면 탭해도 쏘지 않고 대기 시간도 쓰지 않는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 300)]), vg = W.ent("vg"), f = W.ent("f");
+      f.cdUntil = Infinity;
+      vg.cdUntil = 0; api.fireBasic(vg, 0, 300); W.step(100);
+      vg.stunUntil = W.t() + 300; W.step(U.vgDelay + 100);
+      if (self.beams(W).length || self.lost(f)) bad.push("기절했는데 발사됨");
+      if (vg.vgShot) bad.push("조준 상태가 남음");
+      var W2 = self.scene([]), v2 = W2.ent("vg");
+      v2.cdUntil = 0; api.fireBasic(v2, 0);
+      if (self.warns(W2).length || v2.cdUntil !== 0) bad.push("빈 곳 탭: 경고 " + self.warns(W2).length + ", 대기 " + v2.cdUntil);
+      self.verdict(done, bad, "기절 → 취소, 빈 곳 탭 → 안 쏨·대기 없음");
+    });
+  }
+  registerPierce() {
+    var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP, C = this.C, U = this.U, red = Math.round(C.dmg * (1 + U.vgPierceDmg));
+    run(G, "관통: 앞 적은 " + C.dmg + ", 그 뒤 적은 " + red + "의 피해와 둔화를 받고, 기본 공격 게이지는 한 발에 한 번만 차는가", function (done) {
+      var bad = [], W = self.scene([self.foe("a", 200), self.foe("b", 450)]), a = W.ent("a"), b = W.ent("b");
+      a.cdUntil = b.cdUntil = Infinity;
+      self.shoot(W, 0, 300);
+      if (self.lost(a) !== C.dmg) bad.push("앞 적 " + self.lost(a));
+      if (self.lost(b) !== red) bad.push("뒤 적 " + self.lost(b));
+      if (a.isSlowed(W.t()) || !b.isSlowed(W.t())) bad.push("둔화 앞 " + a.isSlowed(W.t()) + " 뒤 " + b.isSlowed(W.t()));
+      var swings = new Set(self.gaugeHits(W).map(function (h) { return h.s; }));
+      if (swings.size !== 1) bad.push("게이지 발 수 " + swings.size);
+      self.verdict(done, bad, "앞 " + self.lost(a) + " / 뒤 " + self.lost(b) + " + 둔화, 게이지 한 번");
+    });
+    run(G, "아군: 레이저에 맞은 다친 아군은 " + U.vgAllyHeal + " 회복하고, 그 뒤 적은 강화 피해를 받으며, 적이 없어도 회복이 게이지 적중이 되는가", function (done) {
+      var bad = [], W = self.scene([self.mate("m", 150), self.foe("f", 400)]), m = W.ent("m"), f = W.ent("f");
+      f.cdUntil = m.cdUntil = Infinity; m.hp = m.maxHp - 50;
+      self.shoot(W, 0, 300);
+      if (self.lost(m) !== 50 - U.vgAllyHeal) bad.push("아군 회복 " + (50 - self.lost(m)));
+      if (self.lost(f) !== red) bad.push("아군 뒤 적 " + self.lost(f));
+      var W2 = self.scene([self.mate("m", 200)]), m2 = W2.ent("m");
+      m2.cdUntil = Infinity; m2.hp = m2.maxHp - 50;
+      self.shoot(W2, 0);
+      if (self.lost(m2) !== 50 - U.vgAllyHeal) bad.push("적 없을 때 탭 회복 " + (50 - self.lost(m2)));
+      if (!self.gaugeHits(W2).length) bad.push("회복이 게이지 적중이 아님");
+      self.verdict(done, bad, "아군 +" + U.vgAllyHeal + ", 뒤 적 " + self.lost(f) + ", 회복만으로도 게이지");
+    });
+    run(G, "벽: 벽 너머 적은 강화 피해를 받고, 은신한 적은 맞지 않으며 강화 지점도 되지 않는가", function (done) {
+      var bad = [], api2 = self.api, q = null, map = null;
+      api2.MAP_IDS.some(function (mm) { api2.loadMapData(mm); q = self.kit.singleRowWall(); map = mm; return !!q; });
+      if (!q) { done("fail", "한 줄짜리 벽을 찾지 못함"); return; }
+      var below = q.y + q.h / 2 + self.R + 40, above = q.y - q.h / 2 - self.R - 60;
+      var W = self.kit.world(map, [{ id: "vg", team: "blue", char: "vega", x: q.x, y: below }, { id: "f", team: "red", char: "warrior", x: q.x, y: above }]), f = W.ent("f");
+      f.cdUntil = Infinity;
+      self.shoot(W, -Math.PI / 2, 200);
+      if (self.lost(f) !== red) bad.push("벽 너머 " + self.lost(f));
+      var W2 = self.scene([self.foe("s", 150), self.foe("f", 400)]), s = W2.ent("s"), f2 = W2.ent("f");
+      s.cdUntil = f2.cdUntil = Infinity; s.stealthUntil = W2.t() + 5000;
+      self.shoot(W2, 0, 300);
+      if (self.lost(s)) bad.push("은신한 적이 맞음 " + self.lost(s));
+      if (self.lost(f2) !== C.dmg) bad.push("은신 뒤 적 " + self.lost(f2));
+      self.verdict(done, bad, map + " 벽 너머 " + red + ", 은신 무시·뒤 적 " + C.dmg);
+    });
+  }
+  registerAim() {
+    var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP, U = this.U;
+    run(G, "탭 조준: 가장 가까운 적을 맞추는 ±10° 안에서 적이 더 많이 맞는 방향을 고르는가", function (done) {
+      var bad = [], W = self.scene([self.foe("a", 250, 0), self.foe("b", 450, 60)]), a = W.ent("a"), b = W.ent("b");
+      a.cdUntil = b.cdUntil = Infinity;
+      self.shoot(W, Math.PI);
+      var beam = self.beams(W)[0];
+      if (!beam) bad.push("발사 안 됨");
+      if (!self.lost(a) || !self.lost(b)) bad.push("맞은 적 a " + self.lost(a) + " b " + self.lost(b));
+      if (beam && Math.abs(beam.angle) > U.vgAimSpread + 1e-6) bad.push("각도 " + beam.angle);
+      self.verdict(done, bad, "각도 " + (beam ? (beam.angle * 180 / Math.PI).toFixed(1) : "?") + "°, 두 적 모두 맞음");
+    });
+    run(G, "탭 조준: 적이 없으면 체력 비율이 가장 낮은 다친 아군 쪽으로 쏘는가", function (done) {
+      var bad = [], W = self.scene([self.mate("m1", 200, 0), self.mate("m2", 0, 250)]), m1 = W.ent("m1"), m2 = W.ent("m2");
+      m1.cdUntil = m2.cdUntil = Infinity; m1.hp = m1.maxHp - 20; m2.hp = m2.maxHp - 100;
+      self.shoot(W, 0);
+      var beam = self.beams(W)[0];
+      if (!beam || Math.abs(beam.angle - Math.PI / 2) > 0.2) bad.push("각도 " + (beam && beam.angle));
+      self.verdict(done, bad, "더 다친 아군 쪽(아래)으로 발사");
+    });
+  }
+  registerFlight() {
+    var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP, C = this.C, U = this.U;
+    run(G, "비행 모드: 반경 " + U.vgFlyR + " 적에게 " + U.vgFlyStunDmg + " 피해와 기절, " + api.secs(U.vgFlyMs) + "간 빨라지고 멈추지 않고 레이저를 쏘는가", function (done) {
+      var bad = [], W = self.kit.world("testfield", [{ id: "vg", team: "blue", char: "vega", x: VegaTests.VX, y: self.y, gauge: api.GAUGE_MAX }, self.foe("n", 120), self.foe("far", 400, 100)]), vg = W.ent("vg"), n = W.ent("n"), far = W.ent("far");
+      n.cdUntil = far.cdUntil = Infinity;
+      var base = vg.speed();
+      api.useUlt(vg, 0); W.step(50);
+      if (self.lost(n) !== U.vgFlyStunDmg || !(n.stunUntil > W.t())) bad.push("가까운 적 " + self.lost(n) + " 기절 " + (n.stunUntil > W.t()));
+      if (self.lost(far)) bad.push("먼 적이 맞음");
+      if (!vg.type.flying(vg, W.t()) || !vg.type.ignoresTerrain(vg, W.t())) bad.push("비행 아님");
+      if (!(vg.speed() > base)) bad.push("속도 " + base + "→" + vg.speed());
+      vg.cdUntil = 0; api.fireBasic(vg, 0, 300);
+      if (vg.type.isRooted(vg, W.t())) bad.push("비행 중 조준에 고정됨");
+      var warn = self.warns(W)[0];
+      if (!warn || !warn.fly || warn.fireAt - W.t() !== U.vgFlyDelay) bad.push("비행 경고 " + JSON.stringify(warn));
+      W.step(U.vgFlyMs);
+      if (vg.type.flying(vg, W.t())) bad.push("끝나지 않음");
+      self.verdict(done, bad, "가까운 적 " + U.vgFlyStunDmg + "+기절, 속도 " + Math.round(base) + "→빠름, 비행 중 " + api.secs(U.vgFlyDelay) + " 발사");
+    });
+    run(G, "비행 모드: 벽 위를 지나가고, 끝날 때 벽 안이면 가까운 빈자리로 나오며, 기절하면 바로 내려오는가", function (done) {
+      var bad = [], q = null, map = null;
+      api.MAP_IDS.some(function (mm) { api.loadMapData(mm); q = self.kit.singleRowWall(); map = mm; return !!q; });
+      if (!q) { done("fail", "한 줄짜리 벽을 찾지 못함"); return; }
+      var W = self.kit.world(map, [{ id: "vg", team: "blue", char: "vega", x: q.x, y: q.y, gauge: api.GAUGE_MAX }]), vg = W.ent("vg");
+      api.useUlt(vg, 0); vg.x = q.x; vg.y = q.y; api.resolve(vg);
+      if (vg.x !== q.x || vg.y !== q.y) bad.push("비행 중 벽에서 밀려남");
+      W.step(U.vgFlyMs + 100);
+      api.resolve(vg);
+      if (Math.abs(vg.x - q.x) < q.w / 2 && Math.abs(vg.y - q.y) < q.h / 2) bad.push("끝난 뒤 벽 안 " + Math.round(vg.x) + "," + Math.round(vg.y));
+      var W2 = self.scene([]), v2 = W2.ent("vg");
+      v2.gauge = api.GAUGE_MAX; api.useUlt(v2, 0); W2.step(100);
+      v2.stunUntil = W2.t() + 500; W2.step(50);
+      if (v2.type.flying(v2, W2.t())) bad.push("기절했는데 비행 유지");
+      self.verdict(done, bad, map + " 벽 안에서 비행 → 끝나면 빈자리, 기절 → 즉시 착지");
+    });
+  }
+  registerBot() {
+    var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP;
+    run(G, "AI 피하기: 적 베가의 경고 박스 안에 있으면 옆으로 나가는 방향을 고르고, 경고가 없으면 이동 방향을 바꾸지 않는가", function (done) {
+      var bad = [], W = self.scene([self.foe("f", 300, 10)]), f = W.ent("f"), dodge = api.VEGA_DODGE, held = { x: -1, y: 0 };
+      f.cdUntil = Infinity; dodge.live = [];
+      var before = dodge.steer(f, held, W.t());
+      if (before !== held) bad.push("경고 없을 때 바뀜");
+      var W2 = self.scene([self.foe("f", 300, 10)]), f2 = W2.ent("f"), v2 = W2.ent("vg");
+      f2.cdUntil = Infinity; v2.cdUntil = 0; api.fireBasic(v2, 0, 300);
+      var warn = self.warns(W2)[0];
+      dodge.live = []; dodge.add(warn, W2.t());
+      var out = dodge.steer(f2, held, W2.t());
+      if (out === held || Math.abs(out.x) > 0.01 || out.y <= 0) bad.push("피하는 방향 " + JSON.stringify(out));
+      dodge.live = [];
+      self.verdict(done, bad, "경고 없음 → 그대로, 경고 안(아래쪽) → 아래로 피함");
+    });
+  }
+  registerAuto() {
+    var self = this, api = this.api;
+    this.kit.run(VegaTests.AUTO, "AI 6명 60초 난전 — 강 맵 + 베가 고정 (시드 3034)", function (done) {
+      var r = self.kit.autoMelee("river", 60, 3034, "vega"), kinds = Object.keys(r.issues);
+      var roster = r.list.map(function (e) { return api.CHARS[e.char].name; }).join("·");
+      done(kinds.length ? "fail" : "pass", "출전: " + roster + " / 킬 " + r.kills + ", 궁극기 " + r.ults + "번" +
+        (kinds.length ? " / 규칙 위반: " + kinds.map(function (k) { return k + " " + r.issues[k].n + "번 (처음: " + r.issues[k].first + ")"; }).join("; ") : " / 규칙 위반 없음"));
     });
   }
 }

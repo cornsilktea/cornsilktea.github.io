@@ -2750,6 +2750,9 @@ SinglePassMaterials.enable(THREE);
       services.victorSlamView.dropAll();
       services.aresStrikeView.dropAll();
       services.aresWindView.dropAll();
+      services.vegaWarnView.dropAll();
+      services.vegaBeamView.dropAll();
+      services.vegaDodge.live = [];
       services.jupiterSkyView.dropAll();
       services.phantomView.dropAll();
       services.hunterEchoes.dropAll();
@@ -2783,6 +2786,8 @@ SinglePassMaterials.enable(THREE);
       services.victorSlamView.render(t, nowMs);
       services.aresStrikeView.render(t, nowMs);
       services.aresWindView.render(t);
+      services.vegaWarnView.render(t);
+      services.vegaBeamView.render(t);
     }
   }
 
@@ -2867,6 +2872,7 @@ SinglePassMaterials.enable(THREE);
     isOvercharged(E, t) { return false; }
     isRevealing(E, t) { return false; }
     isRooted(E, t) { return false; }
+    ignoresTerrain(E, t) { return false; }
     skillSpeed(E, t) { return null; }
     speedBonus(E, t) { return 0; }
     get botFrontLeash() { return VanguardRole.BOT_FRONT_LEASH; }
@@ -5906,6 +5912,323 @@ SinglePassMaterials.enable(THREE);
     static dmgFor(T, d) { return !d.air || d.outDmg == null || AresAirZone.covers(T, d) ? d.dmg : d.outDmg; }
     static ownFor(T, d) { if (!d.ownRate) return null; return { base: AresAirZone.dmgFor(T, d) === d.dmg ? d.ownBase : d.ownOutBase, rate: d.ownRate }; }
   }
+  class VegaPalette {
+    static BLUE = 0x7FD8FF;
+    static BLUE_HEX = "#7FD8FF";
+    static RED = 0xFF4A3D;
+    static RED_HEX = "#FF4A3D";
+    static CORE = 0xFFFFFF;
+    static FLOOR = 0x9FE4FF;
+  }
+  class VegaType extends CharacterType {
+    static MODEL = { file: "SpaceRanger", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] };
+    static ALT_KEY = "vegaFlight";
+    static FORM_MODELS = { vegaFlight: { file: "SpaceRanger_FlightMode", right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] } };
+    static ULT = { vgDelay: GameTime.gameMs(0.5), vgFlyDelay: GameTime.gameMs(0.25), vgPierceDmg: 0.3, vgPierceSlowMul: 0.7, vgPierceSlowMs: GameTime.gameMs(1), vgAllyHeal: 10, vgAimSpread: Math.PI / 18, vgAimStep: Math.PI / 90, vgBotLead: 0.5,
+               vgFlyR: 150, vgFlyStunDmg: 20, vgFlyStunMs: GameTime.gameMs(1), vgFlyMs: GameTime.gameMs(4), vgFlySpeed: GameTime.gameSpeed(100), vgFlyHeight: 30, vgFlyBob: 4, vgBotUltNear: 150, vgBotUltHp: 0.4 };
+    static STATS = { name: "베가", role: "shooter", icon: "🛰️", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1.4), dmg: 30, range: 600, beamWidth: 60, ultName: "비행 모드", heals: true };
+    static SHOOT_MS = 330;
+    get idleClip() { return "Ranged_2H_Aiming"; }
+    get runClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.RUN, "Running_A"); }
+    get walkClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.WALK, "Walking_A"); }
+    get altModelKey() { return VegaType.ALT_KEY; }
+    get meleeSpark() { return VegaPalette.BLUE_HEX; }
+    get shotName() { return "레이저"; }
+    flying(E, t) { return !!E.alive && E.buffUntil > t; }
+    usesAltModel(E, t) { return this.flying(E, t); }
+    speedBonus(E, t) { return this.flying(E, t) ? VegaType.ULT.vgFlySpeed : 0; }
+    ignoresTerrain(E, t) { return this.flying(E, t); }
+    hopHeight(E, t) { var u = VegaType.ULT; return this.flying(E, t) ? u.vgFlyHeight + Math.sin(t / 180) * u.vgFlyBob : 0; }
+    skillGlow(E, t) { return this.flying(E, t) ? 0x0A2A3A : 0; }
+    dressPortrait(m) { var spec = VegaType.MODEL, mixer = new THREE.AnimationMixer(m);
+      mixer.clipAction(this.clips[spec.portraitClip]).play(); mixer.update(0.3);
+      m.rotation.y = spec.portraitTurn; m.updateMatrixWorld(true);
+    }
+    isRooted(E, t) { return !!E.vgShot && !E.vgShot.fly; }
+    cannotAttack(E, t) { return !!E.vgShot; }
+    locksFacing(E, t) { return !!E.vgShot; }
+    cannotCast(E, t) { return !!E.vgShot && !E.vgShot.fly; }
+    takeoverBasic(E, ang, reach, t) { return this.services.vegaShots.declines(E, reach, t); }
+    overrideBasic(E, ang, reach, t) { this.services.vegaShots.begin(E, ang, reach, t); return true; }
+    stepSkill(E, t) { this.services.vegaShots.stepOwner(E, t); this.services.vegaFlight.stepOwner(E, t); }
+    cast(E, ang, reach, t) { this.services.vegaFlight.start(E, t); }
+    drawsOwnStrike(d) { return !!(d.vgShot || d.vgFly); }
+    onStrikeShown(d) { var services = this.services;
+      if (d.vgShot) services.vegaBeamView.fire(d);
+      else services.fxView.boom(d.x, d.y, d.radius + ArenaSize.BODY_R, d.team);
+    }
+    botAct(B, target, enemies, t) { return this.services.vegaBot.act(B, target, t); }
+    botUltAllowed(B, target) { return false; }
+    attackClip(v, E, t) { var clips = this.services.models.kit.clips, rest = VegaType.STATS.cd - VegaType.ULT.vgDelay - VegaType.SHOOT_MS - 60;
+      return ["Ranged_2H_Shoot", clips.Ranged_2H_Shoot.duration * 1000 / VegaType.SHOOT_MS, ["Ranged_2H_Reload", clips.Ranged_2H_Reload.duration * 1000 / rest]];
+    }
+    showAimGuide(E, ult, c) { if (ult) return false; this.services.aimGuide.showStrikeLine(VegaType.STATS.range, VegaType.STATS.beamWidth); return true; }
+    addMarkers(v, root, body) { var services = this.services; services.vegaWarnView.prepare(); services.vegaBeamView.prepare(); }
+    statSkillDamage(c) { return VegaType.ULT.vgFlyStunDmg; }
+    basicDesc() { var s = this.services.skilltext, c = this.data, u = VegaType.ULT;
+      return "길이 " + c.range + "·폭 " + c.beamWidth + "의 레이저를 " + s.secs(u.vgDelay) + " 동안 예고한 뒤 발사(그동안 이동 불가). 맞은 적은 " + c.dmg + "의 피해. 탭하면 가장 많이 맞는 방향으로 조준";
+    }
+    passiveDesc() { var u = VegaType.ULT;
+      return "레이저가 벽·설치물·적·아군·해골병사를 지나면 남은 구간이 붉게 강화되어 피해 " + Math.round(u.vgPierceDmg * 100) + "% 증가, " + Math.round((1 - u.vgPierceSlowMul) * 100) + "% 둔화. 레이저에 맞은 아군은 체력 " + u.vgAllyHeal + " 회복";
+    }
+    ultDesc() { var s = this.services.skilltext, u = VegaType.ULT;
+      return "주변 반경 " + u.vgFlyR + " 안 적에게 " + u.vgFlyStunDmg + "의 피해와 " + s.secs(u.vgFlyStunMs) + "간 기절. " + s.secs(u.vgFlyMs) + "간 비행 모드로 변신해 이동속도 " + s.shownSpeed(u.vgFlySpeed) + " 증가, 지형을 무시하고 이동하며 멈추지 않고 레이저 발사";
+    }
+  }
+  class VegaBeamTrace {
+    constructor(services) { this.services = services; }
+    alongOf(o, x, y, ang) { return (o.x - x) * Math.cos(ang) + (o.y - y) * Math.sin(ang); }
+    shieldCut(team, x, y, ang, len, t) { var walls = this.services.shieldWalls, ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, cut = len;
+      walls.active(t).forEach(function (G) { if (G.team === team) return; var s = walls.wallCross(G, x, y, ex, ey); if (s >= 0) cut = Math.min(cut, len * s); });
+      return cut;
+    }
+    counts(src, o, t) { return !!o && o.alive && o.id !== src.id && !o.isProtected(t) && !(o.team !== src.team && o.isStealthed()); }
+    run(src, x, y, ang, t, spotOf) { var services = this.services, self = this, c = VegaType.STATS, len = this.shieldCut(src.team, x, y, ang, c.range, t);
+      var line = { x: x, y: y, angle: ang, len: len, width: c.beamWidth }, red = Math.min(len, services.physics.rayObst(x, y, Math.cos(ang), Math.sin(ang), 0)), redBy = "", bodies = [];
+      services.targets.everyone(t).forEach(function (o) {
+        if (!self.counts(src, o, t)) return;
+        var at = spotOf ? spotOf(o) : o;
+        if (!services.melee.inLine({ x: at.x, y: at.y, hitR: o.hitR }, line)) return;
+        var along = Math.max(0, self.alongOf(at, x, y, ang));
+        bodies.push({ o: o, along: along });
+        if (along < red) { red = along; redBy = o.id; }
+      });
+      services.field.turrets.forEach(function (s) {
+        if (s.e.team === src.team || !services.turrets.isActive(s, t) || !services.melee.inLine({ x: s.e.x, y: s.e.y, hitR: ArenaSize.BODY_R }, line)) return;
+        var along = Math.max(0, self.alongOf(s.e, x, y, ang));
+        if (along < red) { red = along; redBy = ""; }
+      });
+      var foes = bodies.filter(function (b) { return b.o.team !== src.team; });
+      return {
+        len: len, red: red, redBy: redBy,
+        foes: foes.map(function (b) { return b.o; }),
+        redFoes: foes.filter(function (b) { return b.along > red && b.o.id !== redBy; }).length,
+        mends: bodies.filter(function (b) { return b.o.team === src.team && b.o.hp < b.o.maxHp; }).map(function (b) { return b.o; })
+      };
+    }
+  }
+  class VegaBeamZone {
+    static isRed(T, d) { return T.id !== d.vgRedBy && (T.x - d.x) * Math.cos(d.angle) + (T.y - d.y) * Math.sin(d.angle) > d.vgRedFrom; }
+    static dmgFor(T, d) { return VegaBeamZone.isRed(T, d) ? Math.round(d.dmg * (1 + VegaType.ULT.vgPierceDmg)) : d.dmg; }
+    static fxFor(T, d) { var u = VegaType.ULT; return VegaBeamZone.isRed(T, d) ? { slowMs: u.vgPierceSlowMs, slowMul: u.vgPierceSlowMul } : null; }
+    static ownFor(T, d) { return null; }
+  }
+  class StrikeZone {
+    static of(d) { return d.vgRedFrom != null ? VegaBeamZone : AresAirZone; }
+  }
+  class VegaAutoAim {
+    constructor(services) { this.services = services; }
+    inReach(E, o) { return MathKit.hyp(o.x - E.x, o.y - E.y) <= VegaType.STATS.range + o.hitR; }
+    nearestFoe(E, t) { var services = this.services, self = this, best = null, bd = Infinity;
+      services.targets.everyone(t).forEach(function (o) {
+        if (!o || !o.alive || o.team === E.team || o.isProtected(t) || !services.vision.visibleTo(o, E, t) || !self.inReach(E, o)) return;
+        var d = MathKit.hyp(o.x - E.x, o.y - E.y);
+        if (d < bd) { bd = d; best = o; }
+      });
+      return best;
+    }
+    weakestAlly(E, t) { var services = this.services, self = this, best = null, br = Infinity;
+      services.targets.everyone(t).forEach(function (o) {
+        if (!o || !o.alive || o.team !== E.team || o.id === E.id || !(o.hp < o.maxHp) || !self.inReach(E, o)) return;
+        var r = o.hp / o.maxHp;
+        if (r < br) { br = r; best = o; }
+      });
+      return best;
+    }
+    better(a, b) { for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return false; }
+    pick(E, leadSec, t) { var services = this.services, u = VegaType.ULT, anchor = this.nearestFoe(E, t) || this.weakestAlly(E, t);
+      if (!anchor) return null;
+      var spotOf = leadSec ? function (o) { return services.brain.leadSpot(o, leadSec, t); } : null, aim = spotOf ? spotOf(anchor) : anchor;
+      var base = Math.atan2(aim.y - E.y, aim.x - E.x), steps = Math.round(u.vgAimSpread / u.vgAimStep), best = null, bestScore = null;
+      for (var k = 0; k <= steps * 2; k++) {
+        var i = k % 2 ? (k + 1) / 2 : -k / 2, ang = base + i * u.vgAimStep, tr = services.vegaTrace.run(E, E.x, E.y, ang, t, spotOf);
+        if (tr.foes.indexOf(anchor) < 0 && tr.mends.indexOf(anchor) < 0) continue;
+        var score = [tr.foes.length, tr.redFoes, tr.mends.length];
+        if (!bestScore || this.better(score, bestScore)) { bestScore = score; best = ang; }
+      }
+      return { ang: best != null ? best : base, target: anchor };
+    }
+  }
+  class VegaShotSystem {
+    constructor(services) { this.services = services; }
+    exactAngle(a) { return Math.round(a * 1000) / 1000; }
+    leadOf(E) { return this.services.match.bots[E.id] === E ? VegaType.ULT.vgBotLead : 0; }
+    declines(E, reach, t) { return !!E.vgShot || (reach == null && !this.services.vegaAim.pick(E, this.leadOf(E), t)); }
+    begin(E, ang, reach, t) { var services = this.services, u = VegaType.ULT, c = VegaType.STATS, fly = E.type.flying(E, t);
+      if (reach == null) ang = services.vegaAim.pick(E, this.leadOf(E), t).ang;
+      ang = this.exactAngle(ang);
+      E.angle = ang; E.pending = null;
+      E.vgShot = { ang: ang, fireAt: t + (fly ? u.vgFlyDelay : u.vgDelay), fly: fly };
+      services.session.room.ref.child("effects").push({ type: "vegaBeam", team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), ang: ang, len: c.range, w: c.beamWidth, fireAt: E.vgShot.fireAt, fly: fly ? 1 : 0, createdAt: t });
+      services.vision.revealBriefly(E.id, t);
+      services.match.game.forceNet = true;
+    }
+    broken(E, S, t) { return !E.alive || (S.fly ? E.isStunned(t) : this.services.hunterRoll.broken(E, t)); }
+    stepOwner(E, t) { var S = E.vgShot;
+      if (!S) return;
+      if (this.broken(E, S, t)) { E.vgShot = null; this.services.match.game.forceNet = true; return; }
+      if (t < S.fireAt) return;
+      E.vgShot = null;
+      this.fire(E, S.ang, t);
+    }
+    fire(E, ang, t) { var services = this.services, c = VegaType.STATS, u = VegaType.ULT, x = MathKit.r1(E.x), y = MathKit.r1(E.y), tr = services.vegaTrace.run(E, x, y, ang, t, null);
+      E.atkAt = t;
+      services.session.room.ref.child("meleeHits").push({ team: E.team, owner: E.id, x: x, y: y, angle: ang, len: MathKit.r1(tr.len), width: c.beamWidth, dmg: c.dmg, heal: u.vgAllyHeal, gaugeOnHeal: 1,
+                                        thruWall: 1, spareStealth: 1, vgShot: 1, vgRedFrom: MathKit.r1(tr.red), vgRedBy: tr.redBy, createdAt: t });
+      services.vision.revealBriefly(E.id, t);
+      services.match.game.forceNet = true;
+      if (services.targets.hear(E)) services.sound.sfx("shoot");
+    }
+  }
+  class VegaFlightSystem {
+    constructor(services) { this.services = services; }
+    start(E, t) { var services = this.services, u = VegaType.ULT;
+      E.buffUntil = t + u.vgFlyMs; E.skillDur = u.vgFlyMs; E.vgAloft = true;
+      services.session.room.ref.child("meleeHits").push({ team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: 0, radius: u.vgFlyR, arc: Math.PI * 2, dmg: u.vgFlyStunDmg, u: 1, thruWall: 1,
+                                        fx: { stunMs: u.vgFlyStunMs }, vgFly: 1, createdAt: t });
+      services.vision.revealBriefly(E.id, t);
+      services.match.game.forceNet = true;
+    }
+    stepOwner(E, t) { var services = this.services;
+      if (!E.vgAloft) return;
+      if (E.buffUntil > t && (!E.alive || E.isStunned(t))) { E.buffUntil = t; services.match.game.forceNet = true; }
+      if (E.buffUntil > t) return;
+      E.vgAloft = false;
+      if (!E.alive || services.physics.bodyFitsAt(E.x, E.y)) return;
+      var spot = services.physics.nearestOpenSpot(E.x, E.y);
+      E.x = spot.x; E.y = spot.y;
+      services.match.game.forceNet = true;
+    }
+  }
+  class VegaBeamDodge {
+    static PAD = 10;
+    constructor(services) { this.services = services; this.live = []; }
+    add(e, t) { if (t < e.fireAt) this.live.push(e); }
+    originOf(e) { var A = e.fly ? this.services.targets.ent(e.owner) : null; return A ? { x: A.x, y: A.y } : { x: e.x, y: e.y }; }
+    steer(B, held, t) {
+      if (!this.live.length) return held;
+      this.live = this.live.filter(function (e) { return t < e.fireAt; });
+      for (var i = 0; i < this.live.length; i++) {
+        var e = this.live[i];
+        if (e.team === B.team) continue;
+        var at = this.originOf(e), ux = Math.cos(e.ang), uy = Math.sin(e.ang), dx = B.x - at.x, dy = B.y - at.y, along = dx * ux + dy * uy, side = -dx * uy + dy * ux, r = B.hitR + VegaBeamDodge.PAD;
+        if (along < -r || along > e.len + r || Math.abs(side) > e.w / 2 + r) continue;
+        var dir = side >= 0 ? 1 : -1;
+        return { x: -uy * dir, y: ux * dir };
+      }
+      return held;
+    }
+  }
+  class VegaBotMind {
+    constructor(services) { this.services = services; }
+    act(B, target, t) { var services = this.services;
+      if (B.vgShot) return true;
+      if (this.wantsFlight(B, t)) { services.attack.useUlt(B, B.angle); return true; }
+      if (target || t < B.cdUntil || !services.vegaAim.pick(B, VegaType.ULT.vgBotLead, t)) return false;
+      services.attack.fireBasic(B, B.angle);
+      return true;
+    }
+    wantsFlight(B, t) { var services = this.services, u = VegaType.ULT;
+      if (!B.alive || B.gauge < MatchRules.GAUGE_MAX || B.type.cannotCast(B, t) || B.type.flying(B, t)) return false;
+      if (B.hp < B.maxHp * u.vgBotUltHp) return true;
+      return services.targets.everyone(t).some(function (o) { return o && o.alive && o.team !== B.team && services.vision.visibleTo(o, B, t) && MathKit.hyp(o.x - B.x, o.y - B.y) <= u.vgBotUltNear; });
+    }
+  }
+  class VegaWarnView {
+    static RIM = 4;
+    static FLOOR_ALPHA = 0.22;
+    static LINE_ALPHA = 0.95;
+    static OWN_SIDE_DIM = 0.45;
+    static PREFILL = 4;
+    constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
+    bar(len, thick, x, y) { var g = new THREE.PlaneGeometry(len, thick); g.translate(x, y, 0); return g; }
+    shapesOf() { var c = VegaType.STATS, L = c.range, w2 = c.beamWidth / 2, rim = VegaWarnView.RIM;
+      if (this.shapes) return this.shapes;
+      var floor = new THREE.PlaneGeometry(L, w2 * 2); floor.translate(L / 2, 0, 0);
+      return this.shapes = { floor: floor, lines: [this.bar(L, rim, L / 2, w2 - rim / 2), this.bar(L, rim, L / 2, -w2 + rim / 2), this.bar(rim, w2 * 2, rim / 2, 0), this.bar(rim, w2 * 2, L - rim / 2, 0)] };
+    }
+    build() { var services = this.services, S = this.shapesOf(), g = new THREE.Group();
+      function mat(col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }); }
+      var M = { floor: mat(VegaPalette.FLOOR), line: mat(VictorPalette.TEAM.blue) };
+      function part(geo, m, y) { var mesh = services.arenaView.flatMesh(geo, m); mesh.position.y = y; mesh.renderOrder = 6; g.add(mesh); return mesh; }
+      part(S.floor, M.floor, 1.0);
+      S.lines.forEach(function (geo) { part(geo, M.line, 1.5); });
+      g.userData = { mats: M };
+      return g;
+    }
+    prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(VegaWarnView.PREFILL); }
+    spareRoots() { return this.shelf.spareRoots(); }
+    add(e, t) { var self = this;
+      if (t >= e.fireAt) return;
+      this.live = this.live.filter(function (s) { if (s.e.owner !== e.owner && t < s.e.fireAt) return true; self.release(s); return false; });
+      this.live.push({ e: e, g: null });
+    }
+    release(s) { if (s.g) this.shelf.give(s.g); s.g = null; }
+    cut(A, e, t) { return !A || !A.alive || A.isStunned(t) || A.diedAt > e.createdAt; }
+    spotOf(A, e) { return e.fly && A ? { x: A.x, y: A.y } : { x: e.x, y: e.y }; }
+    seenBy(A, t) { var services = this.services, me = services.match.me; return !me || !A || A.team === me.team || services.vision.visibleTo(A, me, t); }
+    ownSide(e) { var me = this.services.match.me; return !!me && me.team === e.team; }
+    paint(g, A, e) { var V = VegaWarnView, ud = g.userData, spot = this.spotOf(A, e), dim = this.ownSide(e) ? V.OWN_SIDE_DIM : 1;
+      g.position.set(spot.x, 0, spot.y); g.rotation.y = -e.ang;
+      ud.mats.floor.opacity = V.FLOOR_ALPHA * dim;
+      ud.mats.line.opacity = V.LINE_ALPHA * dim;
+    }
+    render(t) { var services = this.services, self = this;
+      if (!this.live.length) return;
+      this.live = this.live.filter(function (s) {
+        var A = services.targets.ent(s.e.owner);
+        if (t >= s.e.fireAt || self.cut(A, s.e, t)) { self.release(s); return false; }
+        if (!services.stage.scene) return true;
+        if (!s.g) { s.g = self.shelf.take(services.stage.scene); s.g.userData.mats.line.color.setHex(VictorPalette.teamOf(s.e.team)); }
+        s.g.visible = self.seenBy(A, t);
+        if (s.g.visible) self.paint(s.g, A, s.e);
+        return true;
+      });
+    }
+    dropAll() { var self = this; this.live.forEach(function (s) { self.release(s); }); this.live = []; }
+  }
+  class VegaBeamView {
+    static FADE_MS = 300;
+    static GLOW_WIDTH = 1;
+    static CORE_WIDTH = 0.3;
+    static HEIGHT = 30;
+    static PREFILL = 4;
+    static MUZZLE = { size: 90, sec: 0.14 };
+    constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.plane = null; this.ready = false; }
+    planeOf() { if (this.plane) return this.plane; var g = new THREE.PlaneGeometry(1, 1); g.translate(0.5, 0, 0); return this.plane = g; }
+    build() { var services = this.services, g = new THREE.Group(), plane = this.planeOf();
+      function mat(col, blending) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: blending }); }
+      var M = { blue: mat(VegaPalette.BLUE, THREE.NormalBlending), red: mat(VegaPalette.RED, THREE.NormalBlending), core: mat(VegaPalette.CORE, THREE.AdditiveBlending) };
+      function part(m, y) { var mesh = services.arenaView.flatMesh(plane, m); mesh.position.y = y; mesh.renderOrder = 7; g.add(mesh); return mesh; }
+      g.userData = { mats: M, blue: part(M.blue, VegaBeamView.HEIGHT), red: part(M.red, VegaBeamView.HEIGHT + 0.2), core: part(M.core, VegaBeamView.HEIGHT + 0.4) };
+      return g;
+    }
+    prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(VegaBeamView.PREFILL); }
+    spareRoots() { return this.shelf.spareRoots(); }
+    stretch(mesh, from, to, width) { mesh.visible = to > from; mesh.position.x = from; mesh.scale.set(Math.max(0.001, to - from), width, 1); }
+    fire(d) { var services = this.services, ux = Math.cos(d.angle), uy = Math.sin(d.angle);
+      var at = services.effectView.launchSpot({ d: { owner: d.owner, ownerCharacterType: "vega", x: d.x, y: d.y }, dx: ux, dy: uy });
+      var from = Math.max(0, Math.min(d.len, (at.x - d.x) * ux + (at.y - d.y) * uy)), red = Math.max(from, Math.min(d.len, d.vgRedFrom));
+      services.sniperShots.flash(at.x, at.y, d.angle, VegaBeamView.MUZZLE, VegaPalette.BLUE, d.createdAt);
+      if (!services.stage.scene) return;
+      var g = this.shelf.take(services.stage.scene), ud = g.userData, w = d.width;
+      g.position.set(d.x, 0, d.y); g.rotation.y = -d.angle;
+      this.stretch(ud.blue, from, red, w * VegaBeamView.GLOW_WIDTH);
+      this.stretch(ud.red, red, d.len, w * VegaBeamView.GLOW_WIDTH);
+      this.stretch(ud.core, from, d.len, w * VegaBeamView.CORE_WIDTH);
+      this.live.push({ g: g, at: services.clock.now() });
+    }
+    render(t) { var self = this;
+      if (!this.live.length) return;
+      this.live = this.live.filter(function (s) {
+        var k = 1 - (t - s.at) / VegaBeamView.FADE_MS, M = s.g.userData.mats;
+        if (k <= 0) { self.shelf.give(s.g); return false; }
+        M.blue.opacity = 0.75 * k; M.red.opacity = 0.85 * k; M.core.opacity = k;
+        return true;
+      });
+    }
+    dropAll() { var self = this; this.live.forEach(function (s) { self.shelf.give(s.g); }); this.live = []; }
+  }
   class AresComboSystem {
     static STEPS = 3;
     static RAISE_MARGIN = 0.9;
@@ -6483,7 +6806,7 @@ SinglePassMaterials.enable(THREE);
     dropAll() { var self = this; this.live.forEach(function (s) { self.shelf.give(s.g); }); this.live = []; }
   }
   class CharacterRegistry {
-    static TESTSERVER_ONLY = ["gerrard", "victor", "jupiter", "ares"];
+    static TESTSERVER_ONLY = ["gerrard", "victor", "jupiter", "ares", "vega"];
     static HIDDEN_QUEUE = "teambattle_testserver";
     static askedHidden() { var asked = /[?&]hidden=([a-z,]+)/.exec(location.search); return asked ? asked[1].split(",") : []; }
     static hiddenAllowed(id) {
@@ -6492,7 +6815,7 @@ SinglePassMaterials.enable(THREE);
     }
     static hiddenUnlocked() { return CharacterRegistry.TESTSERVER_ONLY.some(function (id) { return CharacterRegistry.hiddenAllowed(id); }); }
     static hiddenTypes(services) {
-      var all = { gerrard: new GerrardType(services, "gerrard"), victor: new VictorType(services, "victor"), jupiter: new JupiterType(services, "jupiter"), ares: new AresType(services, "ares") }, open = {};
+      var all = { gerrard: new GerrardType(services, "gerrard"), victor: new VictorType(services, "victor"), jupiter: new JupiterType(services, "jupiter"), ares: new AresType(services, "ares"), vega: new VegaType(services, "vega") }, open = {};
       Object.keys(all).forEach(function (id) { if (CharacterRegistry.hiddenAllowed(id)) open[id] = all[id]; });
       return open;
     }
@@ -7294,9 +7617,9 @@ SinglePassMaterials.enable(THREE);
       return services.arenaMap.obstacles.some(inRect) || services.arenaMap.water.some(inRect);
     }
     insideBound(x, y) { return x >= ArenaSize.BOUND.l + ArenaSize.BODY_R && x <= ArenaSize.BOUND.r - ArenaSize.BODY_R && y >= ArenaSize.BOUND.t + ArenaSize.BODY_R && y <= ArenaSize.BOUND.b - ArenaSize.BODY_R; }
-    resolve(E) { var services = this.services;
+    resolve(E) { var services = this.services, free = !!E.type && !!E.type.ignoresTerrain && E.type.ignoresTerrain(E, services.clock.now());
       for (var pass = 0; pass < 2; pass++) {
-        var walls = services.arenaMap.wallGrid.near(E.x, E.y), pools = services.arenaMap.waterGrid.near(E.x, E.y);
+        var walls = free ? [] : services.arenaMap.wallGrid.near(E.x, E.y), pools = free ? [] : services.arenaMap.waterGrid.near(E.x, E.y);
         for (var i = 0; i < walls.length; i++) services.physics.pushOutOfRect(E, walls[i]);
         for (var j = 0; j < pools.length; j++) services.physics.pushOutOfRect(E, pools[j]);
         E.x = MathKit.clamp(E.x, ArenaSize.BOUND.l + ArenaSize.BODY_R, ArenaSize.BOUND.r - ArenaSize.BODY_R);
@@ -8210,6 +8533,9 @@ SinglePassMaterials.enable(THREE);
   class AresWindEffect extends EffectHandler {
     handle(e, now) { this.services.aresWindView.add(e, now); }
   }
+  class VegaBeamEffect extends EffectHandler {
+    handle(e, now) { this.services.vegaWarnView.add(e, now); this.services.vegaDodge.add(e, now); }
+  }
 
   class EffectIntake {
     constructor(services) {
@@ -8218,7 +8544,7 @@ SinglePassMaterials.enable(THREE);
         ["pool", new PoolEffect(services)], ["hole", new HoleEffect(services)], ["storm", new StormEffect(services)], ["rev", new RevEffect(services)],
         ["domain", new DomainEffect(services)], ["grace", new GraceEffect(services)], ["strike", new StrikeEffect(services)], ["zap", new ZapEffect(services)],
         ["tshot", new TurretShotEffect(services)], ["curse", new CurseEffect(services)], ["revCut", new RevCutEffect(services)], ["burst", new BurstEffect(services)], ["hook", new HookEffect(services)], ["marina", new MarinaStreamEffect(services)], ["phantom", new PhantomEffect(services)],
-        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)], ["skyBolt", new SkyBoltEffect(services)], ["jupiterStorm", new JupiterStormEffect(services)], ["aresWind", new AresWindEffect(services)]
+        ["barrier", new BarrierEffect(services)], ["barrierBind", new BarrierBindEffect(services)], ["barrierEdge", new BarrierEdgeEffect(services)], ["hunterRoll", new HunterRollEffect(services)], ["smoke", new GerrardSmokeEffect(services)], ["victorAwake", new VictorAwakeEffect(services)], ["skyBolt", new SkyBoltEffect(services)], ["jupiterStorm", new JupiterStormEffect(services)], ["aresWind", new AresWindEffect(services)], ["vegaBeam", new VegaBeamEffect(services)]
       ]);
     }
     take(e, now) {
@@ -10514,7 +10840,7 @@ SinglePassMaterials.enable(THREE);
       if (ally && (!d.heal || T.id === d.owner)) return;
       if (!ally && d.spareStealth && T.isStealthed()) return;
       var stop = ally ? null : services.shieldWalls.strikeStop(T, d, services.clock.now());
-      if (stop) { services.shieldWalls.showBlock(stop, AresAirZone.dmgFor(T, d)); return; }
+      if (stop) { services.shieldWalls.showBlock(stop, StrikeZone.of(d).dmgFor(T, d)); return; }
       if (!ally && d.air && !T.isProtected() && AresAirZone.covers(T, d)) services.airborneLift.lift(T, d);
       if (!ally && d.kb && !T.minion) T.knockedAt = Date.now();
       if (!services.match.me || services.match.me.team === T.team || services.vision.visibleTo(T, services.match.me)) services.fxView.spark(T.x, T.y, ally ? Palette.HEAL_SPARK : (services.charTypes.of(who).meleeSpark || "#FFFFFF"), services.charTypes.of(who).heavyStrikeSpark || d.u ? 1.5 : 1);
@@ -10525,9 +10851,9 @@ SinglePassMaterials.enable(THREE);
       if (T.isProtected()) return;
       if (d.spareStealth && T.isStealthed()) return;
       var stop = services.shieldWalls.strikeStop(T, d, services.clock.now());
-      if (stop) { services.shieldWalls.credit(stop, AresAirZone.dmgFor(T, d) || 0); return; }
+      if (stop) { services.shieldWalls.credit(stop, StrikeZone.of(d).dmgFor(T, d) || 0); return; }
       if (d.slam && !d.dmg) services.status.afflict(T, d.fx, d.owner);
-      else services.damage.damage(T, AresAirZone.dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), AresAirZone.fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, AresAirZone.ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
+      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
       if (services.session.players[d.owner]) services.charTypes.of(services.session.players[d.owner].characterType).afterStrike(T, d);
       if (d.kb && T.alive) {
         var dd = MathKit.hyp(dx, dy) || 1, kbAt = services.clock.now(), shoveEnd = T.shove ? T.shove.at + GuardianType.ULT.gdKbMs : 0;
@@ -10543,7 +10869,7 @@ SinglePassMaterials.enable(THREE);
       if (healed <= 0) return;
       T.hp += healed;
       if (!T.minion) services.damage.noteHelp(T, d.owner, services.clock.now());
-      services.session.room.ref.child("hits/" + d.owner).push({ d: 0, b: 0, t: services.clock.now(), hl: healed });
+      services.session.room.ref.child("hits/" + d.owner).push(d.gaugeOnHeal ? { d: 0, b: 1, s: d.createdAt, t: services.clock.now(), hl: healed } : { d: 0, b: 0, t: services.clock.now(), hl: healed });
       services.match.game.forceNet = true;
       if (T === services.match.me) services.sound.sfx("heal");
     }
@@ -11736,7 +12062,7 @@ SinglePassMaterials.enable(THREE);
       return new BotThought(target, td, mx, my, previous ? t : t - BotThought.phaseOf(k.seed));
     }
     move(B, thought, dt, t) { var services = this.services;
-      var k = B.bot, held = services.barriers.steerInside(B, thought.mx, thought.my, t), mx = held.x, my = held.y;
+      var k = B.bot, held = services.vegaDodge.steer(B, services.barriers.steerInside(B, thought.mx, thought.my, t), t), mx = held.x, my = held.y;
       if (k.detour > t) { var rx = -my * k.detourDir, ry = mx * k.detourDir; mx = rx; my = ry; }
       var steer = Math.min(1, dt * BotThought.BOT_STEER_RATE);
       k.vx = (k.vx || 0) + (mx - (k.vx || 0)) * steer; k.vy = (k.vy || 0) + (my - (k.vy || 0)) * steer;
@@ -18645,7 +18971,7 @@ SinglePassMaterials.enable(THREE);
       if (stormbows.blue + stormbows.red) rehearsal.overcharge();
     }
     warmObjects() { var services = this.services;
-      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.aresWindView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
+      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.aresWindView.spareRoots(), services.vegaWarnView.spareRoots(), services.vegaBeamView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
     }
   }
   class FramePhaseMeter {
@@ -18871,7 +19197,7 @@ SinglePassMaterials.enable(THREE);
       HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
-      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
+      MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, VegaType: VegaType, VegaBeamZone: VegaBeamZone, StrikeZone: StrikeZone, VEGA_TRACE: services.vegaTrace, VEGA_AIM: services.vegaAim, VEGA_SHOTS: services.vegaShots, VEGA_FLIGHT: services.vegaFlight, VEGA_DODGE: services.vegaDodge, VEGA_BOT: services.vegaBot, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView, DRAFT_SPACE_KEY: services.draftSpaceKey,
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
@@ -19280,6 +19606,14 @@ SinglePassMaterials.enable(THREE);
       services.aresMarchAura = new AresMarchAura(services);
       services.aresStrikeView = new AresStrikeView(services);
       services.aresWindView = new AresWindView(services);
+      services.vegaTrace = new VegaBeamTrace(services);
+      services.vegaAim = new VegaAutoAim(services);
+      services.vegaShots = new VegaShotSystem(services);
+      services.vegaFlight = new VegaFlightSystem(services);
+      services.vegaDodge = new VegaBeamDodge(services);
+      services.vegaBot = new VegaBotMind(services);
+      services.vegaWarnView = new VegaWarnView(services);
+      services.vegaBeamView = new VegaBeamView(services);
       services.victorBodySwap = new VictorBodySwap(services);
       services.victorSlamView = new VictorSlamView(services);
       services.victorBoltView = new VictorBoltView(services);
