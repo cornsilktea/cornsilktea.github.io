@@ -1304,7 +1304,7 @@ class ResultCollector {
         for (var i = logStart; i < W.log.length; i++) { var p = W.log[i]; if (p.v.tp) teleported[p.path.split("/")[1]] = 1; }
         list.forEach(function (e) {
           var E = W.ent(e.id), P0 = prev[e.id];
-          prev[e.id] = { x: E.x, y: E.y, alive: E.alive, leap: !!E.leap, dash: !!E.dash, shove: !!E.shove, hook: !!E.hookPull, back: !!(E.phantom && E.phantom.stage === "back"), sweep: !!E.phSweep || !!(E.phantom && (E.phantom.stage === "dash" || E.phantom.stage === "back")), bpull: api.BARRIERS.pulling(E, t), stunned: api.stunned(E, t - ms), stunUntil: E.stunUntil };
+          prev[e.id] = { x: E.x, y: E.y, alive: E.alive, fly: !!(E.type && E.type.ignoresTerrain && E.type.ignoresTerrain(E, t)), leap: !!E.leap, dash: !!E.dash, shove: !!E.shove, hook: !!E.hookPull, back: !!(E.phantom && E.phantom.stage === "back"), sweep: !!E.phSweep || !!(E.phantom && (E.phantom.stage === "dash" || E.phantom.stage === "back")), bpull: api.BARRIERS.pulling(E, t), stunned: api.stunned(E, t - ms), stunUntil: E.stunUntil };
           if (!isFinite(E.x) || !isFinite(E.y) || !isFinite(E.hp) || !isFinite(E.gauge)) { flag("숫자 아님(NaN)", E, t); return; }
           if (E.hp < 0 || E.hp > E.maxHp) flag("체력 범위 이탈", E, t, "hp " + E.hp);
           if (E.gauge < 0 || E.gauge > api.GAUGE_MAX) flag("게이지 범위 이탈", E, t, "gauge " + E.gauge);
@@ -1320,7 +1320,7 @@ class ResultCollector {
           if (trap && api.BARRIERS.holds(E, t) && hyp(E.x - trap.x, E.y - trap.y) > trap.lim + 1) flag("결계 밖 탈출", E, t, Math.round(hyp(E.x - trap.x, E.y - trap.y)) + " > " + Math.round(trap.lim));
           if (!P0 || !P0.alive) return;
           var jump = hyp(E.x - P0.x, E.y - P0.y);
-          if (!E.leap && !P0.leap && !ghostBack && !P0.back && !teleported[e.id] && jump > 0.5 && segmentCrossesWall(P0.x, P0.y, E.x, E.y)) flag("벽 통과", E, t, Math.round(jump) + "만큼 이동");
+          if (!E.leap && !P0.leap && !ghostBack && !P0.back && !passesTerrain && !P0.fly && !teleported[e.id] && jump > 0.5 && segmentCrossesWall(P0.x, P0.y, E.x, E.y)) flag("벽 통과", E, t, Math.round(jump) + "만큼 이동");
           if (P0.stunned && P0.stunUntil >= t && api.stunned(E, t) && jump > 0.5 && !E.shove && !P0.shove && !E.dash && !P0.dash && !E.leap && !P0.leap && !E.hookPull && !P0.hook && !E.phSweep && !P0.sweep && !api.BARRIERS.pulling(E, t) && !P0.bpull && !teleported[e.id] && !holeActive(t)) flag("기절 중 이동", E, t, Math.round(jump) + "만큼");
         });
       }
@@ -5622,7 +5622,7 @@ class ResultCollector {
   });
   run(AUTO, "AI 6명 60초 난전 — 던전 맵 + 마리나 고정 (시드 2043)", function (done) {
     var r = autoMelee("dungeon", 60, 2043, "marina"), kinds = Object.keys(r.issues);
-    done(kinds.length ? "fail" : "pass", kinds.length ? kinds.join(" / ") : "문제 없음");
+    done(kinds.length ? "fail" : "pass", kinds.length ? kinds.map(function (k) { return k + " " + r.issues[k].n + "번 (처음: " + r.issues[k].first + ")"; }).join(" / ") : "문제 없음");
   });
   run(AUTO, "AI 6명 60초 난전 — 시험장 맵 + 선봉장 고정 (시드 2042)", function (done) {
     var r = autoMelee("testfield", 60, 2042, "bearer"), kinds = Object.keys(r.issues);
