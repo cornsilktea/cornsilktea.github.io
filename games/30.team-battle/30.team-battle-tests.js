@@ -3291,6 +3291,15 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "즉시형(" + instant + ")·조준형(" + aimed + ")·게이지 부족·기절 규칙 맞음");
   });
 
+  run(PASSIVE, "은신자 근접 2연 베기: 두 번 다 맞아도 게이지는 한 번만 차는가", function (done) {
+    var y = OPEN_Y.testfield, W = world("testfield", [{ id: "rg", team: "blue", char: "rogue", x: 300, y: y, gauge: 0 }, { id: "foe", team: "red", char: "warrior", x: 370, y: y }]);
+    var rg = W.ent("rg"), foe = W.ent("foe"), hp0 = foe.hp, c = api.CHARS.rogue;
+    rg.cdUntil = 0; api.fireBasic(rg, angleTo(rg, foe));
+    W.step(c.hitGap * c.hits + 400);
+    var lost = hp0 - foe.hp, want = api.roleGauge("rogue");
+    var ok = lost === c.dmg * c.hits && rg.gauge === want;
+    done(ok ? "pass" : "fail", "피해 " + lost + " (기대 " + c.dmg * c.hits + "), 게이지 " + rg.gauge + " (기대 " + want + ")");
+  });
   run(VISG, "시야: 은신은 100 안에서만 보이고, 은신이 끝나거나 드러난 동안(revealUntil)에는 멀어도 보이는가", function (done) {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "h", team: "blue", char: "rogue", x: 300, y: y }, { id: "v", team: "red", char: "knight", x: 300, y: y }]);
     var h = W.ent("h"), v = W.ent("v"), t = W.t(), bad = [], near = api.STEALTH_REVEAL_DIST;

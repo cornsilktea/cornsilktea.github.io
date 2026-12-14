@@ -11061,7 +11061,7 @@ SinglePassMaterials.enable(THREE);
       var stop = services.shieldWalls.strikeStop(T, d, services.clock.now());
       if (stop) { services.shieldWalls.credit(stop, StrikeZone.of(d).dmgFor(T, d) || 0); return; }
       if (d.slam && !d.dmg) services.status.afflict(T, d.fx, d.owner);
-      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
+      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && (d.sw || d.createdAt) + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
       if (services.session.players[d.owner]) services.charTypes.of(services.session.players[d.owner].characterType).afterStrike(T, d);
       if (d.kb && T.alive) {
         var dd = MathKit.hyp(dx, dy) || 1, kbAt = services.clock.now(), shoveEnd = T.shove ? T.shove.at + GuardianType.ULT.gdKbMs : 0;
@@ -11120,11 +11120,12 @@ SinglePassMaterials.enable(THREE);
         return t < d.createdAt + travelMs;
       });
     }
-    swing(E, ang, rage, dmgOverride) { var services = this.services;
+    swing(E, ang, rage, dmgOverride, swingAt) { var services = this.services;
       var c = services.charTypes.statsOf(E.char);
       var d = { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(ang), dmg: dmgOverride || Math.round(c.dmg * (rage ? WarriorType.ULT.bzDmgMul : 1)), createdAt: services.clock.now() };
       if (c.width) { d.len = Math.round(services.melee.lineReach(E.x, E.y, ang, c.range)); d.width = c.width; }
       if (rage || dmgOverride) d.countsAsSkill = 1;
+      if (swingAt) d.sw = swingAt;
       if (rage && !dmgOverride) { d.ownBase = c.dmg; d.ownRate = WarriorType.ULT.bzDmgMul; }
       d.radius = c.range;
       if (c.arc) d.arc = c.arc;
@@ -11844,7 +11845,7 @@ SinglePassMaterials.enable(THREE);
       var ambushDmg = type.ambush(E, t);
       if (services.catalog.isMelee(E.char) && (!c.throwRange || services.melee.enemyInMelee(E))) {
         services.melee.swing(E, ang, rage, ambushDmg);
-        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg };
+        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg, sw: t };
         return;
       }
       services.projectiles.emitShots(E, ang, false, !!ambushDmg);
@@ -11891,7 +11892,7 @@ SinglePassMaterials.enable(THREE);
       if (E.volley && t >= E.volley.until) E.volley = null;
       if (E.slash && t >= E.slash.at) {
         var sl = E.slash;
-        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg);
+        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg, sl.sw);
         sl.left--; sl.at += services.charTypes.statsOf(E.char).hitGap;
         if (sl.left <= 0) E.slash = null;
       }
