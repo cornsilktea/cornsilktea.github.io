@@ -48,6 +48,9 @@ const PACKS = {
   ares: [
     { file: "Rig_Medium_CombatMelee.glb", clips: ["Melee_2H_Attack_Chop"] }
   ],
+  vega: [
+    { file: "Rig_Medium_MovementBasic.glb", clips: ["Jump_Start", "Jump_Idle", "Jump_Land"] }
+  ],
   snow: [
     { file: "Rig_Medium_General.glb", clips: ["Interact", "Spawn_Air", "Hit_B"] },
     { file: "Rig_Medium_MovementBasic.glb", clips: ["Jump_Idle", "Jump_Land"] },

@@ -2752,6 +2752,7 @@ SinglePassMaterials.enable(THREE);
       services.aresWindView.dropAll();
       services.vegaWarnView.dropAll();
       services.vegaBeamView.dropAll();
+      services.vegaBurstView.dropAll();
       services.vegaDodge.live = [];
       services.jupiterSkyView.dropAll();
       services.phantomView.dropAll();
@@ -2788,6 +2789,7 @@ SinglePassMaterials.enable(THREE);
       services.aresWindView.render(t);
       services.vegaWarnView.render(t);
       services.vegaBeamView.render(t);
+      services.vegaBurstView.render(t);
     }
   }
 
@@ -5895,11 +5897,21 @@ SinglePassMaterials.enable(THREE);
       [[K.RUN, clips.Running_A], [K.WALK, clips.Walking_A]].forEach(function (pair) { if (pair[1]) clips[pair[0]] = AresTwoHandClips.merge(pair[0], pair[1], hold, [[0, 0], [hold.duration, pair[1].duration]]); });
     }
   }
-  class AresClipPack {
-    static FILE = "animations/ares_anims.glb";
-    static load(services, files) {
-      if (!services.charTypes.byId.ares) return Promise.resolve();
-      return files.load(ModelKit.KIT_DIR + AresClipPack.FILE).then(function (g) { g.animations.forEach(function (clip) { services.models.kit.clips[clip.name] = clip; }); }).catch(function () {});
+  class CharClipPacks {
+    static FILES = { ares: "animations/ares_anims.glb", vega: "animations/vega_anims.glb" };
+    static load(services, files) { var clips = services.models.kit.clips;
+      return Promise.all(Object.keys(CharClipPacks.FILES).filter(function (id) { return !!services.charTypes.byId[id]; }).map(function (id) {
+        return files.load(ModelKit.KIT_DIR + CharClipPacks.FILES[id]).then(function (g) { g.animations.forEach(function (clip) { clips[clip.name] = clip; }); }).catch(function () {});
+      }));
+    }
+  }
+  class VegaFlightClips {
+    static TAKEOFF = "Vega_Takeoff";
+    static HOVER = "Vega_Hover";
+    static LAND = "Vega_Land";
+    static build(clips) { var K = VegaFlightClips, hold = clips[RifleCarryClips.HOLD];
+      if (!hold || clips[K.HOVER]) return;
+      [[K.TAKEOFF, clips.Jump_Start], [K.HOVER, clips.Jump_Idle], [K.LAND, clips.Jump_Land]].forEach(function (pair) { if (pair[1]) clips[pair[0]] = AresTwoHandClips.merge(pair[0], pair[1], hold, [[0, 0], [hold.duration, pair[1].duration]]); });
     }
   }
   class AresAirZone {
@@ -5925,7 +5937,7 @@ SinglePassMaterials.enable(THREE);
     static ALT_KEY = "vegaFlight";
     static FORM_MODELS = { vegaFlight: { file: "SpaceRanger_FlightMode", right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] } };
     static ULT = { vgDelay: GameTime.gameMs(0.5), vgFlyDelay: GameTime.gameMs(0.25), vgPierceDmg: 0.3, vgPierceSlowMul: 0.7, vgPierceSlowMs: GameTime.gameMs(1), vgAllyHeal: 10, vgAimSpread: Math.PI / 18, vgAimStep: Math.PI / 90, vgBotLead: 0.5,
-               vgFlyR: 150, vgFlyStunDmg: 20, vgFlyStunMs: GameTime.gameMs(1), vgFlyMs: GameTime.gameMs(4), vgFlySpeed: GameTime.gameSpeed(100), vgFlyHeight: 30, vgFlyBob: 4, vgBotUltNear: 150, vgBotUltHp: 0.4 };
+               vgFlyR: 150, vgFlyStunDmg: 20, vgFlyStunMs: GameTime.gameMs(1), vgFlyMs: GameTime.gameMs(4), vgFlySpeed: GameTime.gameSpeed(100), vgBotUltNear: 150, vgBotUltHp: 0.4 };
     static STATS = { name: "베가", role: "shooter", icon: "🛰️", hp: 100, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1.4), dmg: 30, range: 600, beamWidth: 60, ultName: "비행 모드", heals: true };
     static SHOOT_MS = 330;
     get idleClip() { return "Ranged_2H_Aiming"; }
@@ -5935,10 +5947,14 @@ SinglePassMaterials.enable(THREE);
     get meleeSpark() { return VegaPalette.BLUE_HEX; }
     get shotName() { return "레이저"; }
     flying(E, t) { return !!E.alive && E.buffUntil > t; }
-    usesAltModel(E, t) { return this.flying(E, t); }
+    usesAltModel(E, t) { return this.services.vegaPose.aloft(E, t); }
     speedBonus(E, t) { return this.flying(E, t) ? VegaType.ULT.vgFlySpeed : 0; }
     ignoresTerrain(E, t) { return this.flying(E, t); }
-    hopHeight(E, t) { var u = VegaType.ULT; return this.flying(E, t) ? u.vgFlyHeight + Math.sin(t / 180) * u.vgFlyBob : 0; }
+    hopHeight(E, t) { return this.services.vegaPose.height(E, t); }
+    headYOf(E, t) { return this.headY + this.services.vegaPose.height(E, t); }
+    earlyPose(E, t) { return this.services.vegaPose.earlyPose(E, t); }
+    latePose(E, t) { return this.services.vegaPose.latePose(E, t); }
+    poseHeldProp(v, E, t) { this.services.vegaPose.pose(v, E, t); }
     skillGlow(E, t) { return this.flying(E, t) ? 0x0A2A3A : 0; }
     dressPortrait(m) { var spec = VegaType.MODEL, mixer = new THREE.AnimationMixer(m);
       mixer.clipAction(this.clips[spec.portraitClip]).play(); mixer.update(0.3);
@@ -5955,15 +5971,19 @@ SinglePassMaterials.enable(THREE);
     drawsOwnStrike(d) { return !!(d.vgShot || d.vgFly); }
     onStrikeShown(d) { var services = this.services;
       if (d.vgShot) services.vegaBeamView.fire(d);
-      else services.fxView.boom(d.x, d.y, d.radius + ArenaSize.BODY_R, d.team);
+      else services.vegaBurstView.add(d);
     }
     botAct(B, target, enemies, t) { return this.services.vegaBot.act(B, target, t); }
     botUltAllowed(B, target) { return false; }
     attackClip(v, E, t) { var clips = this.services.models.kit.clips, rest = VegaType.STATS.cd - VegaType.ULT.vgDelay - VegaType.SHOOT_MS - 60;
       return ["Ranged_2H_Shoot", clips.Ranged_2H_Shoot.duration * 1000 / VegaType.SHOOT_MS, ["Ranged_2H_Reload", clips.Ranged_2H_Reload.duration * 1000 / rest]];
     }
-    showAimGuide(E, ult, c) { if (ult) return false; this.services.aimGuide.showStrikeLine(VegaType.STATS.range, VegaType.STATS.beamWidth); return true; }
-    addMarkers(v, root, body) { var services = this.services; services.vegaWarnView.prepare(); services.vegaBeamView.prepare(); }
+    showAimGuide(E, ult, c) { var guide = this.services.aimGuide;
+      if (ult) guide.showAimArea(E, E, VegaType.ULT.vgFlyR);
+      else guide.showAimStrip(0, VegaType.STATS.range, VegaType.STATS.beamWidth);
+      return true;
+    }
+    addMarkers(v, root, body) { var services = this.services; services.vegaWarnView.prepare(); services.vegaBeamView.prepare(); services.vegaBurstView.prepare(); }
     statSkillDamage(c) { return VegaType.ULT.vgFlyStunDmg; }
     basicDesc() { var s = this.services.skilltext, c = this.data, u = VegaType.ULT;
       return "길이 " + c.range + "·폭 " + c.beamWidth + "의 레이저를 " + s.secs(u.vgDelay) + " 동안 예고한 뒤 발사(그동안 이동 불가). 맞은 적은 " + c.dmg + "의 피해. 탭하면 가장 많이 맞는 방향으로 조준";
@@ -6135,10 +6155,10 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class VegaWarnView {
-    static RIM = 4;
-    static FLOOR_ALPHA = 0.22;
-    static LINE_ALPHA = 0.95;
-    static OWN_SIDE_DIM = 0.45;
+    static RIM = 5;
+    static FLOOR_ALPHA = 0.3;
+    static LINE_ALPHA = 1;
+    static OWN_SIDE_DIM = 0.7;
     static PREFILL = 4;
     constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
     bar(len, thick, x, y) { var g = new THREE.PlaneGeometry(len, thick); g.translate(x, y, 0); return g; }
@@ -6187,47 +6207,166 @@ SinglePassMaterials.enable(THREE);
     }
     dropAll() { var self = this; this.live.forEach(function (s) { self.release(s); }); this.live = []; }
   }
+  class VegaBeamShader {
+    static VERTEX = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+    static FRAGMENT = `uniform vec3 uColor; uniform float uOpacity; uniform float uThin; uniform float uLen; uniform float uTime; varying vec2 vUv;
+      void main() {
+        float d = abs(vUv.y * 2.0 - 1.0) / max(uThin, 0.001);
+        if (d > 1.0) discard;
+        float body = 1.0 - smoothstep(0.84, 1.0, d);
+        float rim = smoothstep(0.72, 0.86, d) * (1.0 - smoothstep(0.9, 1.0, d));
+        float glow = exp(-d * d * 4.0);
+        float core = exp(-d * d * 60.0);
+        float flow = 0.82 + 0.18 * sin(vUv.x * uLen * 0.07 - uTime * 0.06) * sin(vUv.x * uLen * 0.023 + uTime * 0.03);
+        vec3 col = mix(uColor * (0.8 + 0.35 * glow) * flow, vec3(1.0), core * 0.92);
+        gl_FragColor = vec4(col, clamp(body * 0.38 + rim * 0.35 + glow * 0.45 + core, 0.0, 1.0) * uOpacity);
+      }`;
+    static material(color) {
+      return new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0 }, uThin: { value: 1 }, uLen: { value: 1 }, uTime: { value: 0 } },
+                                        vertexShader: VegaBeamShader.VERTEX, fragmentShader: VegaBeamShader.FRAGMENT, transparent: true, depthWrite: false });
+    }
+  }
   class VegaBeamView {
-    static FADE_MS = 300;
-    static GLOW_WIDTH = 1;
-    static CORE_WIDTH = 0.3;
+    static FADE_MS = 140;
+    static HOLD = 0.3;
+    static THIN_TO = 0.15;
     static HEIGHT = 30;
     static PREFILL = 4;
-    static MUZZLE = { size: 90, sec: 0.14 };
+    static MUZZLE = { size: 90, sec: 0.1 };
     constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.plane = null; this.ready = false; }
     planeOf() { if (this.plane) return this.plane; var g = new THREE.PlaneGeometry(1, 1); g.translate(0.5, 0, 0); return this.plane = g; }
     build() { var services = this.services, g = new THREE.Group(), plane = this.planeOf();
-      function mat(col, blending) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: blending }); }
-      var M = { blue: mat(VegaPalette.BLUE, THREE.NormalBlending), red: mat(VegaPalette.RED, THREE.NormalBlending), core: mat(VegaPalette.CORE, THREE.AdditiveBlending) };
-      function part(m, y) { var mesh = services.arenaView.flatMesh(plane, m); mesh.position.y = y; mesh.renderOrder = 7; g.add(mesh); return mesh; }
-      g.userData = { mats: M, blue: part(M.blue, VegaBeamView.HEIGHT), red: part(M.red, VegaBeamView.HEIGHT + 0.2), core: part(M.core, VegaBeamView.HEIGHT + 0.4) };
+      var M = { blue: VegaBeamShader.material(VegaPalette.BLUE), red: VegaBeamShader.material(VegaPalette.RED) };
+      function part(m, y) { var mesh = services.arenaView.flatMesh(plane, m); mesh.position.y = y; mesh.renderOrder = 7; mesh.frustumCulled = false; g.add(mesh); return mesh; }
+      g.userData = { mats: M, blue: part(M.blue, 0), red: part(M.red, 0.2) };
       return g;
     }
     prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(VegaBeamView.PREFILL); }
     spareRoots() { return this.shelf.spareRoots(); }
-    stretch(mesh, from, to, width) { mesh.visible = to > from; mesh.position.x = from; mesh.scale.set(Math.max(0.001, to - from), width, 1); }
-    fire(d) { var services = this.services, ux = Math.cos(d.angle), uy = Math.sin(d.angle);
+    stretch(mesh, from, to, width) { mesh.visible = to > from; mesh.position.x = from; mesh.scale.set(Math.max(0.001, to - from), width, 1); mesh.material.uniforms.uLen.value = Math.max(1, to - from); }
+    liftOf(owner, t) { var A = this.services.targets.ent(owner); return A ? this.services.vegaPose.height(A, t) : 0; }
+    fire(d) { var services = this.services, ux = Math.cos(d.angle), uy = Math.sin(d.angle), now = services.clock.now();
       var at = services.effectView.launchSpot({ d: { owner: d.owner, ownerCharacterType: "vega", x: d.x, y: d.y }, dx: ux, dy: uy });
       var from = Math.max(0, Math.min(d.len, (at.x - d.x) * ux + (at.y - d.y) * uy)), red = Math.max(from, Math.min(d.len, d.vgRedFrom));
       services.sniperShots.flash(at.x, at.y, d.angle, VegaBeamView.MUZZLE, VegaPalette.BLUE, d.createdAt);
+      if (red < d.len) services.fxView.spark(d.x + ux * red, d.y + uy * red, VegaPalette.RED_HEX, 2);
       if (!services.stage.scene) return;
       var g = this.shelf.take(services.stage.scene), ud = g.userData, w = d.width;
-      g.position.set(d.x, 0, d.y); g.rotation.y = -d.angle;
-      this.stretch(ud.blue, from, red, w * VegaBeamView.GLOW_WIDTH);
-      this.stretch(ud.red, red, d.len, w * VegaBeamView.GLOW_WIDTH);
-      this.stretch(ud.core, from, d.len, w * VegaBeamView.CORE_WIDTH);
-      this.live.push({ g: g, at: services.clock.now() });
+      g.position.set(d.x, VegaBeamView.HEIGHT + this.liftOf(d.owner, now), d.y); g.rotation.y = -d.angle;
+      this.stretch(ud.blue, from, red, w);
+      this.stretch(ud.red, red, d.len, w);
+      this.live.push({ g: g, at: now });
+    }
+    shapeAt(k) { var V = VegaBeamView, fade = k < V.HOLD ? 0 : (k - V.HOLD) / (1 - V.HOLD);
+      return { thin: 1 - (1 - V.THIN_TO) * fade, opacity: 1 - fade * fade };
     }
     render(t) { var self = this;
       if (!this.live.length) return;
       this.live = this.live.filter(function (s) {
-        var k = 1 - (t - s.at) / VegaBeamView.FADE_MS, M = s.g.userData.mats;
-        if (k <= 0) { self.shelf.give(s.g); return false; }
-        M.blue.opacity = 0.75 * k; M.red.opacity = 0.85 * k; M.core.opacity = k;
+        var k = (t - s.at) / VegaBeamView.FADE_MS, M = s.g.userData.mats;
+        if (k >= 1) { self.shelf.give(s.g); return false; }
+        var shape = self.shapeAt(Math.max(0, k));
+        [M.blue, M.red].forEach(function (m) { m.uniforms.uThin.value = shape.thin; m.uniforms.uOpacity.value = shape.opacity; m.uniforms.uTime.value = t; });
         return true;
       });
     }
     dropAll() { var self = this; this.live.forEach(function (s) { self.shelf.give(s.g); }); this.live = []; }
+  }
+  class VegaBurstView {
+    static MS = 450;
+    static WAVE_MS = 220;
+    static RIM = 6;
+    static PREFILL = 2;
+    constructor(services) { this.services = services; this.shelf = new SpareShelf(this.build.bind(this)); this.live = []; this.shapes = null; this.ready = false; }
+    shapesOf() { var R = VegaType.ULT.vgFlyR;
+      if (this.shapes) return this.shapes;
+      return this.shapes = { disc: new THREE.CircleGeometry(R, 56), rim: new THREE.RingGeometry(R - VegaBurstView.RIM, R, 72), wave: new THREE.RingGeometry(0.8, 1, 72) };
+    }
+    build() { var services = this.services, S = this.shapesOf(), g = new THREE.Group();
+      function mat(col, blending) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: blending || THREE.NormalBlending }); }
+      var M = { disc: mat(VegaPalette.FLOOR), rim: mat(VictorPalette.TEAM.blue), wave: mat(VegaPalette.CORE, THREE.AdditiveBlending) };
+      function part(geo, m, y) { var mesh = services.arenaView.flatMesh(geo, m); mesh.position.y = y; mesh.renderOrder = 6; g.add(mesh); return mesh; }
+      g.userData = { mats: M, disc: part(S.disc, M.disc, 1.1), rim: part(S.rim, M.rim, 1.6), wave: part(S.wave, M.wave, 1.9) };
+      return g;
+    }
+    prepare() { if (this.ready) return; this.ready = true; this.shelf.prefill(VegaBurstView.PREFILL); }
+    spareRoots() { return this.shelf.spareRoots(); }
+    add(d) { var services = this.services;
+      if (!services.stage.scene) return;
+      var g = this.shelf.take(services.stage.scene);
+      g.userData.mats.rim.color.setHex(VictorPalette.teamOf(d.team));
+      g.position.set(d.x, 0, d.y);
+      this.live.push({ g: g, at: services.clock.now() });
+    }
+    render(t) { var self = this, R = VegaType.ULT.vgFlyR;
+      if (!this.live.length) return;
+      this.live = this.live.filter(function (s) {
+        var age = t - s.at, k = age / VegaBurstView.MS, ud = s.g.userData, M = ud.mats;
+        if (k >= 1) { self.shelf.give(s.g); return false; }
+        var w = MathKit.clamp(age / VegaBurstView.WAVE_MS, 0, 1), grow = 1 - Math.pow(1 - w, 3);
+        ud.wave.scale.set(R * Math.max(0.05, grow), R * Math.max(0.05, grow), 1);
+        M.wave.opacity = 0.9 * (1 - w);
+        M.disc.opacity = 0.32 * (1 - k);
+        M.rim.opacity = 1 - k * k;
+        return true;
+      });
+    }
+    dropAll() { var self = this; this.live.forEach(function (s) { self.shelf.give(s.g); }); this.live = []; }
+  }
+  class VegaFlightPose {
+    static TAKEOFF_MS = GameTime.gameMs(0.35);
+    static LAND_MS = GameTime.gameMs(0.3);
+    static TOUCH_MS = GameTime.gameMs(0.4);
+    static HEIGHT = 76;
+    static BOB = 5;
+    static BOB_MS = 220;
+    static LEAN = 0.38;
+    static LEAN_SPEED = 230;
+    static LEAN_FOLLOW = 0.14;
+    static POP_FROM = 0.82;
+    static DUST = 0xCFEFFF;
+    constructor(services) { this.services = services; }
+    phase(E, t) { var P = VegaFlightPose, end = E.buffUntil;
+      if (!E.alive || !end) return null;
+      var start = end - VegaType.ULT.vgFlyMs;
+      if (t < start) return null;
+      if (t < end) { var since = t - start; return since < P.TAKEOFF_MS ? { name: "rise", k: since / P.TAKEOFF_MS, since: since, left: end - t } : { name: "hover", k: 1, since: since, left: end - t }; }
+      var after = t - end;
+      if (after < P.LAND_MS) return { name: "fall", k: after / P.LAND_MS };
+      if (after < P.LAND_MS + P.TOUCH_MS) return { name: "touch", k: (after - P.LAND_MS) / P.TOUCH_MS };
+      return null;
+    }
+    aloft(E, t) { var p = this.phase(E, t); return !!p && p.name !== "touch"; }
+    bob(p, t) { var P = VegaFlightPose, amp = MathKit.clamp((p.since - P.TAKEOFF_MS) / P.TAKEOFF_MS, 0, 1) * MathKit.clamp(p.left / P.TAKEOFF_MS, 0, 1);
+      return Math.sin(t / P.BOB_MS) * P.BOB * amp;
+    }
+    height(E, t) { var P = VegaFlightPose, p = this.phase(E, t);
+      if (!p || p.name === "touch") return 0;
+      if (p.name === "rise") return P.HEIGHT * (1 - Math.pow(1 - p.k, 3));
+      if (p.name === "fall") return P.HEIGHT * (1 - p.k * p.k);
+      return P.HEIGHT + this.bob(p, t);
+    }
+    clipOr(name, ms) { var clip = this.services.models.kit.clips[name]; return clip ? [name, clip.duration * 1000 / ms] : null; }
+    earlyPose(E, t) { var P = VegaFlightPose, p = this.phase(E, t);
+      if (!p) return null;
+      if (p.name === "rise") return this.clipOr(VegaFlightClips.TAKEOFF, P.TAKEOFF_MS);
+      if (p.name === "touch" && !E.mv) return this.clipOr(VegaFlightClips.LAND, P.TOUCH_MS);
+      return null;
+    }
+    latePose(E, t) { var p = this.phase(E, t), clip = this.services.models.kit.clips[VegaFlightClips.HOVER];
+      return p && (p.name === "hover" || p.name === "fall") && clip ? [VegaFlightClips.HOVER, 1] : null;
+    }
+    leanOf(v, p) { var P = VegaFlightPose; return p && (p.name === "hover" || p.name === "fall") ? P.LEAN * MathKit.clamp(v.speed / P.LEAN_SPEED, 0, 1) : 0; }
+    pose(v, E, t) { var P = VegaFlightPose, forms = v.forms, p = this.phase(E, t);
+      if (!forms || !forms.alt) return;
+      var alt = forms.alt.model;
+      if (!v.vegaPose) { alt.rotation.order = "YXZ"; v.vegaPose = { scale: alt.scale.x, lean: 0, dustFor: 0 }; }
+      var S = v.vegaPose;
+      S.lean += (this.leanOf(v, p) - S.lean) * P.LEAN_FOLLOW;
+      alt.rotation.x = S.lean;
+      alt.scale.setScalar(S.scale * (p && p.name === "rise" ? P.POP_FROM + (1 - P.POP_FROM) * (1 - Math.pow(1 - p.k, 2)) : 1));
+      if (p && p.name === "touch" && S.dustFor !== E.buffUntil) { S.dustFor = E.buffUntil; this.services.fxView.smoke(E.x, E.y, P.DUST); }
+    }
   }
   class AresComboSystem {
     static STEPS = 3;
@@ -12879,11 +13018,12 @@ SinglePassMaterials.enable(THREE);
     loadFighters(files) { var services = this.services;
       var loader = new ArenaFighterLoader(services.modelStyle, function (url) { return files.load(url); });
       var extraWeapons = [LancerShieldOrbit.MODEL, "arrow_bow", "arrow_crossbow", WraithType.BLADE_MODEL, BannerBearerType.FLAG_MODELS.blue, BannerBearerType.FLAG_MODELS.red];
-      Promise.all([loader.fill(services.models.kit, { ids: ModelKit.modelChars(services).concat(["minion"]), specOf: function (c) { return c === "minion" ? ModelKit.MINION_MODEL : services.charTypes.modelOf(c); }, extraWeapons: extraWeapons }), AresClipPack.load(services, files)]).then(function () {
+      Promise.all([loader.fill(services.models.kit, { ids: ModelKit.modelChars(services).concat(["minion"]), specOf: function (c) { return c === "minion" ? ModelKit.MINION_MODEL : services.charTypes.modelOf(c); }, extraWeapons: extraWeapons }), CharClipPacks.load(services, files)]).then(function () {
         services.charTypes.list.forEach(function (c) { var spec = services.charTypes.modelOf(c); if (spec.muzzle && !spec.launchPose) services.models.kit.muzzle[c] = services.models.aimedMuzzle(c); else if (spec.launchPose) services.models.kit.muzzle[c] = services.models.posedPoint(c, spec.launchPose.clip, spec.launchPose.sec, spec.launchPose.node); });
         new AresArmorFitter(services).fit();
         AresTwoHandClips.build(services.models.kit.clips);
         RifleCarryClips.build(services.models.kit.clips);
+        VegaFlightClips.build(services.models.kit.clips);
         services.models.kit.ready = true; services.models.kit.failed = false;
         services.portraits.start();
         services.shaderWarmup.warmEffects();
@@ -18971,7 +19111,7 @@ SinglePassMaterials.enable(THREE);
       if (stormbows.blue + stormbows.red) rehearsal.overcharge();
     }
     warmObjects() { var services = this.services;
-      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.aresWindView.spareRoots(), services.vegaWarnView.spareRoots(), services.vegaBeamView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
+      return (this.kept || []).concat(services.fxView.bladeZones.spareRoots(), services.jupiterSkyView.spareRoots(), services.hammerStrikes.spareRoots(), services.cloudWaves.shelf.spareRoots(), services.gargantua.spareRoots(), services.stormView.shelf.spareRoots(), this.rehearsal.roots, services.fighterView.spareMinionRoots(), services.turrets.spareRoots(), services.turretShells.spareRoots(), services.gerrardSmokeView.spareRoots(), services.victorBoltView.spareRoots(), services.victorDomeView.spareRoots(), services.victorSlamView.spareRoots(), services.aresStrikeView.spareRoots(), services.aresWindView.spareRoots(), services.vegaWarnView.spareRoots(), services.vegaBeamView.spareRoots(), services.vegaBurstView.spareRoots(), services.groves.spare, services.revGraceView.spareBeamRoots(), services.meteorFall.spareRoots(), services.galeView.spareRoots(), services.barrierView.spareRoots(), services.impactBlasts.spareRoots(), services.hitmanSlashView.spareRoots(), services.phantomSlashes.spareRoots(), services.phantomView.spareRoots(), services.hunterEchoes.spareRoots(), services.sniperShots.spareRoots(), services.arenaFx.spareRoots(ShaderWarmup.PROBE_SPOT), services.hookView.spareRoots());
     }
   }
   class FramePhaseMeter {
@@ -19614,6 +19754,8 @@ SinglePassMaterials.enable(THREE);
       services.vegaBot = new VegaBotMind(services);
       services.vegaWarnView = new VegaWarnView(services);
       services.vegaBeamView = new VegaBeamView(services);
+      services.vegaBurstView = new VegaBurstView(services);
+      services.vegaPose = new VegaFlightPose(services);
       services.victorBodySwap = new VictorBodySwap(services);
       services.victorSlamView = new VictorSlamView(services);
       services.victorBoltView = new VictorBoltView(services);
