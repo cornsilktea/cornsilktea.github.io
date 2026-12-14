@@ -718,7 +718,7 @@ class ResultCollector {
     var kn = W.ent("kn");
     kn.hp = kn.maxHp = 1e9;
     kn.gauge = 0;
-    api.damage(kn, 10, "fr", true, null, { maxHpRate: 0.01 });
+    api.damage(kn, 10, "fr", true, null, { extraHit: 10 });
     var plain = W.ent("kn").gauge;
     kn.gauge = 0;
     api.damage(kn, 10, "fr", true, null, null);
@@ -1020,7 +1020,7 @@ class ResultCollector {
     for (var i = 0; i < 3; i++) { hpBefore.push(foe.hp); frostShot(W); got.push(api.stunned(foe, W.t()) ? "빙결" : Math.round(api.speedOf(foe) / base * 100) + "%"); }
     var freezeLeft = foe.stunUntil - W.t();
     var armor = api.CHARS.knight.armor, hit1 = hpBefore[0] - hpBefore[1], hit3 = hpBefore[2] - foe.hp;
-    var wantFreezeHit = hit1 + Math.max(0, Math.round(foe.maxHp * api.ULT.frFreezeMaxHpRate) - armor);
+    var wantFreezeHit = hit1 + Math.max(0, api.roleHitFor(foe, api.ULT.frFreezeDmg, api.ULT.frFreezeFighterDmg) - armor);
     W.step(api.ULT.frFreezeMs);
     frostShot(W);
     got.push("다시 " + foe.frostStacks + "스택");
@@ -1050,7 +1050,7 @@ class ResultCollector {
     var hp0 = foe.hp;
     W.step(3000);
     var lost = hp0 - foe.hp;
-    var freezeHit = Math.round(foe.maxHp * api.ULT.frFreezeMaxHpRate);
+    var freezeHit = api.roleHitFor(foe, api.ULT.frFreezeDmg, api.ULT.frFreezeFighterDmg);
     if (lost < api.ULT.frBzDmg * 3 || lost > api.ULT.frBzDmg * 4 + freezeHit) bad.push("3초간 피해 " + lost);
     fr.x += 150;
     W.frame(FRAME);
@@ -1330,7 +1330,7 @@ class ResultCollector {
     } finally { Math.random = realRandom; }
   }
   var PASSIVE2 = "주술사·투척병·기사·창술사·광전사 패시브";
-  run(PASSIVE2, "주술사: 적중한 적이 " + api.secs(api.CHARS.mage.burn.ms) + "간 불타며 1초당 최대 체력의 " + api.CHARS.mage.burn.maxHpRate * 100 + "%의 피해를 입고, 그동안 회복이 절반인가", function (done) {
+  run(PASSIVE2, "주술사: 적중한 적이 " + api.secs(api.CHARS.mage.burn.ms) + "간 불타며 1초당 " + api.CHARS.mage.burn.tickDmg + "의 피해를 입고, 그동안 회복이 절반인가", function (done) {
     var y = OPEN_Y.testfield, burn = api.CHARS.mage.burn;
     var W = world("testfield", [
       { id: "mg", team: "blue", char: "mage", x: 250, y: y },
@@ -1341,7 +1341,7 @@ class ResultCollector {
     if (!api.healCut(foe, W.t())) bad.push("불타는 중 회복 감소 없음");
     if (api.healAmount(foe, 10, W.t()) !== 5) bad.push("회복 10 → " + api.healAmount(foe, 10, W.t()));
     W.step(burn.ms + 500);
-    var want = api.CHARS.mage.dmg + Math.round(foe.maxHp * burn.maxHpRate) * Math.round(burn.ms / api.TIMESCALE.burnTickMs), lost = foe.maxHp - foe.hp;
+    var want = api.CHARS.mage.dmg + burn.tickDmg * Math.round(burn.ms / api.TIMESCALE.burnTickMs), lost = foe.maxHp - foe.hp;
     if (lost !== want) bad.push("받은 피해 " + lost + " (기대 " + want + ")");
     if (api.healCut(foe, W.t())) bad.push("화상이 끝나도 회복 감소 남음");
     var mageDmg = W.log.filter(function (p) { return p.path === "hits/mg"; }).reduce(function (a, p) { return a + (p.v.d || 0); }, 0);
@@ -1349,7 +1349,7 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "기본 공격 " + api.CHARS.mage.dmg + " + 화상 " + (want - api.CHARS.mage.dmg) + " = " + want + ", 화상 중에만 회복 절반");
   });
 
-  run(PASSIVE2, "투척병: 적중한 적이 " + api.secs(api.CHARS.thrower.poison.ms) + "간 중독되어 1초당 최대 체력의 " + api.CHARS.thrower.poison.maxHpRate * 100 + "%의 피해를 입고, 그동안 회복이 절반이며 화상과 겹쳐도 절반 1회만 적용되는가", function (done) {
+  run(PASSIVE2, "투척병: 적중한 적이 " + api.secs(api.CHARS.thrower.poison.ms) + "간 중독되어 1초당 " + api.CHARS.thrower.poison.tickDmg + "의 피해를 입고, 그동안 회복이 절반이며 화상과 겹쳐도 절반 1회만 적용되는가", function (done) {
     var y = OPEN_Y.testfield, poison = api.CHARS.thrower.poison;
     var W = world("testfield", [
       { id: "th", team: "blue", char: "thrower", x: 250, y: y },
@@ -1363,8 +1363,8 @@ class ResultCollector {
     api.damage(foe, api.CHARS.mage.dmg, "mg", 2, null);
     if (api.healAmount(foe, 20, W.t()) !== 10) bad.push("중독+화상 회복 20 → " + api.healAmount(foe, 20, W.t()));
     W.step(Math.max(poison.ms, api.CHARS.mage.burn.ms) + 500);
-    var poisonLost = Math.round(foe.maxHp * poison.maxHpRate) * Math.round(poison.ms / api.TIMESCALE.burnTickMs);
-    var burnLost = Math.round(foe.maxHp * api.CHARS.mage.burn.maxHpRate) * Math.round(api.CHARS.mage.burn.ms / api.TIMESCALE.burnTickMs);
+    var poisonLost = poison.tickDmg * Math.round(poison.ms / api.TIMESCALE.burnTickMs);
+    var burnLost = api.CHARS.mage.burn.tickDmg * Math.round(api.CHARS.mage.burn.ms / api.TIMESCALE.burnTickMs);
     var want = api.CHARS.thrower.dmg + api.CHARS.mage.dmg + poisonLost + burnLost, lost = foe.maxHp - foe.hp;
     if (lost !== want) bad.push("받은 피해 " + lost + " (기대 " + want + ")");
     if (api.healCut(foe, W.t())) bad.push("중독·화상이 끝나도 회복 감소 남음");
@@ -1973,7 +1973,7 @@ class ResultCollector {
     if (at.nearBolt === null || Math.abs(at.nearBolt - at.nearStun - api.ULT.dmStunMs) > 40) bad.push("번개가 기절 " + at.nearStun + "ms 뒤 " + at.nearBolt + "ms");
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "가까운 적 " + Math.round(at.nearStun) + "ms·먼 적 " + Math.round(at.farStun) + "ms에 기절, 기절이 풀린 " + Math.round(at.nearBolt) + "ms에 " + api.ULT.dmBoltDmg + " 피해 한 번");
   });
-  run(SHAMAN, "영역전개: 주술사를 따라다니고, 다 커진 뒤 들어온 적은 기절하지 않지만 번개(최대 체력의 " + api.ULT.dmStrikeMaxHpRate * 100 + "%) 대상이 되는가", function (done) {
+  run(SHAMAN, "영역전개: 주술사를 따라다니고, 다 커진 뒤 들어온 적은 기절하지 않지만 번개(" + api.ULT.dmStrikeDmg + ", 전사에게 " + api.ULT.dmStrikeFighterDmg + ") 대상이 되는가", function (done) {
     var y = OPEN_Y.testfield, W = shamanTeam(), sh = W.ent("sh"), near = W.ent("near"), far = W.ent("far"), bad = [];
     near.x = 300; near.y = y - 480; far.x = 300; far.y = y - 700;
     api.useUlt(sh, 0);
@@ -1985,12 +1985,12 @@ class ResultCollector {
     var n0 = near.hp, f0 = far.hp;
     sh.cdUntil = 0; api.fireBasic(sh, Math.PI);
     W.step(100);
-    if (n0 - near.hp !== Math.round(near.maxHp * api.ULT.dmStrikeMaxHpRate)) bad.push("따라온 영역 안 적 번개 피해(최대 체력 비례) " + (n0 - near.hp));
+    if (n0 - near.hp !== api.roleHitFor(near, api.ULT.dmStrikeDmg, api.ULT.dmStrikeFighterDmg)) bad.push("따라온 영역 안 적 번개 피해 " + (n0 - near.hp));
     if (far.hp !== f0) bad.push("영역 밖 적이 맞음");
     if (near.curse !== 1) bad.push("영역 안 번개로 저주 1회여야 함: " + near.curse);
     var strikeStunLeft = near.stunUntil - W.t();
     if (!api.stunned(near, W.t()) || Math.abs(strikeStunLeft - (api.ULT.dmStrikeStunMs - 100)) > 40) bad.push("번개 기절 남은 시간 " + Math.round(strikeStunLeft) + "ms");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "주술사가 움직이면 영역도 따라감, 늦게 들어온 적은 커질 때 기절 없이 번개(최대 체력의 " + api.ULT.dmStrikeMaxHpRate * 100 + "%) 피해와 " + api.ULT.dmStrikeStunMs + "ms 기절");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "주술사가 움직이면 영역도 따라감, 늦게 들어온 적은 커질 때 기절 없이 번개(" + api.roleHitFor(near, api.ULT.dmStrikeDmg, api.ULT.dmStrikeFighterDmg) + ") 피해와 " + api.ULT.dmStrikeStunMs + "ms 기절");
   });
   run(SHAMAN, "영역전개: 영역 안의 네크로 해골도 번개 대상(가장 가까운 적)이 되는가", function (done) {
     var y = OPEN_Y.testfield, W = shamanTeam([{ id: "nc", team: "red", char: "necro", x: 300, y: y + 340, gauge: api.GAUGE_MAX }]), sh = W.ent("sh"), nc = W.ent("nc"), near = W.ent("near");
@@ -2020,7 +2020,7 @@ class ResultCollector {
     var r0 = rg.hp, n0 = near.hp;
     sh.cdUntil = 0; api.fireBasic(sh, 0);
     W.step(100);
-    var want = Math.round(near.maxHp * api.ULT.dmStrikeMaxHpRate);
+    var want = api.roleHitFor(near, api.ULT.dmStrikeDmg, api.ULT.dmStrikeFighterDmg);
     var ok = rg.hp === r0 && n0 - near.hp === want;
     done(ok ? "pass" : "fail", "은신자 피해 " + (r0 - rg.hp) + ", 보이는 적 피해 " + (n0 - near.hp) + " (기대 0·" + want + ")");
   });
@@ -4577,7 +4577,7 @@ class ResultCollector {
     seen("기본 공격", 10, 0, function () { api.damage(T, 10, "a", true, null, null); });
     seen("강화 기본 공격", 10, 10, function () { api.damage(T, 10, "a", true, "skill", null); });
     seen("스킬", 10, 10, function () { api.damage(T, 10, "a", false, "blizzard", null); });
-    seen("3중첩 최대 체력 피해", 1010, 1000, function () { api.damage(T, 10, "a", true, null, { maxHpRate: 0.01 }); });
+    seen("3중첩 추가 피해", 1010, 1000, function () { api.damage(T, 10, "a", true, null, { extraHit: 1000 }); });
     seen("평상시 튕기는 번개", 10, 10, function () { api.onZap({ pts: [[T.x, T.y]], tgt: ["b"], team: "blue", owner: "a", dmg: 10, over: 0, createdAt: api.now ? api.now() : Date.now() }); });
     seen("선봉장 추가 피해(bd)", 7, 7, function () { W.room.ref.child("hits/a").push({ d: 0, b: 0, t: W.room.startAt + 1000, bd: 7 }); });
     var shotDamage = function (buffed) {
@@ -7472,7 +7472,7 @@ class BannerBearerTests {
       foe.hp = foe.maxHp; api.damage(foe, 100, "far", false, "x");
       if (self.lost(foe) !== 100) bad.push("바깥 " + self.lost(foe));
       foe.hp = foe.maxHp; foe.burnUntil = W.t() + 2000; foe.burnNext = W.t() + 1; foe.burnOwner = "al"; W.frame(5);
-      var tick = Math.round(foe.maxHp * api.CHARS.mage.burn.maxHpRate);
+      var tick = api.CHARS.mage.burn.tickDmg;
       if (self.lost(foe) !== Math.round(tick * 1.2)) bad.push("화상 틱 " + self.lost(foe) + " 기대 " + Math.round(tick * 1.2));
       foe.burnUntil = 0;
       ne.gauge = api.GAUGE_MAX; api.useUlt(ne, 0); W.step(ULT.smRiseMs + 50);
