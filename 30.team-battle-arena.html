@@ -723,12 +723,27 @@ SinglePassMaterials.enable(THREE);
     }
     near(x, y) { return this.cells[this.cellOf(x, y)]; }
   }
+  class PlayBound {
+    static OUTSIDE = "o";
+    static fromRows(rows, blocks) { var P = PlayBound, cols = rows[0].length, r0 = 0, r1 = rows.length - 1, c0 = 0, c1 = cols - 1;
+      while (r0 < r1 && P.rowIs(rows[r0], c0, c1, P.OUTSIDE)) r0++;
+      while (r1 > r0 && P.rowIs(rows[r1], c0, c1, P.OUTSIDE)) r1--;
+      if (r0 === 0 && r1 === rows.length - 1) return ArenaSize.BOUND;
+      if (P.rowIs(rows[r0], c0, c1, blocks)) r0++;
+      if (P.rowIs(rows[r1], c0, c1, blocks)) r1--;
+      if (P.colIs(rows, c0, r0, r1, blocks)) c0++;
+      if (P.colIs(rows, c1, r0, r1, blocks)) c1--;
+      return { l: ArenaSize.MAP_X0 + c0 * ArenaSize.TILE, r: ArenaSize.MAP_X0 + (c1 + 1) * ArenaSize.TILE, t: ArenaSize.MAP_Y0 + r0 * ArenaSize.TILE, b: ArenaSize.MAP_Y0 + (r1 + 1) * ArenaSize.TILE };
+    }
+    static rowIs(row, c0, c1, kinds) { for (var c = c0; c <= c1; c++) if (kinds.indexOf(row.charAt(c)) < 0) return false; return true; }
+    static colIs(rows, c, r0, r1, kinds) { for (var r = r0; r <= r1; r++) if (kinds.indexOf(rows[r].charAt(c)) < 0) return false; return true; }
+  }
   class ArenaMap {
     static SPAWN_X = [250, 450, 650];
     static SPAWN_Y = { blue: 118, red: ArenaSize.MH - 118 };
     constructor(services) { this.services = services;
       this.id = ""; this.rows = []; this.cols = 16; this.rowCount = 25;
-      this.obstacles = []; this.water = []; this.bridges = []; this.bushId = []; this.bushes = [];
+      this.obstacles = []; this.water = []; this.bridges = []; this.bushId = []; this.bushes = []; this.bound = ArenaSize.BOUND;
       this.wallGrid = new RectGrid(ArenaSize.BODY_R * 3); this.waterGrid = new RectGrid(ArenaSize.BODY_R * 3);
     }
     tileX(c) { return ArenaSize.MAP_X0 + (c + 0.5) * ArenaSize.TILE; }
@@ -783,6 +798,7 @@ SinglePassMaterials.enable(THREE);
       services.arenaMap.wallGrid.rebuild(services.arenaMap.obstacles, services.arenaMap.cols, services.arenaMap.rowCount);
       services.arenaMap.waterGrid.rebuild(services.arenaMap.water, services.arenaMap.cols, services.arenaMap.rowCount);
       services.arenaMap.bushGroups();
+      services.arenaMap.bound = PlayBound.fromRows(services.arenaMap.rows, TileKinds.BLOCK_TILES);
     }
     shotSrc(id, wide) { return "img/teambattle/maps/" + id + (wide ? "-wide" : "") + ".webp"; }
     resolveArena(choice) {
@@ -5918,10 +5934,20 @@ SinglePassMaterials.enable(THREE);
     static CARRY = "Melee_2H_Idle";
     static build(clips) { var K = VegaFlightClips, aim = clips[RifleCarryClips.HOLD], carry = clips[K.CARRY] || aim, legs = clips.Jump_Idle;
       if (!aim || clips[K.HOVER]) return;
-      [[K.TAKEOFF, clips.Jump_Start, carry], [K.HOVER, legs, carry], [K.LAND, clips.Jump_Land, carry], [K.AIM, legs, aim]].forEach(function (row) { if (row[1]) clips[row[0]] = AresTwoHandClips.merge(row[0], row[1], row[2], [[0, 0], [row[2].duration, row[1].duration]]); });
+      if (legs) clips[K.AIM] = K.aimOver(K.AIM, legs, aim, [[0, 0], [aim.duration, legs.duration]]);
+      [[K.TAKEOFF, clips.Jump_Start, carry], [K.HOVER, legs, carry], [K.LAND, clips.Jump_Land, carry]].forEach(function (row) { if (row[1]) clips[row[0]] = AresTwoHandClips.merge(row[0], row[1], row[2], [[0, 0], [row[2].duration, row[1].duration]]); });
       [[K.SHOOT, clips.Ranged_2H_Shoot], [K.RELOAD, clips.Ranged_2H_Reload]].forEach(function (pair) { if (legs && pair[1]) clips[pair[0]] = K.upperOver(pair[0], legs, pair[1]); });
     }
-    static upperOver(name, legs, arms) { var clip = AresTwoHandClips.merge(name, legs, arms, [[0, 0], [arms.duration, arms.duration]]); clip.duration = arms.duration; return clip; }
+    static AIM_TORSO = ["root", "hips", "spine"];
+    static fromArms(track) { var bone = track.name.split(".")[0];
+      return AresTwoHandClips.isUpper(track) || (VegaFlightClips.AIM_TORSO.indexOf(bone) >= 0 && track.name !== "hips.position");
+    }
+    static aimOver(name, legs, arms, timing) { var K = VegaFlightClips;
+      var tracks = legs.tracks.filter(function (tr) { return !K.fromArms(tr); }).map(function (tr) { return tr.clone(); });
+      arms.tracks.filter(K.fromArms).forEach(function (tr) { var copy = tr.clone(); copy.times = copy.times.map(function (sec) { return AresTwoHandClips.warp(sec, timing); }); tracks.push(copy); });
+      return new THREE.AnimationClip(name, legs.duration, tracks);
+    }
+    static upperOver(name, legs, arms) { var clip = VegaFlightClips.aimOver(name, legs, arms, [[0, 0], [arms.duration, arms.duration]]); clip.duration = arms.duration; return clip; }
   }
   class AresAirZone {
     static covers(T, d) { var c = AresType.STATS, dx = T.x - d.x, dy = T.y - d.y;
@@ -5943,7 +5969,7 @@ SinglePassMaterials.enable(THREE);
     static FLOOR = 0x9FE4FF;
   }
   class VegaType extends CharacterType {
-    static MODEL = { file: "SpaceRanger", portraitClip: "Ranged_2H_Aiming", portraitTurn: -0.35, right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] };
+    static MODEL = { file: "SpaceRanger", portraitForm: "vegaFlight", portraitClip: "Vega_Hover", portraitTurn: -0.35, right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] };
     static ALT_KEY = "vegaFlight";
     static FORM_MODELS = { vegaFlight: { file: "SpaceRanger_FlightMode", right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] } };
     static ULT = { vgDelay: GameTime.gameMs(0.7), vgFlyDelay: GameTime.gameMs(0.7), vgPierceDmg: 0.3, vgPierceSlowMul: 0.7, vgPierceSlowMs: GameTime.gameMs(1), vgAllyHeal: 10, vgAimSpread: Math.PI / 18, vgAimStep: Math.PI / 90, vgBotLead: 0.5,
@@ -5997,7 +6023,6 @@ SinglePassMaterials.enable(THREE);
       return true;
     }
     addMarkers(v, root, body) { var services = this.services; services.vegaWarnView.prepare(); services.vegaBeamView.prepare(); services.vegaBurstView.prepare(); }
-    statSkillDamage(c) { return VegaType.ULT.vgFlyStunDmg; }
     basicDesc() { var s = this.services.skilltext, c = this.data, u = VegaType.ULT;
       return "길이 " + c.range + "·폭 " + c.beamWidth + "의 레이저를 " + s.secs(u.vgDelay) + " 동안 예고한 뒤 발사(그동안 이동 불가). 맞은 적은 " + c.dmg + "의 피해. 탭하면 가장 많이 맞는 방향으로 조준";
     }
@@ -7822,8 +7847,9 @@ SinglePassMaterials.enable(THREE);
         var walls = free ? [] : services.arenaMap.wallGrid.near(E.x, E.y), pools = free ? [] : services.arenaMap.waterGrid.near(E.x, E.y);
         for (var i = 0; i < walls.length; i++) services.physics.pushOutOfRect(E, walls[i]);
         for (var j = 0; j < pools.length; j++) services.physics.pushOutOfRect(E, pools[j]);
-        E.x = MathKit.clamp(E.x, ArenaSize.BOUND.l + ArenaSize.BODY_R, ArenaSize.BOUND.r - ArenaSize.BODY_R);
-        E.y = MathKit.clamp(E.y, ArenaSize.BOUND.t + ArenaSize.BODY_R, ArenaSize.BOUND.b - ArenaSize.BODY_R);
+        var B = services.arenaMap.bound;
+        E.x = MathKit.clamp(E.x, B.l + ArenaSize.BODY_R, B.r - ArenaSize.BODY_R);
+        E.y = MathKit.clamp(E.y, B.t + ArenaSize.BODY_R, B.b - ArenaSize.BODY_R);
       }
     }
     static WALL_SLIDE_BOOST = 2;
@@ -13172,7 +13198,7 @@ SinglePassMaterials.enable(THREE);
       });
     }
     pose(c) { var services = this.services, spec = services.charTypes.modelOf(c);
-      var m = SkeletonUtils.clone(services.models.kit.chars[c]);
+      var m = SkeletonUtils.clone(services.models.kit.chars[spec.portraitForm || c]);
       m.rotation.y = -0.45;
       var mix = new THREE.AnimationMixer(m); mix.clipAction(services.charTypes.of(c).clips.Idle_A).play(); mix.update(0.3);
       m.updateMatrixWorld(true);

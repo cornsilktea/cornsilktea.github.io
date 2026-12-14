@@ -11604,6 +11604,23 @@ class VegaTests {
       if (v2.type.flying(v2, W2.t())) bad.push("기절했는데 비행 유지");
       self.verdict(done, bad, map + " 벽 안에서 비행 → 끝나면 빈자리, 기절 → 즉시 착지");
     });
+    run(G, "비행 모드: 연습장에서는 돌 테두리 밖으로 나가지 않고, 다른 맵은 원래 경계까지 날 수 있는가", function (done) {
+      var bad = [], R = self.R, B = api.BOUND, spots = [[0, 0], [5000, 5000], [0, 5000], [5000, 0]];
+      var W = self.kit.world("practice", [{ id: "vg", team: "blue", char: "vega", x: 450, y: 500, gauge: api.GAUGE_MAX }]), vg = W.ent("vg");
+      api.useUlt(vg, 0); W.step(100);
+      var got = spots.map(function (p) { vg.x = p[0]; vg.y = p[1]; api.resolve(vg); return [vg.x, vg.y]; });
+      var xs = got.map(function (p) { return p[0]; }), ys = got.map(function (p) { return p[1]; });
+      var ring = { l: Math.min.apply(null, xs) - R, r: Math.max.apply(null, xs) + R, t: Math.min.apply(null, ys) - R, b: Math.max.apply(null, ys) + R };
+      if (ring.l !== api.MAP_X0 + api.TILE || ring.r !== B.r - api.TILE) bad.push("연습장 가로 " + ring.l + "~" + ring.r);
+      if (ring.t <= api.MAP_Y0 + api.TILE * 4 || ring.b >= B.b - api.TILE * 4) bad.push("연습장 세로 " + ring.t + "~" + ring.b);
+      api.MAP_IDS.forEach(function (m) {
+        var W2 = self.kit.world(m, [{ id: "vg", team: "blue", char: "vega", x: 450, y: 500, gauge: api.GAUGE_MAX }]), v2 = W2.ent("vg");
+        api.useUlt(v2, 0); W2.step(100);
+        v2.x = 0; v2.y = 0; api.resolve(v2);
+        if (v2.x !== B.l + R || v2.y !== B.t + R) bad.push(m + " 모서리 " + v2.x + "," + v2.y);
+      });
+      self.verdict(done, bad, "연습장 날 수 있는 곳 " + ring.l + "~" + ring.r + " × " + ring.t + "~" + ring.b + ", 다른 맵은 맵 끝까지");
+    });
   }
   registerBot() {
     var self = this, api = this.api, run = this.kit.run, G = VegaTests.GROUP;
