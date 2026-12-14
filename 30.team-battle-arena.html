@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121401">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121402">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1879,7 +1879,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121401;
+    static NUMBER = 2026121402;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -12372,11 +12372,51 @@ SinglePassMaterials.enable(THREE);
     static TILT_STEP = 0.04;
     static LIFT_STEP = 0.02;
     static MAX_STEPS = 60;
+    static EDGE_NDC = 0.96;
+    static FIT_SHRINK = 0.97;
     constructor(camera) { this.camera = camera; this.point = new THREE.Vector3(); }
     keepInside(m, spec) {
       if (spec.portraitTiltIntoFrame) this.tiltIntoFrame(m, m.getObjectByName("mainhand"));
       var framing = this;
       (spec.portraitLiftHeld || []).forEach(function (name) { framing.liftIntoFrame(m, m.getObjectByName(name)); });
+      this.fitWhole(m);
+    }
+    shownInScene(o) {
+      for (var p = o; p; p = p.parent) if (!p.visible) return false;
+      return true;
+    }
+    ndcBox(root) {
+      var box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }, point = this.point, camera = this.camera, framing = this;
+      camera.updateMatrixWorld(true);
+      root.traverse(function (o) {
+        if (!o.isMesh || !framing.shownInScene(o)) return;
+        var count = o.geometry.attributes.position.count;
+        for (var i = 0; i < count; i++) {
+          o.getVertexPosition(i, point).applyMatrix4(o.matrixWorld).project(camera);
+          box.minX = Math.min(box.minX, point.x); box.maxX = Math.max(box.maxX, point.x);
+          box.minY = Math.min(box.minY, point.y); box.maxY = Math.max(box.maxY, point.y);
+        }
+      });
+      return box;
+    }
+    edgeShift(low, high) {
+      var edge = PortraitFraming.EDGE_NDC;
+      if (low < -edge) return -edge - low;
+      if (high > edge) return edge - high;
+      return 0;
+    }
+    fitWhole(m) {
+      var edge = PortraitFraming.EDGE_NDC, camera = this.camera;
+      for (var i = 0; i < PortraitFraming.MAX_STEPS; i++) {
+        var box = this.ndcBox(m), shiftX = this.edgeShift(box.minX, box.maxX), shiftY = this.edgeShift(box.minY, box.maxY);
+        if (!shiftX && !shiftY) return;
+        if (box.maxX - box.minX > edge * 2 || box.maxY - box.minY > edge * 2) m.scale.multiplyScalar(PortraitFraming.FIT_SHRINK);
+        else {
+          var halfH = camera.position.distanceTo(m.position) * Math.tan(camera.fov / 2 * Math.PI / 180);
+          m.position.x += shiftX * halfH * camera.aspect; m.position.y += shiftY * halfH;
+        }
+        m.updateMatrixWorld(true);
+      }
     }
     lowestNdc(root) {
       var lowest = Infinity, point = this.point, camera = this.camera;

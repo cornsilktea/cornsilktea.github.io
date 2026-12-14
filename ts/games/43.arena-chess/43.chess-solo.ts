@@ -30,7 +30,7 @@ class ChessCardStudio extends CharacterPortraitStudio {
   protected frame(root: Three<"Object3D">, camera: Three<"PerspectiveCamera">): void {
     const box = new this.cardThree.Box3().setFromObject(root), size = box.getSize(new this.cardThree.Vector3()), S = ChessCardStudio;
     const focus = box.getCenter(new this.cardThree.Vector3());
-    const distance = size.y * S.BODY_HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
+    const distance = Math.max(size.y, size.x) * S.BODY_HALF / Math.tan(CharacterPortraitStudio.FOV / 2 * Math.PI / 180) + size.z * 0.5;
     camera.position.set(focus.x, focus.y + size.y * S.LIFT, focus.z + distance);
     camera.lookAt(focus);
   }
