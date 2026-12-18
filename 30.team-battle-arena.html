@@ -578,6 +578,12 @@ SinglePassMaterials.enable(THREE);
     };
     static LIST = ["fighter", "caster", "shooter", "assassin"];
   }
+  class RoleHitTable {
+    constructor(base, fighter) { this.base = base; this.byRole = { fighter: fighter }; }
+    amountFor(role) { return this.byRole[role] == null ? this.base : this.byRole[role]; }
+    amountOn(services, T) { var stats = T.char ? services.charTypes.statsOf(T.char) : null; return this.amountFor(stats ? stats.role : null); }
+    text() { return this.base + "(전사에게 " + this.byRole.fighter + ")"; }
+  }
   class CharCatalog {
     constructor(services) { this.services = services; this.iconSrc = {}; this.faceSrc = {}; }
     faceImgSrc(c) { var services = this.services; return services.catalog.faceSrc[c] || services.catalog.charImgSrc(c); }
@@ -3225,7 +3231,7 @@ SinglePassMaterials.enable(THREE);
       mbDelay: GameTime.gameMs(1), mbR: 250, mbDmg: 110, mbDmgMin: 75, mbCast: 550, mbMin: 0, mbStunMs: GameTime.gameMs(1.7),
       mbStunMin: GameTime.gameMs(0.9), mbSteps: 5
     };
-    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(4), maxHpRate: 0.01 }, ultName: "메테오", ultAim: true };
+    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(4), tickDmg: 3 }, ultName: "메테오", ultAim: true };
     showAimGuide(E, ult, c) { var services = this.services;
       if (!ult) return false;
       services.aimGuide.showAimArea(E, this.skillSpot(E, E.angle, services.input.aimReach(E, "ult")), MageType.ULT.mbR + AimGuide.EDGE_HIT);
@@ -3265,7 +3271,7 @@ SinglePassMaterials.enable(THREE);
     }
     passiveDesc() { var services = this.services;
       var c = this.data;
-      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.burn.ms) + "간 불타며 1초당 최대 체력의 " + services.skilltext.pctOf(c.burn.maxHpRate) + "%의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
+      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.burn.ms) + "간 불타며 1초당 " + c.burn.tickDmg + "의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
     }
   }
   class RogueType extends CharacterType {
@@ -3414,7 +3420,7 @@ SinglePassMaterials.enable(THREE);
       plFlight: 700, plFlightMin: 100, plFlightNear: ArenaSize.KEY * 1, plR: 70, plDur: GameTime.gameMs(2.5), plTick: GameTime.gameMs(1), plMax: 4, plFade: 500, plLob: 90, plGauge: 1,
       fgR: 150, fgDur: GameTime.gameMs(6), fgDmg: 15, fgHeal: 5, fgSlowMul: 0.6, fgSlowMs: 400, fgCast: ArenaSize.KEY * 4 + 100, fgRefund: 1
     };
-    static STATS = { name: "투척병", role: "shooter", icon: "🧪", hp: 120, speed: GameTime.gameSpeed(145), cd: GameTime.gameMs(1.4), dmg: 15, ticks: 3, range: ArenaSize.KEY * 4 + 120, minRange: 0, poison: { ms: GameTime.gameMs(4), maxHpRate: 0.01 }, ultName: "독안개", ultAim: true, heals: true };
+    static STATS = { name: "투척병", role: "shooter", icon: "🧪", hp: 120, speed: GameTime.gameSpeed(145), cd: GameTime.gameMs(1.4), dmg: 15, ticks: 3, range: ArenaSize.KEY * 4 + 120, minRange: 0, poison: { ms: GameTime.gameMs(4), tickDmg: 3 }, ultName: "독안개", ultAim: true, heals: true };
     showAimGuide(E, ult, c) { var services = this.services; services.aimGuide.showAimArea(E, this.potionSpot(E, E.angle, services.input.aimReach(E, services.input.aim.btn), ult), (ult ? ThrowerType.ULT.fgR : ThrowerType.ULT.plR) + AimGuide.HALF_IN); return true; }
     potionSpot(E, ang, reach, ult) { return this.services.attack.burstSpot(E, ang, reach, ult ? ThrowerType.ULT.fgCast : ThrowerType.STATS.range, ThrowerType.STATS.minRange); }
     aimRange(btn) { return [ThrowerType.STATS.minRange, btn === "ult" ? ThrowerType.ULT.fgCast : ThrowerType.STATS.range]; }
@@ -3434,7 +3440,7 @@ SinglePassMaterials.enable(THREE);
     }
     passiveDesc() { var services = this.services;
       var c = this.data;
-      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.poison.ms) + "간 중독되어 1초당 최대 체력의 " + services.skilltext.pctOf(c.poison.maxHpRate) + "%의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
+      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.poison.ms) + "간 중독되어 1초당 " + c.poison.tickDmg + "의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
     }
     basicDesc() { var services = this.services;
       var c = this.data;
@@ -3570,9 +3576,10 @@ SinglePassMaterials.enable(THREE);
     static MELEE = { color: 0x241C2E, spark: "#8A1420" };
     static MODEL = ArenaModelBook.CHARACTERS.shaman;
     static ULT = {
-      dmR: 320, dmGrowMs: GameTime.gameMs(2), dmDur: GameTime.gameMs(8), dmStunMs: GameTime.gameMs(1), dmBoltDmg: 30, dmStrikeMaxHpRate: 0.22,
-      dmStrikeStunMs: GameTime.gameMs(0.7), dmStunGraceMs: 40, cuStacks: 3, cuBoomDmg: 40, cuBoomMs: 500, cuExpireMs: GameTime.gameMs(4)
+      dmR: 320, dmGrowMs: GameTime.gameMs(2), dmDur: GameTime.gameMs(8), dmStunMs: GameTime.gameMs(1), dmBoltDmg: 30, dmStrikeDmg: 35, dmStrikeFighterDmg: 55,
+      dmStrikeStunMs: GameTime.gameMs(0.7), dmStunGraceMs: 40, cuStacks: 3, cuBoomDmg: 55, cuBoomMs: 500, cuExpireMs: GameTime.gameMs(4)
     };
+    static strikeHit() { return new RoleHitTable(ShamanType.ULT.dmStrikeDmg, ShamanType.ULT.dmStrikeFighterDmg); }
     static STATS = { name: "주술사", role: "shooter", icon: "👊", hp: 115, speed: GameTime.gameSpeed(160), cd: GameTime.gameMs(1.3), dmg: 5, range: 400, width: 100, ultName: "영역전개" };
     static WAVE_SPEED = 500;
     static WAVE = { life: GameTime.gameMs(ShamanType.STATS.range / ShamanType.WAVE_SPEED) + 160, travel: GameTime.gameMs(ShamanType.STATS.range / ShamanType.WAVE_SPEED) };
@@ -3599,7 +3606,7 @@ SinglePassMaterials.enable(THREE);
     }
     ultDesc() { var services = this.services;
       return "자신을 중심으로 " + services.skilltext.secs(ShamanType.ULT.dmGrowMs) + "간 반경 " + ShamanType.ULT.dmR + "까지 커진 뒤 " + services.skilltext.secs(ShamanType.ULT.dmDur - ShamanType.ULT.dmGrowMs) + "간 유지되는 영역 생성. 커지는 동안 닿은 적은 " + services.skilltext.secs(ShamanType.ULT.dmStunMs) +
-      "간 기절 후 " + ShamanType.ULT.dmBoltDmg + "의 피해. 영역 안 기본 공격은 가장 가까운 적 1명에게 최대 체력의 " + services.skilltext.pctOf(ShamanType.ULT.dmStrikeMaxHpRate) + "%의 피해와 " + services.skilltext.secs(ShamanType.ULT.dmStrikeStunMs) + "간 기절";
+      "간 기절 후 " + ShamanType.ULT.dmBoltDmg + "의 피해. 영역 안 기본 공격은 가장 가까운 적 1명에게 " + ShamanType.strikeHit().text() + "의 피해와 " + services.skilltext.secs(ShamanType.ULT.dmStrikeStunMs) + "간 기절";
     }
     passiveDesc() { var services = this.services;
       return "공격이 적중할 때마다 대상에게 저주 1회 부여. 저주가 " + ShamanType.ULT.cuStacks + "회 중첩되면 폭발하여 " + ShamanType.ULT.cuBoomDmg + "의 피해. " + services.skilltext.secs(ShamanType.ULT.cuExpireMs) + " 이상 갱신되지 않으면 저주 소멸";
@@ -3757,9 +3764,10 @@ SinglePassMaterials.enable(THREE);
   class FrostType extends MagicShooterType {
     static MODEL = ArenaModelBook.CHARACTERS.frost;
     static ULT = {
-      frSlowMs: GameTime.gameMs(2), frSlowMul: 0.7, frSlowStep: 0.3, frFreezeMs: GameTime.gameMs(1), frFreezeMaxHpRate: 0.2, frBzHides: true, frBzR: 300,
+      frSlowMs: GameTime.gameMs(2), frSlowMul: 0.7, frSlowStep: 0.3, frFreezeMs: GameTime.gameMs(1), frFreezeDmg: 40, frFreezeFighterDmg: 60, frBzHides: true, frBzR: 300,
       frBzDur: GameTime.gameMs(9), frBzDmg: 5, frBzTick: GameTime.gameMs(1), frBzDelay: 400
     };
+    static freezeHit() { return new RoleHitTable(FrostType.ULT.frFreezeDmg, FrostType.ULT.frFreezeFighterDmg); }
     static STATS = { name: "얼음술사", role: "caster", icon: "❄️", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 11, range: 350, pSpeed: 1000, pr: 8, ultName: "눈보라" };
     projectileEffect(d, T, immune, fx) { var services = this.services; return !d.isSkill && !immune && !T.minion ? services.status.frostStackFx(T) : fx; }
     hitColor(d) { return "#BFEFFF"; }
@@ -3786,7 +3794,7 @@ SinglePassMaterials.enable(THREE);
       FrostType.ULT.frBzDmg + "의 피해를 입고 패시브 1중첩";
     }
     passiveDesc() { var services = this.services;
-      return "기본 공격에 맞은 적은 " + services.skilltext.secs(FrostType.ULT.frSlowMs) + "간 " + services.skilltext.slowPct(FrostType.ULT.frSlowMul) + ". 다시 맞을 때마다 둔화가 " + Math.round(FrostType.ULT.frSlowStep * 100) + "%p씩 커지고 3중첩이 되면 " + services.skilltext.secs(FrostType.ULT.frFreezeMs) + "간 기절하며 최대 체력의 " + services.skilltext.pctOf(FrostType.ULT.frFreezeMaxHpRate) + "%의 피해(끝난 뒤 다시 중첩)";
+      return "기본 공격에 맞은 적은 " + services.skilltext.secs(FrostType.ULT.frSlowMs) + "간 " + services.skilltext.slowPct(FrostType.ULT.frSlowMul) + ". 다시 맞을 때마다 둔화가 " + Math.round(FrostType.ULT.frSlowStep * 100) + "%p씩 커지고 3중첩이 되면 " + services.skilltext.secs(FrostType.ULT.frFreezeMs) + "간 기절하며 " + FrostType.freezeHit().text() + "의 피해(끝난 뒤 다시 중첩)";
     }
   }
   class DancerType extends CharacterType {
@@ -8550,7 +8558,7 @@ SinglePassMaterials.enable(THREE);
       T.frostStackAt = t;
       if (T.frostStacks >= 3) {
         T.frostStacks = 0;
-        return { stunMs: FrostType.ULT.frFreezeMs, maxHpRate: FrostType.ULT.frFreezeMaxHpRate };
+        return { stunMs: FrostType.ULT.frFreezeMs, extraHit: FrostType.freezeHit().amountOn(services, T) };
       }
       return { slowMs: FrostType.ULT.frSlowMs, slowMul: FrostType.ULT.frSlowMul - (T.frostStacks - 1) * FrostType.ULT.frSlowStep };
     }
@@ -8577,7 +8585,7 @@ SinglePassMaterials.enable(THREE);
       if (E.burnNext > E.burnUntil + 1) { E.burnNext = 0; return; }
       if (t < E.burnNext) return;
       E.burnNext += services.timescale.burnTickMs;
-      services.damage.damage(E, Math.round(E.maxHp * MageType.STATS.burn.maxHpRate), E.burnOwner, false, "burn");
+      services.damage.damage(E, MageType.STATS.burn.tickDmg, E.burnOwner, false, "burn");
     }
     infectPoison(T, owner, t) { var services = this.services;
       if (!(T.poisonUntil > t)) T.poisonNext = t + services.timescale.burnTickMs;
@@ -8589,7 +8597,7 @@ SinglePassMaterials.enable(THREE);
       if (E.poisonNext > E.poisonUntil + 1) { E.poisonNext = 0; return; }
       if (t < E.poisonNext) return;
       E.poisonNext += services.timescale.burnTickMs;
-      services.damage.damage(E, Math.round(E.maxHp * ThrowerType.STATS.poison.maxHpRate), E.poisonOwner, false, "poison");
+      services.damage.damage(E, ThrowerType.STATS.poison.tickDmg, E.poisonOwner, false, "poison");
     }
     stepRally(E, t) { var services = this.services;
       if (!E.regenNext || !E.alive) return;
@@ -9152,7 +9160,7 @@ SinglePassMaterials.enable(THREE);
       E.angle = Math.atan2(T.y - E.y, T.x - E.x);
       services.vision.revealBriefly(E.id, t);
       services.match.game.forceNet = true;
-      services.session.room.ref.child("effects").push({ type: "strike", team: E.team, owner: E.id, tgt: T.id, dmg: Math.round(T.maxHp * ShamanType.ULT.dmStrikeMaxHpRate), stun: ShamanType.ULT.dmStrikeStunMs, createdAt: t });
+      services.session.room.ref.child("effects").push({ type: "strike", team: E.team, owner: E.id, tgt: T.id, dmg: ShamanType.strikeHit().amountOn(services, T), stun: ShamanType.ULT.dmStrikeStunMs, createdAt: t });
     }
     onDomainStrike(e) { var services = this.services;
       var t = services.clock.now();
@@ -9679,7 +9687,7 @@ SinglePassMaterials.enable(THREE);
       else {
         if (T === services.match.me) services.sound.sfx("hit");
         services.status.afflict(T, fx, owner);
-        if (fx && fx.maxHpRate) services.damage.damage(T, Math.round(T.maxHp * fx.maxHpRate), owner, false, ultKey, undefined, undefined, true, undefined, !ultKey);
+        if (fx && fx.extraHit) services.damage.damage(T, fx.extraHit, owner, false, ultKey, undefined, undefined, true, undefined, !ultKey);
         if (services.session.players[owner]) services.charTypes.of(services.session.players[owner].characterType).afterDealtDamage(T, owner, ultKey, t);
         if (C.rally && !T.rallyUsed && T.hp < T.maxHp * C.rally.hpRate) { T.rallyUsed = true; T.regenUntil = t + C.rally.ms; T.regenNext = t + services.timescale.regenTickMs; }
       }
@@ -11079,7 +11087,7 @@ SinglePassMaterials.enable(THREE);
       var stop = services.shieldWalls.strikeStop(T, d, services.clock.now());
       if (stop) { services.shieldWalls.credit(stop, StrikeZone.of(d).dmgFor(T, d) || 0); return; }
       if (d.slam && !d.dmg) services.status.afflict(T, d.fx, d.owner);
-      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
+      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && (d.sw || d.createdAt) + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
       if (services.session.players[d.owner]) services.charTypes.of(services.session.players[d.owner].characterType).afterStrike(T, d);
       if (d.kb && T.alive) {
         var dd = MathKit.hyp(dx, dy) || 1, kbAt = services.clock.now(), shoveEnd = T.shove ? T.shove.at + GuardianType.ULT.gdKbMs : 0;
@@ -11138,11 +11146,12 @@ SinglePassMaterials.enable(THREE);
         return t < d.createdAt + travelMs;
       });
     }
-    swing(E, ang, rage, dmgOverride) { var services = this.services;
+    swing(E, ang, rage, dmgOverride, swingAt) { var services = this.services;
       var c = services.charTypes.statsOf(E.char);
       var d = { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(ang), dmg: dmgOverride || Math.round(c.dmg * (rage ? WarriorType.ULT.bzDmgMul : 1)), createdAt: services.clock.now() };
       if (c.width) { d.len = Math.round(services.melee.lineReach(E.x, E.y, ang, c.range)); d.width = c.width; }
       if (rage || dmgOverride) d.countsAsSkill = 1;
+      if (swingAt) d.sw = swingAt;
       if (rage && !dmgOverride) { d.ownBase = c.dmg; d.ownRate = WarriorType.ULT.bzDmgMul; }
       d.radius = c.range;
       if (c.arc) d.arc = c.arc;
@@ -11862,7 +11871,7 @@ SinglePassMaterials.enable(THREE);
       var ambushDmg = type.ambush(E, t);
       if (services.catalog.isMelee(E.char) && (!c.throwRange || services.melee.enemyInMelee(E))) {
         services.melee.swing(E, ang, rage, ambushDmg);
-        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg };
+        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg, sw: t };
         return;
       }
       services.projectiles.emitShots(E, ang, false, !!ambushDmg);
@@ -11909,7 +11918,7 @@ SinglePassMaterials.enable(THREE);
       if (E.volley && t >= E.volley.until) E.volley = null;
       if (E.slash && t >= E.slash.at) {
         var sl = E.slash;
-        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg);
+        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg, sl.sw);
         sl.left--; sl.at += services.charTypes.statsOf(E.char).hitGap;
         if (sl.left <= 0) E.slash = null;
       }
@@ -19389,7 +19398,7 @@ SinglePassMaterials.enable(THREE);
     markReady() { window.TEAM_BATTLE_READY = true; }
     hooks() { var services = this.services;
     return {
-      TURRET_MUZZLE_FORWARD: TurretSystem.MUZZLE_FORWARD, turretMuzzle: services.turrets.muzzleToward.bind(services.turrets), CHARS: services.charTypes.statsTable(), CHAR_LIST: services.charTypes.list, ULT: services.charTypes.skillTable(), ROLES: RoleKinds.TABLE, ROLE_LIST: RoleKinds.LIST, MAPS: MapCatalog.table(), roleGauge: function (c) { return services.catalog.gaugeOnHitOf(c); }, spawnOf: services.arenaMap.spawnOf.bind(services.arenaMap), BODY_R: ArenaSize.BODY_R, GAUGE_MAX: MatchRules.GAUGE_MAX, BOUND: ArenaSize.BOUND, MAP_IDS: MapCatalog.IDS, RESPAWN_MS: services.timescale.respawnMs, RESPAWN_PROTECT_MS: services.timescale.respawnProtectMs, myId: services.session.myId,
+      TURRET_MUZZLE_FORWARD: TurretSystem.MUZZLE_FORWARD, turretMuzzle: services.turrets.muzzleToward.bind(services.turrets), CHARS: services.charTypes.statsTable(), CHAR_LIST: services.charTypes.list, ULT: services.charTypes.skillTable(), ROLES: RoleKinds.TABLE, ROLE_LIST: RoleKinds.LIST, roleHitFor: function (T, base, fighter) { return new RoleHitTable(base, fighter).amountOn(services, T); }, MAPS: MapCatalog.table(), roleGauge: function (c) { return services.catalog.gaugeOnHitOf(c); }, spawnOf: services.arenaMap.spawnOf.bind(services.arenaMap), BODY_R: ArenaSize.BODY_R, GAUGE_MAX: MatchRules.GAUGE_MAX, BOUND: ArenaSize.BOUND, MAP_IDS: MapCatalog.IDS, RESPAWN_MS: services.timescale.respawnMs, RESPAWN_PROTECT_MS: services.timescale.respawnProtectMs, myId: services.session.myId,
       VERSUS: services.versus,
       obstacles: function () { return { walls: services.arenaMap.obstacles, water: services.arenaMap.water }; },
       watchShieldBreak: services.shieldBreak.watch.bind(services.shieldBreak),
