@@ -28,7 +28,7 @@
 } }
 </script>
 <link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
-<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=5">
+<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=6">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1912,7 +1912,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121804;
+    static NUMBER = 2026121805;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -2699,7 +2699,7 @@ SinglePassMaterials.enable(THREE);
         services.netstate.oneDecimal(E.gauge), services.netstate.oneDecimal(E.dmg), E.deaths || 0, E.kills || 0, Math.round(E.heal || 0), E.skillDur || ""]
         .concat(NetState.STATE_TIMES.map(function (k) { return services.netstate.relTime(E[k]); }))
         .concat([E.slowUntil ? Math.round(E.slowMulAt(services.clock.now()) * 100) : "", services.netstate.packMinions(E),
-                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0), services.netstate.relTime(E.chargedUntil)]).join(",");
+                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0), services.netstate.relTime(E.chargedUntil), E.given || "", services.bounty.streakOf(E) || ""]).join(",");
     }
     stateOf(d) { var services = this.services;
       var s = d && d.slot ? services.match.stateByKey[services.netstate.stKey(d.team, d.slot)] : null;
@@ -2719,6 +2719,7 @@ SinglePassMaterials.enable(THREE);
           o.snareUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 10]);
           o.taken = +f[NetState.STATE_EXTRA_AT + 11] || 0;
           o.chargedUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 12]);
+          o.given = +f[NetState.STATE_EXTRA_AT + 13] || 0; o.streak = +f[NetState.STATE_EXTRA_AT + 14] || 0;
         }
         return o;
       }
@@ -7202,7 +7203,7 @@ SinglePassMaterials.enable(THREE);
                alive: s.alive !== false, gauge: s.gauge == null ? services.charTypes.statsOf(c).startGauge || 0 : s.gauge, dmg: s.dmg || 0, deaths: s.deaths || 0, diedAt: s.diedAt || 0,
                cdUntil: 0, cdDur: 0, atkAt: 0, ultUntil: 0, buffUntil: 0, stealthUntil: s.stealthUntil || 0, regenUntil: 0,
                skillUntil: s.skillUntil || 0, skillDur: s.skillDur || 0,
-               kills: s.kills || 0, assists: s.assists || 0, heal: s.heal || 0, protectUntil: s.protectUntil || 0, hurtBy: {}, helpedBy: {},
+               kills: s.kills || 0, given: s.given || 0, streakBase: (s.kills || 0) - (s.streak || 0), assists: s.assists || 0, heal: s.heal || 0, protectUntil: s.protectUntil || 0, hurtBy: {}, helpedBy: {},
                stunDealt: s.stunDealt || 0, slowDealt: s.slowDealt || 0, slowWeight: s.slowWeight || 0, blocked: s.blocked || 0, taken: s.taken || 0, skillDmg: s.skillDmg || 0,
                slowUntil: s.slowUntil || 0, slowMul: s.slowMul || 1, stunUntil: s.stunUntil || 0,
                summonAt: s.summonAt || 0, minions: [], revealUntil: s.revealUntil || 0, frostStacks: s.frostStacks || 0, frostStackAt: s.frostStackAt || 0,
@@ -7228,7 +7229,7 @@ SinglePassMaterials.enable(THREE);
       Object.keys(roster).forEach(function (id) {
         var seat = roster[id];
         if (!seat.s || !(seat.team in deaths) || taken[services.netstate.stKey(seat.team, seat.s)]) return;
-        deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).deaths || 0;
+        deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).given || 0;
       });
       return deaths;
     }
@@ -7281,7 +7282,7 @@ SinglePassMaterials.enable(THREE);
         r.mv = smooth ? smooth.mv : pos.mv; r.nickname = d.nickname; r.isAI = !!d.isAI;
         r.type.steerRemote(r, services.clock.now());
         if (!pos.full) return;
-        r.deaths = pos.deaths; r.diedAt = pos.diedAt; r.kills = pos.kills; r.assists = pos.assists; r.heal = pos.heal; r.protectUntil = pos.protectUntil;
+        r.deaths = pos.deaths; r.given = pos.given; r.streakBase = (pos.kills || 0) - (pos.streak || 0); r.diedAt = pos.diedAt; r.kills = pos.kills; r.assists = pos.assists; r.heal = pos.heal; r.protectUntil = pos.protectUntil;
         r.stunDealt = pos.stunDealt; r.slowDealt = pos.slowDealt; r.slowWeight = pos.slowWeight; r.blocked = pos.blocked; r.taken = pos.taken; r.skillDmg = pos.skillDmg;
         r.hp = pos.hp; r.alive = pos.alive; r.gauge = pos.gauge; r.dmg = pos.dmg;
         r.atkAt = pos.atkAt; r.stabAt = pos.stabAt; r.ultUntil = pos.ultUntil; r.leapAt = pos.leapAt; r.buffUntil = pos.buffUntil;
@@ -7306,7 +7307,7 @@ SinglePassMaterials.enable(THREE);
       services.targets.participants().forEach(function (id) {
         var d = services.session.players[id], e = services.targets.ent(id) || services.netstate.stateOf(d); var tm = d.team;
         var dmg = +e.dmg || 0, alive = e.alive !== false;
-        var deaths = +e.deaths || 0;
+        var deaths = e.given != null ? +e.given || 0 : +e.deaths || 0;
         s[tm] += dmg; s[tm + "N"]++; if (alive) s[tm + "Alive"]++;
         s[(tm === "blue" ? "red" : "blue") + "Kills"] += deaths;
       });
@@ -7486,6 +7487,42 @@ SinglePassMaterials.enable(THREE);
       }
     }
   }
+  class KillBounty {
+    static FINAL_MS = 20000;
+    static FINAL_MULT = 2;
+    static TIERS = [[5, 3], [3, 2]];
+    static RING = "#FF8A1F";
+    static RING_GAP = 3;
+    constructor(services) { this.services = services; this.announcedFor = 0; }
+    static bonusOf(streak) { for (var i = 0; i < KillBounty.TIERS.length; i++) if (streak >= KillBounty.TIERS[i][0]) return KillBounty.TIERS[i][1]; return 0; }
+    finalStartAt() { var services = this.services, room = services.session.room; return room && room.startAt ? room.startAt + services.timescale.matchMs - KillBounty.FINAL_MS * MatchRules.GAME_SPEED : Infinity; }
+    inFinal(t) { return t >= this.finalStartAt(); }
+    streakOf(E) { return Math.max(0, (E.kills || 0) - (E.streakBase || 0)); }
+    bonusFor(E) { return E.alive === false ? 0 : KillBounty.bonusOf(this.streakOf(E)); }
+    onDeath(T, t) { var bonus = KillBounty.bonusOf(this.streakOf(T)), worth = (1 + bonus) * (this.inFinal(t) ? KillBounty.FINAL_MULT : 1);
+      T.given = (T.given || 0) + worth; T.lastWorth = worth; T.lastBonus = bonus; T.streakBase = T.kills || 0; }
+    pointsTag(k) { var p = +k.p || 1, b = +k.b || 0;
+      if (p <= 1) return "";
+      return '<span class="kfBounty' + (b ? " bounty" : "") + '">' + (b ? "현상금 " : "") + "+" + p + "점</span>"; }
+    drawRing(E, x0, top, bw, frameH) { var services = this.services, bonus = this.bonusFor(E);
+      if (!bonus) return;
+      var ctx = Canvases.overlayCtx, gap = KillBounty.RING_GAP, pulse = 0.65 + 0.35 * Math.sin(Date.now() / 160);
+      ctx.save(); ctx.globalAlpha *= pulse; ctx.lineWidth = 2.5; ctx.strokeStyle = KillBounty.RING;
+      services.hud.pill(x0 - 2 - gap, top - 2 - gap, bw + 4 + gap * 2, frameH + gap * 2, 5); ctx.stroke(); ctx.restore();
+      services.overlaySprites.drawOutlinedText("+" + bonus, services.hudBars.look().statusFont, 3, KillBounty.RING, x0 + bw + 16, top + 3, "middle");
+    }
+    paintHud(st) { var services = this.services, room = services.session.room, timer = Dom.$("hudTimer");
+      var on = st === "playing" && !!room && !services.overtime.active() && this.inFinal(services.clock.now());
+      timer.classList.toggle("x2", on);
+      if (on && this.announcedFor !== room.startAt) { this.announcedFor = room.startAt; this.announce(); }
+    }
+    announce() { var banner = Dom.$("killBanner");
+      Dom.setHtml(banner, '<span class="kbHead">마지막 20초!</span>킬 점수 2배');
+      banner.className = "";
+      void banner.offsetWidth;
+      banner.className = "show ot";
+    }
+  }
   class KillFeed {
     constructor(services) { this.services = services; }
     static KILL_FEED_MS = 4000;
@@ -7527,7 +7564,7 @@ SinglePassMaterials.enable(THREE);
       var killerEntity = services.targets.ent(k.k), killerTeam = killer.team || (killerEntity && killerEntity.team);
       row.className = "kf " + (killerTeam === "blue" ? "byBlue" : "byRed") + (k.k === services.session.myId || k.v === services.session.myId ? " mine" : "");
       Dom.setHtml(row, nameTag(killer, services.targets.ent(k.k)) + '<span class="kfArrow">▶</span>' + nameTag(victim, services.targets.ent(k.v))
-        + services.killfeed.multiKillTag(streak));
+        + services.killfeed.multiKillTag(streak) + services.bounty.pointsTag(k));
       feed.appendChild(row);
       var iKilled = !!services.match.me && k.k === services.session.myId && k.v !== services.session.myId;
       if (k.k === services.session.myId && k.v !== services.session.myId) services.sound.killSound(streak);
@@ -9698,7 +9735,7 @@ SinglePassMaterials.enable(THREE);
       var dm = Math.min(amount, T.hp), killed = false;
       T.taken = (T.taken || 0) + dm;
       T.hp -= dm; if (!noHurtGauge && amount > 0 && !T.isGaugeLocked()) T.gauge = Math.min(MatchRules.GAUGE_MAX, T.gauge + services.catalog.roleOf(T.char).gaugeOnHurt);
-      if (T.hp <= 0) { killed = true; T.hp = 0; T.alive = false; T.deaths++; T.diedAt = services.clock.now(); T.burst = null; T.volley = null; T.slash = null; T.regenUntil = 0; T.skillUntil = 0; T.slowUntil = 0; T.slows = null; T.stunUntil = 0; T.snareUntil = 0; T.chargedUntil = 0; T.lance = null; T.windUntil = 0; T.hookPull = null; T.hookCast = null; T.hookRootUntil = 0; T.phSweep = null; T.frostStacks = 0; T.hasteUntil = 0; T.hasteStacks = 0; T.burnUntil = 0; T.burnNext = 0; T.poisonUntil = 0; T.poisonNext = 0; T.regenNext = 0; if (T === services.match.me) { services.sound.sfx("down"); services.input.reset(); } }
+      if (T.hp <= 0) { killed = true; T.hp = 0; T.alive = false; T.deaths++; T.diedAt = services.clock.now(); services.bounty.onDeath(T, T.diedAt); T.burst = null; T.volley = null; T.slash = null; T.regenUntil = 0; T.skillUntil = 0; T.slowUntil = 0; T.slows = null; T.stunUntil = 0; T.snareUntil = 0; T.chargedUntil = 0; T.lance = null; T.windUntil = 0; T.hookPull = null; T.hookCast = null; T.hookRootUntil = 0; T.phSweep = null; T.frostStacks = 0; T.hasteUntil = 0; T.hasteStacks = 0; T.burnUntil = 0; T.burnNext = 0; T.poisonUntil = 0; T.poisonNext = 0; T.regenNext = 0; if (T === services.match.me) { services.sound.sfx("down"); services.input.reset(); } }
       else {
         if (T === services.match.me) services.sound.sfx("hit");
         services.status.afflict(T, fx, owner);
@@ -9728,7 +9765,7 @@ SinglePassMaterials.enable(THREE);
     }
     creditAssist(id, t) { var services = this.services; services.session.room.ref.child("hits/" + id).push({ d: 0, b: 0, t: t, as: 1 }); }
     reportKill(T, killer, t) { var services = this.services;
-      var assisters = services.damage.damageAssisters(T, killer, t), k = { k: killer, v: T.id, t: t };
+      var assisters = services.damage.damageAssisters(T, killer, t), k = { k: killer, v: T.id, t: t, p: T.lastWorth || 1, b: T.lastBonus || 0 };
       if (assisters.length) k.a = assisters;
       services.session.room.ref.child("kills").push(k);
       assisters.forEach(function (id) { services.damage.creditAssist(id, t); });
@@ -18246,6 +18283,7 @@ SinglePassMaterials.enable(THREE);
       if (!(services.overtime.active() && st === "playing")) Dom.setHtml(Dom.$("hudCount"), "");
       Dom.setText(Dom.$("hudKillB"), String(s.blueKills)); Dom.setText(Dom.$("hudKillR"), String(s.redKills));
       services.overtime.paintHud(st, s);
+      services.bounty.paintHud(st);
       services.matchPause.paint();
       var spec = !services.match.me;
       Dom.$("scrGame").classList.toggle("spec", spec);
@@ -18434,6 +18472,7 @@ SinglePassMaterials.enable(THREE);
       var frameH = bh + 4 + (gauge ? 7 : 0);
       Canvases.overlayCtx.fillStyle = "rgba(10,14,12,.85)"; services.hud.pill(x0 - 2, top - 2, bw + 4, frameH, 3); Canvases.overlayCtx.fill();
       Canvases.overlayCtx.lineWidth = mine ? 2.5 : 1.5; Canvases.overlayCtx.strokeStyle = mine ? MeMarker.CSS : teamCss; Canvases.overlayCtx.stroke();
+      services.bounty.drawRing(E, x0, top, bw, frameH);
       Canvases.overlayCtx.fillStyle = look.healthColor(E, ally, ratio);
       Canvases.overlayCtx.fillRect(x0, top, bw * ratio, bh);
       Canvases.overlayCtx.fillStyle = "rgba(255,255,255,.28)"; Canvases.overlayCtx.fillRect(x0, top, bw * ratio, 2);
@@ -19807,6 +19846,7 @@ SinglePassMaterials.enable(THREE);
       services.streakBanner = new StreakBanner(services);
       services.myKillBanner = new MyKillBanner(services);
       services.overtime = new CupOvertime(services);
+      services.bounty = new KillBounty(services);
       services.matchPause = new MatchPause(services);
       services.teamNameHost = new TeamNameRoomHost(services);
       services.teamNameHost.bind();

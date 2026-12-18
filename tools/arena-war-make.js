@@ -38,6 +38,64 @@ class ArenaWarBuilder {
       'return count.blue === MatchRules.TEAM_MAX && count.red === MatchRules.TEAM_MAX ? "" : "양 팀이 " + MatchRules.TEAM_MAX + "명씩이 아니어서 통계에서 제외됐어요";');
   }
 
+  /* 역전 장치(2026-12-18 선생님 요청): 연속 킬 현상금(3킬 +2, 5킬 +3)과 마지막 20초 킬 점수 2배(현상금 포함 곱함).
+     팀 점수 = 상대 선수들이 내준 점수(given) 합. given·연속 킬은 그 선수 기기가 정해 위치·상태(st) 끝 두 칸으로 보낸다 */
+  killBounty() {
+    const nl = this.nl;
+    this.rep("  class KillFeed {", [
+      "  class KillBounty {",
+      "    static FINAL_MS = 20000;",
+      "    static FINAL_MULT = 2;",
+      "    static TIERS = [[5, 3], [3, 2]];",
+      "    static RING = \"#FF8A1F\";",
+      "    static RING_GAP = 3;",
+      "    constructor(services) { this.services = services; this.announcedFor = 0; }",
+      "    static bonusOf(streak) { for (var i = 0; i < KillBounty.TIERS.length; i++) if (streak >= KillBounty.TIERS[i][0]) return KillBounty.TIERS[i][1]; return 0; }",
+      "    finalStartAt() { var services = this.services, room = services.session.room; return room && room.startAt ? room.startAt + services.timescale.matchMs - KillBounty.FINAL_MS * MatchRules.GAME_SPEED : Infinity; }",
+      "    inFinal(t) { return t >= this.finalStartAt(); }",
+      "    streakOf(E) { return Math.max(0, (E.kills || 0) - (E.streakBase || 0)); }",
+      "    bonusFor(E) { return E.alive === false ? 0 : KillBounty.bonusOf(this.streakOf(E)); }",
+      "    onDeath(T, t) { var bonus = KillBounty.bonusOf(this.streakOf(T)), worth = (1 + bonus) * (this.inFinal(t) ? KillBounty.FINAL_MULT : 1);",
+      "      T.given = (T.given || 0) + worth; T.lastWorth = worth; T.lastBonus = bonus; T.streakBase = T.kills || 0; }",
+      "    pointsTag(k) { var p = +k.p || 1, b = +k.b || 0;",
+      "      if (p <= 1) return \"\";",
+      "      return '<span class=\"kfBounty' + (b ? \" bounty\" : \"\") + '\">' + (b ? \"현상금 \" : \"\") + \"+\" + p + \"점</span>\"; }",
+      "    drawRing(E, x0, top, bw, frameH) { var services = this.services, bonus = this.bonusFor(E);",
+      "      if (!bonus) return;",
+      "      var ctx = Canvases.overlayCtx, gap = KillBounty.RING_GAP, pulse = 0.65 + 0.35 * Math.sin(Date.now() / 160);",
+      "      ctx.save(); ctx.globalAlpha *= pulse; ctx.lineWidth = 2.5; ctx.strokeStyle = KillBounty.RING;",
+      "      services.hud.pill(x0 - 2 - gap, top - 2 - gap, bw + 4 + gap * 2, frameH + gap * 2, 5); ctx.stroke(); ctx.restore();",
+      "      services.overlaySprites.drawOutlinedText(\"+\" + bonus, services.hudBars.look().statusFont, 3, KillBounty.RING, x0 + bw + 16, top + 3, \"middle\");",
+      "    }",
+      "    paintHud(st) { var services = this.services, room = services.session.room, timer = Dom.$(\"hudTimer\");",
+      "      var on = st === \"playing\" && !!room && !services.overtime.active() && this.inFinal(services.clock.now());",
+      "      timer.classList.toggle(\"x2\", on);",
+      "      if (on && this.announcedFor !== room.startAt) { this.announcedFor = room.startAt; this.announce(); }",
+      "    }",
+      "    announce() { var banner = Dom.$(\"killBanner\");",
+      "      Dom.setHtml(banner, '<span class=\"kbHead\">마지막 20초!</span>킬 점수 2배');",
+      "      banner.className = \"\";",
+      "      void banner.offsetWidth;",
+      "      banner.className = \"show ot\";",
+      "    }",
+      "  }",
+      "  class KillFeed {"].join(nl));
+    this.rep("      services.overtime = new CupOvertime(services);", "      services.overtime = new CupOvertime(services);" + nl + "      services.bounty = new KillBounty(services);");
+    this.rep("services.netstate.relTime(E.chargedUntil)]).join(\",\");", "services.netstate.relTime(E.chargedUntil), E.given || \"\", services.bounty.streakOf(E) || \"\"]).join(\",\");");
+    this.rep("          o.chargedUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 12]);",
+      "          o.chargedUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 12]);" + nl + "          o.given = +f[NetState.STATE_EXTRA_AT + 13] || 0; o.streak = +f[NetState.STATE_EXTRA_AT + 14] || 0;");
+    this.rep("kills: s.kills || 0, assists: s.assists || 0,", "kills: s.kills || 0, given: s.given || 0, streakBase: (s.kills || 0) - (s.streak || 0), assists: s.assists || 0,");
+    this.rep("        r.deaths = pos.deaths; r.diedAt = pos.diedAt;", "        r.deaths = pos.deaths; r.given = pos.given; r.streakBase = (pos.kills || 0) - (pos.streak || 0); r.diedAt = pos.diedAt;");
+    this.rep("        var deaths = +e.deaths || 0;", "        var deaths = e.given != null ? +e.given || 0 : +e.deaths || 0;");
+    this.rep("deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).deaths || 0;", "deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).given || 0;");
+    this.rep("T.deaths++; T.diedAt = services.clock.now();", "T.deaths++; T.diedAt = services.clock.now(); services.bounty.onDeath(T, T.diedAt);");
+    this.rep("k = { k: killer, v: T.id, t: t };", "k = { k: killer, v: T.id, t: t, p: T.lastWorth || 1, b: T.lastBonus || 0 };");
+    this.rep("        + services.killfeed.multiKillTag(streak));", "        + services.killfeed.multiKillTag(streak) + services.bounty.pointsTag(k));");
+    this.rep("      services.overtime.paintHud(st, s);", "      services.overtime.paintHud(st, s);" + nl + "      services.bounty.paintHud(st);");
+    this.rep("      Canvases.overlayCtx.lineWidth = mine ? 2.5 : 1.5; Canvases.overlayCtx.strokeStyle = mine ? MeMarker.CSS : teamCss; Canvases.overlayCtx.stroke();",
+      "      Canvases.overlayCtx.lineWidth = mine ? 2.5 : 1.5; Canvases.overlayCtx.strokeStyle = mine ? MeMarker.CSS : teamCss; Canvases.overlayCtx.stroke();" + nl + "      services.bounty.drawRing(E, x0, top, bw, frameH);");
+  }
+
   pickRate() {
     this.rep('<div class="statsTop"><h3>캐릭터 통계</h3>', '<div class="statsTop"><h3>11대11 캐릭터 통계</h3>');
     this.rep("<th>밴픽률<small>(밴 + 픽) / 게임 수</small></th>", "<th>픽률<small>픽 / (게임 수 × 2팀)</small></th>");
@@ -56,7 +114,7 @@ class ArenaWarBuilder {
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=5">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=6">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');
@@ -114,6 +172,7 @@ class ArenaWarBuilder {
     this.accountAndReplay();
     this.patchStats();
     this.pickRate();
+    this.killBounty();
 
     this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>');
     this.rep('{ name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.1, 1.95] }', '{ name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.1, 1.95] }');
