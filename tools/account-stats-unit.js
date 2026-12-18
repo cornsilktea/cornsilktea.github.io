@@ -1,10 +1,10 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/46.zombie-horde/46.horde-headcount.js", "games/46.zombie-horde/46.horde-stats.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
 const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyLedger", "AccountForfeit", "AccountShape", "AccountRecentHeadCodec", "RecentMatchRing", "AccountLoginNotice", "RecentBlockList", "AccountGameProfile", "AccountMatchStore",
   "TeamBattleRates", "TeamBattleSkillShare", "AccountMvpJudge", "TeamBattlePlan", "TeamBattleCodec", "TeamBattleRing", "AccountStatsMath", "AccountStatsTable", "ClassStatsSummary", "TeamBattleProfile", "AccountStatsStore",
   "TurboLapPlan", "TurboLapCodec", "TurboLapStatsMath", "TurboLapProfile", "TurboLapStatsView", "FpsPlan", "FpsCodec", "FpsStatsMath", "FpsProfile", "FpsStatsView",
-  "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
+  "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "HordeHeadcount", "HordePlan", "HordeCodec", "HordeStatsMath", "HordeProfile", "HordeStatsView", "HordeOriginRotation", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
   "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
   "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder", "TerritoryAccountPlan", "TerritoryAccountCodec", "TerritoryAccountMath", "TerritoryAccountProfile", "TerritoryAccountView", "TerritoryResultTable",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
@@ -307,6 +307,27 @@ const fpsReport = (extra) => Object.assign({ matchId: "m25", myIndex: 0, winnerT
   const a = K.FpsStatsMath.apply(null, fpsReport().players[0], true, "k1", 1);
   const b = K.FpsStatsMath.apply(JSON.parse(JSON.stringify(a.node)), fpsReport().players[1], false, "k2", 2);
   check("25번 누적: 처치·쓰러짐·피해 합계와 KDA", b.node.g === 2 && b.node.k === 9 && b.node.d === 5 && b.node.dm === 1610 && K.FpsStatsMath.kda(9, 5) === "1.80" && K.FpsStatsMath.kda(4, 0) === "Perfect" && K.FpsStatsMath.kda(0, 0) === "—", b.node);
+}
+
+const horde = new GameCase("46번", new K.HordeProfile(), K.HordeCodec, "zombiehorde");
+const hordeRows = (humans, bots) => Array.from({ length: humans + bots }, (_, i) => ({ name: (i < humans ? "사람" : "봇") + i, role: i < 5 ? 0 : i < 12 ? 1 : 2, secs: i < 5 ? 0 : i < 12 ? 60 + i : 150, infects: i < 5 ? 2 : 0, left: false, ai: i >= humans }));
+const hordeReport = (extra) => Object.assign({ matchId: "m46", myIndex: 20, rows: hordeRows(30, 0), winner: 0, progress: 1, iLeft: false }, extra || {});
+{
+  const H = K.HordeHeadcount;
+  check("46번 인원: 최대 30명·관전 3명·봇은 10명까지", H.MAX_PLAYERS === 30 && H.MAX_SPECTATORS === 3 && H.roundSize(3, true) === 10 && H.roundSize(25, true) === 25 && H.roundSize(40, false) === 30 && H.roundSize(3, false) === 3);
+  check("46번 숙주 수: 20명 이상 5명, 그보다 적으면 6명당 1명(최소 1)", H.originCount(30) === 5 && H.originCount(20) === 5 && H.originCount(19) === 4 && H.originCount(10) === 2 && H.originCount(6) === 1 && H.originCount(2) === 1);
+  check("46번 숙주 수: 봇이 섞이면 사람 비율만큼 사람 숙주", H.humanOrigins(2, 3, 10) >= 0 && H.humanOrigins(2, 3, 10) <= 2 && H.humanOrigins(5, 30, 30) === 5);
+  const picked = K.HordeOriginRotation.pickMany([{ id: "a", gap: 3 }, { id: "b", gap: 5 }, { id: "c", gap: 0 }, { id: "d", gap: 4 }], 3, () => 0.5);
+  check("46번 숙주 여러 명 뽑기: 겹치지 않고 쿨다운 끝난 사람부터", picked.length === 3 && new Set(picked).size === 3 && picked.indexOf("c") < 0 && K.HordeOriginRotation.pickMany([{ id: "a", gap: 3 }, { id: "c", gap: 0 }], 2, () => 0.5)[1] === "c", picked);
+  check("46번 판정: 30명 판 생존 시민 승, 숙주는 좀비 승 때만", new K.HordePlan(hordeReport()).win && !new K.HordePlan(hordeReport({ myIndex: 0 })).win && new K.HordePlan(hordeReport({ myIndex: 0, winner: 1 })).win && !new K.HordePlan(hordeReport({ myIndex: 8, winner: 1 })).win);
+  const share = (h, b) => new K.HordePlan(hordeReport({ rows: hordeRows(h, b), myIndex: 0 })).countsMain;
+  check("46번 판정: AI 가 전체의 1/5 이하일 때만 누적(8+2 셈, 7+3 안 셈, 24+6 셈, 23+7 안 셈)", share(8, 2) && !share(7, 3) && share(24, 6) && !share(23, 7));
+  const r = horde.roundTrip(hordeReport(), true);
+  check("46번 값 배열: 30줄 왕복(역할·생존 초·감염 수)", r.back.rows.length === 30 && r.back.rows[0].role === 0 && r.back.rows[0].infects === 2 && r.back.rows[29].secs === 150 && r.back.myIndex === 20, r.size);
+  const big = hordeReport({ rows: hordeRows(30, 0).map((row, i) => i === 0 ? Object.assign({}, row, { infects: 40 }) : row) });
+  const node = K.HordeStatsMath.apply(null, Object.assign({}, big, { myIndex: 0, winner: 1 }), true, "k1", 1).node;
+  check("46번 누적: 한 판 감염은 29 까지만", node.ik === 29 && node.mi === 29 && node.og === 1 && node.pw === 1, node);
+  check("46번 통계 창·순위 요약: 미션 칸 없음, y 는 한 판 최다 감염", !new K.HordeStatsView().statsHtml(node).includes("미션") && new K.HordeProfile().rankFields(node).y === 29);
 }
 
 const zombie = new GameCase("31번", new K.ZombieProfile(), K.ZombieCodec, "zombieoutbreak");
@@ -741,6 +762,8 @@ const gameChecks = (async () => {
     await normal.store.record(zombieReport({ rows: zombieRows().slice(0, 3) }), null);
     check("31번 일반 방 판은 rm 을 쓰지 않음", !("users/u1/stats/zombieoutbreak/rm" in (normal.writes[0] || {})));
   }
+  await horde.verifyStore(hordeReport());
+  await horde.verifyStore(hordeReport({ myIndex: 0, winner: 1, matchId: "m46z" }));
   for (const key of ["minigames", "volleyball", "soccer"]) await new GameCase(key, new K.RandomMatchProfile(key), K.RandomMatchCodec, key).verifyStore(randomReport());
 })();
 

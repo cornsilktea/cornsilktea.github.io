@@ -857,6 +857,8 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
 <script charset="utf-8" src="games/25.fps-survival/25.fps-survival-stats.js?v=20261028c"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-outbreak-stats.js?v=20261104a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261218a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-stats.js?v=20261218a"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-account.js?v=20261028c"></script>
 <script charset="utf-8" src="games/39.water-balloon/39.balloon-account.js?v=20261028c"></script>
 <script charset="utf-8" src="games/41.baseball-duel/41.baseball-motion.js?v=20261115b"></script>
@@ -1468,6 +1470,8 @@ class ClassRankPanel {
     new TeamBattleRankGame("teambattle", "팀 배틀(30)", { label: "MVP 수", rate: "MVP율" }, "AI 없이 치른 대회모드 경기(랜덤 매칭 포함)만 셉니다."),
     new ZombieRankGame("zombieoutbreak", "좀비(31)", { label: "감염시킨 수", yLabel: "완료한 미션" }, "온라인 방(랜덤 매칭 포함) 중 AI 가 1명 이하인 판만 셉니다(사람 4명 + AI 1명도 포함). 좀비 승률 = 숙주로 시작한 판, 시민 승률 = 시민으로 시작한 판(감염되면 패배). 두 승률은 2026-11-04 부터 쌓입니다.",
       () => ({ profile: new ZombieProfile(), view: new ZombieStatsView() })),
+    new ZombieRankGame("zombiehorde", "좀비30(46)", { label: "감염시킨 수", yLabel: "한 판 최다 감염" }, "랜덤 매칭(최대 30명) 중 AI 가 전체의 1/5 이하인 판만 셉니다. 좀비 승률 = 숙주로 시작한 판, 시민 승률 = 시민으로 시작한 판(감염되면 패배).",
+      () => ({ profile: new HordeProfile(), view: new HordeStatsView() })),
     new MinigamesRankGame("minigames", "미니게임(32)", { label: "3위 안" }, "랜덤 매칭에서 사람과 함께한 판만 셉니다. 우승 확률 = 최종 1등 비율, 평균 등수는 2026-12-02 부터 쌓입니다.",
       () => ({ profile: new RandomMatchProfile("minigames", true), view: new RandomMatchView("미니게임 랜덤 매칭 통계", true) })),
     new RankGame("volleyball", "배구(34)", null, "랜덤 매칭에서 사람 상대와 한 판만 셉니다.",
