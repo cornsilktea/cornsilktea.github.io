@@ -1912,7 +1912,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121805;
+    static NUMBER = 2026121806;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -7487,6 +7487,33 @@ SinglePassMaterials.enable(THREE);
       }
     }
   }
+  class BarDetail {
+    static FAR = 650;
+    constructor(services) { this.services = services; }
+    far(E) { var me = this.services.match.me;
+      if (!me || E === me || E.team === me.team) return false;
+      return MathKit.hyp(E.x - me.x, E.y - me.y) > BarDetail.FAR; }
+  }
+  class FxBudget {
+    static LIGHT_KINDS = { spark: 1, boom: 1, smoke: 1, txt: 1 };
+    static LIGHT_MAX = 36;
+    static TEXT_MAX = 10;
+    constructor(services) { this.services = services; }
+    trim() { var services = this.services, list = services.match.fx, light = 0, text = 0, cut = {};
+      for (var i = list.length - 1; i >= 0; i--) { var f = list[i];
+        if (!FxBudget.LIGHT_KINDS[f.k]) continue;
+        light++; if (f.k === "txt") text++;
+        if (light > FxBudget.LIGHT_MAX || (f.k === "txt" && text > FxBudget.TEXT_MAX)) cut[i] = 1; }
+      if (!Object.keys(cut).length) return;
+      services.match.fx = list.filter(function (f, i) { if (cut[i]) services.fxView.dropFxMesh(f); return !cut[i]; }); }
+  }
+  class FeedFitter {
+    constructor(services) { this.services = services; this.pending = null; }
+    request(feed) { var self = this;
+      if (this.pending) return;
+      this.pending = feed;
+      requestAnimationFrame(function () { var target = self.pending; self.pending = null; if (target) self.services.killfeed.fitToScreen(target); }); }
+  }
   class KillBounty {
     static FINAL_MS = 20000;
     static FINAL_MULT = 2;
@@ -7569,7 +7596,7 @@ SinglePassMaterials.enable(THREE);
       if (k.k === services.session.myId && k.v !== services.session.myId) services.sound.killSound(streak);
       if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam);
       else services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak, !!services.match.me && (k.k === services.session.myId || k.v === services.session.myId));
-      services.killfeed.fitToScreen(feed);
+      services.feedFitter.request(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
     }
     bottomLimit() {
@@ -17223,6 +17250,7 @@ SinglePassMaterials.enable(THREE);
         if (!alive) services.fxView.dropFxMesh(f);
         return alive;
       });
+      services.fxBudget.trim();
       services.match.fx.forEach(function (f) {
         if (f.k === "txt") return;
         if (!f.mesh) f.mesh = services.fxView.fxMesh(f);
@@ -17872,7 +17900,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class LiveScoreboard {
-    static REFRESH_MS = 500;
+    static REFRESH_MS = 1000;
     constructor(services) { this.services = services; this.shownHtml = ""; this.lastAt = 0; }
     rowsHtml() { var services = this.services;
       var mine = services.session.myId, redStarted = true, html = "";
@@ -18460,10 +18488,10 @@ SinglePassMaterials.enable(THREE);
       var p = services.hud.toScreen(E.x, services.charTypes.of(E.char).headYOf(E, services.clock.now()), E.y); if (!p) return;
       var look = this.look(), bw = look.barWidth, bh = look.barHeight, x0 = p.x - bw / 2, top = p.y - 4, ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
       Canvases.overlayCtx.save(); Canvases.overlayCtx.globalAlpha = alpha;
-      var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now());
-      services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : ((mark || charged) ? HudBars.STATUS_OVER_MARK : look.statusLift)));
+      var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now()), far = services.barDetail.far(E);
+      if (!far) services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : ((mark || charged) ? HudBars.STATUS_OVER_MARK : look.statusLift)));
       var mine = E === services.match.me, teamCss = E.team === "blue" ? "#2F6FD6" : "#D6453D", ny = top - look.tagLift, gauge = ally;
-      services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look);
+      if (!far) services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look);
       var markX = mark && charged ? p.x - ChargeMarkView.SIDE_GAP : p.x, boltX = mine ? p.x + ChargeMarkView.BESIDE_ME : (mark ? p.x + ChargeMarkView.SIDE_GAP : p.x);
       if (mark) services.focusMarks.draw(mark, markX, ny - HudBars.MARK_OVER_TAG, Date.now());
       if (charged) services.chargeMarks.draw(boltX, ny - HudBars.MARK_OVER_TAG);
@@ -19846,6 +19874,9 @@ SinglePassMaterials.enable(THREE);
       services.myKillBanner = new MyKillBanner(services);
       services.overtime = new CupOvertime(services);
       services.bounty = new KillBounty(services);
+      services.barDetail = new BarDetail(services);
+      services.fxBudget = new FxBudget(services);
+      services.feedFitter = new FeedFitter(services);
       services.matchPause = new MatchPause(services);
       services.teamNameHost = new TeamNameRoomHost(services);
       services.teamNameHost.bind();

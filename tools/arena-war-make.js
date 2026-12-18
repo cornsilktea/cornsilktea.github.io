@@ -95,6 +95,49 @@ class ArenaWarBuilder {
       "      Canvases.overlayCtx.lineWidth = mine ? 2.5 : 1.5; Canvases.overlayCtx.strokeStyle = mine ? MeMarker.CSS : teamCss; Canvases.overlayCtx.stroke();" + nl + "      services.bounty.drawRing(E, x0, top, bw, frameH);");
   }
 
+  /* 프레임 끊김 줄이기(2026-12-18 선생님 요청): 먼 적은 이름표·상태 글자 없이 체력바만, 가벼운 효과·피해 숫자 개수 상한, 실시간 표 1초마다, 킬 로그 높이 맞추기는 한 프레임에 한 번 */
+  frameSaver() {
+    const nl = this.nl;
+    this.rep("  class KillBounty {", [
+      "  class BarDetail {",
+      "    static FAR = 650;",
+      "    constructor(services) { this.services = services; }",
+      "    far(E) { var me = this.services.match.me;",
+      "      if (!me || E === me || E.team === me.team) return false;",
+      "      return MathKit.hyp(E.x - me.x, E.y - me.y) > BarDetail.FAR; }",
+      "  }",
+      "  class FxBudget {",
+      "    static LIGHT_KINDS = { spark: 1, boom: 1, smoke: 1, txt: 1 };",
+      "    static LIGHT_MAX = 36;",
+      "    static TEXT_MAX = 10;",
+      "    constructor(services) { this.services = services; }",
+      "    trim() { var services = this.services, list = services.match.fx, light = 0, text = 0, cut = {};",
+      "      for (var i = list.length - 1; i >= 0; i--) { var f = list[i];",
+      "        if (!FxBudget.LIGHT_KINDS[f.k]) continue;",
+      "        light++; if (f.k === \"txt\") text++;",
+      "        if (light > FxBudget.LIGHT_MAX || (f.k === \"txt\" && text > FxBudget.TEXT_MAX)) cut[i] = 1; }",
+      "      if (!Object.keys(cut).length) return;",
+      "      services.match.fx = list.filter(function (f, i) { if (cut[i]) services.fxView.dropFxMesh(f); return !cut[i]; }); }",
+      "  }",
+      "  class FeedFitter {",
+      "    constructor(services) { this.services = services; this.pending = null; }",
+      "    request(feed) { var self = this;",
+      "      if (this.pending) return;",
+      "      this.pending = feed;",
+      "      requestAnimationFrame(function () { var target = self.pending; self.pending = null; if (target) self.services.killfeed.fitToScreen(target); }); }",
+      "  }",
+      "  class KillBounty {"].join(nl));
+    this.rep("      services.bounty = new KillBounty(services);", "      services.bounty = new KillBounty(services);" + nl + "      services.barDetail = new BarDetail(services);" + nl + "      services.fxBudget = new FxBudget(services);" + nl + "      services.feedFitter = new FeedFitter(services);");
+    this.rep("var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now());",
+      "var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now()), far = services.barDetail.far(E);");
+    this.rep("      services.hudBars.drawStatus(E, p.x, top", "      if (!far) services.hudBars.drawStatus(E, p.x, top");
+    this.rep("      services.overlaySprites.drawNameTag(E.nickname || \"\", teamCss, mine, p.x, ny, look);", "      if (!far) services.overlaySprites.drawNameTag(E.nickname || \"\", teamCss, mine, p.x, ny, look);");
+    this.rep(["        if (!alive) services.fxView.dropFxMesh(f);", "        return alive;", "      });"].join(nl),
+      ["        if (!alive) services.fxView.dropFxMesh(f);", "        return alive;", "      });", "      services.fxBudget.trim();"].join(nl));
+    this.rep("    static REFRESH_MS = 500;", "    static REFRESH_MS = 1000;");
+    this.rep("      services.killfeed.fitToScreen(feed);", "      services.feedFitter.request(feed);");
+  }
+
   pickRate() {
     this.rep('<div class="statsTop"><h3>캐릭터 통계</h3>', '<div class="statsTop"><h3>11대11 캐릭터 통계</h3>');
     this.rep("<th>밴픽률<small>(밴 + 픽) / 게임 수</small></th>", "<th>픽률<small>픽 / (게임 수 × 2팀)</small></th>");
@@ -172,6 +215,7 @@ class ArenaWarBuilder {
     this.patchStats();
     this.pickRate();
     this.killBounty();
+    this.frameSaver();
 
     this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>');
     this.rep('{ name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.1, 1.95] }', '{ name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.1, 1.95] }');
