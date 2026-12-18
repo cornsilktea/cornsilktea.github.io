@@ -3930,9 +3930,10 @@ class ResultCollector {
     ["블루 1명 → 인원이 적은 레드", { b1: person("가", "blue", 1, 0) }, {}, "red"],
     ["블루 1·레드 1 → 같으면 블루", { b1: person("가", "blue", 1, 0), r1: person("나", "red", 2, 1) }, {}, "blue"],
     ["3대3 가득, 관전 비어 있음 → 관전", { b1: person("a", "blue", 1, 0), b2: person("b", "blue", 2, 1), b3: person("c", "blue", 3, 2), r1: person("d", "red", 4, 3), r2: person("e", "red", 5, 4), r3: person("f", "red", 6, 5) }, {}, "spec"],
-    ["3대3 가득·관전도 참 → 가득 찼어요", { b1: person("a", "blue", 1, 0), b2: person("b", "blue", 2, 1), b3: person("c", "blue", 3, 2), r1: person("d", "red", 4, 3), r2: person("e", "red", 5, 4), r3: person("f", "red", 6, 5), s1: person("g", "spec", 7, 6) }, {}, "방이 가득 찼어요."],
+    ["3대3 가득·관전도 참 → 가득 찼어요", { b1: person("a", "blue", 1, 0), b2: person("b", "blue", 2, 1), b3: person("c", "blue", 3, 2), r1: person("d", "red", 4, 3), r2: person("e", "red", 5, 4), r3: person("f", "red", 6, 5), s1: person("g", "spec", 7, 6), s2: person("h", "spec", 8, 7), s3: person("i", "spec", 9, 8) }, {}, "방이 가득 찼어요."],
     ["게임 중 → 관전", { b1: person("가", "blue", 1, 0), r1: person("나", "red", 2, 1) }, { status: "playing" }, "spec"],
-    ["게임 중·관전도 참", { b1: person("가", "blue", 1, 0), s1: person("관", "spec", 2, 1) }, { status: "playing" }, "게임 중이고 관전자 자리(1명)도 찼어요."],
+    ["게임 중·관전 2명 → 셋째 관전", { b1: person("가", "blue", 1, 0), s1: person("관", "spec", 2, 1), s2: person("관2", "spec", 3, 2) }, { status: "playing" }, "spec"],
+    ["게임 중·관전도 참", { b1: person("가", "blue", 1, 0), s1: person("관", "spec", 2, 1), s2: person("관2", "spec", 3, 2), s3: person("관3", "spec", 4, 3) }, { status: "playing" }, "게임 중이고 관전자 자리(3명)도 찼어요."],
     ["연습모드 방", { b1: person("가", "blue", 1, 0) }, { mode: "practice" }, "혼자 연습 중인 방이라 들어갈 수 없어요."],
     ["AI 만 있는 방", { ai1: person("AI1", "blue", 1, 0, true) }, {}, "그런 방이 없어요. 코드를 확인해 주세요."]
   ];
@@ -4119,9 +4120,11 @@ class ResultCollector {
     if (api.resumeTeam(mineRed, ps, "lobby") !== "red") bad.push("레드 2명 + 나 → 그대로");
     teamFull("red", 3);
     if (api.resumeTeam(mineRed, ps, "lobby") !== "spec") bad.push("레드가 찼으면 관전으로");
-    ps.spec0 = person("관", "spec", 9, 9);
+    ps.spec0 = person("관", "spec", 9, 9); ps.spec1 = person("관2", "spec", 10, 10);
+    if (api.resumeTeam(mineRed, ps, "lobby") !== "spec") bad.push("관전 2명이면 셋째 관전으로");
+    ps.spec2 = person("관3", "spec", 11, 11);
     if (api.resumeTeam(mineRed, ps, "lobby") !== null) bad.push("관전도 차면 null");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "5가지 경우가 모두 맞음");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "6가지 경우가 모두 맞음");
   });
   runAsync(CONNG, "이어하기 입장(tryResume): 저장된 방이 있으면 같은 아이디·팀으로 다시 들어가고, 방이 없거나 가득 차면 기록을 지우고 안내하는가", async function (done) {
     var bad = [], mine = person("나", "red", 5, 1);
@@ -4138,7 +4141,7 @@ class ResultCollector {
       await waitFor(function () { return !sessionStorage.getItem(api.RESUME_KEY); }, 500);
       if (api.room() || sessionStorage.getItem(api.RESUME_KEY)) bad.push("없는 방인데 기록이 남음");
     });
-    var full = { b0: person("a", "blue", 1, 0), b1: person("b", "blue", 2, 1), b2: person("c", "blue", 3, 2), r0: person("d", "red", 4, 3), r1: person("e", "red", 5, 4), r2: person("f", "red", 6, 5), s0: person("g", "spec", 7, 6) };
+    var full = { b0: person("a", "blue", 1, 0), b1: person("b", "blue", 2, 1), b2: person("c", "blue", 3, 2), r0: person("d", "red", 4, 3), r1: person("e", "red", 5, 4), r2: person("f", "red", 6, 5), s0: person("g", "spec", 7, 6), s1: person("h", "spec", 8, 7), s2: person("i", "spec", 9, 8) };
     await withNet(roomTree("90003", full), async function () {
       save("90003"); api.tryResume();
       await waitFor(function () { return startMessage().indexOf("가득 차서") >= 0; }, 500);
@@ -4240,7 +4243,10 @@ class ResultCollector {
       if (api.canMoveTo("blue")) bad.push("블루가 가득인데 이동 가능");
       api.pickTeam("blue"); await sleep(10);
       if (playersIn(fake, code)[me()].team !== "red") bad.push("가득 찬 팀으로 옮겨짐");
-      fake.put(base + "players/s1", person("관", "spec", 8, 9));
+      fake.put(base + "players/s1", person("관", "spec", 8, 9)); fake.put(base + "players/s2", person("관2", "spec", 9, 10));
+      await sleep(5);
+      if (!api.canMoveTo("spec")) bad.push("관전 2명인데 이동 불가");
+      fake.put(base + "players/s3", person("관3", "spec", 10, 11));
       await sleep(5);
       if (api.canMoveTo("spec")) bad.push("관전이 찼는데 이동 가능");
       fake.put(base + "status", "playing"); await sleep(5);
@@ -4426,11 +4432,11 @@ class ResultCollector {
   runAsync(LOBBYG, "로비 화면: 팀·관전 정원이 차면 이동 버튼이 잠기고, 관전자 목록과 일시 안내(flashHint)가 표시되는가", async function (done) {
     var bad = [], code = "91919";
     await withNet({}, async function (fake) {
-      var others = { b1: person("블1", "blue", 1, 1), b2: person("블2", "blue", 2, 2), b3: person("블3", "blue", 3, 3), s1: person("관전러", "spec", 4, 4) };
+      var others = { b1: person("블1", "blue", 1, 1), b2: person("블2", "blue", 2, 2), b3: person("블3", "blue", 3, 3), s1: person("관전러", "spec", 4, 4), s2: person("관전2", "spec", 6, 6), s3: person("관전3", "spec", 7, 7) };
       await lobbyOf(fake, code, others, person("나", "red", 5, 0), { hostPlayerId: "b1" });
       api.renderLobby();
       if (!el("btnJoinBlue").disabled || el("btnJoinRed").hidden === false || !el("btnSpec").disabled) bad.push("가득 찬 팀·관전 버튼 잠금 " + el("btnJoinBlue").disabled + el("btnSpec").disabled);
-      if (el("listSpec").textContent.indexOf("관전러") < 0 || el("listSpec").textContent.indexOf("(1/1)") < 0) bad.push("관전자 목록 '" + el("listSpec").textContent + "'");
+      if (el("listSpec").textContent.indexOf("관전러") < 0 || el("listSpec").textContent.indexOf("(3/3)") < 0) bad.push("관전자 목록 '" + el("listSpec").textContent + "'");
       api.flashHint("임시 안내입니다");
       if (el("startHint").textContent !== "임시 안내입니다") bad.push("일시 안내 '" + el("startHint").textContent + "'");
     });
