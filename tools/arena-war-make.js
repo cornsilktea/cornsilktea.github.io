@@ -114,7 +114,7 @@ class ArenaWarBuilder {
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=6">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=7">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');

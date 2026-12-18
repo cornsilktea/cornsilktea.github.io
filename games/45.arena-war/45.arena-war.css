@@ -23,4 +23,5 @@
 .kfBounty { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: rgba(255, 138, 31, .22); border: 1px solid rgba(255, 138, 31, .7); color: #FFC27A; font-weight: 900; font-size: .85em; }
 .kfBounty.bounty { background: #FF8A1F; border-color: #FFC27A; color: #2A1606; }
 #hudTimer.x2:not(.ot) { color: #FF9F45; text-shadow: 0 0 12px rgba(255, 138, 31, .75); animation: otPulse 1.4s ease-in-out infinite; }
-#hudTimer.x2:not(.ot)::after { content: " ×2"; font-size: .6em; font-weight: 900; }
+#hudTimer.x2:not(.ot) { position: relative; }
+#hudTimer.x2:not(.ot)::after { content: "킬 ×2"; position: absolute; left: 50%; top: 100%; transform: translate(-50%, -2px); padding: 1px 8px; border-radius: 8px; background: #FF8A1F; color: #2A1606; font-size: 13px; line-height: 1.4; font-weight: 900; text-shadow: none; white-space: nowrap; }
