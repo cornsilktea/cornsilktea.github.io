@@ -154,6 +154,9 @@
 
 - **새 게임에 쓸 3D 에셋(캐릭터·애니메이션·건물·소품)을 고를 때는 먼저 `kaykit-catalog/README.md` 를 읽는다**(2026-10-03 선생님 요청). `3d-assets`(KayKit 전체판 24팩+추가 3팩, 2026-12-01)의 용도·캐릭터(`characters.md`, 사람형 64)·애니메이션 클립을 정리해 두었고, `node tools/kaykit-find.js 단어` 로 모델·클립을 바로 검색한다. 전체 이름표는 `kaykit-catalog/names.md`. 팩을 더 받으면 README 맨 위 명령으로 다시 만든다.
 
+- **그림·3D 모델은 학생 태블릿에 저장된다**(2026-12-18 선생님 결정, `sw.js` 의 `AssetShelf`). 두 반이 32번을 한꺼번에 열다 GitHub Pages 가 학교 IP 를 막아("속도 제한 초과") 생긴 일이다. `assets/`·`img/` 는 한 번 받으면 다시 묻지 않고, 게임 코드(HTML·JS·CSS)는 매번 받는다.
+  **이미 있는 `assets/`·`img/` 파일을 같은 이름으로 바꿔 올리면 `sw.js` 의 `AssetShelf.VERSION` 을 1 올린다**(안 올리면 학생 화면에 예전 것이 남음). 새 이름의 파일을 더하거나 코드에서 그 주소의 `?v=` 를 바꾸면 올리지 않아도 된다. 로컬 미리보기(localhost)는 저장하지 않는다.
+
 ## 환경
 
 - 로컬 미리보기: `.claude/launch.json` 의 `static`(정적 서버, 포트는 launch.json 참고). `.claude/` 는 gitignore 되어 있다.
