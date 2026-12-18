@@ -28,7 +28,7 @@
 } }
 </script>
 <link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
-<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=1">
+<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=4">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -133,7 +133,7 @@
   <div class="wrap draftLeft">
     <div class="card dfTopCard">
       <div class="dfHead">
-        <div class="dfTitle">🏆 대회모드<span class="dfTitleTail"> 캐릭터 선택</span><span id="dfRoomCode" class="dfRoomCode"></span></div>
+        <div class="dfTitle">🏆 드래프트 모드<span class="dfTitleTail"> 캐릭터 선택</span><span id="dfRoomCode" class="dfRoomCode"></span></div>
         <button id="btnLeaveDraft" class="mini danger" type="button">방 나가기</button>
       </div>
       <div class="dfHead dfHeadInfo">
@@ -1742,7 +1742,8 @@ SinglePassMaterials.enable(THREE);
 
   class GameModes {
     static LIST = [
-            { id: "practice", name: "연습모드" },
+      { id: "cup", name: "드래프트 모드" },
+      { id: "practice", name: "연습모드" },
       { id: "pvp", name: "일반모드" }
     ];
   }
@@ -1910,7 +1911,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121801;
+    static NUMBER = 2026121802;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -2135,16 +2136,16 @@ SinglePassMaterials.enable(THREE);
       return stats ? stats.role : null;
     }
     earlierTeamRoles(d, seat) { var self = this;
-      var picks = d.picks || {}, side = seat.charAt(0), order = Number(seat.charAt(1));
-      return Object.keys(d.seq || {}).filter(function (k) { return k.charAt(0) === side && Number(k.charAt(1)) < order; })
+      var picks = d.picks || {}, side = seat.charAt(0), order = Number(seat.slice(1));
+      return Object.keys(d.seq || {}).filter(function (k) { return k.charAt(0) === side && Number(k.slice(1)) < order; })
         .map(function (k) { return picks[d.seq[k]]; }).filter(Boolean).map(function (c) { return self.roleOf(c); });
     }
     wantedRole(d, seat) {
-      var order = Number(seat.charAt(1));
+      var order = Number(seat.slice(1));
       if (order === 1) return DraftAiPicker.FIGHTER;
       if (order === 2) return null;
       var fighters = this.earlierTeamRoles(d, seat).filter(function (r) { return r === DraftAiPicker.FIGHTER; }).length;
-      if (fighters >= 2) return DraftAiPicker.SHOOTER;
+      if (fighters >= Math.max(2, Math.round(order * 0.4))) return DraftAiPicker.SHOOTER;
       if (fighters === 0) return DraftAiPicker.FIGHTER;
       return null;
     }
@@ -2181,10 +2182,23 @@ SinglePassMaterials.enable(THREE);
       return MathKit.pick(known.slice(0, DraftAiBanner.TOP_COUNT));
     }
   }
+  class DraftOrder {
+    static PLAN = [["b", 3], ["r", 6], ["b", 6], ["r", 5], ["b", 2]];
+    static steps() {
+      var used = { b: 0, r: 0 };
+      return DraftOrder.PLAN.map(function (part) {
+        var keys = [];
+        for (var i = 0; i < part[1]; i++) keys.push(part[0] + (++used[part[0]]));
+        return { keys: keys };
+      });
+    }
+    static seatNumbers() { var list = []; for (var n = 1; n <= MatchRules.TEAM_MAX; n++) list.push(n); return list; }
+    static label(keys) { var first = keys[0].slice(1), last = keys[keys.length - 1].slice(1); return keys.length > 1 ? first + "~" + last : first; }
+  }
   class Draft {
-    static STEPS = [{ keys: ["b1"], ban: true }, { keys: ["r1"], ban: true }, { keys: ["b1"] }, { keys: ["r1", "r2"] }, { keys: ["b2", "b3"] }, { keys: ["r3"] }];
-    static SHOWN_MS = 15000;
-    static STEP_MS = 16000;
+    static STEPS = DraftOrder.steps();
+    static SHOWN_MS = 20000;
+    static STEP_MS = 21000;
     static AI_MS = 2500;
     static AI_TRADE_MS = 1200;
     static DENIED_SHOW_MS = 2000;
@@ -2210,15 +2224,15 @@ SinglePassMaterials.enable(THREE);
     }
     lateSeatKey(d, team) {
       var side = team === "blue" ? "b" : "r", used = d.seq || {};
-      return [1, 2, 3].map(function (n) { return side + n; }).filter(function (k) { return !used[k]; })[0] || null;
+      return DraftOrder.seatNumbers().map(function (n) { return side + n; }).filter(function (k) { return !used[k]; })[0] || null;
     }
     draftBanned(d) {
       var bans = d.bans || {};
       return ["b", "r"].map(function (k) { return bans[k]; }).filter(function (c) { return c && c !== Draft.NO_BAN; });
     }
-    draftTaken(d) {
-      var picks = d.picks || {};
-      return Object.keys(picks || {}).map(function (id) { return picks[id]; });
+    draftTaken(d) { var services = this.services;
+      var picks = d.picks || {}, side = d.step < Draft.STEPS.length ? services.draft.stepSide(d.step) : null;
+      return Object.keys(picks || {}).filter(function (id) { return !side || services.draft.draftSideOf(d, id) === side; }).map(function (id) { return picks[id]; });
     }
     draftLeft(d) { var services = this.services;
       var gone = services.draft.draftTaken(d).concat(services.draft.draftBanned(d));
@@ -2251,7 +2265,7 @@ SinglePassMaterials.enable(THREE);
       ["blue", "red"].forEach(function (team) {
         var ids = services.session.teamIds(team);
         if (services.randomMatch.ticket()) ids = ids.filter(function (id) { return !services.session.players[id].isAI; }).concat(ids.filter(function (id) { return services.session.players[id].isAI; }));
-        ids.slice(0, 3).forEach(function (id, i) { seq[(team === "blue" ? "b" : "r") + (i + 1)] = id; });
+        ids.slice(0, MatchRules.TEAM_MAX).forEach(function (id, i) { seq[(team === "blue" ? "b" : "r") + (i + 1)] = id; });
       });
       var names = {};
       Object.keys(seq).forEach(function (k) { names[seq[k]] = String(services.session.players[seq[k]].nickname || ""); });
@@ -2369,7 +2383,7 @@ SinglePassMaterials.enable(THREE);
     draftTeamName(team) { return TeamNameSet.shared().of(team); }
     draftStepLabel(step) { var services = this.services;
       var S = Draft.STEPS[step], side = TeamNameSet.shared().shortOf(services.draft.stepSide(step) === "b" ? "blue" : "red") + " ";
-      return side + (S.ban ? "밴" : S.keys.map(function (k) { return k.charAt(1); }).join("·"));
+      return side + (S.ban ? "밴" : DraftOrder.label(S.keys));
     }
     draftTradeBoxHtml(d) { var services = this.services;
       var tr = d.trade, t = services.clock.now(), picks = d.picks || {};
@@ -2422,7 +2436,7 @@ SinglePassMaterials.enable(THREE);
         Dom.setHtml(Dom.$(team === "blue" ? "dfBanB" : "dfBanR"), h);
         h = "";
         var blankFace = '<span class="pface blank"></span>';
-        for (var i = 1; i <= 3; i++) {
+        for (var i = 1; i <= MatchRules.TEAM_MAX; i++) {
           var id = d.seq && d.seq[pre + i], p = id && services.session.players[id];
           if (!p) { h += '<div class="slot empty"><span class="dfNick">' + (!id ? "빈 자리" : Dom.esc((d.names && d.names[id]) || "")) + '</span><span class="pk wait">' + (!id ? "" : services.draft.inSeat(d, id) ? "연결 끊김 · 대기 중" : "나감") + "</span>" + blankFace + "</div>"; continue; }
           var c = picks[id], isTurn = waiting.indexOf(id) >= 0, pk, tradable = services.draft.canTradeWith(d, id);
@@ -2485,7 +2499,7 @@ SinglePassMaterials.enable(THREE);
       var banStats = ban && ban !== Draft.NO_BAN ? services.charTypes.statsOf(ban) : null;
       var banNow = banTurn && services.draft.stepSide(d.step) === pre;
       var banView = banStats ? { state: "done", charId: ban, name: banStats.name, face: services.catalog.faceImgSrc(ban) } : { state: ban === Draft.NO_BAN ? "none" : (banNow ? "now" : "wait"), charId: "", name: "", face: "" };
-      var seats = [1, 2, 3].map(function (i) { return self.spectatorSeat(d, d.seq && d.seq[pre + i], waiting, banTurn, picks, hover); });
+      var seats = DraftOrder.seatNumbers().map(function (i) { return self.spectatorSeat(d, d.seq && d.seq[pre + i], waiting, banTurn, picks, hover); });
       return { team: team, teamName: this.draftTeamName(team), ban: banView, seats: seats };
     }
     spectatorSeat(d, id, waiting, banTurn, picks, hover) { var services = this.services;
@@ -2581,14 +2595,14 @@ SinglePassMaterials.enable(THREE);
     isOpen() { return !Dom.$("scrMockDraft").hidden; }
     open() { this.services.mockDraft.reset(); Dom.show(Dom.$("scrMockDraft"), true); this.render(); }
     close() { Dom.show(Dom.$("scrMockDraft"), false); }
-    seatLabel(k) { return TeamNameSet.shared().shortOf(k.charAt(0) === "b" ? "blue" : "red") + " " + k.charAt(1) + "번"; }
+    seatLabel(k) { return TeamNameSet.shared().shortOf(k.charAt(0) === "b" ? "blue" : "red") + " " + k.slice(1) + "번"; }
     banBoxHtml(side) { var services = this.services, m = services.mockDraft, ban = m.bans[side], nowStep = m.isBanStep() && m.side() === side;
       if (ban && ban !== Draft.NO_BAN && services.charTypes.statsOf(ban)) return '<span class="dfBan"><span class="banX"><svg viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#FF4A3D" stroke-width="1.6" stroke-linecap="round"/></svg></span>' +
         '<span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(ban) + '\')"></span>' + services.charTypes.statsOf(ban).name + "</span>";
       return '<span class="dfBan ' + (nowStep ? "now" : "wait") + '">' + (nowStep ? "밴 고르는 중…" : "밴 대기") + "</span>";
     }
     slotsHtml(team) { var services = this.services, m = services.mockDraft, pre = team === "blue" ? "b" : "r", waiting = m.waiting(), h = "", blankFace = '<span class="pface blank"></span>';
-      for (var i = 1; i <= 3; i++) {
+      for (var i = 1; i <= MatchRules.TEAM_MAX; i++) {
         var k = pre + i, c = m.picks[k], isTurn = waiting.indexOf(k) >= 0, pk;
         if (c) pk = '<span class="pk picked"><b>' + services.charTypes.statsOf(c).name + '</b><span class="pface' + (m.done() ? " canTrade" : "") + '"' + (m.done() ? ' data-md-swap="' + k + '" title="같은 팀끼리 캐릭터 바꿔 보기"' : "") +
                     ' style="background-image:url(\'' + services.catalog.faceImgSrc(c) + '\')"></span></span>';
@@ -2655,7 +2669,7 @@ SinglePassMaterials.enable(THREE);
 
   class NetPace {
     static FIREBASE = new NetPace(143, 180, 40, "");
-    static CLASSROOM = new NetPace(50, 75, 25, "-lan50");
+    static CLASSROOM = new NetPace(100, 150, 30, "-lan100");
     constructor(sendMs, delayMs, marginMs, tag) { this.sendMs = sendMs; this.delayMs = delayMs; this.marginMs = marginMs; this.tag = tag; }
     static current() { return LanClassroom.shared().usingClassroom() ? NetPace.CLASSROOM : NetPace.FIREBASE; }
     minGapMs() { return this.sendMs * 0.6; }
@@ -17820,12 +17834,18 @@ SinglePassMaterials.enable(THREE);
         "<li>MVP는 한 명만 뽑습니다. 환산점수가 가장 높은 사람이고, 같으면 이긴 팀 → 처치 → 입힌 피해 → 어시스트 → 이름 가나다순입니다. 처치·어시스트가 하나도 없거나 경기 중에 나간 사람은 제외합니다</li></ul>";
     }
   }
+  class KillLeaders {
+    static COUNT = 6;
+    static top(rows) {
+      return rows.slice().sort(function (a, b) { return (b.ent.kills - a.ent.kills) || (b.ent.dmg - a.ent.dmg); }).slice(0, KillLeaders.COUNT);
+    }
+  }
   class LiveScoreboard {
     static REFRESH_MS = 500;
     constructor(services) { this.services = services; this.shownHtml = ""; this.lastAt = 0; }
     rowsHtml() { var services = this.services;
-      var mine = services.session.myId, redStarted = false, html = "";
-      services.resultBoard.roster.rows().forEach(function (row) {
+      var mine = services.session.myId, redStarted = true, html = "";
+      KillLeaders.top(services.resultBoard.roster.rows()).forEach(function (row) {
         var E = row.ent, team = row.player.team;
         var rowClass = (row.id === mine ? "mine" : "") + (team === "red" && !redStarted ? " teamSplit" : "");
         if (team === "red") redStarted = true;
@@ -18182,7 +18202,7 @@ SinglePassMaterials.enable(THREE);
       Canvases.overlayCtx.globalAlpha = 1;
       services.hud.drawJoystick();
     }
-    specPanelW() { var services = this.services; return services.cameraRig.w > 900 ? 340 : 150; }
+    specPanelW() { return 0; }
     specPanel(team) { var services = this.services;
       var ids = services.targets.participants().filter(function (id) { return services.session.players[id].team === team; })
         .sort(function (a, b) { return (services.session.players[a].slot || 0) - (services.session.players[b].slot || 0); });
@@ -18235,8 +18255,8 @@ SinglePassMaterials.enable(THREE);
       var spec = !services.match.me;
       Dom.$("scrGame").classList.toggle("spec", spec);
       services.specFollow.sync(spec);
-      services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), spec); Dom.show(Dom.$("specR"), spec);
-      if (spec) {
+      services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), false); Dom.show(Dom.$("specR"), false);
+      if (false) {
         Dom.setHtml(Dom.$("specL"), services.hud.specPanel("blue"));
         Dom.setHtml(Dom.$("specR"), services.hud.specPanel("red"));
       }

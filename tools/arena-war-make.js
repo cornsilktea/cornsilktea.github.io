@@ -23,7 +23,7 @@ class ArenaWarBuilder {
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=1">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=4">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');
@@ -32,7 +32,7 @@ class ArenaWarBuilder {
     this.rep("    static MW = 900;\n".replace(/\n/g, this.nl) + "    static MH = 1350;" + this.nl + "    static BOUND = { l: 50, r: 850, t: 50, b: 1300 };",
       "    static MW = 1700;" + this.nl + "    static MH = 2650;" + this.nl + "    static BOUND = { l: 50, r: 1650, t: 50, b: 2600 };");
     this.rep("    static TEAM_MAX = 3;", "    static TEAM_MAX = 11;");
-    this.rep('{ id: "cup", name: "대회모드" },' + this.nl, "");
+    this.rep('{ id: "cup", name: "대회모드" },', '{ id: "cup", name: "드래프트 모드" },');
 
     this.rep("    static SPAWN_X = [250, 450, 650];",
       "    static SPAWN_X = [250, 490, 730, 970, 1210, 1450, 370, 610, 850, 1090, 1330];" + this.nl + "    static FRONT_ROW = 6;" + this.nl + "    static BACK_ROW_GAP = 90;");
@@ -90,13 +90,72 @@ class ArenaWarBuilder {
     this.rep('{ name: "풀숲", bush: true, from: [420, 170, 530], to: [360, 130, 600], lookFrom: [200, 30, 675], lookTo: [200, 30, 675] }', '{ name: "풀숲", bush: true, from: [790, 170, 1040], to: [680, 130, 1180], lookFrom: [380, 30, 1325], lookTo: [380, 30, 1325] }');
     this.rep('{ name: "하늘에서 본 아레나", orbit: true, center: [450, 0, 675], radius: 300, height: 1750, arc: [0.2, 0.9] }', '{ name: "하늘에서 본 아레나", orbit: true, center: [850, 0, 1325], radius: 560, height: 3300, arc: [0.2, 0.9] }');
     this.rep('static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.5, 1.5] };', 'static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.5, 1.5] };');
-    this.rep("static NUMBER = 2026121402;", "static NUMBER = 2026121801;");
+    this.rep("static NUMBER = 2026121402;", "static NUMBER = 2026121802;");
 
     this.rep("<title>팀 배틀 아레나</title>", "<title>11대11 아레나</title>");
     this.rep('<meta property="og:title" content="팀 배틀 아레나">', '<meta property="og:title" content="11대11 아레나">');
     this.text = this.text.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 일반·연습 모드만, 통계는 모으지 않음">');
     this.rep('<meta property="og:url" content="https://cornsilktea.github.io/30.team-battle-arena.html">', '<meta property="og:url" content="https://cornsilktea.github.io/45.arena-war.html">');
 
+    this.draftMode();
+    this.leaderboard();
+    this.classroomPace();
+  }
+
+  draftMode() {
+    const nl = this.nl;
+    this.rep('<div class="dfTitle">🏆 대회모드<span class="dfTitleTail">', '<div class="dfTitle">🏆 드래프트 모드<span class="dfTitleTail">');
+    this.rep("  class Draft {", [
+      "  class DraftOrder {",
+      "    static PLAN = [[\"b\", 3], [\"r\", 6], [\"b\", 6], [\"r\", 5], [\"b\", 2]];",
+      "    static steps() {",
+      "      var used = { b: 0, r: 0 };",
+      "      return DraftOrder.PLAN.map(function (part) {",
+      "        var keys = [];",
+      "        for (var i = 0; i < part[1]; i++) keys.push(part[0] + (++used[part[0]]));",
+      "        return { keys: keys };",
+      "      });",
+      "    }",
+      "    static seatNumbers() { var list = []; for (var n = 1; n <= MatchRules.TEAM_MAX; n++) list.push(n); return list; }",
+      "    static label(keys) { var first = keys[0].slice(1), last = keys[keys.length - 1].slice(1); return keys.length > 1 ? first + \"~\" + last : first; }",
+      "  }",
+      "  class Draft {"].join(nl));
+    this.rep('static STEPS = [{ keys: ["b1"], ban: true }, { keys: ["r1"], ban: true }, { keys: ["b1"] }, { keys: ["r1", "r2"] }, { keys: ["b2", "b3"] }, { keys: ["r3"] }];', "static STEPS = DraftOrder.steps();");
+    this.rep("static SHOWN_MS = 15000;", "static SHOWN_MS = 20000;");
+    this.rep("static STEP_MS = 16000;", "static STEP_MS = 21000;");
+    this.rep("ids.slice(0, 3).forEach(function (id, i) { seq[", "ids.slice(0, MatchRules.TEAM_MAX).forEach(function (id, i) { seq[");
+    this.rep("return [1, 2, 3].map(function (n) { return side + n; })", "return DraftOrder.seatNumbers().map(function (n) { return side + n; })");
+    this.rep("var seats = [1, 2, 3].map(function (i) { return self.spectatorSeat(", "var seats = DraftOrder.seatNumbers().map(function (i) { return self.spectatorSeat(");
+    this.rep("for (var i = 1; i <= 3; i++) {", "for (var i = 1; i <= MatchRules.TEAM_MAX; i++) {", 2);
+    this.rep('return side + (S.ban ? "밴" : S.keys.map(function (k) { return k.charAt(1); }).join("·"));', 'return side + (S.ban ? "밴" : DraftOrder.label(S.keys));');
+    this.rep('" " + k.charAt(1) + "번"; }', '" " + k.slice(1) + "번"; }');
+    this.rep("Number(seat.charAt(1))", "Number(seat.slice(1))", 2);
+    this.rep("Number(k.charAt(1))", "Number(k.slice(1))");
+    this.rep("if (fighters >= 2) return DraftAiPicker.SHOOTER;", "if (fighters >= Math.max(2, Math.round(order * 0.4))) return DraftAiPicker.SHOOTER;");
+    this.rep("    draftTaken(d) {" + nl + "      var picks = d.picks || {};" + nl + "      return Object.keys(picks || {}).map(function (id) { return picks[id]; });",
+      "    draftTaken(d) { var services = this.services;" + nl + "      var picks = d.picks || {}, side = d.step < Draft.STEPS.length ? services.draft.stepSide(d.step) : null;" + nl +
+      "      return Object.keys(picks || {}).filter(function (id) { return !side || services.draft.draftSideOf(d, id) === side; }).map(function (id) { return picks[id]; });");
+  }
+
+  leaderboard() {
+    const nl = this.nl;
+    this.rep("  class LiveScoreboard {", [
+      "  class KillLeaders {",
+      "    static COUNT = 6;",
+      "    static top(rows) {",
+      "      return rows.slice().sort(function (a, b) { return (b.ent.kills - a.ent.kills) || (b.ent.dmg - a.ent.dmg); }).slice(0, KillLeaders.COUNT);",
+      "    }",
+      "  }",
+      "  class LiveScoreboard {"].join(nl));
+    this.rep('var mine = services.session.myId, redStarted = false, html = "";' + nl + "      services.resultBoard.roster.rows().forEach(function (row) {",
+      'var mine = services.session.myId, redStarted = true, html = "";' + nl + "      KillLeaders.top(services.resultBoard.roster.rows()).forEach(function (row) {");
+    this.rep('services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), spec); Dom.show(Dom.$("specR"), spec);' + nl + "      if (spec) {",
+      'services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), false); Dom.show(Dom.$("specR"), false);' + nl + "      if (false) {");
+    this.rep("specPanelW() { var services = this.services; return services.cameraRig.w > 900 ? 340 : 150; }", "specPanelW() { return 0; }");
+  }
+
+  classroomPace() {
+    this.rep('static CLASSROOM = new NetPace(50, 75, 25, "-lan50");', 'static CLASSROOM = new NetPace(100, 150, 30, "-lan100");');
   }
 
   run() {
