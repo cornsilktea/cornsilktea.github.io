@@ -1,0 +1,99 @@
+"use strict";
+class ArenaWarPaths {
+    static archiveOf(key) {
+        return ArenaWarPaths.ARCHIVE + "/" + key;
+    }
+}
+ArenaWarPaths.GAME = "arenawar";
+ArenaWarPaths.ARCHIVE = "matchArchive/arenawar";
+ArenaWarPaths.LIST = "matches/arenawar";
+ArenaWarPaths.LEGACY = "recent/arenawar";
+ArenaWarPaths.STATS = "stats/arenawar";
+ArenaWarPaths.REPLAYS = "replays/arenawar/";
+ArenaWarPaths.REPLAY_PAGE = "45.arena-war.html?c=teacher&replay=";
+ArenaWarPaths.NAMES_MAX = 240;
+ArenaWarPaths.FULL_ROOM = 22;
+ArenaWarPaths.MIN_HUMANS_PER_TEAM = 6;
+class ArenaWarAccountSetup {
+    static applyIfAsked() {
+        const script = typeof document === "undefined" ? null : document.currentScript;
+        if (script && script.hasAttribute(ArenaWarAccountSetup.SCRIPT_FLAG))
+            ArenaWarAccountSetup.apply();
+    }
+    static apply() {
+        Object.assign(TeamBattleArchive, { ROOT: ArenaWarPaths.ARCHIVE, LIST_PATH: ArenaWarPaths.LIST, LEGACY_PATH: ArenaWarPaths.LEGACY, NAMES_MAX: ArenaWarPaths.NAMES_MAX });
+        Object.assign(TeamBattleFilterSummary, { STATS_PATH: ArenaWarPaths.STATS });
+        Object.assign(ReplayStore, { FOLDER: ArenaWarPaths.REPLAYS });
+        Object.assign(TeamBattleStatsEligibility, { FULL_ROOM: ArenaWarPaths.FULL_ROOM, MIN_HUMANS_PER_TEAM: ArenaWarPaths.MIN_HUMANS_PER_TEAM });
+    }
+}
+ArenaWarAccountSetup.SCRIPT_FLAG = "data-arena-war";
+class ArenaWarProfile extends TeamBattleProfile {
+    constructor() {
+        super();
+        Object.assign(this, { gameKey: ArenaWarPaths.GAME });
+    }
+    extraPatch(user, cls, node) {
+        return AccountClassRank.patch(ArenaWarPaths.GAME, user, cls, { g: node.g, w: node.w, x: node.m });
+    }
+}
+class ArenaWarStatsStore extends AccountMatchStore {
+    constructor(database, user) {
+        super(database, user, new ArenaWarProfile());
+    }
+    static open() {
+        const user = window.PORTAL_USER;
+        if (!user || typeof AccountDatabase !== "function")
+            return null;
+        return new ArenaWarStatsStore(new AccountDatabase(user), user);
+    }
+}
+class ArenaWarVersusView {
+    constructor(root, look) {
+        this.root = root;
+        this.look = look;
+        this.shownKey = "";
+    }
+    reset() {
+        this.shownKey = "";
+        this.root.textContent = "";
+    }
+    render(mapName, blue, red, names = TeamNameSet.shared()) {
+        const key = JSON.stringify([mapName, blue, red, names.of("blue"), names.of("red")]);
+        if (key === this.shownKey)
+            return;
+        const animate = !this.shownKey;
+        this.shownKey = key;
+        this.root.classList.toggle("tbv-enter", animate);
+        this.root.innerHTML = '<div class="tbv-map">🗺️ ' + AccountHtml.esc(mapName) + "</div>"
+            + '<div class="tbv-arena arw-vs">' + this.sideHtml("blue", blue, names)
+            + '<div class="tbv-vs"><span class="tbv-spark"></span><b>VS</b></div>'
+            + this.sideHtml("red", red, names) + "</div>";
+        if (animate)
+            window.setTimeout(() => this.root.classList.remove("tbv-enter"), ArenaWarVersusView.ENTER_MS);
+    }
+    sideHtml(team, seats, names) {
+        const rows = [];
+        for (let i = 0; i < ArenaWarVersusView.SEATS; i++)
+            rows.push(this.rowHtml(seats[i] || null));
+        return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + AccountHtml.esc(names.of(team)) + '</div><div class="arw-rows">' + rows.join("") + "</div></div>";
+    }
+    rowHtml(seat) {
+        if (seat === "empty")
+            return '<div class="arw-row waiting">' + this.faceHtml("") + "<b>빈 자리</b></div>";
+        if (!seat)
+            return '<div class="arw-row waiting">' + this.faceHtml("") + "<b>입장하는 중…</b></div>";
+        const most = !seat.ai && seat.card && seat.card.top.length ? seat.card.top[0].c : "";
+        const label = seat.ai ? "🤖 " + seat.nick : seat.nick;
+        return '<div class="arw-row' + (seat.me ? " me" : "") + '">' + this.faceHtml(most) + "<b>" + AccountHtml.esc(label) + "</b></div>";
+    }
+    faceHtml(charId) {
+        if (!charId)
+            return '<i class="arw-face empty"></i>';
+        const name = this.look.nameOf(charId);
+        return '<i class="arw-face" title="' + AccountHtml.esc(name) + '"><img src="' + AccountHtml.esc(this.look.faceOf(charId)) + '" alt="' + AccountHtml.esc(name) + '"></i>';
+    }
+}
+ArenaWarVersusView.ENTER_MS = 1200;
+ArenaWarVersusView.SEATS = 11;
+ArenaWarAccountSetup.applyIfAsked();

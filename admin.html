@@ -849,6 +849,7 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
+<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261212a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261212a"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -1449,6 +1450,13 @@ class TeamBattleRankGame extends RankGame {
 }
 
 /* <전체>: 그 게임의 반별 요약 전체(gameRanks/<게임> 또는 classStats)를 한 번 읽어 모든 반 학생을 한 표에 보인다(2026-10-27 선생님 요청). 줄마다 반 열이 붙는다 */
+/* 45번은 30번처럼 MVP 수를 x 칸에 두고(gameRanks/arenawar), 이름을 누르면 30번과 같은 모양의 45번 개인 통계 창이 열린다 */
+class ArenaWarRankGame extends RankGame {
+  get opensStudent() { return true; }
+
+  openStudent(uid, name) { ArenaWarStudentStatsWindow.open(uid, name); }
+}
+
 class ClassRankPanel {
   static NONE = "none";
   static ALL = "all";
@@ -1475,7 +1483,8 @@ class ClassRankPanel {
     new RankGame("arenachess", "아레나 체스(43)", { label: "2등 안" }, "사람이 2명 이상 함께한 온라인 판(일반 방·랜덤 매칭)만 셉니다. 승 = 1등. AI 만 상대한 판은 학생의 최근 매치에만 남습니다.",
       () => ({ profile: new ChessAccountProfile(), view: new ChessAccountView() })),
     new RankGame("typingterritory", "낱말 영토전(44)", { label: "평균 타수" }, "사람이 2명 이상 함께한 온라인 판(일반 방·랜덤 매칭)만 셉니다. 승 = 1위. AI 만 상대한 판은 학생의 최근 매치에만 남습니다.",
-      () => ({ profile: new TerritoryAccountProfile(), view: new TerritoryAccountView() }))
+      () => ({ profile: new TerritoryAccountProfile(), view: new TerritoryAccountView() })),
+    new ArenaWarRankGame("arenawar", "11대11 아레나(45)", { label: "MVP 수", rate: "MVP율" }, "드래프트 모드에서 끝까지 치른 경기만 셉니다. AI 가 섞이면 22명이 꽉 차고 팀마다 사람이 6명 이상인 판만 셉니다.")
   ];
 
   constructor() {
@@ -1704,6 +1713,28 @@ class ClassRankPanel {
 class StudentStatsWindow {
   static GAME = "teambattle";
   static TEAMS = ["블루", "레드"];
+  static BACK_OUT = true;
+  static GAME_TITLE = "30번 팀 배틀";
+
+  get game() { return this.constructor.GAME; }
+
+  listPath() { return TeamBattleArchive.LIST_PATH; }
+
+  legacyPath() { return TeamBattleArchive.LEGACY_PATH; }
+
+  archivePath(key) { return TeamBattleArchive.pathOf(key); }
+
+  statsPath() { return TeamBattleFilterSummary.STATS_PATH; }
+
+  openReplay(key) { ReplayLibraryLinks.open(key); }
+
+  /* 반 별 요약 한 줄: 30번은 classStats(MVP 수 m), node 가 null 이면 지우기 */
+  rankWrites(cls, node) {
+    const values = {}, classKey = ClassStatsSummary.classKey(cls);
+    values["classStats/" + classKey + "/" + this.uid] = node ? ClassStatsSummary.build(this.name, node) : null;
+    if (classKey !== ClassStatsSummary.NONE || !node) values["classStats/" + ClassStatsSummary.NONE + "/" + this.uid] = null;
+    return values;
+  }
 
   static async open(uid, name) {
     const back = el("div", "lightbox");
@@ -1711,11 +1742,11 @@ class StudentStatsWindow {
     back.appendChild(box);
     back.addEventListener("click", (e) => { if (e.target === back) back.remove(); });
     document.body.appendChild(back);
-    const view = new StudentStatsWindow(box, name, uid);
+    const view = new this(box, name, uid);
     view.message("불러오는 중…");
     try {
       const [stats, recent] = await Promise.all(["stats", "recent"].map(async (part) => {
-        const r = await fetch(await authedUrl("users/" + uid + "/" + part + "/" + StudentStatsWindow.GAME), { cache: "no-store" });
+        const r = await fetch(await authedUrl("users/" + uid + "/" + part + "/" + this.GAME), { cache: "no-store" });
         if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "읽기 권한이 없습니다. 데이터베이스 규칙을 콘솔에 게시했는지 확인해 주세요." : "불러오지 못했습니다 (" + r.status + ")");
         return r.json();
       }));
@@ -1781,7 +1812,8 @@ class StudentStatsWindow {
     erase.addEventListener("click", () => { void this.eraseRecords(); });
     const close = el("button", "stats-close", "닫기"); close.type = "button";
     close.addEventListener("click", () => this.box.parentNode.remove());
-    group.append(backOut, erase, close);
+    if (this.constructor.BACK_OUT) group.append(backOut);
+    group.append(erase, close);
     return group;
   }
 
@@ -1793,7 +1825,7 @@ class StudentStatsWindow {
     if (!this.entries.length) { this.msg.textContent = "최근 매치가 없어 뺄 판이 없습니다."; return; }
     this.erasing = true;
     try {
-      const root = "users/" + this.uid + "/", game = StudentStatsWindow.GAME;
+      const root = "users/" + this.uid + "/", game = this.game;
       const [fresh, cls] = await Promise.all([this.readValue(root + "stats/" + game), this.readValue(root + "profile/cls")]);
       if (!fresh) throw new Error("누적 통계가 없어 뺄 것이 없습니다.");
       const plan = new TeamBattleRecentBackout(fresh, this.entries).plan();
@@ -1811,9 +1843,7 @@ class StudentStatsWindow {
       values["archive/statsBackout/" + this.uid + "_" + Date.now()] = { uid: this.uid, name: this.name, cls: cls || "", game, removedMatches: plan.removed, at: { ".sv": "timestamp" }, stats: fresh };
       values[root + "stats/" + game] = plan.node;
       if (TeamBattleRepairNames.ADMIN_UIDS.indexOf(this.uid) < 0) {
-        const classKey = ClassStatsSummary.classKey(cls);
-        values["classStats/" + classKey + "/" + this.uid] = ClassStatsSummary.build(this.name, plan.node);
-        if (classKey !== ClassStatsSummary.NONE) values["classStats/" + ClassStatsSummary.NONE + "/" + this.uid] = null;
+        Object.assign(values, this.rankWrites(cls, plan.node));
       }
       const r = await fetch(await authedUrl(""), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "쓸 권한이 없습니다. 데이터베이스 규칙을 콘솔에 게시했는지 확인해 주세요." : "적용하지 못했습니다 (" + r.status + ")");
@@ -1831,21 +1861,20 @@ class StudentStatsWindow {
      통계 정상화가 다른 학생 결과표에서 지운 판을 다시 채우지 않도록, 지우기 전의 판 열쇠(ids)만 남기고 숫자는 0으로 둔다 */
   async eraseRecords() {
     if (this.erasing) return;
-    if (!confirm(this.name + " 학생의 30번 팀 배틀 기록(누적 통계·최근 매치 목록)을 모두 지울까요?\n학교 전체가 함께 쓰는 경기 보관소의 판은 다른 학생 기록이라 남깁니다.\n지운 기록은 되돌릴 수 없습니다.")) return;
+    if (!confirm(this.name + " 학생의 " + this.constructor.GAME_TITLE + " 기록(누적 통계·최근 매치 목록)을 모두 지울까요?\n학교 전체가 함께 쓰는 경기 보관소의 판은 다른 학생 기록이라 남깁니다.\n지운 기록은 되돌릴 수 없습니다.")) return;
     this.erasing = true;
     try {
-      const [cls, listed] = await Promise.all([this.readValue("users/" + this.uid + "/profile/cls"), this.readValue("users/" + this.uid + "/" + TeamBattleArchive.LIST_PATH)]);
+      const [cls, listed] = await Promise.all([this.readValue("users/" + this.uid + "/profile/cls"), this.readValue("users/" + this.uid + "/" + this.listPath())]);
       const keys = Object.assign({}, this.stats && this.stats.ids);
       this.entries.forEach((entry) => { keys[entry.id] = entry.at || 1; });
       TeamBattleArchive.rows(listed).forEach((row) => { if (!keys[row.key]) keys[row.key] = row.at || 1; });
       const root = "users/" + this.uid + "/";
       const values = {};
-      values[root + "stats/" + StudentStatsWindow.GAME] = Object.keys(keys).length ? Object.assign(AccountStatsMath.empty(), { ids: keys }) : null;
-      values[root + "recent/" + StudentStatsWindow.GAME] = null;
-      values[root + TeamBattleArchive.LIST_PATH] = null;
-      values[root + "pending/" + StudentStatsWindow.GAME] = null;
-      values["classStats/" + ClassStatsSummary.classKey(cls) + "/" + this.uid] = null;
-      values["classStats/" + ClassStatsSummary.NONE + "/" + this.uid] = null;
+      values[root + "stats/" + this.game] = Object.keys(keys).length ? Object.assign(AccountStatsMath.empty(), { ids: keys }) : null;
+      values[root + "recent/" + this.game] = null;
+      values[root + this.listPath()] = null;
+      values[root + "pending/" + this.game] = null;
+      Object.assign(values, this.rankWrites(cls, null));
       const r = await fetch(await authedUrl(""), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "지울 권한이 없습니다. 데이터베이스 규칙을 콘솔에 게시했는지 확인해 주세요." : "지우지 못했습니다 (" + r.status + ")");
       this.stats = AccountStatsMath.normalize(null);
@@ -1897,7 +1926,7 @@ class StudentStatsWindow {
       openId = entry.id;
       detail.appendChild(this.boardOf(entry));
       detail.scrollIntoView({ block: "nearest" });
-    }, (entry) => ReplayLibraryLinks.open(entry.id));
+    }, (entry) => this.openReplay(entry.id));
     browser.open(this.matchSource(), "");
   }
 
@@ -1910,10 +1939,10 @@ class StudentStatsWindow {
     };
     return {
       uid,
-      readList: () => read("users/" + uid + "/" + TeamBattleArchive.LIST_PATH).catch(() => null),
-      readLegacy: () => read("users/" + uid + "/" + TeamBattleArchive.LEGACY_PATH),
-      readMatch: (key) => read(TeamBattleArchive.pathOf(key)),
-      readStats: () => read("users/" + uid + "/" + TeamBattleFilterSummary.STATS_PATH).catch(() => null),
+      readList: () => read("users/" + uid + "/" + this.listPath()).catch(() => null),
+      readLegacy: () => read("users/" + uid + "/" + this.legacyPath()),
+      readMatch: (key) => read(this.archivePath(key)),
+      readStats: () => read("users/" + uid + "/" + this.statsPath()).catch(() => null),
       writeRoot: null
     };
   }
@@ -1967,6 +1996,29 @@ class StudentStatsWindow {
 
 /* 30번 밖의 게임 학생 개인 통계 창(2026-10-28 선생님 요청): 학생이 게임에서 여는 "📊 내 통계 · 최근 20매치" 창(AccountStatsDialog)을
    그대로 쓰고, 읽는 쪽만 교사 토큰으로 그 학생의 users/<uid>/stats·recent 를 읽는 AccountTeacherReader 로 바꾼다. 창을 열 때 읽기 2번. */
+/* 45번 11대11 아레나 학생 개인 통계 창(2026-12-18 선생님 요청): 30번 창과 같은 모양에 저장 위치만 45번 것(users/<uid>/stats·matches/arenawar,
+   경기 보관소 matchArchive/arenawar, 반 별 요약 gameRanks/arenawar, 다시보기 45번 주소). 경로 이름은 games/45.arena-war/45.arena-war.js 의 ArenaWarPaths 한 곳에 있다. */
+class ArenaWarStudentStatsWindow extends StudentStatsWindow {
+  static GAME = ArenaWarPaths.GAME;
+  static BACK_OUT = false;
+  static GAME_TITLE = "45번 11대11 아레나";
+
+  listPath() { return ArenaWarPaths.LIST; }
+
+  legacyPath() { return ArenaWarPaths.LEGACY; }
+
+  archivePath(key) { return ArenaWarPaths.archiveOf(key); }
+
+  statsPath() { return ArenaWarPaths.STATS; }
+
+  openReplay(key) { window.open(ArenaWarPaths.REPLAY_PAGE + encodeURIComponent(key), "_blank"); }
+
+  rankWrites(cls, node) {
+    if (!node) return { ["gameRanks/" + ArenaWarPaths.GAME + "/" + ClassStatsSummary.classKey(cls) + "/" + this.uid]: null, ["gameRanks/" + ArenaWarPaths.GAME + "/" + ClassStatsSummary.NONE + "/" + this.uid]: null };
+    return AccountClassRank.patch(ArenaWarPaths.GAME, { uid: this.uid, name: this.name }, cls, { g: node.g, w: node.w, x: node.m });
+  }
+}
+
 class StudentAccountWindow {
   static games = new Map();
 

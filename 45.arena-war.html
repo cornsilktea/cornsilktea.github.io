@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="11대11 아레나">
-<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 일반·연습 모드만, 통계는 모으지 않음">
+<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">
 <meta property="og:url" content="https://cornsilktea.github.io/45.arena-war.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -28,7 +28,7 @@
 } }
 </script>
 <link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
-<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=4">
+<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=5">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -56,7 +56,7 @@
           <button id="btnJoin" class="primary" type="button">입장하기</button>
         </div>
       </div>
-      <button id="btnMyStats" class="big" type="button" hidden>📊 내 통계 · 최근 매치</button>
+      <button id="btnMyStats" class="big" type="button">📊 내 통계 · 최근 매치</button>
       <div id="startMsg" class="msg"></div>
       <div class="keys quickKeys">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>이동</span>
@@ -320,6 +320,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
+<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261214weapons"></script>
@@ -1911,7 +1912,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121802;
+    static NUMBER = 2026121803;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -7359,7 +7360,7 @@ SinglePassMaterials.enable(THREE);
       if (services.replay.active()) return;
       this.endStep("banner", function () { services.bannerLedger.flush(); });
       this.endStep("match", function () { services.randomMatch.matchEnded(); });
-      
+      if (!enteredAlreadyEnded) this.endStep("account", function () { services.accountRecorder.matchEnded(); });
       if (!services.match.game) return;
       services.perf.matchEnded();
       services.match.game.forceNet = true;
@@ -17928,7 +17929,7 @@ SinglePassMaterials.enable(THREE);
   }
   class AccountMatchRecorder {
     static SETTLE_MS = 2500;
-    constructor(services) { var self = this; this.services = services; this.sender = new AccountMatchSender(function () { return AccountStatsStore.open(); }); this.guard = new AccountPendingGuard(this.sender, function () { return self.forfeitReport(); }); this.leftoverSettled = false; }
+    constructor(services) { var self = this; this.services = services; this.sender = new AccountMatchSender(function () { return ArenaWarStatsStore.open(); }); this.guard = new AccountPendingGuard(this.sender, function () { return self.forfeitReport(); }); this.leftoverSettled = false; }
     loggedIn() { return !Environment.SILENT_RUN && !!window.PORTAL_USER; }
     matchEnded() { var services = this.services, self = this;
       if (!this.loggedIn()) return;
@@ -17956,7 +17957,7 @@ SinglePassMaterials.enable(THREE);
     }
     stash(report) { if (report && report.myIndex >= 0) this.sender.stash(report); }
     settleLeftover() {
-      if (this.leftoverSettled || !this.loggedIn() || !AccountStatsStore.open()) return;
+      if (this.leftoverSettled || !this.loggedIn() || !ArenaWarStatsStore.open()) return;
       this.leftoverSettled = true;
       this.sender.settle();
     }
@@ -18021,7 +18022,7 @@ SinglePassMaterials.enable(THREE);
       Dom.$("myStatsModal").querySelector(".statsBox").scrollTop = 0;
       this.load();
     }
-    load() { var self = this, seq = ++this.loadSeq, store = AccountStatsStore.open();
+    load() { var self = this, seq = ++this.loadSeq, store = ArenaWarStatsStore.open();
       Dom.setHtml(Dom.$("myStatsBody"), "");
       if (!window.PORTAL_USER) { Dom.setText(Dom.$("myStatsMsg"), MyStatsWindow.LOGIN_NEEDED); return; }
       if (!store) { Dom.setText(Dom.$("myStatsMsg"), MyStatsWindow.NOT_READY); return; }
@@ -19686,10 +19687,10 @@ SinglePassMaterials.enable(THREE);
     static UNDECIDED_MAP = "랜덤 맵";
     constructor(services) {
       this.services = services; this.root = Dom.$("versusCurtain"); this.card = null; this.stale = true; this.loading = false; this.shownAt = 0; this.timer = 0; this.startTimer = 0; this.roomTimer = 0; this.hostTimer = 0; this.storeTimer = 0; this.assign = null;
-      this.view = new TeamBattleVersusView(Dom.$("tbvBody"), { faceOf: function (c) { return services.catalog.faceImgSrc(c); }, nameOf: function (c) { return services.charTypes.statsOf(c).name; } });
+      this.view = new ArenaWarVersusView(Dom.$("tbvBody"), { faceOf: function (c) { return services.catalog.faceImgSrc(c); }, nameOf: function (c) { return services.charTypes.statsOf(c).name; } });
     }
     known(c) { return !!this.services.charTypes.statsOf(c); }
-    loadMine() { var self = this, store = AccountStatsStore.open();
+    loadMine() { var self = this, store = ArenaWarStatsStore.open();
       if (!store) { this.waitForAccount(); return; }
       if (!this.stale || this.loading) return;
       this.loading = true;

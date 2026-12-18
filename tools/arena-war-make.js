@@ -20,14 +20,20 @@ class ArenaWarBuilder {
     this.text = parts.join(to);
   }
 
+  accountAndReplay() {
+    this.rep('<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>',
+      '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>');
+    this.rep("AccountStatsStore.open()", "ArenaWarStatsStore.open()", 4);
+    this.rep("this.view = new TeamBattleVersusView(", "this.view = new ArenaWarVersusView(");
+  }
+
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=4">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=5">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');
-    this.rep('<button id="btnMyStats" class="big" type="button">', '<button id="btnMyStats" class="big" type="button" hidden>');
 
     this.rep("    static MW = 900;\n".replace(/\n/g, this.nl) + "    static MH = 1350;" + this.nl + "    static BOUND = { l: 50, r: 850, t: 50, b: 1300 };",
       "    static MW = 1700;" + this.nl + "    static MH = 2650;" + this.nl + "    static BOUND = { l: 50, r: 1650, t: 50, b: 2600 };");
@@ -80,7 +86,7 @@ class ArenaWarBuilder {
     this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("arenawar", "11대11 아레나 대전")');
     this.rep('    static ROUTES = "games/30.team-battle/lan-routes.json";', '    static ROUTES = "games/45.arena-war/lan-routes.json";');
     this.rep("    recordsMode(mode) { return mode === StatsPatches.MODE; }", "    recordsMode(mode) { return false; }");
-    this.rep('if (!enteredAlreadyEnded) this.endStep("account", function () { services.accountRecorder.matchEnded(); });', "");
+    this.accountAndReplay();
 
     this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>');
     this.rep('{ name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.1, 1.95] }', '{ name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.1, 1.95] }');
@@ -90,11 +96,11 @@ class ArenaWarBuilder {
     this.rep('{ name: "풀숲", bush: true, from: [420, 170, 530], to: [360, 130, 600], lookFrom: [200, 30, 675], lookTo: [200, 30, 675] }', '{ name: "풀숲", bush: true, from: [790, 170, 1040], to: [680, 130, 1180], lookFrom: [380, 30, 1325], lookTo: [380, 30, 1325] }');
     this.rep('{ name: "하늘에서 본 아레나", orbit: true, center: [450, 0, 675], radius: 300, height: 1750, arc: [0.2, 0.9] }', '{ name: "하늘에서 본 아레나", orbit: true, center: [850, 0, 1325], radius: 560, height: 3300, arc: [0.2, 0.9] }');
     this.rep('static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.5, 1.5] };', 'static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.5, 1.5] };');
-    this.rep("static NUMBER = 2026121402;", "static NUMBER = 2026121802;");
+    this.rep("static NUMBER = 2026121402;", "static NUMBER = 2026121803;");
 
     this.rep("<title>팀 배틀 아레나</title>", "<title>11대11 아레나</title>");
     this.rep('<meta property="og:title" content="팀 배틀 아레나">', '<meta property="og:title" content="11대11 아레나">');
-    this.text = this.text.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 일반·연습 모드만, 통계는 모으지 않음">');
+    this.text = this.text.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">');
     this.rep('<meta property="og:url" content="https://cornsilktea.github.io/30.team-battle-arena.html">', '<meta property="og:url" content="https://cornsilktea.github.io/45.arena-war.html">');
 
     this.draftMode();
