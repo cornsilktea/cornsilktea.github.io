@@ -9,6 +9,7 @@ class ArenaWarPaths {
   static readonly NAMES_MAX = 240;
   static readonly FULL_ROOM = 22;
   static readonly MIN_HUMANS_PER_TEAM = 6;
+  static readonly VERSUS_PICKS = 10;
 
   static archiveOf(key: string): string {
     return ArenaWarPaths.ARCHIVE + "/" + key;
@@ -28,6 +29,7 @@ class ArenaWarAccountSetup {
     Object.assign(TeamBattleFilterSummary, { STATS_PATH: ArenaWarPaths.STATS });
     Object.assign(ReplayStore, { FOLDER: ArenaWarPaths.REPLAYS });
     Object.assign(TeamBattleStatsEligibility, { FULL_ROOM: ArenaWarPaths.FULL_ROOM, MIN_HUMANS_PER_TEAM: ArenaWarPaths.MIN_HUMANS_PER_TEAM });
+    if (typeof TeamBattleVersusCards !== "undefined") Object.assign(TeamBattleVersusCards, { SHARED_TOP: ArenaWarPaths.VERSUS_PICKS });
   }
 }
 
@@ -86,11 +88,12 @@ class ArenaWarVersusView {
   }
 
   private rowHtml(seat: TeamBattleVersusSlot): string {
-    if (seat === "empty") return '<div class="arw-row waiting">' + this.faceHtml("") + "<b>빈 자리</b></div>";
-    if (!seat) return '<div class="arw-row waiting">' + this.faceHtml("") + "<b>입장하는 중…</b></div>";
-    const most = !seat.ai && seat.card && seat.card.top.length ? seat.card.top[0].c : "";
+    if (seat === "empty") return '<div class="arw-row waiting"><b>빈 자리</b><span class="arw-picks">' + this.faceHtml("") + "</span></div>";
+    if (!seat) return '<div class="arw-row waiting"><b>입장하는 중…</b><span class="arw-picks">' + this.faceHtml("") + "</span></div>";
+    const picks = !seat.ai && seat.card ? seat.card.top.map((pick) => pick.c) : [];
     const label = seat.ai ? "🤖 " + seat.nick : seat.nick;
-    return '<div class="arw-row' + (seat.me ? " me" : "") + '">' + this.faceHtml(most) + "<b>" + AccountHtml.esc(label) + "</b></div>";
+    const faces = picks.length ? picks.map((c) => this.faceHtml(c)).join("") : this.faceHtml("");
+    return '<div class="arw-row' + (seat.me ? " me" : "") + '"><b>' + AccountHtml.esc(label) + '</b><span class="arw-picks">' + faces + "</span></div>";
   }
 
   private faceHtml(charId: string): string {

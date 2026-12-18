@@ -28,7 +28,7 @@
 } }
 </script>
 <link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
-<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=7">
+<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=8">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -320,7 +320,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
-<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>
+<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=2" data-arena-war></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261214weapons"></script>
@@ -7501,9 +7501,8 @@ SinglePassMaterials.enable(THREE);
     bonusFor(E) { return E.alive === false ? 0 : KillBounty.bonusOf(this.streakOf(E)); }
     onDeath(T, t) { var bonus = KillBounty.bonusOf(this.streakOf(T)), worth = (1 + bonus) * (this.inFinal(t) ? KillBounty.FINAL_MULT : 1);
       T.given = (T.given || 0) + worth; T.lastWorth = worth; T.lastBonus = bonus; T.streakBase = T.kills || 0; }
-    pointsTag(k) { var p = +k.p || 1, b = +k.b || 0;
-      if (p <= 1) return "";
-      return '<span class="kfBounty' + (b ? " bounty" : "") + '">' + (b ? "현상금 " : "") + "+" + p + "점</span>"; }
+    pointsTag(k) { var extra = (+k.p || 1) - 1;
+      return extra > 0 ? '<span class="kfBonus">추가 +' + extra + "점</span>" : ""; }
     drawRing(E, x0, top, bw, frameH) { var services = this.services, bonus = this.bonusFor(E);
       if (!bonus) return;
       var ctx = Canvases.overlayCtx, gap = KillBounty.RING_GAP, pulse = 0.65 + 0.35 * Math.sin(Date.now() / 160);

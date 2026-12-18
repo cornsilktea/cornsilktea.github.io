@@ -57,9 +57,8 @@ class ArenaWarBuilder {
       "    bonusFor(E) { return E.alive === false ? 0 : KillBounty.bonusOf(this.streakOf(E)); }",
       "    onDeath(T, t) { var bonus = KillBounty.bonusOf(this.streakOf(T)), worth = (1 + bonus) * (this.inFinal(t) ? KillBounty.FINAL_MULT : 1);",
       "      T.given = (T.given || 0) + worth; T.lastWorth = worth; T.lastBonus = bonus; T.streakBase = T.kills || 0; }",
-      "    pointsTag(k) { var p = +k.p || 1, b = +k.b || 0;",
-      "      if (p <= 1) return \"\";",
-      "      return '<span class=\"kfBounty' + (b ? \" bounty\" : \"\") + '\">' + (b ? \"현상금 \" : \"\") + \"+\" + p + \"점</span>\"; }",
+      "    pointsTag(k) { var extra = (+k.p || 1) - 1;",
+      "      return extra > 0 ? '<span class=\"kfBonus\">추가 +' + extra + \"점</span>\" : \"\"; }",
       "    drawRing(E, x0, top, bw, frameH) { var services = this.services, bonus = this.bonusFor(E);",
       "      if (!bonus) return;",
       "      var ctx = Canvases.overlayCtx, gap = KillBounty.RING_GAP, pulse = 0.65 + 0.35 * Math.sin(Date.now() / 160);",
@@ -105,7 +104,7 @@ class ArenaWarBuilder {
 
   accountAndReplay() {
     this.rep('<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>',
-      '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>');
+      '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=2" data-arena-war></script>');
     this.rep("AccountStatsStore.open()", "ArenaWarStatsStore.open()", 4);
     this.rep("loadMine() { var self = this, store = ArenaWarStatsStore.open();", "loadMine() { var self = this, store = AccountStatsStore.open();");
     this.rep("this.view = new TeamBattleVersusView(", "this.view = new ArenaWarVersusView(");
@@ -114,7 +113,7 @@ class ArenaWarBuilder {
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=7">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=8">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');
