@@ -8,7 +8,8 @@ const { spawn } = require("node:child_process");
 class LanPlayLab {
   static ROOT = path.join(__dirname, "..");
   static SITE_PORT = 8790;
-  static SERVER_PORT = 8787;
+  static SERVER_PORT = 29787;
+  static SERVER_UDP_PORT = 29788;
   static KLASS = process.argv[2] || "1-1";
   static TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 
@@ -113,7 +114,7 @@ addEventListener("load",()=>{poll();setInterval(poll,3000)});})();
   async start() {
     await new Promise((resolve) => http.createServer((request, response) => this.handle(request, response)).listen(LanPlayLab.SITE_PORT, resolve));
     const server = spawn("node", [path.join(__dirname, "lan-server", "dist", "main.js")], {
-      env: { ...process.env, LAN_NO_OPEN: "1", LAN_DB_URL: this.base + "/db", LAN_CERT_URL: this.base + "/certs", LAN_RESULTS: fs.mkdtempSync(path.join(os.tmpdir(), "lan-lab-")) },
+      env: { ...process.env, LAN_PORT: String(LanPlayLab.SERVER_PORT), LAN_UDP_PORT: String(LanPlayLab.SERVER_UDP_PORT), LAN_NO_OPEN: "1", LAN_DB_URL: this.base + "/db", LAN_CERT_URL: this.base + "/certs", LAN_RESULTS: fs.mkdtempSync(path.join(os.tmpdir(), "lan-lab-")) },
       stdio: "inherit"
     });
     process.on("exit", () => server.kill());

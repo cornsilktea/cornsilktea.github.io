@@ -18,7 +18,8 @@ class LanLoadSettings {
   static ROOT = path.join(__dirname, "..");
   static OUT = path.join(LanLoadSettings.ROOT, ".claude", "lan-load");
   static SITE_PORT = 8791;
-  static SERVER_PORT = 8787;
+  static SERVER_PORT = 28787;
+  static SERVER_UDP_PORT = 28788;
   static KLASS = "1-1";
   static ROOM_ROOT = "teambattle/rooms";
   static SEND_MS = 50;
@@ -278,7 +279,7 @@ class LanLoadLab {
     fs.mkdirSync(LanLoadSettings.OUT, { recursive: true });
     await this.site.listen();
     this.server = fork(__filename, ["--server-child"], {
-      env: { ...process.env, LAN_NO_OPEN: "1", LAN_DB_URL: this.site.base + "/db", LAN_CERT_URL: this.site.base + "/certs", LAN_TOKEN_URL: this.site.base + "/renew", LAN_RESULTS: this.results },
+      env: { ...process.env, LAN_PORT: String(LanLoadSettings.SERVER_PORT), LAN_UDP_PORT: String(LanLoadSettings.SERVER_UDP_PORT), LAN_NO_OPEN: "1", LAN_DB_URL: this.site.base + "/db", LAN_CERT_URL: this.site.base + "/certs", LAN_TOKEN_URL: this.site.base + "/renew", LAN_RESULTS: this.results },
       stdio: ["ignore", "ignore", "inherit", "ipc"]
     });
     process.on("exit", () => this.server.kill());
