@@ -4421,7 +4421,7 @@ class ResultCollector {
       fake.put(base + "mode", "cup"); fake.put(base + "players/r1/isAI", false); await sleep(10); api.renderLobby();
       if (el("btnStart").disabled || el("listBlue").innerHTML.indexOf('class="ch"') >= 0) bad.push("대회모드 표시(캐릭터 이름 숨김) 시작 잠김 " + el("btnStart").disabled);
       fake.put(base + "mode", "practice"); fake.put(base + "map", "practice"); await sleep(10); api.renderLobby();
-      if (el("btnStart").disabled || el("startHint").textContent.indexOf("연습 봇을 상대로") < 0 || el("listSpec").textContent.indexOf("(0/0)") < 0 || !el("btnSpec").disabled) bad.push("연습모드 표시 '" + el("startHint").textContent + "' " + el("listSpec").textContent);
+      if (el("btnStart").disabled || el("startHint").textContent.indexOf("연습 봇을 상대로") < 0 || el("listSpec").textContent !== "없음" || !el("btnSpec").disabled) bad.push("연습모드 표시 '" + el("startHint").textContent + "' " + el("listSpec").textContent);
       fake.put(base + "players/" + me() + "/team", "spec"); await sleep(10); api.renderLobby();
       if (!el("btnStart").disabled || el("startHint").textContent.indexOf("연습할 팀을 골라") < 0) bad.push("연습모드에서 관전이면 안내 '" + el("startHint").textContent + "'");
       fake.put(base + "mode", null); await sleep(10); api.renderLobby();
@@ -4436,7 +4436,8 @@ class ResultCollector {
       await lobbyOf(fake, code, others, person("나", "red", 5, 0), { hostPlayerId: "b1" });
       api.renderLobby();
       if (!el("btnJoinBlue").disabled || el("btnJoinRed").hidden === false || !el("btnSpec").disabled) bad.push("가득 찬 팀·관전 버튼 잠금 " + el("btnJoinBlue").disabled + el("btnSpec").disabled);
-      if (el("listSpec").textContent.indexOf("관전러") < 0 || el("listSpec").textContent.indexOf("(3/3)") < 0) bad.push("관전자 목록 '" + el("listSpec").textContent + "'");
+      var specNames = Array.prototype.map.call(el("listSpec").querySelectorAll(".specName"), function (n) { return n.textContent; }).join("|");
+      if (specNames !== "관전러|관전2|관전3") bad.push("관전자 목록 '" + el("listSpec").textContent + "'");
       api.flashHint("임시 안내입니다");
       if (el("startHint").textContent !== "임시 안내입니다") bad.push("일시 안내 '" + el("startHint").textContent + "'");
     });

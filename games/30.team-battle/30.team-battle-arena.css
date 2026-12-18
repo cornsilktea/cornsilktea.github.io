@@ -103,8 +103,11 @@
   .roleCards::-webkit-scrollbar-track { background: rgba(255,255,255,.06); border-radius: 3px; }
   .charCol .charHead, .charCol .secTitle, .charCol .dfDetail { width: 0; min-width: 100%; }
   .specBox { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; border: 2px solid var(--sg-line-mid); background: var(--sg-panel-alt); font-size: 16px; }
-  .specHead { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
-  .specList { font-weight: 700; color: var(--sg-ink-mid); }
+  .specHead { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; flex: 1 1 0; min-width: 0; }
+  .specHead > b { flex: none; white-space: nowrap; }
+  .specBox > #btnSpec { flex: none; }
+  .specList { display: flex; gap: 6px; flex-wrap: nowrap; min-width: 0; font-weight: 700; color: var(--sg-ink-mid); }
+  .specList .specName { flex: 0 1 auto; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--sg-line-mid); background: rgba(0,0,0,.18); font-size: 15px; }
   .specList .none { color: var(--sg-ink-faint); font-weight: 400; }
 
   .specPanel { position: absolute; top: 236px; bottom: 28px; width: 340px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; pointer-events: none; }

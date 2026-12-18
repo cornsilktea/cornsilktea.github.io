@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121402">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1553,8 +1553,7 @@ SinglePassMaterials.enable(THREE);
       Dom.show(Dom.$("btnJoinBlue"), me.team !== "blue"); Dom.$("btnJoinBlue").disabled = !services.roster.canMoveTo("blue");
       Dom.show(Dom.$("btnJoinRed"), me.team !== "red");   Dom.$("btnJoinRed").disabled = !services.roster.canMoveTo("red");
       var specs = practice ? [] : services.session.teamIds("spec");
-      Dom.setHtml(Dom.$("listSpec"), (specs.length ? specs.map(function (id) { return (services.session.room.host === id ? "👑" : "") + Dom.esc(services.session.players[id].nickname) + (id === services.session.myId ? "(나)" : ""); }).join(", ") : '<span class="none">없음</span>') +
-              " (" + specs.length + "/" + (practice ? 0 : MatchRules.SPEC_MAX) + ")");
+      Dom.setHtml(Dom.$("listSpec"), specs.length ? specs.map(function (id) { return '<span class="specName">' + Dom.esc(services.session.players[id].nickname) + '</span>'; }).join("") : '<span class="none">없음</span>');
       Dom.show(Dom.$("btnSpec"), !imSpec); Dom.$("btnSpec").disabled = practice || !services.roster.canMoveTo("spec");
       var cup = mode === "cup";
       Dom.show(Dom.$("charCardBox"), true);
