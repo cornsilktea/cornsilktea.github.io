@@ -100,6 +100,27 @@ node tools/lan-play-lab.js contest
 ```
 가짜 Firebase 와 노트북 서버를 띄운다. `http://localhost:8790/30.team-battle-arena.html?c=1-1&u=1` 과 `&u=2` 를 두 창에 연다(`localStorage` 의 `portal_profile_v1` 에 닉네임 필요). 실제 Firebase 에는 아무것도 보내지 않는다.
 
+### 많은 학생 부하 재현 (2026-12-18)
+```powershell
+node tools/lan-load-lab.js 10,20,30,40,50 8 20
+```
+진짜 서버를 띄우고 가짜 학생을 태블릿과 같은 방식(WebRTC 데이터 채널·로그인 토큰·방 구독·50ms 상태 쓰기·0.7초마다 사건 쓰기·1초 위치 알림·핑 응답)으로 단계마다 늘려 붙인다. 인자는 학생 수 단계, 방 인원, 단계별 측정 초. 단계마다 `_server.csv` 의 CPU·처리 시간을 표로 내고, 마지막 단계는 서버 CPU 기록(`.claude/lan-load/server-<명>.cpuprofile`, 크롬 개발자 도구 Performance 에서도 열림)의 무거운 함수 순위를 찍는다.
+
+수업 기록(12-18 11시 56분, 41명 접속 때 CPU 96~106%·서버 지연 99% 72~118ms)을 이 노트북(Core Ultra 5 225U)에서 재현했다. 방 인원 8명:
+
+| 학생 | CPU 평균 | CPU 최대 | 처리 99% |
+| ---: | ---: | ---: | ---: |
+| 10 | 26% | 31% | 1.66ms |
+| 20 | 52% | 58% | 1.70ms |
+| 30 | 68% | 83% | 1.76ms |
+| 40 | 90% | 93% | 1.97ms |
+| 50 | 91% | 94% | 1.85ms |
+
+- CPU% 는 `process.cpuUsage()` 라 WebRTC 라이브러리의 다른 스레드(암호화·전송)까지 합친 값이다. 학생 수에 거의 비례해 늘고 40명에서 한 코어 분량에 닿는다.
+- 50명일 때 JS 스레드는 41% 만 바쁘고, 그 바쁜 시간의 약 70%(전체의 29.5%)가 `LanClientPeer.send` → `DataChannel.sendMessage`(node-datachannel 네이티브, 메시지 한 통마다 SCTP·DTLS 암호화·UDP 전송을 부르는 스레드에서 바로 함) 안이다. 프로필에는 이름이 `(익명)`·`hasMedia` 처럼 잘못 붙어 나온다.
+- 그다음이 자료 나무 경로 복사 `LanTree.replaced` 5%(쓰기마다 두 번: `LanStudentGuard.mayWrite` 의 복사본 + 실제 반영), 구독 비교 `covers` 2%, `forward` 0.5%. 구독 비교·JSON 만들기는 작다.
+- 보내는 통 수 ≈ 학생 × 초당 쓰기(약 21) × (방 인원 − 1 + 쓰기 확인 1). 50명·8인 방이면 초당 약 8,500통. 그래서 개선은 "보내는 통 수 줄이기"(받는 사람마다 짧은 시간의 쓰기를 한 통으로 묶고 쓰기 확인도 얹기)가 가장 크고, 구독 색인·JSON 한 번 만들기는 효과가 작다.
+
 ### 다른 게임에 붙일 때
 `games/<게임>/lan-routes.json`(노트북 경로·교사 전용) → 게임 HTML 에 lan 스크립트 다섯 개와 `data-lan` → db 를 만든 곳에서 `LanClassroom.shared().open(...)`. 그 게임의 REST 요청 중 방 자료를 읽고 쓰는 것은 어댑터로 바꾼다. `snapshot`·`ref` 에서 흉내에 없는 멤버를 쓰는지 먼저 확인한다(30번의 `snapshot.ref.parent` 를 1단계 조사에서 놓쳤었다).
 24·25·31·38번 사례(2026-12-03, 지시문 `lan-relay-games-prompt.md`): 게임마다 `games/<게임>/lan-routes.json` 과 `<번호>.<게임>-lan.ts`(`…ClassroomRoute` 연결·위치 알림, `…NetPace` 전송 간격 한 곳). 교실 서버일 때 위치 전송 50ms, 보간은 24번 75ms(여유 25ms)·25번 100ms·31번 75ms(봇 50ms), 38번은 방장 스냅샷까지 50ms(보간 그대로). 24·25번은 `connectDb()` 안에서, 31번은 DB 대입을 연결 뒤(`dbReady`)로 미루고, 38번은 공용 `RkBackend.useDatabase`/`roomKeys` 로 끼운다(room-kit 쓰는 게임은 `?v=` 올림). 콜백 형태 `transaction(fn, callback)` 은 어댑터가 받지 않으므로 `.then` 형태로 쓴다(31번 미션). 검사용 `tools/lan-play-lab.js <반> <게임.html>`. 새로 고침 재접속·방장 승계·서버 중단("연결이 끊겼어요")은 24·25·31·38번 모두 두 창으로 확인함(2026-12-03). 결과·통계 저장은 25번(결과 화면 뒤 `users/<uid>/pending/fpsbattle` 에 두 사람 몫이 Firebase 로 나감)·31번(`users/<uid>/recent/zombieoutbreak` 최근 매치)에서 확인함 — 통계는 방 db 가 아니라 `AccountDatabase`(Firebase)로 가고 보고서는 화면 안 자료로 만들어서 교실 서버와 무관하다. 랩은 `PATCH` 본문도 `/lab/remote` 에 남긴다. 아직 못 한 것: 태블릿 실측, 38번 결과 저장(숨은 창에서는 판이 거의 안 흘러 끝까지 못 돌림), 24번 결과 저장, 31번 미션 횟수, 랜덤 매칭 방.
