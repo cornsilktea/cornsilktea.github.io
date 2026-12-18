@@ -234,7 +234,7 @@
 
 <div id="statsModal" class="modal" hidden>
   <div class="modalBox statsBox">
-    <div class="statsTop"><h3>캐릭터 통계</h3><div class="statsTopBtns"><button id="btnStatsRefresh" class="mini" type="button">새로고침</button><div class="patchPick"><button id="btnStatsPatch" class="mini" type="button">패치</button><div id="statsPatchMenu" class="patchMenu" hidden></div></div><button id="btnStatsClose" class="mini" type="button">닫기</button></div></div>
+    <div class="statsTop"><h3>11대11 캐릭터 통계</h3><div class="statsTopBtns"><button id="btnStatsRefresh" class="mini" type="button">새로고침</button><div class="patchPick"><button id="btnStatsPatch" class="mini" type="button">패치</button><div id="statsPatchMenu" class="patchMenu" hidden></div></div><button id="btnStatsClose" class="mini" type="button">닫기</button></div></div>
     <div id="statsMsg" class="statsMsg"></div>
     <div class="boardWrap"><table class="board statsTable"><thead><tr><th class="nm">캐릭터</th><th>승률<small>승리 수 / 픽 수</small></th><th>픽률<small>픽 / (게임 수 × 2팀)</small></th><th>KDA<small>(킬 + 어시스트) / 데스</small></th><th>평균 피해량<small>(스킬 비율)</small></th><th>평균 회복량</th><th>평균 막은 피해</th><th>평균 받은 피해</th><th>평균 기절</th><th>평균 둔화 점수<small>초 × 둔화율</small></th><th>평균 MVP 점수</th></tr></thead><tbody id="statsBody"></tbody></table></div>
     <ul class="statsNotes">
@@ -19684,7 +19684,7 @@ SinglePassMaterials.enable(THREE);
       this.view = new ArenaWarVersusView(Dom.$("tbvBody"), { faceOf: function (c) { return services.catalog.faceImgSrc(c); }, nameOf: function (c) { return services.charTypes.statsOf(c).name; } });
     }
     known(c) { return !!this.services.charTypes.statsOf(c); }
-    loadMine() { var self = this, store = ArenaWarStatsStore.open();
+    loadMine() { var self = this, store = AccountStatsStore.open();
       if (!store) { this.waitForAccount(); return; }
       if (!this.stale || this.loading) return;
       this.loading = true;

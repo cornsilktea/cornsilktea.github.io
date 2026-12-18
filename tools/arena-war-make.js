@@ -39,6 +39,7 @@ class ArenaWarBuilder {
   }
 
   pickRate() {
+    this.rep('<div class="statsTop"><h3>캐릭터 통계</h3>', '<div class="statsTop"><h3>11대11 캐릭터 통계</h3>');
     this.rep("<th>밴픽률<small>(밴 + 픽) / 게임 수</small></th>", "<th>픽률<small>픽 / (게임 수 × 2팀)</small></th>");
     this.rep('return "<td><b>" + services.statsView.statsPct(bans + picks, games) + "</b><small>(밴 " + bans + " + 픽 " + picks + " / " + games + ")</small></td>";',
       'return "<td><b>" + services.statsView.statsPct(picks, games * 2) + "</b><small>(픽 " + picks + " / " + games + "×2)</small></td>";');
@@ -48,6 +49,7 @@ class ArenaWarBuilder {
     this.rep('<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>',
       '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>');
     this.rep("AccountStatsStore.open()", "ArenaWarStatsStore.open()", 4);
+    this.rep("loadMine() { var self = this, store = ArenaWarStatsStore.open();", "loadMine() { var self = this, store = AccountStatsStore.open();");
     this.rep("this.view = new TeamBattleVersusView(", "this.view = new ArenaWarVersusView(");
   }
 
