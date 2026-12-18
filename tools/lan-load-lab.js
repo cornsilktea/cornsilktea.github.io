@@ -107,6 +107,7 @@ class LanFakeStudent {
     this.slot = slot;
     this.nextId = 1;
     this.received = 0;
+    this.latencies = [];
     this.timers = [];
   }
 
@@ -151,8 +152,29 @@ class LanFakeStudent {
   receive(text) {
     this.received++;
     const message = JSON.parse(text);
+    if (message.t === "b") message.m.forEach((inner) => this.handle(inner));
+    else this.handle(message);
+  }
+
+  handle(message) {
     if (message.t === "auth" && message.ok) this.onSignedIn();
     else if (message.t === "ping") this.send({ t: "pong", at: message.at });
+    else if (message.t === "db" && message.op === "data") this.measure(message.writes || []);
+  }
+
+  measure(writes) {
+    const now = Date.now();
+    writes.forEach(([, value]) => {
+      const stamp = typeof value === "string" ? /,t(\d+)$/.exec(value) : null;
+      if (stamp) this.latencies.push(now - Number(stamp[1]));
+    });
+  }
+
+  takeMeasures() {
+    const taken = { received: this.received, latencies: this.latencies };
+    this.received = 0;
+    this.latencies = [];
+    return taken;
   }
 
   send(message) {
@@ -183,7 +205,7 @@ class LanFakeStudent {
   packedState() {
     const fields = [];
     for (let i = 0; i < LanLoadSettings.STATE_FIELDS; i++) fields.push(i < 12 ? Math.round(Math.random() * 1800) : i % 3 ? "" : Math.round(Math.random() * 90));
-    return fields.join(",");
+    return fields.join(",") + ",t" + Date.now();
   }
 
   close() {
@@ -210,7 +232,7 @@ class LanProfiledServerChild {
         });
       }
     });
-    require(path.join(__dirname, "lan-server", "dist", "main.js"));
+    require(process.env.LAN_LOAD_SERVER_MAIN || path.join(__dirname, "lan-server", "dist", "main.js"));
   }
 }
 
@@ -294,6 +316,7 @@ class LanLoadLab {
       await this.sleep(LanLoadSettings.SETTLE_MS);
       const last = index === this.settings.steps.length - 1;
       if (last) await this.ask({ kind: "start-profile" }, "profiling");
+      this.students.forEach((student) => student.takeMeasures());
       const since = Date.now();
       await this.sleep(this.settings.measureMs);
       rows.push(this.summarize(count, since));
@@ -331,14 +354,17 @@ class LanLoadLab {
     const column = (index) => recent.map((row) => Number(row[index])).filter(Number.isFinite);
     const average = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN);
     const maximum = (values) => (values.length ? Math.max(...values) : NaN);
-    const received = this.students.reduce((sum, student) => sum + student.received, 0);
-    return { count, samples: recent.length, cpu: average(column(3)), cpuMax: maximum(column(3)), lagMax: maximum(column(2)), handle99: average(column(5)), handleMax: maximum(column(6)), gcMax: maximum(column(7)), received };
+    const measures = this.students.map((student) => student.takeMeasures());
+    const perSecond = measures.reduce((sum, taken) => sum + taken.received, 0) / ((Date.now() - since) / 1000);
+    const latencies = measures.flatMap((taken) => taken.latencies).sort((a, b) => a - b);
+    const rank = (share) => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * share))] : NaN);
+    return { count, samples: recent.length, cpu: average(column(3)), cpuMax: maximum(column(3)), lagMax: maximum(column(2)), handle99: average(column(5)), perSecond, delay50: rank(0.5), delay95: rank(0.95), delay99: rank(0.99) };
   }
 
   printTable(rows) {
-    console.log("\n| 학생 | 표본 | CPU 평균 | CPU 최대 | 서버지연 최대 | 처리 99% 평균 | 처리 최대 | GC 최대 |");
-    console.log("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-    rows.forEach((row) => console.log("| " + [row.count, row.samples, row.cpu.toFixed(0) + "%", row.cpuMax.toFixed(0) + "%", row.lagMax.toFixed(0) + "ms", row.handle99.toFixed(2) + "ms", row.handleMax.toFixed(2) + "ms", row.gcMax.toFixed(1) + "ms"].join(" | ") + " |"));
+    console.log("\n| 학생 | 표본 | CPU 평균 | CPU 최대 | 서버지연 최대 | 처리 99% | 학생이 받은 통/초 | 상태 도착 지연 중앙 | 95% | 99% |");
+    console.log("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+    rows.forEach((row) => console.log("| " + [row.count, row.samples, row.cpu.toFixed(0) + "%", row.cpuMax.toFixed(0) + "%", row.lagMax.toFixed(0) + "ms", row.handle99.toFixed(2) + "ms", row.perSecond.toFixed(0), row.delay50 + "ms", row.delay95 + "ms", row.delay99 + "ms"].join(" | ") + " |"));
   }
 
   ask(message, reply) {
