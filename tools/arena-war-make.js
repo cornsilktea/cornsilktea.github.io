@@ -20,6 +20,30 @@ class ArenaWarBuilder {
     this.text = parts.join(to);
   }
 
+  /* 캐릭터 전체 통계: 30번과 같은 패치 번호(StatsPatches.LIST 를 그대로 따라감)로, 경로만 arenawar/patchstats/<패치>. 45번이 생기기 전 패치(FIRST_PATCH 미만)는 뺀다 */
+  static FIRST_PATCH = 7;
+
+  patchStats() {
+    const start = this.text.indexOf("  class StatsPatches {"), end = this.text.indexOf("];", start);
+    if (start < 0 || end < 0) throw new Error("StatsPatches.LIST 를 못 찾음");
+    const list = this.text.slice(start, end);
+    const lines = list.split(this.nl).filter((line) => {
+      const found = line.match(/\{ id: "v(\d+)", path: "teambattle\/[a-z]+\/[a-z0-9]+" \}/);
+      return !found || Number(found[1]) >= ArenaWarBuilder.FIRST_PATCH;
+    }).map((line) => line.replace('path: "teambattle/', 'path: "arenawar/'));
+    const kept = lines.join(this.nl).replace(/,(\s*)$/, "$1");
+    if (!/arenawar\/patchstats\/v\d+/.test(kept)) throw new Error("45번 패치 경로가 비었음");
+    this.text = this.text.slice(0, start) + kept + this.text.slice(end);
+    this.rep('return count.blue === 3 && count.red === 3 ? "" : "양 팀이 3명씩이 아니어서 통계에서 제외됐어요";',
+      'return count.blue === MatchRules.TEAM_MAX && count.red === MatchRules.TEAM_MAX ? "" : "양 팀이 " + MatchRules.TEAM_MAX + "명씩이 아니어서 통계에서 제외됐어요";');
+  }
+
+  pickRate() {
+    this.rep("<th>밴픽률<small>(밴 + 픽) / 게임 수</small></th>", "<th>픽률<small>픽 / (게임 수 × 2팀)</small></th>");
+    this.rep('return "<td><b>" + services.statsView.statsPct(bans + picks, games) + "</b><small>(밴 " + bans + " + 픽 " + picks + " / " + games + ")</small></td>";',
+      'return "<td><b>" + services.statsView.statsPct(picks, games * 2) + "</b><small>(픽 " + picks + " / " + games + "×2)</small></td>";');
+  }
+
   accountAndReplay() {
     this.rep('<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>',
       '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=1" data-arena-war></script>');
@@ -83,10 +107,11 @@ class ArenaWarBuilder {
     this.rep('    static STORAGE_KEY = "teambattle_quality_v2";', '    static STORAGE_KEY = "arenawar_quality_v1";');
     this.rep('gameRoot: "teambattle", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "teambattle"',
       'gameRoot: "arenawar", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "arenawar"');
-    this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("arenawar", "11대11 아레나 대전")');
+    this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("teambattle", "11대11 아레나 대전")');
     this.rep('    static ROUTES = "games/30.team-battle/lan-routes.json";', '    static ROUTES = "games/45.arena-war/lan-routes.json";');
-    this.rep("    recordsMode(mode) { return mode === StatsPatches.MODE; }", "    recordsMode(mode) { return false; }");
     this.accountAndReplay();
+    this.patchStats();
+    this.pickRate();
 
     this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>');
     this.rep('{ name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.1, 1.95] }', '{ name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.1, 1.95] }');
@@ -96,7 +121,7 @@ class ArenaWarBuilder {
     this.rep('{ name: "풀숲", bush: true, from: [420, 170, 530], to: [360, 130, 600], lookFrom: [200, 30, 675], lookTo: [200, 30, 675] }', '{ name: "풀숲", bush: true, from: [790, 170, 1040], to: [680, 130, 1180], lookFrom: [380, 30, 1325], lookTo: [380, 30, 1325] }');
     this.rep('{ name: "하늘에서 본 아레나", orbit: true, center: [450, 0, 675], radius: 300, height: 1750, arc: [0.2, 0.9] }', '{ name: "하늘에서 본 아레나", orbit: true, center: [850, 0, 1325], radius: 560, height: 3300, arc: [0.2, 0.9] }');
     this.rep('static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.5, 1.5] };', 'static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.5, 1.5] };');
-    this.rep("static NUMBER = 2026121402;", "static NUMBER = 2026121803;");
+    this.buildNumber();
 
     this.rep("<title>팀 배틀 아레나</title>", "<title>11대11 아레나</title>");
     this.rep('<meta property="og:title" content="팀 배틀 아레나">', '<meta property="og:title" content="11대11 아레나">');
@@ -164,15 +189,36 @@ class ArenaWarBuilder {
     this.rep('static CLASSROOM = new NetPace(50, 75, 25, "-lan50");', 'static CLASSROOM = new NetPace(100, 150, 30, "-lan100");');
   }
 
-  run() {
+  /* 45번 빌드 번호 = max(30번 번호, games/45.arena-war/build.json). 30번이 번호를 올리면 45번도 따라 올라가 옛 화면이 새 방에 못 들어온다.
+     45번만 고칠 때는 build.json 을 손으로 올리고 다시 만든다 */
+  static BUILD_FILE = "games/45.arena-war/build.json";
+
+  buildNumber() {
+    const found = this.text.match(/static NUMBER = (\d+);/);
+    if (!found) throw new Error("ArenaBuild.NUMBER 를 못 찾음");
+    const own = Number(JSON.parse(fs.readFileSync(path.join(ArenaWarBuilder.ROOT, ArenaWarBuilder.BUILD_FILE), "utf8")).build) || 0;
+    this.number = Math.max(Number(found[1]), own);
+    this.rep(found[0], "static NUMBER = " + this.number + ";");
+  }
+
+  run(checkOnly) {
     this.build();
+    if (checkOnly) { this.check(); return; }
     this.save();
+  }
+
+  /* --check: 지금 30번으로 다시 만든 결과가 저장된 45번과 같은지(30번만 고치고 45번을 안 만들었으면 실패) */
+  check() {
+    const saved = fs.readFileSync(path.join(ArenaWarBuilder.ROOT, ArenaWarBuilder.TARGET), "utf8");
+    if (saved !== this.text) { console.log("45번이 30번보다 오래됐어요. node tools/arena-war-make.js 로 다시 만드세요."); process.exit(1); }
+    console.log("45번이 30번과 맞음");
   }
 
   save() {
     fs.writeFileSync(path.join(ArenaWarBuilder.ROOT, ArenaWarBuilder.TARGET), this.text);
+    fs.writeFileSync(path.join(ArenaWarBuilder.ROOT, ArenaWarBuilder.BUILD_FILE), JSON.stringify({ build: this.number }, null, 1).replace(/\n\s*/g, " ") + "\n");
     console.log("ok", this.text.length);
   }
 }
 
-new ArenaWarBuilder().run();
+new ArenaWarBuilder().run(process.argv.includes("--check"));
