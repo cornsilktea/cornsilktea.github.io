@@ -9,11 +9,11 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>11대11 아레나</title>
+<title>15대15 아레나</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
-<meta property="og:title" content="11대11 아레나">
-<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">
+<meta property="og:title" content="15대15 아레나">
+<meta property="og:description" content="팀 배틀 아레나를 15대15로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">
 <meta property="og:url" content="https://cornsilktea.github.io/45.arena-war.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -28,7 +28,7 @@
 } }
 </script>
 <link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
-<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=8">
+<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -46,10 +46,10 @@
   <div id="startCols" class="lobbyCols">
   <div class="wrap">
     <div class="card">
-      <h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>
+      <h1 class="titleMain"><span class="tb">15</span>대<span class="tr">15</span> 아레나</h1>
       <div class="hello startHello">내 닉네임: <b id="helloNick"></b> <button class="mini" type="button" data-maker-open data-nick-setting>✏️ 닉네임 설정</button></div>
       <button id="btnCreate" class="big primary" type="button">게임 만들기</button>
-      <button id="btnRandom" class="big primary" type="button" hidden>랜덤 매칭 방 만들기</button>
+      <button id="btnRandom" class="big primary" type="button">랜덤 매칭 방 만들기</button>
       <div id="joinBox">
         <div class="row">
           <input id="joinCode" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="방·팀 코드 5자리" autocomplete="off">
@@ -234,7 +234,7 @@
 
 <div id="statsModal" class="modal" hidden>
   <div class="modalBox statsBox">
-    <div class="statsTop"><h3>11대11 캐릭터 통계</h3><div class="statsTopBtns"><button id="btnStatsRefresh" class="mini" type="button">새로고침</button><div class="patchPick"><button id="btnStatsPatch" class="mini" type="button">패치</button><div id="statsPatchMenu" class="patchMenu" hidden></div></div><button id="btnStatsClose" class="mini" type="button">닫기</button></div></div>
+    <div class="statsTop"><h3>15대15 캐릭터 통계</h3><div class="statsTopBtns"><button id="btnStatsRefresh" class="mini" type="button">새로고침</button><div class="patchPick"><button id="btnStatsPatch" class="mini" type="button">패치</button><div id="statsPatchMenu" class="patchMenu" hidden></div></div><button id="btnStatsClose" class="mini" type="button">닫기</button></div></div>
     <div id="statsMsg" class="statsMsg"></div>
     <div class="boardWrap"><table class="board statsTable"><thead><tr><th class="nm">캐릭터</th><th>승률<small>승리 수 / 픽 수</small></th><th>픽률<small>픽 / (게임 수 × 2팀)</small></th><th>KDA<small>(킬 + 어시스트) / 데스</small></th><th>평균 피해량<small>(스킬 비율)</small></th><th>평균 회복량</th><th>평균 막은 피해</th><th>평균 받은 피해</th><th>평균 기절</th><th>평균 둔화 점수<small>초 × 둔화율</small></th><th>평균 MVP 점수</th></tr></thead><tbody id="statsBody"></tbody></table></div>
     <ul class="statsNotes">
@@ -320,7 +320,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
-<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=2" data-arena-war></script>
+<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3" data-arena-war></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261214weapons"></script>
@@ -479,7 +479,7 @@ SinglePassMaterials.enable(THREE);
   class MatchRules {
     static COUNT_MS = 3000;
     static GAUGE_MAX = 10;
-    static TEAM_MAX = 11;
+    static TEAM_MAX = 15;
     static SPEC_MAX = 3;
     static ATK_POSE_MS = 150;
     static GAME_SPEED = 0.7;
@@ -752,8 +752,8 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaMap {
-    static SPAWN_X = [250, 490, 730, 970, 1210, 1450, 370, 610, 850, 1090, 1330];
-    static FRONT_ROW = 6;
+    static SPAWN_X = [220, 400, 580, 760, 940, 1120, 1300, 1480, 310, 490, 670, 850, 1030, 1210, 1390];
+    static FRONT_ROW = 8;
     static BACK_ROW_GAP = 90;
     static SPAWN_Y = { blue: 118, red: ArenaSize.MH - 118 };
     constructor(services) { this.services = services;
@@ -1912,7 +1912,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026121806;
+    static NUMBER = 2026121807;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -2178,7 +2178,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class DraftOrder {
-    static PLAN = [["b", 3], ["r", 6], ["b", 6], ["r", 5], ["b", 2]];
+    static PLAN = [["b", 3], ["r", 6], ["b", 6], ["r", 6], ["b", 6], ["r", 3]];
     static steps() {
       var used = { b: 0, r: 0 };
       return DraftOrder.PLAN.map(function (part) {
@@ -12487,7 +12487,7 @@ SinglePassMaterials.enable(THREE);
         if (!d || !d.slot || d.team !== r.team || d.characterType !== r.c || !(r.team in count) || !services.charTypes.statsOf(r.c)) return "참가자 정보가 맞지 않아 통계에서 제외됐어요";
         count[r.team]++;
       }
-      return count.blue === MatchRules.TEAM_MAX && count.red === MatchRules.TEAM_MAX ? "" : "양 팀이 " + MatchRules.TEAM_MAX + "명씩이 아니어서 통계에서 제외됐어요";
+      return count.blue === count.red && count.blue >= ArenaWarSeats.STATS_TEAM_MIN ? "" : "양 팀 인원이 같고 " + ArenaWarSeats.STATS_TEAM_MIN + "명 이상이어야 통계에 들어가요";
     }
     isFullStudentMatch(mode, roster, ps) { var services = this.services; return !services.stats.skipReason(mode, roster, ps); }
     setNote(r, text) { r.ref.update({ statsNote: text }).catch(function () {}); }
@@ -19584,7 +19584,7 @@ SinglePassMaterials.enable(THREE);
     render(party, waitingForOthers = false, waiting = null) {
       var leader = party.isLeader(), searching = !!party.searching();
       this.code.textContent = party.code;
-      this.seats.innerHTML = "<h3>우리 팀</h3>" + this.slotRows(party, party.record ? party.record.leaderId : "", leader && !searching);
+      this.seats.innerHTML = "<h3>랜덤 매칭</h3>" + this.slotRows(party, party.record ? party.record.leaderId : "", leader && !searching);
       var outdated = searching ? "" : this.outdatedMessage(party);
       var newest = party.members().reduce(function (high, entry) { return Math.max(high, Number(entry[1].ver) || 0); }, 0);
       if (!searching) this.options.newerBuild(newest);
@@ -19594,7 +19594,7 @@ SinglePassMaterials.enable(THREE);
       this.matchButton.disabled = !leader || !!outdated;
       this.aiNowButton.hidden = !this.options.aiFallbackMs || !searching || !leader;
       this.aiNowButton.disabled = false;
-      var crowdText = !searching || waiting === null ? "" : waiting > 0 ? "👥 지금 " + waiting + "개 팀이 기다리는 중" : "👥 지금 기다리는 팀이 없어요";
+      var crowdText = !searching || waiting === null ? "" : waiting > 0 ? "👥 지금 " + waiting + "명이 기다리는 중" : "👥 지금 기다리는 학생이 없어요";
       if (this.crowd.textContent !== crowdText) this.crowd.textContent = crowdText;
       this.crowd.classList.toggle("alone", searching && waiting === 0);
       var streakNote = this.streakNote();
@@ -19605,7 +19605,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaRandomMatch {
-    static PARTY_LIMIT = MatchRules.TEAM_MAX;
+    static PARTY_LIMIT = 1;
     static SIDE_TEAMS = ["blue", "red"];
     static RESULT_TRIES = 20;
     static RESULT_RETRY_MS = 300;
@@ -19617,8 +19617,8 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; this.flow = null; this.quiet = false; this.startGuard = 0; this.matchedAt = 0; }
     ready() { var services = this.services;
       if (this.flow || !services.backend.db) return this.flow;
-      var options = { gameRoot: "arenawar", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "arenawar", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
-        intro: "팀을 짜고(빈 자리는 🤖 AI 추가) 매칭 시작을 누르면 아무 팀과 3대3 대회모드로 만나요. 맵은 무작위예요." };
+      var options = { gameRoot: "arenawar", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "arenawar", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, solo: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: ArenaWarMatchRules.matcher(ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
+        intro: "매칭 시작을 누르면 기다리는 학생들과 한 방에 모여 팀이 무작위로 나뉘어요(최대 15대15, 인원이 홀수면 🤖 AI 1명). 마지막 학생이 들어오고 15초 동안 더 오는 사람이 없으면 시작해요. 맵은 무작위예요." };
       var panel = new ArenaPartyPanel(Dom.$("scrParty"), Dom.$("partyMount"), options);
       this.flow = new MkRandomFlow(services.backend.db, { now: function () { return services.clock.now(); } }, services.session.myId, options, this, panel);
       var search = panel.onMatch;
@@ -19646,18 +19646,20 @@ SinglePassMaterials.enable(THREE);
     updateMe() { if (this.flow) this.flow.updateMe(); }
     member() { var services = this.services; return { nick: services.nick.name || "학생", joinedAt: services.clock.now(), look: null }; }
     create(plan) { var services = this.services, myId = services.session.myId;
-      var t = services.clock.now(), arena = MapCatalog.IDS[plan.seed % MapCatalog.IDS.length], assign = {}, players = {};
-      [0, 1].forEach(function (side) {
-        var g = plan.groups.find(function (group) { return group.side === side; });
-        var team = ArenaRandomMatch.SIDE_TEAMS[side], people = g ? MkSeatAssign.peopleOf(g).slice(0, ArenaRandomMatch.PARTY_LIMIT) : [];
-        people.forEach(function (id) { assign[id] = team; });
-        if (people.indexOf(myId) >= 0) players[myId] = Object.assign(services.session.newPlayer(team, t, players), services.versus.seatExtra());
-        var botCount = g ? Math.min(g.entry.bots || 0, ArenaRandomMatch.PARTY_LIMIT - people.length) : ArenaRandomMatch.PARTY_LIMIT;
-        for (var n = 0; n < botCount; n++) {
-          var free = services.charTypes.list.filter(function (c) { return !services.roster.takenInMatch(players, team, c); });
-          players["ai" + Math.random().toString(36).slice(2, 10)] = { nickname: services.roster.freeAiName(players), isAI: true, team: team, characterType: MathKit.pick(free.length ? free : services.charTypes.list), joinedAt: t + n };
-        }
+      var t = services.clock.now(), arena = MapCatalog.IDS[plan.seed % MapCatalog.IDS.length], assign = {}, players = {}, count = { blue: 0, red: 0 };
+      plan.groups.forEach(function (g) {
+        var team = ArenaRandomMatch.SIDE_TEAMS[g.side];
+        MkSeatAssign.peopleOf(g).slice(0, ArenaRandomMatch.PARTY_LIMIT).forEach(function (id) {
+          if (count[team] >= MatchRules.TEAM_MAX) return;
+          assign[id] = team; count[team]++;
+          if (id === myId) players[myId] = Object.assign(services.session.newPlayer(team, t, players), services.versus.seatExtra());
+        });
       });
+      var short = count.blue < count.red ? "blue" : (count.red < count.blue ? "red" : null);
+      for (var n = 0; short && n < Math.min(ArenaWarSeats.MAX_AI, Math.abs(count.blue - count.red)); n++) {
+        var free = services.charTypes.list.filter(function (c) { return !services.roster.takenInMatch(players, short, c); });
+        players["ai" + Math.random().toString(36).slice(2, 10)] = { nickname: services.roster.freeAiName(players), isAI: true, team: short, characterType: MathKit.pick(free.length ? free : services.charTypes.list), joinedAt: t + n };
+      }
       var obj = { mode: "cup", map: arena, arena: arena, status: "lobby", hostPlayerId: myId, createdAt: t, winner: null, players: players, assign: assign, matchId: plan.matchId };
       var self = this;
       return services.session.sweep().then(function () { return self.claimRoom(obj, 0); }).then(function (code) { return code ? { room: code, host: myId, map: MapCatalog.of(arena).name } : null; });
@@ -20240,7 +20242,7 @@ SinglePassMaterials.enable(THREE);
       new GameEvents(services).bind();
       new SceneBoot(services).build();
       new AppLauncher(services).launch();
-      var patchNotes = new PatchNoteNotice("teambattle", "11대11 아레나 대전");
+      var patchNotes = new PatchNoteNotice("teambattle", "15대15 아레나 대전");
       if (!Environment.SILENT_RUN) patchNotes.watch();
       Dom.$("btnPatchNote").onclick = function () { patchNotes.reopen(); };
       services.replay.openFromAddress();

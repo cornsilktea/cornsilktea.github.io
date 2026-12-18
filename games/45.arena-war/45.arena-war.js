@@ -12,9 +12,51 @@ ArenaWarPaths.STATS = "stats/arenawar";
 ArenaWarPaths.REPLAYS = "replays/arenawar/";
 ArenaWarPaths.REPLAY_PAGE = "45.arena-war.html?c=teacher&replay=";
 ArenaWarPaths.NAMES_MAX = 240;
-ArenaWarPaths.FULL_ROOM = 22;
+ArenaWarPaths.FULL_ROOM = 30;
 ArenaWarPaths.MIN_HUMANS_PER_TEAM = 6;
 ArenaWarPaths.VERSUS_PICKS = 10;
+class ArenaWarSeats {
+    static countsForStats(players) {
+        if (players.filter((line) => line.ai).length > ArenaWarSeats.MAX_AI)
+            return false;
+        return [0, 1].every((team) => players.filter((line) => line.team === team && !line.ai).length >= ArenaWarPaths.MIN_HUMANS_PER_TEAM);
+    }
+    static split(count, random) {
+        const order = [];
+        for (let index = 0; index < count; index++)
+            order.push(index);
+        for (let index = order.length - 1; index > 0; index--) {
+            const swap = Math.floor(random() * (index + 1));
+            [order[index], order[swap]] = [order[swap], order[index]];
+        }
+        const firstSide = count % 2 && random() < 0.5 ? Math.ceil(count / 2) : Math.floor(count / 2);
+        const sides = new Array(count).fill(1);
+        order.slice(0, firstSide).forEach((index) => { sides[index] = 0; });
+        return sides;
+    }
+}
+ArenaWarSeats.TEAM_MAX = 15;
+ArenaWarSeats.MAX_AI = 1;
+ArenaWarSeats.STATS_TEAM_MIN = 8;
+class ArenaWarMatchRules {
+    static waits() {
+        const waits = {};
+        for (let count = ArenaWarMatchRules.MIN_PEOPLE; count < ArenaWarMatchRules.CAPACITY; count++)
+            waits[count] = ArenaWarMatchRules.QUIET_MS;
+        return waits;
+    }
+    static matcher(timing) {
+        const RandomTeams = class extends MkFillRoomMatcher {
+            sides(count, random = Math.random) {
+                return ArenaWarSeats.split(count, random);
+            }
+        };
+        return new RandomTeams(1, ArenaWarMatchRules.CAPACITY, ArenaWarMatchRules.MIN_PEOPLE, ArenaWarMatchRules.waits(), timing);
+    }
+}
+ArenaWarMatchRules.CAPACITY = ArenaWarSeats.TEAM_MAX * 2;
+ArenaWarMatchRules.MIN_PEOPLE = 2;
+ArenaWarMatchRules.QUIET_MS = 15000;
 class ArenaWarAccountSetup {
     static applyIfAsked() {
         const script = typeof document === "undefined" ? null : document.currentScript;
@@ -25,7 +67,7 @@ class ArenaWarAccountSetup {
         Object.assign(TeamBattleArchive, { ROOT: ArenaWarPaths.ARCHIVE, LIST_PATH: ArenaWarPaths.LIST, LEGACY_PATH: ArenaWarPaths.LEGACY, NAMES_MAX: ArenaWarPaths.NAMES_MAX });
         Object.assign(TeamBattleFilterSummary, { STATS_PATH: ArenaWarPaths.STATS });
         Object.assign(ReplayStore, { FOLDER: ArenaWarPaths.REPLAYS });
-        Object.assign(TeamBattleStatsEligibility, { FULL_ROOM: ArenaWarPaths.FULL_ROOM, MIN_HUMANS_PER_TEAM: ArenaWarPaths.MIN_HUMANS_PER_TEAM });
+        Object.assign(TeamBattleStatsEligibility, { FULL_ROOM: ArenaWarPaths.FULL_ROOM, MIN_HUMANS_PER_TEAM: ArenaWarPaths.MIN_HUMANS_PER_TEAM, counts: ArenaWarSeats.countsForStats });
         if (typeof TeamBattleVersusCards !== "undefined")
             Object.assign(TeamBattleVersusCards, { SHARED_TOP: ArenaWarPaths.VERSUS_PICKS });
     }
@@ -68,16 +110,23 @@ class ArenaWarVersusView {
         const animate = !this.shownKey;
         this.shownKey = key;
         this.root.classList.toggle("tbv-enter", animate);
+        const rows = Math.max(ArenaWarVersusView.MIN_ROWS, this.usedRows(blue), this.usedRows(red));
         this.root.innerHTML = '<div class="tbv-map">🗺️ ' + AccountHtml.esc(mapName) + "</div>"
-            + '<div class="tbv-arena arw-vs">' + this.sideHtml("blue", blue, names)
+            + '<div class="tbv-arena arw-vs" style="--arw-n:' + rows + '">' + this.sideHtml("blue", blue, names, rows)
             + '<div class="tbv-vs"><span class="tbv-spark"></span><b>VS</b></div>'
-            + this.sideHtml("red", red, names) + "</div>";
+            + this.sideHtml("red", red, names, rows) + "</div>";
         if (animate)
             window.setTimeout(() => this.root.classList.remove("tbv-enter"), ArenaWarVersusView.ENTER_MS);
     }
-    sideHtml(team, seats, names) {
+    usedRows(seats) {
+        let used = 0;
+        seats.slice(0, ArenaWarVersusView.SEATS).forEach((seat, index) => { if (seat !== "empty")
+            used = index + 1; });
+        return used;
+    }
+    sideHtml(team, seats, names, count) {
         const rows = [];
-        for (let i = 0; i < ArenaWarVersusView.SEATS; i++)
+        for (let i = 0; i < count; i++)
             rows.push(this.rowHtml(seats[i] || null));
         return '<div class="tbv-side ' + team + '"><div class="tbv-team">' + AccountHtml.esc(names.of(team)) + '</div><div class="arw-rows">' + rows.join("") + "</div></div>";
     }
@@ -99,5 +148,6 @@ class ArenaWarVersusView {
     }
 }
 ArenaWarVersusView.ENTER_MS = 1200;
-ArenaWarVersusView.SEATS = 11;
+ArenaWarVersusView.SEATS = ArenaWarSeats.TEAM_MAX;
+ArenaWarVersusView.MIN_ROWS = 3;
 ArenaWarAccountSetup.applyIfAsked();

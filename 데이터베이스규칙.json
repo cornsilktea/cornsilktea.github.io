@@ -273,7 +273,7 @@
           "red": { ".validate": "newData.isNumber() && newData.val() >= 0" },
           "blue": { ".validate": "newData.isNumber() && newData.val() >= 0" },
           "$char": {
-            ".validate": "$char.matches(/^(warrior|knight|ranger|mage|rogue|necro|sniper|thrower|lancer|blacksmith|priest|hitman|guardian|frost|dancer|duelist|stormbow|cleric|shaman|engineer|druid|giant|astrologer|wraith|bearer|marina|phantom|shielder|arca|hunter)$/) && newData.hasChildren(['picks', 'wins', 'dmg', 'heal']) && newData.child('wins').val() <= newData.child('picks').val() && ((auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')) || (!data.exists() && newData.child('picks').val() <= 1) || (data.exists() && newData.child('picks').val() >= data.child('picks').val() && newData.child('picks').val() <= data.child('picks').val() + 1))",
+            ".validate": "$char.matches(/^(warrior|knight|ranger|mage|rogue|necro|sniper|thrower|lancer|blacksmith|priest|hitman|guardian|frost|dancer|duelist|stormbow|cleric|shaman|engineer|druid|giant|astrologer|wraith|bearer|marina|phantom|shielder|arca|hunter)$/) && newData.hasChildren(['picks', 'wins', 'dmg', 'heal']) && newData.child('wins').val() <= newData.child('picks').val() && ((auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')) || (!data.exists() && newData.child('picks').val() <= 2) || (data.exists() && newData.child('picks').val() >= data.child('picks').val() && newData.child('picks').val() <= data.child('picks').val() + 2))",
             "picks": { ".validate": "newData.isNumber() && newData.val() >= 0" },
             "wins": { ".validate": "newData.isNumber() && newData.val() >= 0" },
             "dmg": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" },
@@ -1348,7 +1348,7 @@
                 ".validate": "newData.isString() && newData.val().length <= 240"
               },
               "i": {
-                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 21"
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 29"
               },
               "r": {
                 ".validate": "newData.val() === 0 || newData.val() === 1"
@@ -1393,13 +1393,13 @@
             "at": { ".validate": "newData.val() === now || ((auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3') && newData.isNumber() && newData.val() <= now)" },
             "r": { ".validate": "newData.val() === 0 || newData.val() === 1" },
             "ai": { ".validate": "newData.val() === 0 || newData.val() === 1" },
-            "me": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 21" },
+            "me": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 29" },
             "s": {
               "$i": { ".validate": "$i.matches(/^[01]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" }
             },
             "p": {
               "$i": {
-                ".validate": "$i.matches(/^([0-9]|1[0-9]|2[01])$/)",
+                ".validate": "$i.matches(/^([0-9]|1[0-9]|2[0-9])$/)",
                 "$j": { ".validate": "$j.matches(/^([0-9]|1[0-5])$/) && ((($j === '0' || $j === '2') && newData.isString() && newData.val().length <= 20) || ($j !== '0' && $j !== '2' && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000))" }
               }
             },
@@ -1735,7 +1735,7 @@
             ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
             ".validate": "$game.matches(/^(teambattle|arenawar|turbolap|fpsbattle|zombieoutbreak|snowroyale|waterballoon|minigames|volleyball|soccer|baseballduel|arenachess|typingterritory)$/) && newData.hasChildren(['id', 'rep'])",
             "id": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
-            "rep": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= ($game === 'arenawar' ? 16000 : 6000)" },
+            "rep": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= ($game === 'arenawar' ? 22000 : 6000)" },
             "$other": { ".validate": false }
           }
         },
@@ -2298,7 +2298,7 @@
           },
           "p": {
             "$i": {
-              ".validate": "$i.matches(/^([0-9]|1[0-9]|2[01])$/)",
+              ".validate": "$i.matches(/^([0-9]|1[0-9]|2[0-9])$/)",
               "$j": {
                 ".validate": "$j.matches(/^([0-9]|1[0-7])$/) && ((($j === '0' || $j === '1' || $j === '2' || $j === '4') && newData.isString() && newData.val().length <= 40) || ($j !== '0' && $j !== '1' && $j !== '2' && $j !== '4' && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000))"
               }

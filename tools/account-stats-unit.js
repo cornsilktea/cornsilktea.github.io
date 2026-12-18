@@ -1043,10 +1043,10 @@ const territoryChecks = (async () => {
 })();
 const arenaWarChecks = (async () => {
   const src45 = files.concat(["games/30.team-battle/30.team-battle-match-store.js", "games/45.arena-war/45.arena-war.js"]).map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n")
-    + "\n;ArenaWarAccountSetup.apply();({ ArenaWarStatsStore, ArenaWarPaths, TeamBattleArchive, TeamBattleFilterSummary, ReplayStore, AccountMvpJudge })";
+    + "\n;ArenaWarAccountSetup.apply();({ ArenaWarStatsStore, ArenaWarSeats, ArenaWarMatchRules, MkMatcher, ArenaWarPaths, TeamBattleArchive, TeamBattleFilterSummary, ReplayStore, AccountMvpJudge })";
   const A = vm.runInNewContext(src45, { Event, CustomEvent, localStorage: fakeStorage, console, Math, Set, Map, Array, Object, Number, String, JSON, isFinite, Date, Promise, window: { dispatchEvent: () => true, addEventListener: () => {}, localStorage: fakeStorage, setTimeout: (fn) => { fn(); return 0; } }, WbBalance: { RATE: 30 } });
-  const chars = ["warrior", "knight", "ranger", "mage", "rogue", "necro", "sniper", "thrower", "lancer", "blacksmith", "priest"];
-  const team = (side, ai) => chars.map((c, i) => line((side ? "레드" : "블루") + "학생" + (i + 1), side, c, { kills: i % 4, dmg: 300 + i * 37.3, ai: !!ai && i >= 5 }));
+  const chars = ["warrior", "knight", "ranger", "mage", "rogue", "necro", "sniper", "thrower", "lancer", "blacksmith", "priest", "hitman", "guardian", "frost", "dancer"];
+  const team = (side, ai) => chars.map((c, i) => line((side ? "레드" : "블루") + "학생" + (i + 1), side, c, { kills: i % 4, dmg: 300 + i * 37.3, ai: ai === "one" ? side === 1 && i === 14 : !!ai && i >= 5 }));
   const big = (ai, extra) => Object.assign({ matchId: "arw1_2000", mode: "cup", winnerTeam: 0, myIndex: 2, players: team(0, ai).concat(team(1, ai)), score: [31, 27], progress: 1, iLeft: false, build: 2026121803 }, extra || {});
   const writes = [], data = { "profile/cls": "1-3" };
   const database = { read: (p) => Promise.resolve(data[p] === undefined ? null : data[p]), updateRoot: (v) => { writes.push(v); return Promise.resolve(); } };
@@ -1057,22 +1057,34 @@ const arenaWarChecks = (async () => {
   check("45번: 30번 경로에는 쓰지 않음", !JSON.stringify(writes).includes("teambattle") && !JSON.stringify(writes).includes("classStats"));
   check("45번: 다시보기 폴더 replays/arenawar", A.ReplayStore.fileName("k1") === "replays/arenawar/k1.gz" && A.TeamBattleFilterSummary.STATS_PATH === "stats/arenawar");
   const ruled = RuleChecker.check("arenawar", w, undefined, undefined);
-  check("45번 규칙: 22명 판 통계·최근 매치·반 요약 통과", ruled.errors.length === 0, ruled.errors);
+  check("45번 규칙: 30명 판 통계·최근 매치·반 요약 통과", ruled.errors.length === 0, ruled.errors);
   const all = JSON.parse(fs.readFileSync(path.join(root, "데이터베이스규칙.json"), "utf8")).rules;
   const listErrors = [], archErrors = [];
   const row = JSON.parse(JSON.stringify(list["users/u1/matches/arenawar/arw1_2000"])); row.at = RULE_NOW;
   RuleChecker.validate(RULES.matches.arenawar.$key, row, undefined, { $key: "arw1_2000" }, "matches", listErrors);
   const stored = JSON.parse(JSON.stringify(archive["matchArchive/arenawar/arw1_2000"])); stored.at = RULE_NOW;
   RuleChecker.validate(all.matchArchive.arenawar.$key, stored, undefined, { $key: "arw1_2000" }, "matchArchive", archErrors);
-  check("45번 규칙: 목록 줄(이름 21명)·보관소(22줄) 통과", listErrors.length === 0 && archErrors.length === 0 && row.n.split(",").length === 21, listErrors.concat(archErrors));
-  check("45번: 한 판 보관소 크기 4KB 이하", JSON.stringify(stored).length < 4096, JSON.stringify(stored).length);
+  check("45번 규칙: 목록 줄(이름 29명)·보관소(30줄) 통과", listErrors.length === 0 && archErrors.length === 0 && row.n.split(",").length === 29, listErrors.concat(archErrors));
+  check("45번: 한 판 보관소 크기 6KB 이하", JSON.stringify(stored).length < 6144, JSON.stringify(stored).length);
   const aiWrites = [];
   const aiStore = new A.ArenaWarStatsStore({ read: () => Promise.resolve(null), updateRoot: (v) => { aiWrites.push(v); return Promise.resolve(); } }, { uid: "u1", name: "홍길동", email: "a@b", getToken: () => Promise.resolve("") });
   const aiStatus = await aiStore.record(big(true), judge);
-  check("45번: 팀마다 사람 5명(AI 6명) 판은 최근 매치만", aiStatus === "recent", aiStatus);
+  check("45번: 팀마다 사람 5명(AI 10명씩) 판은 최근 매치만", aiStatus === "recent", aiStatus);
+  const oneAiStore = new A.ArenaWarStatsStore({ read: () => Promise.resolve(null), updateRoot: () => Promise.resolve() }, { uid: "u1", name: "홍길동", email: "a@b", getToken: () => Promise.resolve("") });
+  const oneAiStatus = await oneAiStore.record(big("one"), judge);
+  check("45번: 15대14+AI 1명(홀수 랜덤 매칭) 판은 통계에 들어감", oneAiStatus === "stats", oneAiStatus);
+  const matcher = A.ArenaWarMatchRules.matcher(Object.assign({}, A.MkMatcher.TIMING)), t0 = 1e12, queue = {}, full = {};
+  for (let i = 0; i < 25; i++) queue["q" + i] = { size: 1, at: t0 + i * 1000, people: { ["p" + i]: { joinedAt: t0 + i * 1000, nick: "s" + i } } };
+  for (let i = 0; i < 34; i++) full["f" + i] = { size: 1, at: t0, people: { ["x" + i]: { joinedAt: t0, nick: "x" } } };
+  const early = matcher.plan(queue, t0 + 24000 + 3000 + 5000, Math.random), late = matcher.plan(queue, t0 + 24000 + 3000 + 15001, Math.random), crowd = matcher.plan(full, t0 + 3100, Math.random);
+  const sideCount = (plan, side) => plan.groups.filter((g) => g.side === side).length;
+  check("45번 랜덤 매칭: 마지막 학생 뒤 15초 전에는 기다림", early === null, early && early.groups.length);
+  check("45번 랜덤 매칭: 25명 → 15초 뒤 한 방 12·13", !!late && late.groups.length === 25 && Math.abs(sideCount(late, 0) - sideCount(late, 1)) === 1, late && [sideCount(late, 0), sideCount(late, 1)]);
+  check("45번 랜덤 매칭: 34명이면 30명 바로 15·15", !!crowd && crowd.groups.length === 30 && sideCount(crowd, 0) === 15, crowd && crowd.groups.length);
+  check("45번: 랜덤 팀 나누기 25명 → 12·13, 30명 → 15·15", [25, 30, 2, 1].every((n) => { const s = A.ArenaWarSeats.split(n, Math.random); const blue = s.filter((x) => x === 0).length; return s.length === n && Math.abs(blue - (n - blue)) <= 1; }));
   const pendErrors = [];
   RuleChecker.validate(all.users.$uid.pending.$game, { id: "arw1_2000", rep: JSON.stringify(big(false)) }, undefined, { $game: "arenawar" }, "pending/arenawar", pendErrors);
-  check("45번 규칙: 22명 판 미리 적기 길이 통과", pendErrors.length === 0, pendErrors.concat([JSON.stringify(big(false)).length]));
+  check("45번 규칙: 30명 판 미리 적기 길이 통과", pendErrors.length === 0, pendErrors.concat([JSON.stringify(big(false)).length]));
 })();
 
 Promise.all([arenaWarChecks, done, gameChecks, chessChecks, territoryChecks,pendingChecks, repairChecks, outboxChecks, duplicateChecks]).then(() => {

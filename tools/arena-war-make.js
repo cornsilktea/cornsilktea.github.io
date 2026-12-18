@@ -1,4 +1,4 @@
-/* 30번 팀 배틀 아레나(30.team-battle-arena.html)에서 45번 11대11 아레나(45.arena-war.html)를 만든다.
+/* 30번 팀 배틀 아레나(30.team-battle-arena.html)에서 45번 15대15 아레나(45.arena-war.html)를 만든다.
    30번 파일은 읽기만 한다. 30번을 고친 뒤 45번에도 반영하려면: node tools/arena-war-make.js
    바꿀 곳이 30번에서 사라지면 "count 0 != 1" 오류로 멈춘다 — 그 줄을 30번의 새 모양에 맞게 고친다. 설명은 docs/45.arena-war/45.arena-war-notes.md */
 const fs = require("fs");
@@ -35,7 +35,7 @@ class ArenaWarBuilder {
     if (!/arenawar\/patchstats\/v\d+/.test(kept)) throw new Error("45번 패치 경로가 비었음");
     this.text = this.text.slice(0, start) + kept + this.text.slice(end);
     this.rep('return count.blue === 3 && count.red === 3 ? "" : "양 팀이 3명씩이 아니어서 통계에서 제외됐어요";',
-      'return count.blue === MatchRules.TEAM_MAX && count.red === MatchRules.TEAM_MAX ? "" : "양 팀이 " + MatchRules.TEAM_MAX + "명씩이 아니어서 통계에서 제외됐어요";');
+      'return count.blue === count.red && count.blue >= ArenaWarSeats.STATS_TEAM_MIN ? "" : "양 팀 인원이 같고 " + ArenaWarSeats.STATS_TEAM_MIN + "명 이상이어야 통계에 들어가요";');
   }
 
   /* 역전 장치(2026-12-18 선생님 요청): 연속 킬 현상금(3킬 +2, 5킬 +3)과 마지막 20초 킬 점수 2배(현상금 포함 곱함).
@@ -138,8 +138,42 @@ class ArenaWarBuilder {
     this.rep("      services.killfeed.fitToScreen(feed);", "      services.feedFitter.request(feed);");
   }
 
+  /* 랜덤 매칭(2026-12-18 선생님 요청): 터보 랩처럼 혼자 들어가 기다리면, 기다리는 학생들을 최대 15대15 한 방에 모으고 팀은 무작위.
+     인원이 홀수면 적은 팀에 AI 1명(AI 는 최대 1명). 마지막 학생이 들어온 뒤 15초 동안 더 오는 사람이 없거나 30명이 차면 시작 */
+  randomMatch() {
+    const nl = this.nl;
+    this.rep("    static PARTY_LIMIT = MatchRules.TEAM_MAX;" + nl + "    static SIDE_TEAMS = [\"blue\", \"red\"];", "    static PARTY_LIMIT = 1;" + nl + "    static SIDE_TEAMS = [\"blue\", \"red\"];");
+    this.rep("playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING),",
+      "playedOnly: true, solo: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: ArenaWarMatchRules.matcher(ArenaRandomMatch.MATCHER_TIMING),");
+    this.rep('intro: "팀을 짜고(빈 자리는 🤖 AI 추가) 매칭 시작을 누르면 아무 팀과 3대3 대회모드로 만나요. 맵은 무작위예요."',
+      'intro: "매칭 시작을 누르면 기다리는 학생들과 한 방에 모여 팀이 무작위로 나뉘어요(최대 15대15, 인원이 홀수면 🤖 AI 1명). 마지막 학생이 들어오고 15초 동안 더 오는 사람이 없으면 시작해요. 맵은 무작위예요."');
+    this.rep('this.seats.innerHTML = "<h3>우리 팀</h3>" + this.slotRows(', 'this.seats.innerHTML = "<h3>랜덤 매칭</h3>" + this.slotRows(');
+    this.rep('waiting > 0 ? "👥 지금 " + waiting + "개 팀이 기다리는 중" : "👥 지금 기다리는 팀이 없어요"', 'waiting > 0 ? "👥 지금 " + waiting + "명이 기다리는 중" : "👥 지금 기다리는 학생이 없어요"');
+    const head = "    create(plan) { var services = this.services, myId = services.session.myId;" + nl;
+    const tail = "      var obj = { mode: \"cup\", map: arena, arena: arena, status: \"lobby\"";
+    const start = this.text.indexOf(head), end = this.text.indexOf(tail, start);
+    if (start < 0 || end < 0 || this.text.indexOf(head, start + 1) >= 0) throw new Error("ArenaRandomMatch.create 를 못 찾음");
+    this.text = this.text.slice(0, start) + [
+      "    create(plan) { var services = this.services, myId = services.session.myId;",
+      "      var t = services.clock.now(), arena = MapCatalog.IDS[plan.seed % MapCatalog.IDS.length], assign = {}, players = {}, count = { blue: 0, red: 0 };",
+      "      plan.groups.forEach(function (g) {",
+      "        var team = ArenaRandomMatch.SIDE_TEAMS[g.side];",
+      "        MkSeatAssign.peopleOf(g).slice(0, ArenaRandomMatch.PARTY_LIMIT).forEach(function (id) {",
+      "          if (count[team] >= MatchRules.TEAM_MAX) return;",
+      "          assign[id] = team; count[team]++;",
+      "          if (id === myId) players[myId] = Object.assign(services.session.newPlayer(team, t, players), services.versus.seatExtra());",
+      "        });",
+      "      });",
+      "      var short = count.blue < count.red ? \"blue\" : (count.red < count.blue ? \"red\" : null);",
+      "      for (var n = 0; short && n < Math.min(ArenaWarSeats.MAX_AI, Math.abs(count.blue - count.red)); n++) {",
+      "        var free = services.charTypes.list.filter(function (c) { return !services.roster.takenInMatch(players, short, c); });",
+      "        players[\"ai\" + Math.random().toString(36).slice(2, 10)] = { nickname: services.roster.freeAiName(players), isAI: true, team: short, characterType: MathKit.pick(free.length ? free : services.charTypes.list), joinedAt: t + n };",
+      "      }",
+      ""].join(nl) + this.text.slice(end);
+  }
+
   pickRate() {
-    this.rep('<div class="statsTop"><h3>캐릭터 통계</h3>', '<div class="statsTop"><h3>11대11 캐릭터 통계</h3>');
+    this.rep('<div class="statsTop"><h3>캐릭터 통계</h3>', '<div class="statsTop"><h3>15대15 캐릭터 통계</h3>');
     this.rep("<th>밴픽률<small>(밴 + 픽) / 게임 수</small></th>", "<th>픽률<small>픽 / (게임 수 × 2팀)</small></th>");
     this.rep('return "<td><b>" + services.statsView.statsPct(bans + picks, games) + "</b><small>(밴 " + bans + " + 픽 " + picks + " / " + games + ")</small></td>";',
       'return "<td><b>" + services.statsView.statsPct(picks, games * 2) + "</b><small>(픽 " + picks + " / " + games + "×2)</small></td>";');
@@ -147,7 +181,7 @@ class ArenaWarBuilder {
 
   accountAndReplay() {
     this.rep('<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>',
-      '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=2" data-arena-war></script>');
+      '<script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>' + this.nl + '<script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3" data-arena-war></script>');
     this.rep("AccountStatsStore.open()", "ArenaWarStatsStore.open()", 4);
     this.rep("loadMine() { var self = this, store = ArenaWarStatsStore.open();", "loadMine() { var self = this, store = AccountStatsStore.open();");
     this.rep("this.view = new TeamBattleVersusView(", "this.view = new ArenaWarVersusView(");
@@ -156,18 +190,17 @@ class ArenaWarBuilder {
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
     this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=8">');
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
-    this.rep('<button id="btnRandom" class="big primary" type="button">', '<button id="btnRandom" class="big primary" type="button" hidden>');
-
+    
     this.rep("    static MW = 900;\n".replace(/\n/g, this.nl) + "    static MH = 1350;" + this.nl + "    static BOUND = { l: 50, r: 850, t: 50, b: 1300 };",
       "    static MW = 1700;" + this.nl + "    static MH = 2650;" + this.nl + "    static BOUND = { l: 50, r: 1650, t: 50, b: 2600 };");
-    this.rep("    static TEAM_MAX = 3;", "    static TEAM_MAX = 11;");
+    this.rep("    static TEAM_MAX = 3;", "    static TEAM_MAX = 15;");
     this.rep('{ id: "cup", name: "대회모드" },', '{ id: "cup", name: "드래프트 모드" },');
 
     this.rep("    static SPAWN_X = [250, 450, 650];",
-      "    static SPAWN_X = [250, 490, 730, 970, 1210, 1450, 370, 610, 850, 1090, 1330];" + this.nl + "    static FRONT_ROW = 6;" + this.nl + "    static BACK_ROW_GAP = 90;");
+      "    static SPAWN_X = [220, 400, 580, 760, 940, 1120, 1300, 1480, 310, 490, 670, 850, 1030, 1210, 1390];" + this.nl + "    static FRONT_ROW = 8;" + this.nl + "    static BACK_ROW_GAP = 90;");
     this.rep("      var x = ArenaMap.SPAWN_X[slot - 1], map = MapCatalog.of(arena || services.arenaMap.id), sy = (map && map.spawnY) || ArenaMap.SPAWN_Y;" + this.nl +
       "      return { x: team === \"blue\" ? ArenaSize.MW - x : x, y: sy[team], angle: team === \"blue\" ? Math.PI / 2 : -Math.PI / 2 };",
       "      var x = ArenaMap.SPAWN_X[(slot - 1) % ArenaMap.SPAWN_X.length], map = MapCatalog.of(arena || services.arenaMap.id), sy = (map && map.spawnY) || ArenaMap.SPAWN_Y;" + this.nl +
@@ -209,15 +242,16 @@ class ArenaWarBuilder {
     this.rep('    static STORAGE_KEY = "teambattle_quality_v2";', '    static STORAGE_KEY = "arenawar_quality_v1";');
     this.rep('gameRoot: "teambattle", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "teambattle"',
       'gameRoot: "arenawar", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "arenawar"');
-    this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("teambattle", "11대11 아레나 대전")');
+    this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("teambattle", "15대15 아레나 대전")');
     this.rep('    static ROUTES = "games/30.team-battle/lan-routes.json";', '    static ROUTES = "games/45.arena-war/lan-routes.json";');
     this.accountAndReplay();
     this.patchStats();
     this.pickRate();
     this.killBounty();
     this.frameSaver();
+    this.randomMatch();
 
-    this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">11</span>대<span class="tr">11</span> 아레나</h1>');
+    this.rep('<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>', '<h1 class="titleMain"><span class="tb">15</span>대<span class="tr">15</span> 아레나</h1>');
     this.rep('{ name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.1, 1.95] }', '{ name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.1, 1.95] }');
     this.rep('{ name: "중앙 대치", from: [110, 100, 930], to: [790, 100, 930], lookFrom: [380, 60, 675], lookTo: [520, 60, 675] }', '{ name: "중앙 대치", from: [210, 100, 1830], to: [1490, 100, 1830], lookFrom: [720, 60, 1325], lookTo: [980, 60, 1325] }');
     this.rep('{ name: "블루 팀", from: [660, 140, 730], to: [560, 115, 710], lookFrom: [450, 55, 575], lookTo: [450, 50, 575] }', '{ name: "블루 팀", from: [1250, 140, 1430], to: [1060, 115, 1390], lookFrom: [850, 55, 1130], lookTo: [850, 50, 1130] }');
@@ -227,9 +261,9 @@ class ArenaWarBuilder {
     this.rep('static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [450, 0, 675], radius: 1350, height: 850, arc: [1.5, 1.5] };', 'static STILL_SHOT = { name: "아레나 전경", orbit: true, center: [850, 0, 1325], radius: 2600, height: 1600, arc: [1.5, 1.5] };');
     this.buildNumber();
 
-    this.rep("<title>팀 배틀 아레나</title>", "<title>11대11 아레나</title>");
-    this.rep('<meta property="og:title" content="팀 배틀 아레나">', '<meta property="og:title" content="11대11 아레나">');
-    this.text = this.text.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">');
+    this.rep("<title>팀 배틀 아레나</title>", "<title>15대15 아레나</title>");
+    this.rep('<meta property="og:title" content="팀 배틀 아레나">', '<meta property="og:title" content="15대15 아레나">');
+    this.text = this.text.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="팀 배틀 아레나를 15대15로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 드래프트 모드(밴 없음) / 계정 통계·다시보기는 45번 따로 모음">');
     this.rep('<meta property="og:url" content="https://cornsilktea.github.io/30.team-battle-arena.html">', '<meta property="og:url" content="https://cornsilktea.github.io/45.arena-war.html">');
 
     this.draftMode();
@@ -242,7 +276,7 @@ class ArenaWarBuilder {
     this.rep('<div class="dfTitle">🏆 대회모드<span class="dfTitleTail">', '<div class="dfTitle">🏆 드래프트 모드<span class="dfTitleTail">');
     this.rep("  class Draft {", [
       "  class DraftOrder {",
-      "    static PLAN = [[\"b\", 3], [\"r\", 6], [\"b\", 6], [\"r\", 5], [\"b\", 2]];",
+      "    static PLAN = [[\"b\", 3], [\"r\", 6], [\"b\", 6], [\"r\", 6], [\"b\", 6], [\"r\", 3]];",
       "    static steps() {",
       "      var used = { b: 0, r: 0 };",
       "      return DraftOrder.PLAN.map(function (part) {",
