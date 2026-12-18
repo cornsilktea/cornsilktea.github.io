@@ -3253,7 +3253,7 @@ function sweepRooms() {
 async function createRoom() {
   audioInit();
   if (!nickReady()) return;
-  if (!db) { startMsg("온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)"); return; }
+  if (!(await ZombieConnection.ready())) return;
   $("btnCreate").disabled = true; startMsg("");
   try {
     await sweepRooms();
@@ -3273,7 +3273,7 @@ async function joinRoom() {
   if (!nickReady()) return;
   const code = $("joinCode").value.replace(/\D/g, "");
   if (code.length !== 5) { startMsg("방 코드 5자리를 입력해 주세요."); return; }
-  if (!db) { startMsg("온라인 연결을 할 수 없습니다."); return; }
+  if (!(await ZombieConnection.ready())) return;
   $("btnJoin").disabled = true; startMsg("");
   try {
     const party = await zombieRandom.tryJoin(code);
@@ -5227,12 +5227,24 @@ function stepWorld(nowMs) {
 requestAnimationFrame(frame);
 window.__zo = { THREE, scene, camera, renderer, round, tour, TOUR_SHOTS, curtainMeshes, updateCurtains, eerieSounds, flashLightning, playHeartbeat };
 
+class ZombieConnection {
+  static WAITING = "온라인에 연결하는 중이에요… 잠시만 기다려 주세요.";
+  static FAILED = "온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)";
+  static async ready() {
+    if (!db) { startMsg(ZombieConnection.WAITING); await dbReady; startMsg(""); }
+    if (!db) startMsg(ZombieConnection.FAILED);
+    return !!db;
+  }
+}
 class ZombieRandomMatch {
   static PARTY_LIMIT = 1;
   constructor() {
     this.quiet = false;
     this.flow = null;
-    if (!db) return;
+    this.connect();
+  }
+  connect() {
+    if (this.flow || !db) return;
     const options = { gameRoot: "zombieoutbreak", queue: "zombieoutbreak", partyLimit: ZombieRandomMatch.PARTY_LIMIT, matcher: new MkFreeForAllMatcher(ZombieRandomMatch.PARTY_LIMIT, MAX_PLAYERS, MkMatcher.TIMING, Infinity, 4, 60000, 90000, 1), solo: true, stats: new AccountStatsOpener(() => zombieReporter.account.openStats(), new AccountLazyGuard(() => zombieReporter.guard)),
       intro: "매칭 시작을 누르면 다른 학생들과 최대 " + MAX_PLAYERS + "명이 모여요. 좀비는 시작할 때 무작위로 정해지고, 모자란 자리는 AI가 채워요." };
     this.flow = new MkRandomFlow(db, { now: serverNow }, myId, options, this, new MkPartyPanel($("scrParty"), $("partyMount"), options));
@@ -5242,7 +5254,9 @@ class ZombieRandomMatch {
   async open() {
     audioInit();
     if (!nickReady()) return;
-    if (!this.flow) { startMsg("온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)"); return; }
+    if (!(await ZombieConnection.ready())) return;
+    this.connect();
+    if (!this.flow) { startMsg(ZombieConnection.FAILED); return; }
     $("btnRandom").disabled = true; startMsg("");
     try { startMsg(await this.flow.create()); }
     catch (e) { startMsg("랜덤 매칭 방을 만들지 못했습니다. (데이터베이스 규칙을 확인해 주세요)"); }
@@ -5312,6 +5326,7 @@ class ZombieRandomMatch {
   }
 }
 const zombieRandom = new ZombieRandomMatch();
+dbReady.then(() => zombieRandom.connect());
 
 class ZombieMatchReporter {
   constructor() { this.account = new ZombieAccount(); this.account.bind(); this.guard = this.account.pendingGuard(() => this.forfeitReport()); }
