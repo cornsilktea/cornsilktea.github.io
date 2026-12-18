@@ -3242,7 +3242,7 @@ function sweepRooms() {
 async function createRoom() {
   audioInit();
   if (!nickReady()) return;
-  if (!db) { startMsg("온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)"); return; }
+  if (!(await HordeConnection.ready())) return;
   $("btnCreate").disabled = true; startMsg("");
   try {
     await sweepRooms();
@@ -3262,7 +3262,7 @@ async function joinRoom() {
   if (!nickReady()) return;
   const code = $("joinCode").value.replace(/\D/g, "");
   if (code.length !== 5) { startMsg("방 코드 5자리를 입력해 주세요."); return; }
-  if (!db) { startMsg("온라인 연결을 할 수 없습니다."); return; }
+  if (!(await HordeConnection.ready())) return;
   $("btnJoin").disabled = true; startMsg("");
   try {
     const party = await zombieRandom.tryJoin(code);
@@ -5128,6 +5128,15 @@ function stepWorld(nowMs) {
 requestAnimationFrame(frame);
 window.__zo = { THREE, scene, camera, renderer, round, tour, TOUR_SHOTS, curtainMeshes, updateCurtains, eerieSounds, flashLightning, playHeartbeat };
 
+class HordeConnection {
+  static WAITING = "온라인에 연결하는 중이에요… 잠시만 기다려 주세요.";
+  static FAILED = "온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)";
+  static async ready() {
+    if (!db) { startMsg(HordeConnection.WAITING); await dbReady; startMsg(""); }
+    if (!db) startMsg(HordeConnection.FAILED);
+    return !!db;
+  }
+}
 class HordeRandomMatch {
   static PARTY_LIMIT = 1;
   static HOLD_FROM = 4;
@@ -5135,7 +5144,10 @@ class HordeRandomMatch {
   constructor() {
     this.quiet = false;
     this.flow = null;
-    if (!db) return;
+    this.connect();
+  }
+  connect() {
+    if (this.flow || !db) return;
     const options = { gameRoot: "zombiehorde", queue: "zombiehorde", partyLimit: HordeRandomMatch.PARTY_LIMIT, matcher: new MkFreeForAllMatcher(HordeRandomMatch.PARTY_LIMIT, MAX_PLAYERS, MkMatcher.TIMING, Infinity, HordeRandomMatch.HOLD_FROM, HordeRandomMatch.HOLD_MS), solo: true, stats: new AccountStatsOpener(() => zombieReporter.account.openStats(), new AccountLazyGuard(() => zombieReporter.guard)),
       intro: "매칭 시작을 누르면 다른 학생들과 최대 " + MAX_PLAYERS + "명이 한 판에 모여요. 마지막 사람이 들어온 뒤 " + (HordeRandomMatch.HOLD_MS / 1000) + "초 동안 더 기다렸다가 시작해요. 숙주 좀비는 최대 " + HordeHeadcount.ORIGIN_FULL + "명이 무작위로 정해지고, " + HordeHeadcount.BOT_FILL_TO + "명이 안 되면 모자란 자리는 AI가 채워요." };
     this.flow = new MkRandomFlow(db, { now: serverNow }, myId, options, this, new MkPartyPanel($("scrParty"), $("partyMount"), options));
@@ -5145,7 +5157,9 @@ class HordeRandomMatch {
   async open() {
     audioInit();
     if (!nickReady()) return;
-    if (!this.flow) { startMsg("온라인 연결을 할 수 없습니다. (인터넷 연결을 확인해 주세요)"); return; }
+    if (!(await HordeConnection.ready())) return;
+    this.connect();
+    if (!this.flow) { startMsg(HordeConnection.FAILED); return; }
     $("btnRandom").disabled = true; startMsg("");
     try { startMsg(await this.flow.create()); }
     catch (e) { startMsg("랜덤 매칭 방을 만들지 못했습니다. (데이터베이스 규칙을 확인해 주세요)"); }
@@ -5215,6 +5229,7 @@ class HordeRandomMatch {
   }
 }
 const zombieRandom = new HordeRandomMatch();
+dbReady.then(() => zombieRandom.connect());
 
 class HordeMatchReporter {
   constructor() { this.account = new HordeAccount(); this.account.bind(); this.guard = this.account.pendingGuard(() => this.forfeitReport()); }
