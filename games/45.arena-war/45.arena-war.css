@@ -1,0 +1,3 @@
+#scrLobby .team .slot { height: 30px; margin-bottom: 3px; font-size: 14px; gap: 6px; padding: 0 8px; }
+#scrLobby .team button.slot { font-size: 14px; }
+#scrLobby .team .slot .aiAdd { font-size: 12px; }

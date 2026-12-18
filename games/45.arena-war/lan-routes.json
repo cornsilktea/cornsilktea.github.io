@@ -1,0 +1,4 @@
+{
+  "localRoots": ["arenawar/rooms", "arenawar/parties", "matchQueue/arenawar"],
+  "teacherOnly": ["arenawar/rooms/*/pauseAt", "arenawar/rooms/*/resumeAt", "arenawar/rooms/*/pausedMs"]
+}

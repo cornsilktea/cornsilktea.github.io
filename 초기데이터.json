@@ -413,6 +413,15 @@
         "units": [],
         "unitsSet": false,
         "url": "44.typing.html"
+      },
+      "arenawar": {
+        "memo": "팀 배틀 아레나를 11대11로 늘린 대규모 팀 대전(교실 노트북 서버 전용, 한 서버에 한 경기만) / 맵 2배 크기, 경기 시간 2분 30초 / 같은 팀 안에서만 캐릭터 중복 금지 / 일반·연습 모드만, 통계는 모으지 않음",
+        "open": false,
+        "order": 44,
+        "title": "11대11 아레나",
+        "units": [],
+        "unitsSet": false,
+        "url": "45.arena-war.html"
       }
     }
   }
