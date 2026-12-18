@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="미드나잇 좀비 아웃브레이크 30">
-<meta property="og:description" content="한밤중 2층 학교에서 최대 30명이 랜덤 매칭으로 모여 하는 3D 좀비 술래잡기 / 숙주 좀비 5명이 10초 뒤 출발, 닿으면 감염되어 좀비로 변신 / 2분 30초 동안 한 명이라도 살아남으면 인간 승리 (WASD 이동·방향키 시점·Q 뒤돌기·스페이스 대쉬)">
+<meta property="og:description" content="한밤중 2층 학교에서 최대 30명이 랜덤 매칭으로 모여 하는 3D 좀비 술래잡기 / 숙주 좀비 5명이 10초 뒤 출발, 닿으면 감염되어 좀비로 변신 / 2분 동안 한 명이라도 살아남으면 인간 승리 (WASD 이동·방향키 시점·Q 뒤돌기·스페이스 대쉬)">
 <meta property="og:url" content="https://cornsilktea.github.io/46.zombie-horde.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -306,7 +306,7 @@
   <div id="rosterBox"></div>
   <div id="timerBox">
     <div class="hudLab">남은 시간</div>
-    <div id="timer">2:30</div>
+    <div id="timer">2:00</div>
     <div id="aliveLine"></div>
     <div class="room-code-tag in-flow" id="hudRoomCode"></div>
   </div>
@@ -325,7 +325,7 @@
   <div class="wrap">
     <div class="card titleCard">
       <h1 class="titleMain">미드나잇<span>좀비 아웃브레이크 30</span></h1>
-      <p class="sub">불 꺼진 학교에 무언가 돌아다닙니다. 달빛만 비치는 교실과 복도에서 2분 30초 동안 살아남으세요.</p>
+      <p class="sub">불 꺼진 학교에 무언가 돌아다닙니다. 달빛만 비치는 교실과 복도에서 2분 동안 살아남으세요.</p>
     </div>
     <div class="card">
       <div class="hello">내 닉네임: <b id="startNick"></b> <button type="button" class="mini" data-maker-open data-nick-setting>✏️ 닉네임 설정</button></div>
@@ -361,7 +361,7 @@
         <li>밤이라 멀리까지 보이지 않습니다. 2층 건물 곳곳에 숨으세요.</li>
         <li>좀비에게 닿으면 2초 동안 굳은 뒤 좀비로 변합니다.</li>
         <li>1분마다 학교 종이 울리고, 마지막 30초에는 좀비가 더 빨라집니다.</li>
-        <li>2분 30초가 끝날 때 인간이 한 명이라도 살아 있으면 인간 승리, 모두 감염되면 좀비 승리입니다.</li>
+        <li>2분이 끝날 때 인간이 한 명이라도 살아 있으면 인간 승리, 모두 감염되면 좀비 승리입니다.</li>
         <li>오른쪽 아래 학교 지도(1·2층)를 누르면 크게 보이고 교실 이름이 나옵니다. 내 위치가 보이고, 좀비는 다른 좀비의 위치(빨간 불빛)를 항상 볼 수 있습니다. 남은 시간 2분 5초부터 20초마다 3초 동안만, 좀비는 인간(초록 불빛)의 위치를, 인간은 좀비(빨간 불빛)의 위치를 볼 수 있습니다. 마지막 10초에는 내내 볼 수 있습니다.</li>
         <li>몸이 대부분 보이는 캐릭터는 머리 위에 닉네임이 나옵니다(좀비 빨강, 인간 초록). 벽이나 캐비닛 뒤에 숨었거나 멀어서 흐릿하면 나오지 않습니다.</li>
         <li>방마다 관전자 3명까지 따로 들어와 플레이어들의 시점을 번갈아 볼 수 있습니다. 게임 중에 들어온 플레이어는 다음 판부터 참가합니다.</li>
@@ -440,7 +440,7 @@
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-stats.js?v=20261218a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-versus.js?v=20261218a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-top-messages.js?v=20261218a"></script>
-<script charset="utf-8" src="games/46.zombie-horde/46.horde-hud.js?v=20261218a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-hud.js?v=20261218b"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -4841,7 +4841,7 @@ function renderResult() {
   const survivors = ids.filter(id => final[id].r === "survived").map(id => final[id].n);
   setText($("resSub"), room.quitSide === "zombie" ? "좀비가 모두 나가서 인간이 승리했습니다."
     : room.quitSide === "human" ? "인간이 모두 나가서 좀비가 승리했습니다."
-    : humansWon ? "2분 30초 동안 살아남은 학생 " + survivors.length + "명: " + survivors.slice(0, 10).join(", ") + (survivors.length > 10 ? " 외 " + (survivors.length - 10) + "명" : "")
+    : humansWon ? "2분 동안 살아남은 학생 " + survivors.length + "명: " + survivors.slice(0, 10).join(", ") + (survivors.length > 10 ? " 외 " + (survivors.length - 10) + "명" : "")
     : "모든 학생이 감염되었습니다.");
   const label = { origin: '<span class="badge origin">숙주 좀비</span>', infected: '<span class="badge infected">감염</span>', survived: '<span class="badge alive">생존</span>' };
   $("resBody").innerHTML = ids.map(id => {

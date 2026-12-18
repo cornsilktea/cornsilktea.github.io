@@ -35,10 +35,10 @@ interface HordeFogRange {
 }
 
 class HordeRoundClock {
-  static readonly ROUND_MS = 150000;
+  static readonly ROUND_MS = 120000;
   static readonly HOLD_MS = 10000;
   static readonly RUSH_MS = 30000;
-  static readonly BELL_LEFT_MS: ReadonlyArray<number> = [120000, 60000];
+  static readonly BELL_LEFT_MS: ReadonlyArray<number> = [90000, 45000];
   static readonly BELL_ELAPSED_MS: ReadonlyArray<number> = HordeRoundClock.BELL_LEFT_MS.map((left) => HordeRoundClock.ROUND_MS - left);
 }
 

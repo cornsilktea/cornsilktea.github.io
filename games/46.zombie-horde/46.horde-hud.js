@@ -1,10 +1,10 @@
 "use strict";
 class HordeRoundClock {
 }
-HordeRoundClock.ROUND_MS = 150000;
+HordeRoundClock.ROUND_MS = 120000;
 HordeRoundClock.HOLD_MS = 10000;
 HordeRoundClock.RUSH_MS = 30000;
-HordeRoundClock.BELL_LEFT_MS = [120000, 60000];
+HordeRoundClock.BELL_LEFT_MS = [90000, 45000];
 HordeRoundClock.BELL_ELAPSED_MS = HordeRoundClock.BELL_LEFT_MS.map((left) => HordeRoundClock.ROUND_MS - left);
 class HordeHumanPing {
     static finalAt(elapsedMs) {
