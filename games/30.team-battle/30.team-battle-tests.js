@@ -4692,6 +4692,33 @@ class ResultCollector {
     P.c = saved; P.d = dSeat; W.room.status = statusBefore; roster.clear();
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "나간 뒤에도 5:5 유지, 돌아와도 5:5, 연습 봇 명단 제외, 끝난 뒤 나간 선수는 나감 아님");
   });
+  run(JUDGEG, "현상금: 죽지 않고 3연속 처치한 선수를 잡으면 2점, 5연속은 3점(상한), 쓰러지면 연속이 처음부터이고 팀 킬 스코어·상태 전송에 들어가는가", function (done) {
+    var y = OPEN_Y.testfield, W = world("testfield", [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "c", team: "red", char: "knight", x: 700, y: y }, { id: "d", team: "red", char: "knight", x: 750, y: y }]), bad = [];
+    var a = W.ent("a"), kill = function (k, v) { api.onKill({ k: k, v: v, t: W.t() }); };
+    var lastKill = function () { var ks = W.log.filter(function (p) { return p.path === "kills"; }); return ks.length ? ks[ks.length - 1].v : null; };
+    var slay = function (T, by) { T.alive = true; T.hp = T.maxHp; T.protectUntil = 0; api.damage(T, T.maxHp * 10, by, true, null, null); return lastKill(); };
+    kill("a", "c"); kill("a", "d");
+    var k1 = slay(a, "c");
+    if (!k1 || k1.p) bad.push("2연속은 현상금 없음이어야 함 " + JSON.stringify(k1));
+    if ((a.bountyOut || 0) !== 0) bad.push("2연속에서 추가 점수 " + a.bountyOut);
+    kill("a", "c"); kill("a", "d"); kill("c", "d"); kill("a", "c");
+    var k2 = slay(a, "d");
+    if (!k2 || k2.p !== 2) bad.push("3연속은 2점이어야 함 " + JSON.stringify(k2));
+    if (a.bountyOut !== 1) bad.push("3연속 추가 점수 1 기대, " + a.bountyOut);
+    for (var i = 0; i < 7; i++) kill("a", i % 2 ? "c" : "d");
+    var k3 = slay(a, "c");
+    if (!k3 || k3.p !== 3) bad.push("7연속은 상한 3점이어야 함 " + JSON.stringify(k3));
+    if (a.bountyOut !== 3) bad.push("누적 추가 점수 3 기대, " + a.bountyOut);
+    var k4 = slay(a, "c");
+    if (!k4 || k4.p) bad.push("쓰러진 뒤 연속이 처음부터가 아님 " + JSON.stringify(k4));
+    var s = api.teamTotals(), deaths = a.deaths;
+    if (s.redKills !== deaths + 3) bad.push("레드 킬 스코어 " + s.redKills + " (기대 " + (deaths + 3) + ")");
+    api.MATCH.stateByKey[api.stKey("blue", api.players().a.slot)] = api.packState(a);
+    var back = api.stateOf(api.players().a);
+    delete api.MATCH.stateByKey[api.stKey("blue", api.players().a.slot)];
+    if (back.bountyOut !== 3) bad.push("상태 전송에서 추가 점수가 빠짐 " + back.bountyOut);
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "2연속 1점, 3연속 2점, 7연속 3점, 쓰러진 뒤 1점, 팀 점수 = 죽음 + 추가 3, 상태 전송 유지");
+  });
   run(JUDGEG, "한 팀이 모두 나갔는지(teamAllQuit): 시작할 때 양 팀에 사람이 있었고 지금 한 팀에만 남았을 때만 알려 주는가", function (done) {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 700, y: y }]), bad = [];
     var P = api.players(); P.a.isAI = false; P.b.isAI = false;

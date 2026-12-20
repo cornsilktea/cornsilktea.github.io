@@ -192,7 +192,7 @@ class TeamNameLabels {
       el.textContent = names.of(el.getAttribute("data-team-name") as TeamSide);
     });
     document.querySelectorAll("[data-team-aria]").forEach((el) => {
-      el.setAttribute("aria-label", names.of(el.getAttribute("data-team-aria") as TeamSide) + " 킬");
+      el.setAttribute("aria-label", names.of(el.getAttribute("data-team-aria") as TeamSide) + " 킬 스코어");
     });
     document.querySelectorAll("[data-team-class]").forEach((el) => {
       const label = names.classLabel(el.getAttribute("data-team-class") as TeamSide);

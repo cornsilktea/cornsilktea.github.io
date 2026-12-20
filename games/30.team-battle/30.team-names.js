@@ -168,7 +168,7 @@ class TeamNameLabels {
             el.textContent = names.of(el.getAttribute("data-team-name"));
         });
         document.querySelectorAll("[data-team-aria]").forEach((el) => {
-            el.setAttribute("aria-label", names.of(el.getAttribute("data-team-aria")) + " 킬");
+            el.setAttribute("aria-label", names.of(el.getAttribute("data-team-aria")) + " 킬 스코어");
         });
         document.querySelectorAll("[data-team-class]").forEach((el) => {
             const label = names.classLabel(el.getAttribute("data-team-class"));

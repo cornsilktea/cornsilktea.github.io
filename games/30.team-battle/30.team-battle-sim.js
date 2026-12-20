@@ -2,6 +2,7 @@ class SimSettings {
   static T0 = 1700000000000;
   static FRAME_MS = 33;
   static MATCH_END_MS = 89000;
+  static LATE_MS = 30000;
   static AVOID_MAX_TRIES = 200;
   static DEFAULT_AVOID = ["ACF", "AAF", "AFF"];
   static WEAK_COMBO_MAX_WIN = 0.35;
@@ -284,8 +285,15 @@ export function createSim(api) {
       list.forEach(function (e) { sampled[e.id] = { aliveN: 0, nearSum: 0, nearN: 0, fullN: 0, movedSum: 0, lastX: bots[e.id].x, lastY: bots[e.id].y, inRangeN: 0, sampleN: 0 }; });
       var frameNo = 0, meter = new GerrardSimMeter(api, list, bots), jupiterMeter = new JupiterSimMeter(api, list, bots, log);
       var endMs = SimSettings.MATCH_END_MS * (api.timeScale ? api.timeScale() : 1);
+      var lateAt = SimSettings.T0 + endMs - SimSettings.LATE_MS * (api.timeScale ? api.timeScale() : 1), late = null;
+      var tallyScores = function () {
+        var sc = { blue: 0, red: 0, blueP: 0, redP: 0 };
+        list.forEach(function (e) { var E = bots[e.id], foe = e.team === "blue" ? "red" : "blue"; sc[foe] += (E.deaths || 0) + (E.bountyOut || 0); sc[foe + "P"] += E.deaths || 0; });
+        return sc;
+      };
       while (t < SimSettings.T0 + endMs) {
         t += SimSettings.FRAME_MS; api.setClock(t); jupiterMeter.step(t); api.stepWorld(t, SimSettings.FRAME_MS / 1000, true);
+        if (!late && t >= lateAt) late = tallyScores();
         if (++frameNo % 15) continue;
         if (meter.active) meter.sample(t, SimSettings.FRAME_MS * 15);
         list.forEach(function (e) {
@@ -302,10 +310,10 @@ export function createSim(api) {
       }
       var killsBy = {};
       log.forEach(function (p) { if (p.path === "kills" && p.v.k) killsBy[p.v.k] = (killsBy[p.v.k] || 0) + 1; });
-      var score = { blue: 0, red: 0 };
+      var score = tallyScores(), bounties = 0;
+      log.forEach(function (p) { if (p.path === "kills" && p.v.p > 1) bounties++; });
       var chars = list.map(function (e) {
         var E = bots[e.id], S = sampled[e.id];
-        score[e.team === "blue" ? "red" : "blue"] += E.deaths || 0;
         var c = { char: e.char, team: e.team, dmg: E.dmg || 0, skillDmg: E.skillDmg || 0, deaths: E.deaths || 0, kills: killsBy[e.id] || 0,
                   shots: 0, skillShots: 0, melee: 0, skillMelee: 0, effects: 0, basicHits: 0, ultHits: 0, basicDmg: 0,
                   assists: E.assists || 0, heal: E.heal || 0, blocked: E.blocked || 0, taken: E.taken || 0, stun: E.stunDealt || 0, slow: E.slowDealt || 0, slowWeight: E.slowWeight || 0, mvp: api.mvpScore(E),
@@ -323,7 +331,8 @@ export function createSim(api) {
         return c;
       });
       return { map: mapId, seed: seed, blue: score.blue, red: score.red, blueCode: teamCode(teams.blue), redCode: teamCode(teams.red),
-               winner: score.blue > score.red ? "blue" : (score.red > score.blue ? "red" : "draw"), chars: chars };
+               winner: score.blue > score.red ? "blue" : (score.red > score.blue ? "red" : "draw"), chars: chars,
+               rule: { plain: [score.blueP, score.redP], late: late ? [late.blue, late.red] : null, latePlain: late ? [late.blueP, late.redP] : null, bounties: bounties } };
     } finally { Math.random = realRandom; }
   }
 

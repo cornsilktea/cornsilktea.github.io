@@ -38,6 +38,25 @@ class ArenaWarBuilder {
       'return count.blue === count.red && count.blue >= ArenaWarSeats.STATS_TEAM_MIN ? "" : "양 팀 인원이 같고 " + ArenaWarSeats.STATS_TEAM_MIN + "명 이상이어야 통계에 들어가요";');
   }
 
+  /* 30번 현상금(2026-12-21, 3연속 2점·5연속 3점)은 45번에서 끈다: 45번은 자기 현상금(killBounty, 2026-12-18 선생님 결정)을 쓰므로
+     점수 칸(st 끝)·팀 점수 합산은 현상금 전 모양으로 되돌리고, 30번 장부는 services.bountyLedger 로 비켜 두고 단계를 비워 늘 1점·표시 없음이 되게 한다 */
+  dropArenaBounty() {
+    const nl = this.nl;
+    this.rep("    static STEPS = [[5, 3], [3, 2]];", "    static STEPS = [];");
+    this.rep("look, services.bounty.badgeOf(E.id));", "look);");
+    this.rep("services.bounty.", "services.bountyLedger.", 5);
+    this.rep("      services.bounty = new BountyLedger(services);", "      services.bountyLedger = new BountyLedger(services);");
+    this.rep("services.netstate.relTime(E.chargedUntil), E.bountyOut || \"\"]).join(\",\");", "services.netstate.relTime(E.chargedUntil)]).join(\",\");");
+    this.rep("          o.bountyOut = +f[NetState.STATE_EXTRA_AT + 13] || 0;" + nl, "");
+    this.rep("        var deaths = BountyRule.conceded(e);", "        var deaths = +e.deaths || 0;");
+    this.rep("deaths[seat.team] += BountyRule.conceded(services.netstate.stateOf({ team: seat.team, slot: seat.s }));", "deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).deaths || 0;");
+    this.rep("        + services.killfeed.multiKillTag(streak) + services.killfeed.bountyTag(k));", "        + services.killfeed.multiKillTag(streak));");
+    this.rep("      if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam, k.p);" + nl, "      if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam);" + nl);
+    this.rep("      else if (k.p > BountyRule.BASE) services.streakBanner.showBounty(row.innerHTML, killerTeam, k.p, !!services.match.me && k.v === services.session.myId);" + nl, "");
+    this.rep('        <span><b class="bountyDot">2</b> <b class="bountyDot p3">3</b></span><span>현상금 — 죽지 않고 3명 연속 처치한 적을 잡으면 2점, 5명 연속이면 3점</span>' + nl, "");
+    this.rep("킬 스코어(현상금 포함)가 같으면", "킬 점수가 같으면");
+  }
+
   /* 역전 장치(2026-12-18 선생님 요청): 연속 킬 현상금(3킬 +2, 5킬 +3)과 마지막 20초 킬 점수 2배(현상금 포함 곱함).
      팀 점수 = 상대 선수들이 내준 점수(given) 합. given·연속 킬은 그 선수 기기가 정해 위치·상태(st) 끝 두 칸으로 보낸다 */
   killBounty() {
@@ -189,8 +208,8 @@ class ArenaWarBuilder {
 
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
-    this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">');
+    this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122101">',
+      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122101">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     
@@ -247,6 +266,7 @@ class ArenaWarBuilder {
     this.accountAndReplay();
     this.patchStats();
     this.pickRate();
+    this.dropArenaBounty();
     this.killBounty();
     this.frameSaver();
     this.randomMatch();

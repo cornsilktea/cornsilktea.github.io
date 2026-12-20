@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026121801">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122101">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -61,6 +61,7 @@
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>이동</span>
         <span><kbd>J</kbd> <kbd>K</kbd></span><span><b>J</b> 스킬 · <b>K</b> 기본 공격 — 누르면 자동 조준</span>
         <span><kbd>터치</kbd></span><span>조이스틱으로 수동 조준</span>
+        <span><b class="bountyDot">2</b> <b class="bountyDot p3">3</b></span><span>현상금 — 죽지 않고 3명 연속 처치한 적을 잡으면 2점, 5명 연속이면 3점</span>
       </div>
     </div>
   </div>
@@ -195,9 +196,9 @@
 <div id="scrGame" hidden>
   <div id="hudTop">
     <div class="hdClass b" data-team-class="blue" hidden></div>
-    <div class="hdSide b" data-team-aria="blue" aria-label="블루팀 킬"><b id="hudKillB">0</b></div>
+    <div class="hdSide b" data-team-aria="blue" aria-label="블루팀 킬 스코어"><b id="hudKillB">0</b></div>
     <div id="hudMid"><div id="hudTimer">1:30</div><div id="hudCount"></div></div>
-    <div class="hdSide r" data-team-aria="red" aria-label="레드팀 킬" data-fps-beside><b id="hudKillR">0</b></div>
+    <div class="hdSide r" data-team-aria="red" aria-label="레드팀 킬 스코어" data-fps-beside><b id="hudKillR">0</b></div>
     <div class="hdClass r" data-team-class="red" hidden></div>
   </div>
  <div id="killFeed"></div>
@@ -239,7 +240,7 @@
     <ul class="statsNotes">
       <li>AI 없이 학생 6명이 3대3으로 끝까지 마친 대회모드 경기만 집계합니다.</li>
       <li>밸런스 패치마다 통계를 따로 모읍니다. 오른쪽 위 패치 버튼으로 이전 패치의 통계도 볼 수 있습니다.</li>
-      <li>시간이 끝났을 때 킬 수가 같으면 연장전을 하고, 연장전에서 먼저 처치한 팀이 이깁니다. 연장전이 생기기 전(2026-10-22)의 무승부 경기는 승리로 세지 않습니다.</li>
+      <li>시간이 끝났을 때 킬 스코어(현상금 포함)가 같으면 연장전을 하고, 연장전에서 먼저 처치한 팀이 이깁니다. 연장전이 생기기 전(2026-10-22)의 무승부 경기는 승리로 세지 않습니다.</li>
       <li>한 경기에서 같은 캐릭터는 1명만 고를 수 있으므로 밴픽률은 그 캐릭터가 밴되거나 나온 판의 비율입니다.</li>
       <li>막은 피해·기절·둔화·킬·데스·어시스트·밴은 이 항목이 추가된 뒤의 경기만으로 셉니다.</li>
       <li>둔화 점수: 적에게 새로 건 둔화 시간(초) × 둔화율의 합입니다. 예) 50% 둔화 2초 = 1.0, 20% 둔화 2초 = 0.4. 2026-11-24 이후 경기만 셉니다.</li>
@@ -317,7 +318,7 @@
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261202d"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261221a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
@@ -2675,7 +2676,7 @@ SinglePassMaterials.enable(THREE);
         services.netstate.oneDecimal(E.gauge), services.netstate.oneDecimal(E.dmg), E.deaths || 0, E.kills || 0, Math.round(E.heal || 0), E.skillDur || ""]
         .concat(NetState.STATE_TIMES.map(function (k) { return services.netstate.relTime(E[k]); }))
         .concat([E.slowUntil ? Math.round(E.slowMulAt(services.clock.now()) * 100) : "", services.netstate.packMinions(E),
-                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0), services.netstate.relTime(E.chargedUntil)]).join(",");
+                 services.netstate.oneDecimal(E.stunDealt), services.netstate.oneDecimal(E.slowDealt), services.netstate.twoDecimals(E.slowWeight), Math.round(E.blocked || 0), E.frostStacks || "", E.shield ? 1 : "", E.assists || "", services.netstate.oneDecimal(E.skillDmg), services.netstate.relTime(E.snareUntil), Math.round(E.taken || 0), services.netstate.relTime(E.chargedUntil), E.bountyOut || ""]).join(",");
     }
     stateOf(d) { var services = this.services;
       var s = d && d.slot ? services.match.stateByKey[services.netstate.stKey(d.team, d.slot)] : null;
@@ -2695,6 +2696,7 @@ SinglePassMaterials.enable(THREE);
           o.snareUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 10]);
           o.taken = +f[NetState.STATE_EXTRA_AT + 11] || 0;
           o.chargedUntil = services.netstate.absTime(f[NetState.STATE_EXTRA_AT + 12]);
+          o.bountyOut = +f[NetState.STATE_EXTRA_AT + 13] || 0;
         }
         return o;
       }
@@ -7179,7 +7181,7 @@ SinglePassMaterials.enable(THREE);
                cdUntil: 0, cdDur: 0, atkAt: 0, ultUntil: 0, buffUntil: 0, stealthUntil: s.stealthUntil || 0, regenUntil: 0,
                skillUntil: s.skillUntil || 0, skillDur: s.skillDur || 0,
                kills: s.kills || 0, assists: s.assists || 0, heal: s.heal || 0, protectUntil: s.protectUntil || 0, hurtBy: {}, helpedBy: {},
-               stunDealt: s.stunDealt || 0, slowDealt: s.slowDealt || 0, slowWeight: s.slowWeight || 0, blocked: s.blocked || 0, taken: s.taken || 0, skillDmg: s.skillDmg || 0,
+               stunDealt: s.stunDealt || 0, slowDealt: s.slowDealt || 0, slowWeight: s.slowWeight || 0, blocked: s.blocked || 0, taken: s.taken || 0, skillDmg: s.skillDmg || 0, bountyOut: s.bountyOut || 0,
                slowUntil: s.slowUntil || 0, slowMul: s.slowMul || 1, stunUntil: s.stunUntil || 0,
                summonAt: s.summonAt || 0, minions: [], revealUntil: s.revealUntil || 0, frostStacks: s.frostStacks || 0, frostStackAt: s.frostStackAt || 0,
                rallyUsed: !!(services.charTypes.statsOf(c).rally && s.hp != null && s.hp < services.charTypes.statsOf(c).hp * services.charTypes.statsOf(c).rally.hpRate),
@@ -7198,13 +7200,13 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class DepartedSeats {
-    static deathsByTeam(services) {
+    static concededByTeam(services) {
       var room = services.session.room, roster = (room && room.roster) || {}, deaths = { blue: 0, red: 0 }, taken = {};
       services.targets.participants().forEach(function (id) { var d = services.session.players[id]; taken[services.netstate.stKey(d.team, d.slot)] = true; });
       Object.keys(roster).forEach(function (id) {
         var seat = roster[id];
         if (!seat.s || !(seat.team in deaths) || taken[services.netstate.stKey(seat.team, seat.s)]) return;
-        deaths[seat.team] += +services.netstate.stateOf({ team: seat.team, slot: seat.s }).deaths || 0;
+        deaths[seat.team] += BountyRule.conceded(services.netstate.stateOf({ team: seat.team, slot: seat.s }));
       });
       return deaths;
     }
@@ -7258,7 +7260,7 @@ SinglePassMaterials.enable(THREE);
         r.type.steerRemote(r, services.clock.now());
         if (!pos.full) return;
         r.deaths = pos.deaths; r.diedAt = pos.diedAt; r.kills = pos.kills; r.assists = pos.assists; r.heal = pos.heal; r.protectUntil = pos.protectUntil;
-        r.stunDealt = pos.stunDealt; r.slowDealt = pos.slowDealt; r.slowWeight = pos.slowWeight; r.blocked = pos.blocked; r.taken = pos.taken; r.skillDmg = pos.skillDmg;
+        r.stunDealt = pos.stunDealt; r.slowDealt = pos.slowDealt; r.slowWeight = pos.slowWeight; r.blocked = pos.blocked; r.taken = pos.taken; r.skillDmg = pos.skillDmg; r.bountyOut = pos.bountyOut || 0;
         r.hp = pos.hp; r.alive = pos.alive; r.gauge = pos.gauge; r.dmg = pos.dmg;
         r.atkAt = pos.atkAt; r.stabAt = pos.stabAt; r.ultUntil = pos.ultUntil; r.leapAt = pos.leapAt; r.buffUntil = pos.buffUntil;
         r.type.adoptRemote(r, pos);
@@ -7282,11 +7284,11 @@ SinglePassMaterials.enable(THREE);
       services.targets.participants().forEach(function (id) {
         var d = services.session.players[id], e = services.targets.ent(id) || services.netstate.stateOf(d); var tm = d.team;
         var dmg = +e.dmg || 0, alive = e.alive !== false;
-        var deaths = +e.deaths || 0;
+        var deaths = BountyRule.conceded(e);
         s[tm] += dmg; s[tm + "N"]++; if (alive) s[tm + "Alive"]++;
         s[(tm === "blue" ? "red" : "blue") + "Kills"] += deaths;
       });
-      var departed = DepartedSeats.deathsByTeam(services);
+      var departed = DepartedSeats.concededByTeam(services);
       s.redKills += departed.blue; s.blueKills += departed.red;
       var room = services.session.room;
       if (room.status === "ended" && room.final && room.final.blue != null && room.final.red != null) { s.blueKills = +room.final.blue; s.redKills = +room.final.red; }
@@ -7488,10 +7490,15 @@ SinglePassMaterials.enable(THREE);
       var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
       return tag ? '<span class="kfStreak ' + tag[0] + '">' + tag[1] + "</span>" : "";
     }
+    tally(k) { var services = this.services;
+      services.damage.creditHelpAssists(k);
+      services.bounty.noteKill(k);
+    }
+    bountyTag(k) { return k.p > BountyRule.BASE ? '<span class="kfBounty">+' + k.p + "점</span>" : ""; }
     onKillFeed(s) { var services = this.services;
       var k = s.val(); if (!k || !services.match.game || services.match.handled[s.key]) return;
       services.match.handled[s.key] = 1;
-      services.damage.creditHelpAssists(k);
+      services.killfeed.tally(k);
       var streak = services.killfeed.multiKillCount(services.match.game.killChains || (services.match.game.killChains = {}), k);
       if (!(k.t > services.clock.now() - KillFeed.KILL_FEED_MS)) return;
       var killer = services.session.players[k.k] || {}, victim = services.session.players[k.v] || {}, feed = Dom.$("killFeed");
@@ -7503,11 +7510,12 @@ SinglePassMaterials.enable(THREE);
       var killerEntity = services.targets.ent(k.k), killerTeam = killer.team || (killerEntity && killerEntity.team);
       row.className = "kf " + (killerTeam === "blue" ? "byBlue" : "byRed") + (k.k === services.session.myId || k.v === services.session.myId ? " mine" : "");
       Dom.setHtml(row, nameTag(killer, services.targets.ent(k.k)) + '<span class="kfArrow">▶</span>' + nameTag(victim, services.targets.ent(k.v))
-        + services.killfeed.multiKillTag(streak));
+        + services.killfeed.multiKillTag(streak) + services.killfeed.bountyTag(k));
       feed.appendChild(row);
       var iKilled = !!services.match.me && k.k === services.session.myId && k.v !== services.session.myId;
       if (k.k === services.session.myId && k.v !== services.session.myId) services.sound.killSound(streak);
-      if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam);
+      if (iKilled) services.myKillBanner.show(row.innerHTML, killerTeam, k.p);
+      else if (k.p > BountyRule.BASE) services.streakBanner.showBounty(row.innerHTML, killerTeam, k.p, !!services.match.me && k.v === services.session.myId);
       else services.streakBanner.show(nameTag(killer, killerEntity), killerTeam, streak, !!services.match.me && (k.k === services.session.myId || k.v === services.session.myId));
       services.killfeed.fitToScreen(feed);
       setTimeout(function () { row.remove(); }, KillFeed.KILL_FEED_MS);
@@ -7521,12 +7529,34 @@ SinglePassMaterials.enable(THREE);
       while (feed.children.length > 1 && (feed.children.length > KillFeed.KILL_FEED_MAX || feed.getBoundingClientRect().bottom > limit)) feed.firstChild.remove();
     }
   }
+  class BountyRule {
+    static BASE = 1;
+    static STEPS = [[5, 3], [3, 2]];
+    static pointsFor(streak) {
+      var step = BountyRule.STEPS.find(function (st) { return streak >= st[0]; });
+      return step ? step[1] : BountyRule.BASE;
+    }
+    static conceded(E) { return (+E.deaths || 0) + (+E.bountyOut || 0); }
+  }
+  class BountyLedger {
+    constructor(services) { this.services = services; }
+    streaks() { var game = this.services.match.game; return game ? (game.bountyStreaks || (game.bountyStreaks = {})) : {}; }
+    noteKill(k) { var services = this.services, streaks = this.streaks();
+      streaks[k.v] = 0;
+      var killer = services.session.players[k.k], victim = services.session.players[k.v];
+      if (killer && victim && k.k !== k.v && killer.team !== victim.team) streaks[k.k] = (streaks[k.k] || 0) + 1;
+    }
+    streakOf(id) { return this.streaks()[id] || 0; }
+    pointsOf(id) { return BountyRule.pointsFor(this.streakOf(id)); }
+    badgeOf(id) { var p = this.pointsOf(id); return p > BountyRule.BASE ? p : 0; }
+    badgeHtml(id) { var p = this.badgeOf(id); return p ? '<span class="bountyDot p' + p + '">' + p + "</span>" : ""; }
+  }
   class MyKillBanner {
     static SHOW_MS = 2200;
     constructor(services) { this.services = services; this.timer = 0; }
-    show(rowHtml, team) {
+    show(rowHtml, team, bounty) {
       var banner = Dom.$("myKillBanner");
-      Dom.setHtml(banner, '<b class="mkHead">처치!</b>' + rowHtml);
+      Dom.setHtml(banner, (bounty > BountyRule.BASE ? '<b class="mkHead bounty">현상금 획득!</b>' : '<b class="mkHead">처치!</b>') + rowHtml);
       banner.className = team === "blue" ? "byBlue" : "byRed";
       banner.hidden = false;
       void banner.offsetWidth;
@@ -7547,9 +7577,16 @@ SinglePassMaterials.enable(THREE);
     show(killerHtml, team, streak, mine) {
       var tag = KillFeed.MULTI_KILL_TAGS[Math.min(streak, 5)];
       if (!tag || !Dom.$("myKillBanner").hidden) return;
+      this.reveal("<b>" + tag[1] + "!</b>" + killerHtml, (team === "blue" ? "byBlue" : "byRed") + (mine ? " mine" : ""));
+    }
+    showBounty(rowHtml, team, bounty, mine) {
+      if (!Dom.$("myKillBanner").hidden) return;
+      this.reveal('<b class="bounty">현상금 획득!</b>' + rowHtml, (team === "blue" ? "byBlue" : "byRed") + " bounty" + (mine ? " mine" : ""));
+    }
+    reveal(html, className) {
       var banner = Dom.$("streakBanner");
-      banner.innerHTML = "<b>" + tag[1] + "!</b>" + killerHtml;
-      banner.className = (team === "blue" ? "byBlue" : "byRed") + (mine ? " mine" : "");
+      Dom.setHtml(banner, html);
+      banner.className = className;
       banner.hidden = false;
       void banner.offsetWidth;
       banner.classList.add("show");
@@ -9685,7 +9722,7 @@ SinglePassMaterials.enable(THREE);
       var boostedPart = boost ? services.bannerAura.boostedPart(boost, dm) : 0;
       if (boostedPart) services.bannerLedger.add(boost.bearerId, 0, boostedPart);
       services.damage.pushHit(owner, dm - boostedPart, basic, ultKey, killed, gaugeGain, false, skillCredit);
-      if (killed) { T.domainBolt = null; T.curse = 0; T.curseBoom = null; services.status.breakRevelation(T, t); services.damage.reportKill(T, owner, t); T.hurtBy = {}; T.helpedBy = {}; }
+      if (killed) { T.domainBolt = null; T.curse = 0; T.curseBoom = null; services.status.breakRevelation(T, t); var bounty = services.bounty.pointsOf(T.id); T.bountyOut = (T.bountyOut || 0) + bounty - BountyRule.BASE; services.damage.reportKill(T, owner, t, bounty); T.hurtBy = {}; T.helpedBy = {}; }
       if (T === services.match.me || T.bot) services.match.game.forceNet = true;
     }
     ownerBoost(T, amount, owner) { var services = this.services, who = services.session.players[owner];
@@ -9703,9 +9740,10 @@ SinglePassMaterials.enable(THREE);
       return Object.keys(by || {}).filter(function (id) { return id !== killer && t - by[id] <= DamageResolver.ASSIST_MS && services.session.players[id] && services.session.players[id].team !== T.team; });
     }
     creditAssist(id, t) { var services = this.services; services.session.room.ref.child("hits/" + id).push({ d: 0, b: 0, t: t, as: 1 }); }
-    reportKill(T, killer, t) { var services = this.services;
+    reportKill(T, killer, t, bounty) { var services = this.services;
       var assisters = services.damage.damageAssisters(T, killer, t), k = { k: killer, v: T.id, t: t };
       if (assisters.length) k.a = assisters;
+      if (bounty > BountyRule.BASE) k.p = bounty;
       services.session.room.ref.child("kills").push(k);
       assisters.forEach(function (id) { services.damage.creditAssist(id, t); });
     }
@@ -17814,7 +17852,7 @@ SinglePassMaterials.enable(THREE);
         var E = row.ent, team = row.player.team;
         var rowClass = (row.id === mine ? "mine" : "") + (team === "red" && !redStarted ? " teamSplit" : "");
         if (team === "red") redStarted = true;
-        html += '<tr class="' + rowClass + '"><td><span class="dot ' + team + '"></span></td><td class="nm">' + Dom.esc(row.player.nickname) + (row.left ? " (나감)" : "") + '</td><td class="job">' + services.charTypes.statsOf(E.char).name + "</td>" +
+        html += '<tr class="' + rowClass + '"><td><span class="dot ' + team + '"></span></td><td class="nm">' + Dom.esc(row.player.nickname) + (row.left ? " (나감)" : "") + services.bounty.badgeHtml(row.id) + '</td><td class="job">' + services.charTypes.statsOf(E.char).name + "</td>" +
           "<td>" + E.kills + "</td><td>" + E.deaths + "</td><td>" + (E.assists || 0) + "</td><td>" + Math.round(E.dmg) + "</td></tr>";
       });
       return html;
@@ -18176,8 +18214,9 @@ SinglePassMaterials.enable(THREE);
         var E = services.targets.ent(id); if (!E) return;
         var hp = Math.max(0, Math.round(E.hp)), ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
         var g = Math.min(MatchRules.GAUGE_MAX, Math.floor(E.gauge)), full = g >= MatchRules.GAUGE_MAX, tn = services.clock.now(), act = E.alive && E.hasSkillActive(tn);
-        h += '<div class="spCard' + (E.alive ? "" : " dead") + '"><img alt="" src="' + services.catalog.charImgSrc(E.char, team) + '">' +
-          '<div class="spInfo"><div class="spName">' + Dom.esc(E.nickname) + "<small>" + services.charTypes.statsOf(E.char).name + "</small></div>" +
+        var bounty = services.bounty.badgeOf(id);
+        h += '<div class="spCard' + (E.alive ? "" : " dead") + (bounty ? " bounty p" + bounty : "") + '"><img alt="" src="' + services.catalog.charImgSrc(E.char, team) + '">' +
+          '<div class="spInfo"><div class="spName">' + Dom.esc(E.nickname) + services.bounty.badgeHtml(id) + "<small>" + services.charTypes.statsOf(E.char).name + "</small></div>" +
           '<div class="spBar hp' + (ratio < 0.3 ? " low" : "") + '"><i style="width:' + Math.round(ratio * 100) + '%"></i><span>' +
             (E.alive ? "HP " + hp + " / " + E.maxHp : "부활까지 " + Math.max(1, Math.ceil((E.diedAt + services.timescale.respawnMs - services.clock.now()) / services.clock.scale / 1000)) + "초") + "</span></div>" +
           (act ? '<div class="spBar ult act"><i style="width:' + Math.round(E.skillLeft(tn) * 100) + '%"></i><span>' +
@@ -18322,18 +18361,32 @@ SinglePassMaterials.enable(THREE);
       }
       this.place(sprite, x, y);
     }
-    drawNameTag(name, teamCss, mine, x, y, look) {
-      var key = this.services.cameraRig.dpr + "|n|" + teamCss + "|" + (mine ? 1 : 0) + "|" + look.tagFont + "|" + name, sprite = this.sprites.get(key), sprites = this;
+    drawNameTag(name, teamCss, mine, x, y, look, bounty) {
+      var key = this.services.cameraRig.dpr + "|n|" + teamCss + "|" + (mine ? 1 : 0) + "|" + look.tagFont + "|" + (bounty || 0) + "|" + name, sprite = this.sprites.get(key), sprites = this;
       if (!sprite) {
-        var fontPx = look.tagFont, tagH = look.tagHeight, tagW = Math.max(look.tagMinWidth, this.textWidth(name, fontPx) + look.tagPadding), pad = OverlayTextSprites.PAD, w = tagW + pad * 2, h = tagH + pad * 2;
+        var fontPx = look.tagFont, tagH = look.tagHeight, tagW = Math.max(look.tagMinWidth, this.textWidth(name, fontPx) + look.tagPadding), pad = OverlayTextSprites.PAD;
+        var side = bounty ? tagH + BountyDotLook.GAP : 0, w = tagW + pad * 2 + side * 2, h = tagH + pad * 2, left = pad + side;
         sprite = this.remember(key, w, h, h / 2, function (ctx) {
-          ctx.beginPath(); ctx.roundRect(pad, pad, tagW, tagH, tagH / 2);
+          ctx.beginPath(); ctx.roundRect(left, pad, tagW, tagH, tagH / 2);
           ctx.fillStyle = teamCss; ctx.fill();
           ctx.lineWidth = mine ? 3 : 1.5; ctx.strokeStyle = mine ? MeMarker.CSS : "rgba(255,255,255,.55)"; ctx.stroke();
           ctx.font = sprites.fontOf(fontPx); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#FFFFFF"; ctx.fillText(name, w / 2, h / 2 + 1);
+          if (bounty) BountyDotLook.paint(ctx, left + tagW + BountyDotLook.GAP + tagH / 2, h / 2, tagH / 2, bounty, sprites.fontOf(Math.round(fontPx * 0.95)));
         });
       }
       this.place(sprite, x, y);
+    }
+  }
+  class BountyDotLook {
+    static GAP = 3;
+    static GOLD = "#F2C230";
+    static DARK = "#15110A";
+    static paint(ctx, cx, cy, r, points, font) {
+      var top = points >= BountyRule.STEPS[0][1];
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = top ? BountyDotLook.GOLD : BountyDotLook.DARK; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = BountyDotLook.GOLD; ctx.stroke();
+      ctx.font = font; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = top ? BountyDotLook.DARK : BountyDotLook.GOLD; ctx.fillText(String(points), cx, cy + 1);
     }
   }
   class PlayerOverheadLook {
@@ -18396,7 +18449,7 @@ SinglePassMaterials.enable(THREE);
       var mark = services.focusMarks.styleFor(E, services.clock.now()), charged = services.chargeMarks.shows(E, services.clock.now());
       services.hudBars.drawStatus(E, p.x, top - (E === services.match.me ? 52 : ((mark || charged) ? HudBars.STATUS_OVER_MARK : look.statusLift)));
       var mine = E === services.match.me, teamCss = E.team === "blue" ? "#2F6FD6" : "#D6453D", ny = top - look.tagLift, gauge = ally;
-      services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look);
+      services.overlaySprites.drawNameTag(E.nickname || "", teamCss, mine, p.x, ny, look, services.bounty.badgeOf(E.id));
       var markX = mark && charged ? p.x - ChargeMarkView.SIDE_GAP : p.x, boltX = mine ? p.x + ChargeMarkView.BESIDE_ME : (mark ? p.x + ChargeMarkView.SIDE_GAP : p.x);
       if (mark) services.focusMarks.draw(mark, markX, ny - HudBars.MARK_OVER_TAG, Date.now());
       if (charged) services.chargeMarks.draw(boltX, ny - HudBars.MARK_OVER_TAG);
@@ -19408,7 +19461,7 @@ SinglePassMaterials.enable(THREE);
       loadMapData: services.arenaMap.load.bind(services.arenaMap), makeEnt: services.flow.makeEnt.bind(services.flow), resolve: services.physics.resolve.bind(services.physics), stepWorld: services.world.stepWorld.bind(services.world),
       useUlt: services.attack.useUlt.bind(services.attack), fireBasic: services.attack.fireBasic.bind(services.attack), damage: services.damage.damage.bind(services.damage), onZap: services.stormFx.onZap.bind(services.stormFx), healCut: services.status.healCut.bind(services.status), healAmount: services.status.healAmount.bind(services.status), respawnIfReady: services.respawn.respawnIfReady.bind(services.respawn), afflict: services.status.afflict.bind(services.status), speedOf: function (E) { return E.speed(); }, stunned: function (E, t) { return E.isStunned(t); },
       onShot: services.projectiles.onShot.bind(services.projectiles), onMelee: services.melee.onMelee.bind(services.melee), hasOwnBlast: services.melee.hasOwnBlast.bind(services.melee), potionFlightMs: services.fieldFx.potionFlightMs.bind(services.fieldFx), meteorHitAt: services.fieldFx.meteorHitAt.bind(services.fieldFx), onEffect: services.fieldFx.onEffect.bind(services.fieldFx), onHit: services.damage.onHit.bind(services.damage),
-      multiKillCount: services.killfeed.multiKillCount.bind(services.killfeed), MULTI_KILL_MS: KillFeed.MULTI_KILL_MS, ASSIST_MS: DamageResolver.ASSIST_MS, onKill: services.damage.creditHelpAssists.bind(services.damage),
+      multiKillCount: services.killfeed.multiKillCount.bind(services.killfeed), MULTI_KILL_MS: KillFeed.MULTI_KILL_MS, ASSIST_MS: DamageResolver.ASSIST_MS, onKill: services.killfeed.tally.bind(services.killfeed),
       hiddenFrom: services.vision.hiddenFrom.bind(services.vision), visibleTo: services.vision.visibleTo.bind(services.vision), storms: function () { return services.field.storms; }, stormCenter: services.stormFx.stormCenter.bind(services.fieldFx), revs: function () { return services.field.revs; }, domains: function () { return services.field.domains; }, graceTarget: services.fieldFx.graceTarget.bind(services.fieldFx),
       bushTiles: function () { return services.arenaMap.bushes.map(function (b) { return b.tiles.map(function (tl) { return { x: services.arenaMap.tileX(tl[0]), y: services.arenaMap.tileY(tl[1]) }; }); }); },
       isIdle: function () { return !services.session.room; },
@@ -19774,6 +19827,7 @@ SinglePassMaterials.enable(THREE);
       services.charTypes = new CharacterRegistry(services);
       services.flow = new MatchFlow(services);
       services.killfeed = new KillFeed(services);
+      services.bounty = new BountyLedger(services);
       services.streakBanner = new StreakBanner(services);
       services.myKillBanner = new MyKillBanner(services);
       services.overtime = new CupOvertime(services);
