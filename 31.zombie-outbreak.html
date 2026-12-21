@@ -4316,27 +4316,64 @@ function navFollow(from, field, uphill) {
   return cur;
 }
 function isZombieNow(id, t) { const p = room.players[id]; return (id === myId && round.myInfectedAt) || !!(p && p.role === "zombie"); }
+class ZombieHuntGroups {
+  static MAX_GROUPS = 4;
+  static UPPER_FLOOR_KEY = 1000;
+  static fields = [];
+  static ready = [];
+  static groupOf = {};
+  static refresh(preyAvatars, zombieBotIds) {
+    const n = Math.min(ZombieHuntGroups.MAX_GROUPS, zombieBotIds.length, preyAvatars.length);
+    ZombieHuntGroups.groupOf = {};
+    zombieBotIds.forEach((id, k) => { ZombieHuntGroups.groupOf[id] = n > 1 ? k % n : -1; });
+    ZombieHuntGroups.ready.length = 0;
+    if (n < 2) return;
+    const sorted = preyAvatars.slice().sort((a, c) => ZombieHuntGroups.sortKey(a.av) - ZombieHuntGroups.sortKey(c.av));
+    for (let g = 0; g < n; g++) {
+      const from = Math.floor(g * sorted.length / n), to = Math.floor((g + 1) * sorted.length / n);
+      const field = ZombieHuntGroups.fields[g] || (ZombieHuntGroups.fields[g] = new Int32Array(nav.n));
+      ZombieHuntGroups.ready[g] = navField(sorted.slice(from, to).map(p => p.node), field, true);
+    }
+  }
+  static sortKey(av) { return (av.pos.y > FLOOR_H / 2 ? ZombieHuntGroups.UPPER_FLOOR_KEY : 0) + av.pos.x; }
+  static fieldFor(id) {
+    const g = ZombieHuntGroups.groupOf[id];
+    return g >= 0 && ZombieHuntGroups.ready[g] ? ZombieHuntGroups.fields[g] : (bots.hasPrey ? bots.prey : null);
+  }
+}
 function refreshBotFields(t) {
-  const prey = [], danger = [];
+  const prey = [], danger = [], preyAvatars = [], zombieBotIds = [];
   for (const id of roundIds()) {
     const av = avatars[id]; if (!av) continue;
-    const node = navNodeAt(av.pos.x, av.pos.y, av.pos.z);
-    (isZombieNow(id, t) ? danger : prey).push(node);
+    const node = navNodeAt(av.pos.x, av.pos.y, av.pos.z), zombie = isZombieNow(id, t);
+    (zombie ? danger : prey).push(node);
+    if (!zombie && node >= 0) preyAvatars.push({ av, node });
+    if (zombie && isBot(id)) zombieBotIds.push(id);
   }
   bots.hasPrey = navField(prey, bots.prey, true);
   bots.hasDanger = navField(danger, bots.danger);
+  ZombieHuntGroups.refresh(preyAvatars, zombieBotIds);
 }
 function newBotState(id) {
   const av = avatars[id];
   return { body: { x: av.pos.x, y: av.pos.y, z: av.pos.z, vy: 0 }, face: av.face, motion: MOTION.idle, lastNet: 0, lastSent: "", goal: -1, goalField: null, replanAt: 0, retryAt: 0,
     dashReadyAt: 0, dashDir: null, dashStartMs: 0, dashProgress: 0, stuckT: 0, sideT: 0, sideSign: 1, infectSent: false, panicking: false };
 }
+class ZombieBotSpread {
+  static FAR_STEPS = 24;
+  static WEIGHT = 3;
+  static bonus(node) {
+    if (!bots.hasPrey) return ZombieBotSpread.FAR_STEPS * ZombieBotSpread.WEIGHT;
+    const steps = bots.prey[node];
+    return (steps < 0 ? ZombieBotSpread.FAR_STEPS : Math.min(steps, ZombieBotSpread.FAR_STEPS)) * ZombieBotSpread.WEIGHT;
+  }
+}
 function pickHideGoal(b, myNode) {
   const candidates = [];
   for (let k = 0; k < BOT_GOAL_SAMPLES; k++) {
     const i = Math.floor(Math.random() * nav.n), d = bots.hasDanger ? bots.danger[i] : 100;
     if (d < 0) continue;
-    candidates.push({ i, score: Math.min(d, 220) + Math.random() * 40 });
+    candidates.push({ i, score: Math.min(d, 220) + ZombieBotSpread.bonus(i) + Math.random() * 40 });
   }
   candidates.sort((a, c) => c.score - a.score);
   b.goalField = b.goalField || new Int32Array(nav.n);
@@ -4375,6 +4412,23 @@ function botMoveToward(b, tx, tz, speed, dt) {
   if (moved > 1e-3) b.face = lerpAngle(b.face, Math.atan2(b.body.x - px, b.body.z - pz), clamp(dt * 14, 0, 1));
   return moved > 1e-3;
 }
+class ZombieHoldPacer {
+  static SPEED = 2.6;
+  static REST_MS = [600, 1600];
+  static REACH_M = 0.3;
+  static step(b, dt, nowMs) {
+    if (!b.paceTo) {
+      if (nowMs < (b.paceRestUntil || 0)) return false;
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (HOLD_RADIUS - PLAYER_RADIUS - 0.8);
+      b.paceTo = { x: SPAWN.x + Math.sin(a) * r, z: SPAWN.z + Math.cos(a) * r };
+    }
+    const moved = botMoveToward(b, b.paceTo.x, b.paceTo.z, ZombieHoldPacer.SPEED, dt);
+    if (!moved || Math.hypot(b.paceTo.x - b.body.x, b.paceTo.z - b.body.z) < ZombieHoldPacer.REACH_M) {
+      b.paceTo = null; b.paceRestUntil = nowMs + randomBetween(ZombieHoldPacer.REST_MS);
+    }
+    return moved;
+  }
+}
 function stepBot(id, b, dt, t, nowMs) {
   const zombie = zombieFormActive(id, t), frozen = isFrozen(id, t), countdown = t < room.startAt;
   const rush = room.startAt + ROUND_MS - t <= FINAL_RUSH_MS, held = isOriginZombie(id) && t < room.startAt + ZOMBIE_HOLD_MS;
@@ -4394,8 +4448,8 @@ function stepBot(id, b, dt, t, nowMs) {
         b.dashDir = { x: (prey.av.pos.x - b.body.x) / prey.d, z: (prey.av.pos.z - b.body.z) / prey.d }; b.dashStartMs = nowMs; b.dashProgress = 0;
         motion = MOTION.dash;
       } else if (prey && prey.d < BOT_CLOSE_M) { if (botMoveToward(b, prey.av.pos.x, prey.av.pos.z, speed, dt)) motion = MOTION.run; }
-      else if (node >= 0 && bots.hasPrey && bots.prey[node] > 0) {
-        const to = navFollow(node, bots.prey, false);
+      else if (node >= 0 && ZombieHuntGroups.fieldFor(id) && ZombieHuntGroups.fieldFor(id)[node] > 0) {
+        const to = navFollow(node, ZombieHuntGroups.fieldFor(id), false);
         if (botMoveToward(b, nav.xs[to], nav.zs[to], speed, dt)) motion = MOTION.run;
       }
     } else if (node >= 0) {
@@ -4404,16 +4458,17 @@ function stepBot(id, b, dt, t, nowMs) {
       b.panicking = dangerSteps < (wasPanicking ? BOT_CALM_STEPS : BOT_PANIC_STEPS);
       if (wasPanicking && !b.panicking) { b.goal = -1; b.retryAt = 0; }
       const panic = b.panicking;
-      const goalSpoiled = b.goal < 0 || b.goalField[node] <= 1 || (bots.hasDanger && bots.danger[b.goal] < BOT_PANIC_STEPS * 2);
-      if (!panic && nowMs > b.retryAt && (goalSpoiled || nowMs > b.replanAt)) {
+      let to = panic ? navFollow(node, bots.danger, true) : -1;
+      const cornered = panic && (to < 0 || to === node);
+      const goalSpoiled = b.goal < 0 || b.goalField[node] <= 1 || (!cornered && bots.hasDanger && bots.danger[b.goal] < BOT_PANIC_STEPS * 2);
+      if ((!panic || cornered) && nowMs > b.retryAt && (goalSpoiled || nowMs > b.replanAt)) {
         pickHideGoal(b, node); b.replanAt = nowMs + randomBetween(BOT_REPLAN_MS); b.retryAt = nowMs + BOT_RETRY_MS;
       }
-      let to = -1;
-      if (panic) to = navFollow(node, bots.danger, true);
       if ((to < 0 || to === node) && b.goal >= 0 && b.goalField[node] > 1) to = navFollow(node, b.goalField, false);
       if (to >= 0 && to !== node && botMoveToward(b, nav.xs[to], nav.zs[to], HUMAN_SPEED, dt)) motion = MOTION.run;
     }
   }
+  if (zombie && held && !frozen && !countdown && ZombieHoldPacer.step(b, dt, nowMs)) motion = MOTION.run;
   if (zombie && held) {
     const dx = b.body.x - SPAWN.x, dz = b.body.z - SPAWN.z, d = Math.hypot(dx, dz);
     if (d > HOLD_RADIUS - PLAYER_RADIUS) { const s = (HOLD_RADIUS - PLAYER_RADIUS) / d; b.body.x = SPAWN.x + dx * s; b.body.z = SPAWN.z + dz * s; }
