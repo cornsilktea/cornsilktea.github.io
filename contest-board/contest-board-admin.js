@@ -1,9 +1,47 @@
 "use strict";
+class ContestCreateStatus {
+    constructor() {
+        this.saving = false;
+        this.message = "";
+        this.failed = false;
+    }
+    isSaving() {
+        return this.saving;
+    }
+    begin() {
+        this.saving = true;
+        this.message = "";
+        this.failed = false;
+    }
+    finish(message, failed) {
+        this.saving = false;
+        this.message = message;
+        this.failed = failed;
+    }
+    buttonHtml() {
+        return '<button class="cb-btn cb-primary" data-act="create"' + (this.saving ? " disabled" : "") + ">" + (this.saving ? "만드는 중…" : "새 대회 만들기") + "</button>";
+    }
+    messageHtml() {
+        return this.message ? '<p class="' + (this.failed ? "cb-fail" : "cb-saved") + '" role="status">' + ContestHtml.escape(this.message) + "</p>" : "";
+    }
+    currentHtml(tournament, connected) {
+        if (!connected)
+            return '<p class="cb-fail">대회 자료를 읽지 못했습니다. 인터넷 연결을 확인하세요.</p>';
+        if (!tournament)
+            return "<p>지금 대회: <b>아직 없음</b></p>";
+        return ("<p>지금 대회: <b>" + ContestHtml.escape(tournament.meta.title) + "</b> (" + ContestCreateStatus.timeText(tournament.meta.createdAt) + "에 만듦)</p>" +
+            '<p><a class="cb-btn" href="contest-board.html?c=contest&view=record">기록 입력</a> <a class="cb-btn" href="contest-board.html?view=board" target="_blank" rel="noopener">전광판 보기 (새 탭)</a></p>');
+    }
+    static timeText(at) {
+        return new Date(at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+}
 class ContestAdminView {
     constructor(root, store) {
         this.root = root;
         this.store = store;
         this.recorders = [];
+        this.createStatus = new ContestCreateStatus();
     }
     start() {
         this.store.onChange(() => this.render());
@@ -33,7 +71,7 @@ class ContestAdminView {
     }
     createHtml() {
         return ('<div class="cb-card"><h2>대회 만들기</h2><p>새 대회를 만들면 전광판이 새 대회를 보여 줍니다. 이전 대회 자료는 지워지지 않습니다.</p>' +
-            '<label>대회 이름 <input id="cb-title" value="학급 대항 e스포츠 대회"></label> <button class="cb-btn cb-primary" data-act="create">새 대회 만들기</button></div>');
+            '<label>대회 이름 <input id="cb-title" value="학급 대항 e스포츠 대회"></label> ' + this.createStatus.buttonHtml() + this.createStatus.messageHtml() + this.createStatus.currentHtml(this.store.tournament(), this.store.isConnected()) + "</div>");
     }
     stageHtml(tournament) {
         const unresolved = ContestTiebreakPlan.unresolvedGroups(ContestStandings.compute(tournament));
@@ -96,13 +134,26 @@ class ContestAdminView {
         await this.store.save(path, value);
     }
     async create() {
+        if (this.createStatus.isSaving())
+            return;
         const title = this.input("cb-title") || "학급 대항 e스포츠 대회";
         if (this.store.tournament() && !window.confirm("지금 진행 중인 대회가 있습니다. 새 대회로 전광판을 바꿀까요? (이전 자료는 남습니다)"))
             return;
         const now = Date.now();
         const id = "t" + now;
-        await this.save(ContestBoardPaths.tournament(id), ContestTournamentFactory.create(title, now));
-        await this.save(ContestBoardPaths.CURRENT, id);
+        this.createStatus.begin();
+        this.render();
+        try {
+            await this.save(ContestBoardPaths.tournament(id), ContestTournamentFactory.create(title, now));
+            await this.save(ContestBoardPaths.CURRENT, id);
+            await this.store.refresh();
+            const waiting = this.store.pendingCount() > 0;
+            this.createStatus.finish(waiting ? "인터넷이 끊겨 아직 저장하지 못했습니다. 연결되면 저절로 저장됩니다." : "✔ 새 대회를 만들었습니다: " + title + " (" + ContestCreateStatus.timeText(now) + ")", waiting);
+        }
+        catch (error) {
+            this.createStatus.finish("대회를 만들지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.", true);
+        }
+        this.render();
     }
     async closeLeague() {
         const tournament = this.store.tournament();

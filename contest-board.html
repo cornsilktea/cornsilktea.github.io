@@ -107,6 +107,10 @@
     .cb-boardmode .cb-day h3 { font-size: 20px; }
     .cb-boardmode .cb-bracket { min-height: 400px; }
   }
+  .cb-saved { color: var(--cb-ok); font-weight: 800; }
+  .cb-fail { color: #FFD27A; font-weight: 800; }
+  a.cb-btn { display: inline-block; text-decoration: none; }
+  .cb-btn:disabled { opacity: .6; cursor: default; }
   @media (max-width: 900px) { .cb-league { grid-template-columns: 1fr; } .cb-bracket { grid-template-columns: 1fr; gap: 16px; } .cb-c2 { gap: 16px; } }
 </style>
 </head>
@@ -120,7 +124,7 @@
 <script charset="utf-8" src="contest-board/contest-board-store.js?v=1"></script>
 <script charset="utf-8" src="contest-board/contest-board-board.js?v=1"></script>
 <script charset="utf-8" src="contest-board/contest-board-recorder.js?v=1"></script>
-<script charset="utf-8" src="contest-board/contest-board-admin.js?v=1"></script>
+<script charset="utf-8" src="contest-board/contest-board-admin.js?v=2"></script>
 <script charset="utf-8" src="contest-board/contest-board-app.js?v=1"></script>
 </body>
 </html>
