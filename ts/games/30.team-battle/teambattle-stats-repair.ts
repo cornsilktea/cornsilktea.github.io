@@ -191,8 +191,9 @@ class TeamBattleRepairMatch {
     return Math.min(...this.holders.map((holder) => holder.entry.at || 0));
   }
 
-  /* 나가지 않은 학생들의 승패로 이긴 팀을 정하고, 모두 나갔으면 점수판으로 정한다. 정할 수 없으면 -1 */
-  winnerTeam(): number {
+  /* 나가지 않은 학생들의 승패 → 다른 기록(보관소·이긴 학생의 목록 줄)에 남은 이긴 팀 → 점수판 순으로 정한다. 정할 수 없으면 -1.
+     나간 학생의 점수판은 나간 순간의 점수라 마지막에만 쓴다 */
+  winnerTeam(knownWinner: number = -1): number {
     const votes = [0, 0];
     this.holders.forEach((holder) => {
       const me = holder.entry.players[holder.entry.myIndex];
@@ -200,6 +201,7 @@ class TeamBattleRepairMatch {
       votes[holder.entry.win ? me.team : 1 - me.team]++;
     });
     if (votes[0] !== votes[1]) return votes[0] > votes[1] ? 0 : 1;
+    if (knownWinner === 0 || knownWinner === 1) return knownWinner;
     const score = this.source.entry.score;
     return score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
   }
@@ -368,6 +370,28 @@ class TeamBattleRepairPlan {
   }
 }
 
+/* 최근 20매치 밖에 남은 이긴 팀(2026-12-21, "이긴 팀을 알 수 없음"으로 멈추던 문제): 경기 보관소의 이긴 팀(w)과,
+   이긴 학생의 최근 매치 목록 줄(r:1 — 나간 학생은 늘 0 이라 1 이면 그 학생 팀이 이긴 것이 확실하다)을 본다 */
+class TeamBattleWinnerBook {
+  private readonly archived: Record<string, number> = {};
+
+  constructor(private readonly users: Record<string, TeamBattleRepairUserRaw>, archive: TeamBattleArchivedMatch[]) {
+    archive.forEach((match) => { this.archived[match.id] = match.winner; });
+  }
+
+  winnerOf(match: TeamBattleRepairMatch): number {
+    const stored = this.archived[match.key];
+    if (stored === 0 || stored === 1) return stored;
+    const players = match.source.entry.players;
+    for (const uid of Object.keys(this.users)) {
+      const row = TeamBattleArchive.decodeRow(match.key, AccountShape.slots(this.users[uid]?.matches?.teambattle)[match.key]);
+      const line = row && row.r === 1 ? players[row.i] : undefined;
+      if (line && !line.ai && line.char === row!.c) return line.team;
+    }
+    return -1;
+  }
+}
+
 class TeamBattleRepairPlanner {
   constructor(private readonly includeLeft: boolean) {}
 
@@ -376,9 +400,10 @@ class TeamBattleRepairPlanner {
     const byKey = this.collect(users);
     const byNick = this.nickIndex(users);
     const fixes: Record<string, TeamBattleRepairFix> = {};
+    const winners = new TeamBattleWinnerBook(users, archive);
     plan.matches.push(...Object.keys(byKey).map((key) => byKey[key]).sort((a, b) => a.at - b.at));
     plan.matches.forEach((match) => {
-      const winnerTeam = match.winnerTeam();
+      const winnerTeam = match.winnerTeam(winners.winnerOf(match));
       match.source.entry.players.forEach((line, index) => {
         if (line.ai || match.holders.some((holder) => holder.entry.myIndex === index)) return;
         const uid = this.findUid(line.name, match, byNick, users);
@@ -386,11 +411,11 @@ class TeamBattleRepairPlanner {
         if (!uid.length) return skip("계정을 찾지 못함(로그인하지 않았거나 닉네임이 다름)");
         if (uid.length > 1) return skip("같은 닉네임 학생이 " + uid.length + "명이라 누구인지 정할 수 없음");
         if (match.heldBy(uid[0])) return;
-        if (winnerTeam < 0) return skip("이긴 팀을 알 수 없음");
         if (line.left && !this.includeLeft) return skip("중간에 나감(패배로 넣지 않기로 함)");
         const fix = fixes[uid[0]] = fixes[uid[0]] || new TeamBattleRepairFix(uid[0], users[uid[0]]);
         if (fix.has(match.key)) return;
         if (!fix.fitsRecent(match.at)) { plan.agedOutLines++; return; }
+        if (winnerTeam < 0 && !line.left) return skip(RecentBlockList.whenText(match.at) + " 판: 끝까지 한 학생의 기록이 하나도 없어 이긴 팀을 알 수 없음(채울 수 없음)");
         fix.add(match, index, winnerTeam);
       });
     });
@@ -497,7 +522,7 @@ class TeamBattleArchiveKeeper {
     Object.keys(holders).forEach((key) => {
       if (known[key]) return;
       const group = holders[key];
-      const first = group[0];
+      const first = group.filter((holder) => !holder.entry.players[holder.entry.myIndex].left)[0] || group[0];
       const stored = TeamBattleArchive.fromLegacy(first.entry, first.uid);
       group.forEach((holder) => {
         const line = stored.p[holder.entry.myIndex];

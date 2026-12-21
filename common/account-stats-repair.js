@@ -404,6 +404,8 @@ class AccountRepairReport {
             return "";
         const added = result.additions.reduce((sum, item) => sum + item.list.length, 0);
         const archiveText = (result.moved ? "옛 최근 매치 " + result.moved + "경기를 경기 보관소로 옮겼습니다. " : "") + (result.pruned ? "보관 한도를 넘은 오래된 " + result.pruned + "경기를 지웠습니다. " : "");
+        if (!added && result.skips.length)
+            return "통계 정상화: " + archiveText + "채울 수 있는 빠진 기록은 없습니다. 아래 " + result.skips.length + "줄은 까닭이 있어 채우지 못했습니다.";
         if (!added)
             return "통계 정상화: " + archiveText + "빠진 기록이 없습니다.";
         return "통계 정상화: " + archiveText + "학생 " + result.studentCount + "명의 빠진 판 " + added + "개를 채웠습니다." + (result.skips.length ? " (건너뜀 " + result.skips.length + "줄)" : "");
