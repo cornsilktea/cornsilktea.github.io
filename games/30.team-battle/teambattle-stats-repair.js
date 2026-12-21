@@ -367,7 +367,7 @@ class TeamBattleRepairPlanner {
                     return;
                 }
                 if (winnerTeam < 0 && !line.left)
-                    return skip(RecentBlockList.whenText(match.at) + " 판: 끝까지 한 학생의 기록이 하나도 없어 이긴 팀을 알 수 없음(채울 수 없음)");
+                    return;
                 fix.add(match, index, winnerTeam);
             });
         });

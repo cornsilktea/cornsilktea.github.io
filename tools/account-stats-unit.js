@@ -909,7 +909,7 @@ const duplicateChecks = (async () => {
   const planLeaver = (all, archive) => new K.TeamBattleRepairPlanner(true).plan(all, archive || []);
   const skipOf = (plan) => plan.skips.filter((skip) => skip.name === "라");
   const unknown = leaverOnly(), unknownPlan = planLeaver(unknown.all);
-  check("정상화(30번): 나간 학생 기록뿐이고 동점이면 채우지 않고 언제 판인지와 까닭을 알림", skipOf(unknownPlan).length === 1 && /판: .*이긴 팀을 알 수 없음/.test(skipOf(unknownPlan)[0].reason) && !unknownPlan.fixes.length, unknownPlan.skips);
+  check("정상화(30번): 나간 학생 기록뿐이고 동점이면 채우지 않고 표에도 내지 않음", !skipOf(unknownPlan).length && !unknownPlan.fixes.length, unknownPlan.skips);
   const byArchive = planLeaver(leaverOnly().all, [archived(Object.assign({}, unknown.base, { winnerTeam: 1 }), "W-1", at)]);
   const archiveFix = byArchive.fixes.find((fix) => fix.uid === "a4");
   check("정상화(30번): 이긴 팀을 경기 보관소에서 찾아 채움", !skipOf(byArchive).length && !!archiveFix && archiveFix.statsNode.g === 1 && archiveFix.statsNode.w === 1, byArchive.skips);

@@ -415,7 +415,7 @@ class TeamBattleRepairPlanner {
         const fix = fixes[uid[0]] = fixes[uid[0]] || new TeamBattleRepairFix(uid[0], users[uid[0]]);
         if (fix.has(match.key)) return;
         if (!fix.fitsRecent(match.at)) { plan.agedOutLines++; return; }
-        if (winnerTeam < 0 && !line.left) return skip(RecentBlockList.whenText(match.at) + " 판: 끝까지 한 학생의 기록이 하나도 없어 이긴 팀을 알 수 없음(채울 수 없음)");
+        if (winnerTeam < 0 && !line.left) return;
         fix.add(match, index, winnerTeam);
       });
     });
