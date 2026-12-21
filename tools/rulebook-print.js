@@ -17,7 +17,7 @@ class RulebookParser {
     this.html = [];
     this.title = "";
     this.subtitle = "";
-    this.appendixCount = 0;
+    this.inArticle = false;
   }
 
   parse() {
@@ -45,11 +45,17 @@ class RulebookParser {
     else if (/^- /.test(line)) this.list("ul", /^- /);
     else if (/^\s*\d+\. /.test(line)) this.list("ol", /^\s*\d+\. /);
     else if (line.startsWith("![")) this.picture(line);
-    else if (article) this.push(`<h3><span>${article[1]}</span> ${article[2]}</h3>` + (article[3] ? `<p>${this.inline(article[3])}</p>` : ""));
+    else if (article) this.push(`${this.closeArticle()}<div class="article"><h3><span>${article[1]}</span> ${article[2]}</h3>` + (article[3] ? `<p>${this.inline(article[3])}</p>` : ""));
     else if (clause) this.push(`<div class="clause"><i>${clause[1]}</i><div>${this.inline(clause[2])}</div></div>`);
     else if (/^\*\*[^*]+\*\*$/.test(line)) this.titledTable(line.slice(2, -2));
     else if (/^\*[^*]+\*$/.test(line)) this.push(`<h4>${line.slice(1, -1)}</h4>`);
     else this.push(`<p>${this.inline(line)}</p>`);
+  }
+
+  closeArticle() {
+    const close = this.inArticle ? "</div>" : "";
+    this.inArticle = true;
+    return close;
   }
 
   push(html) { this.html.push(html); this.at++; }
@@ -62,9 +68,9 @@ class RulebookParser {
   }
 
   section(kind, title) {
-    const close = this.html.length ? "</section>" : "";
-    const order = kind === "appendix" ? ` a${++this.appendixCount}` : "";
-    this.push(`${close}<section class="${kind}${order}"><h2>${title}</h2>`);
+    const close = (this.inArticle ? "</div>" : "") + (this.html.length ? "</section>" : "");
+    this.inArticle = false;
+    this.push(`${close}<section class="${kind}"><h2>${title}</h2>`);
   }
 
   take(pattern) {
@@ -126,11 +132,11 @@ td.short { white-space: nowrap; }
 th.blue { background: #dbe8f7; } th.red { background: #f9dcdc; }
 figure { margin: 2mm 0; break-inside: avoid; text-align: center; }
 figure svg { width: 78%; height: auto; }
-.appendix { break-inside: avoid; }
+.article, .appendix { break-inside: avoid; }
+.chapter + .appendix { break-before: page; }
+.chapter + .appendix h2 { margin-top: 0; }
 .half { display: inline-block; width: 48.5%; vertical-align: top; }
 .half + .half { margin-left: 3%; }
-.appendix.a2 { break-before: page; }
-.appendix.a2 h2 { margin-top: 0; }
 .appendix th, .appendix td { padding-top: .5mm; padding-bottom: .5mm; }
 `;
 
