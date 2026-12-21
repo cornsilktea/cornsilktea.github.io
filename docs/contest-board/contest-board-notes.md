@@ -11,7 +11,7 @@
 | `ts/contest-board/contest-board-store.ts` | 읽기(변경 알림 후 다시 읽기)·쓰기·끊김 대기열(`ContestOutbox`) |
 | `ts/contest-board/contest-board-board.ts` | 전광판 화면(리그전·플레이오프)·새 결과 탭 제목 알림 |
 | `ts/contest-board/contest-board-recorder.ts` | 기록 입력 화면 |
-| `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·타이브레이커·기록 담당) |
+| `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·기록 담당) |
 | `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
 | `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
 | `contest-board/*.js` | 컴파일 결과(손으로 고치지 않음) |
@@ -20,7 +20,7 @@
 ```powershell
 cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tools/contest-board-unit.js
 ```
-- 규칙 검사 54건: 리그전 대진(블루·레드 2회씩, 연속 대전 없음), 3승 종료·5경기 열림, 동점 순서, 몰수 0:10, 실격 3-0, 타이브레이커 진영, 플레이오프 진출·수정 경고.
+- 규칙 검사 52건: 리그전 대진(블루·레드 2회씩, 연속 대전 없음), 3승 종료·5경기 열림, 동점 순서, 몰수 0:10, 실격 3-0, 상대 전적·추첨, 플레이오프 진출·수정 경고.
 - 화면 시험: `node tools/contest-board-lab.js` 로 `.claude/contest-board-lab.html` 을 만들고 `http://localhost:8765/.claude/contest-board-lab.html?c=contest&view=admin&role=teacher` 를 연다(`role=teacher|recorder|none`, 가짜 메모리 DB 라 실제 Firebase 에 아무것도 안 보냄).
 
 ## 선생님이 해야 하는 것
@@ -32,7 +32,7 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - 실제 구글 로그인·실제 Firebase·실제 갤럭시탭/노트북에서의 확인은 못 했다(가짜 DB 로만 시험).
 - 입력 기록(누가·언제) 로그는 아직 없다.
 - 실격 처리 때 이미 진행 중이던 대전의 기록 경기는 무시하고 3-0 으로 계산한다.
-- 진행 중인 대전의 이미 입력된 경기는 승점은 대전이 끝나야 오르지만, 포인트 득실·킬은 입력 즉시 순위에 반영된다.
+- 진행 중인 대전의 이미 입력된 경기는 승점은 대전이 끝나야 오르지만, 세트 득실·스코어는 입력 즉시 순위에 반영된다.
 - 서버 노트북에서 전광판 탭을 열어 두는 것이 서버 부하(`_server.csv`)에 영향이 없는지는 대회 전에 확인해야 한다.
 
 ## 여러 탭을 열면 "대회가 없습니다"로 보이던 문제 (2026-12-21)
@@ -41,6 +41,11 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - 읽기·쓰기는 8초 안에 답이 없으면 실패로 보고 5초 뒤 다시 읽는다. `ContestLoadNotice` 가 불러오는 중·읽지 못함·대회 없음을 나눠 보여 주고, 다 읽기 전에는 `새 대회 만들기` 가 눌리지 않는다.
 
 ## 기록 입력은 스코어만 (2026-12-21 선생님 요청, 설계서 3절의 "이긴 반 고르기"를 대체)
-- 두 반의 스코어(킬)만 넣으면 큰 쪽이 승(`ContestGameEdit.recordFromScore`). 이긴 반 버튼과 `1`/`2` 키는 없앴다. 대회모드는 연장전이라 동점이 없으므로 같은 스코어는 저장되지 않는다.
+- 두 반의 킬 스코어만 넣으면 큰 쪽이 승(`ContestGameEdit.recordFromScore`). 이긴 반 버튼과 `1`/`2` 키는 없앴다. 대회모드는 연장전이라 동점이 없으므로 같은 스코어는 저장되지 않는다.
 - `몰수`·`삭제`·`이 대전 기록 모두 삭제`는 교사에게만 보인다. 학생은 스코어 입력과 고치기만 한다.
 - 가운데 경기를 지우면 그 경기부터 다시 입력한다(빈 경기가 있는 동안은 대전이 끝난 것으로 보지 않음).
+
+## 순위 기준 (2026-12-21 선생님 요청, 규정 제8조의3)
+- 현상금(30번 노트 5-38)이 생겨 킬 수가 아니라 **킬 스코어**로 센다. 저장 자리 이름 `kills` 는 그대로 두었다(DB 규칙 변경 없음).
+- 승점 → 세트 득실(`setDiff`) → 스코어 득실(`scoreDiff`) → 스코어 합(`scoreSum`) → 상대 전적(`ContestHeadToHead`). 혼성 단판 타이브레이커는 없앴다.
+- 세 반 이상이면 그 반들끼리의 승수로 가르고, 갈린 뒤 남은 반끼리 다시 본다. 끝까지 같으면 `플레이오프 시작` 때 추첨(`ContestRankDraw`)해 시드로 저장한다. 추첨은 제안한 처리이며 선생님이 바꿀 수 있다.

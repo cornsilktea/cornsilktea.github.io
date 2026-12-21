@@ -83,7 +83,7 @@ class ContestRecorderView {
         const score = ContestLabels.scoreText(state, teams);
         const start = !match.started && state.played === 0 ? '<button class="cb-btn cb-primary" data-act="start">대전 시작</button>' : "";
         const rows = [];
-        for (let n = 1; n <= ContestMatchRules.maxGames(match); n++) {
+        for (let n = 1; n <= ContestRulesConfig.MAX_GAMES; n++) {
             const exists = Boolean(match.games && match.games[ContestGameKeys.keyOf(n)]);
             if (exists)
                 rows.push(this.savedGameHtml(match, teams, n));
@@ -106,10 +106,10 @@ class ContestRecorderView {
         const remove = this.isTeacher ? ' <button class="cb-btn cb-small" data-act="remove" data-game="' + n + '">삭제</button>' : "";
         const editing = this.draftKey === "edit" + n;
         const edit = editing ? this.formHtml(match, teams, n) : ' <button class="cb-btn cb-small" data-act="edit" data-game="' + n + '">고치기</button>';
-        return ('<div class="cb-game"><div class="cb-gline"><b>' + n + "경기</b> · " + ContestLabels.composition(match, n) + " · 승 " + ContestHtml.escape(record.winner) + " · " + ContestHtml.escape(kills) + forfeit + edit + remove + "</div></div>");
+        return ('<div class="cb-game"><div class="cb-gline"><b>' + n + "경기</b> · " + ContestLabels.composition(n) + " · 승 " + ContestHtml.escape(record.winner) + " · " + ContestHtml.escape(kills) + forfeit + edit + remove + "</div></div>");
     }
     newGameHtml(match, teams, n) {
-        return '<div class="cb-game cb-newgame"><div class="cb-gline"><b>' + n + "경기 입력</b> · " + ContestLabels.composition(match, n) + "</div>" + this.formHtml(match, teams, n) + "</div>";
+        return '<div class="cb-game cb-newgame"><div class="cb-gline"><b>' + n + "경기 입력</b> · " + ContestLabels.composition(n) + "</div>" + this.formHtml(match, teams, n) + "</div>";
     }
     sidesOf(teams, n) {
         const blueOfGame = ContestLabels.blueClassOf(teams, n);
@@ -237,7 +237,7 @@ class ContestRecorderView {
             return;
         const teams = ContestMatchRules.teamsOf(tournament, id);
         const winner = loser === teams.blue ? teams.red : teams.blue;
-        if (!window.confirm(loser + " 몰수패로 기록합니다. (" + loser + " 0킬 · " + winner + " 10킬) 계속할까요?"))
+        if (!window.confirm(loser + " 몰수패로 기록합니다. (" + loser + " 0 : 10 " + winner + ") 계속할까요?"))
             return;
         this.forfeitFor = null;
         await this.commit(tournament, id, tournament.matches[id], teams, game, ContestGameEdit.forfeitRecord(loser, winner));

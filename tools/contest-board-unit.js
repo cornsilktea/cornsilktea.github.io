@@ -1,7 +1,7 @@
 // 대회 관리·전광판: 규칙 엔진 단위 검사. 실행: npx tsc -p . 다음 node tools/contest-board-unit.js
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const names = ["ContestRulesConfig", "ContestGameKeys", "ContestSchedule", "ContestMatchRules", "ContestGameEdit", "ContestStandings", "ContestLeagueProgress", "ContestTiebreakPlan", "ContestPlayoff", "ContestNextMatch", "ContestStageGate", "ContestTournamentFactory"];
+const names = ["ContestRulesConfig", "ContestGameKeys", "ContestSchedule", "ContestMatchRules", "ContestGameEdit", "ContestStandings", "ContestLeagueProgress", "ContestHeadToHead", "ContestRankDraw", "ContestPlayoff", "ContestNextMatch", "ContestStageGate", "ContestTournamentFactory"];
 const src = fs.readFileSync(path.join(root, "contest-board/contest-board-rules.js"), "utf8") + "\n;({" + names.join(",") + "})";
 const K = vm.runInNewContext(src, { Object, Array, Math, Number, String, JSON, isFinite });
 
@@ -104,7 +104,7 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
 
 {
   const f = K.ContestGameEdit.forfeitRecord("2반", "1반");
-  check("몰수 경기: 몰수패 팀 0킬·상대 10킬", f.winner === "1반" && f.kills["2반"] === 0 && f.kills["1반"] === 10 && f.forfeit === "2반");
+  check("몰수 경기: 몰수패 팀 0점·상대 10점", f.winner === "1반" && f.kills["2반"] === 0 && f.kills["1반"] === 10 && f.forfeit === "2반");
 }
 
 {
@@ -120,78 +120,54 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
   check("순위: 승점순 1반~5반", rows.map((r) => r.cls).join() === "1반,2반,3반,4반,5반", rows.map((r) => r.cls));
   check("1반 승점 4·승 4", rows[0].points === 4 && rows[0].wins === 4 && rows[0].losses === 0);
   check("5반 승점 0·패 4", rows[4].points === 0 && rows[4].losses === 4);
-  check("포인트 득실은 3-0 네 번이면 +12", rows[0].gameDiff === 12 && rows[4].gameDiff === -12);
-  check("킬 득실 = 킬 − 데스", rows[0].killDiff === rows[0].kills - rows[0].deaths && rows[0].killDiff > 0);
+  check("세트 득실은 3-0 네 번이면 +12", rows[0].setDiff === 12 && rows[4].setDiff === -12);
+  check("스코어 득실 = 얻은 스코어 − 내준 스코어", rows[0].scoreDiff === rows[0].scoreSum - rows[0].concededSum && rows[0].scoreDiff > 0);
   check("동률 없으면 tied 없음", rows.every((r) => !r.tied) && K.ContestStageGate.canClose(t));
   check("리그 마감 가능 조건", K.ContestLeagueProgress.allFinished(t));
 }
 
-{
-  const t = newTournament();
-  const rowsFor = () => K.ContestStandings.compute(t);
-  const m = t.matches;
-  const result = {};
-  for (const id of K.ContestSchedule.orderedIds(t)) result[id] = null;
-  // 모든 대전을 블루 팀이 3:0 으로 이긴다 → 각 반 2승 2패, 킬도 같게 맞춘다
-  for (const id of K.ContestSchedule.orderedIds(t)) playMatch(t, id, m[id].blue, 0, 10, 5);
-  let rows = rowsFor();
-  check("모두 2승 2패·킬 같으면 전원 동률", rows.every((r) => r.points === 2 && r.tied));
-  check("동률 그룹은 5개 반 전체", K.ContestTiebreakPlan.unresolvedGroups(rows).length === 1 && K.ContestTiebreakPlan.unresolvedGroups(rows)[0].length === 5);
-}
-
-{
+function leagueOf(winnerOf) {
   const t = newTournament();
   for (const id of K.ContestSchedule.orderedIds(t)) {
     const m = t.matches[id];
-    const rank = { "1반": 1, "2반": 2, "3반": 3, "4반": 4, "5반": 5 };
-    const w = rank[m.blue] < rank[m.red] ? m.blue : m.red;
-    playMatch(t, id, w, 0);
+    playMatch(t, id, winnerOf(m, [m.blue, m.red].sort().join()), 0, 10, 5);
   }
-  // 3반·4반을 동률로 만들기: 3반-4반 대전 결과를 4반 승으로 바꿔 3반·4반이 2승 2패가 되는지 확인
+  return t;
+}
+
+{
+  const rows = K.ContestStandings.compute(leagueOf((m, pair) => {
+    if (pair === "3반,4반") return "4반";
+    if (pair === "4반,5반") return "5반";
+    if (pair === "3반,5반") return "3반";
+    return [m.blue, m.red].sort()[0];
+  }));
+  const tied = rows.filter((r) => r.tied).map((r) => r.cls).sort().join();
+  check("세 반이 서로 물고 물리면 그 세 반만 동률로 남음", tied === "3반,4반,5반" && rows[0].cls === "1반" && rows[1].cls === "2반", rows.map((r) => [r.cls, r.rank]));
+  check("세 반 동률은 3등 자리에 함께", rows.slice(2).every((r) => r.rank === 3));
+  check("추첨 대상은 그 세 반뿐", K.ContestRankDraw.tiedGroups(rows).length === 1 && K.ContestRankDraw.tiedGroups(rows)[0].length === 3);
+  const lots = [0.5, 0.1, 0.9, 0.2, 0.4];
+  const order = K.ContestRankDraw.order(rows, () => lots.shift());
+  check("추첨은 동률끼리만 순서를 바꿈", order.slice(0, 2).join() === "1반,2반" && order.slice(2).sort().join() === "3반,4반,5반", order);
+}
+
+{
+  const t = leagueOf((m, pair) => (pair === "1반,5반" ? "5반" : pair === "4반,5반" ? "4반" : [m.blue, m.red].sort()[0]));
   const rows = K.ContestStandings.compute(t);
-  check("기본 순위", rows.map((r) => r.cls).join() === "1반,2반,3반,4반,5반");
-  const a = K.ContestTiebreakPlan.leagueSides(t, "3반", "4반");
-  check("타이브레이커 진영: 리그전 3반(블루)-4반(레드)의 반대 → 블루 4반", a.blue === "4반" && a.red === "3반", a);
-  const b = K.ContestTiebreakPlan.leagueSides(t, "5반", "1반");
-  check("타이브레이커 진영: 리그전 5반(블루)-1반(레드)의 반대 → 블루 1반", b.blue === "1반" && b.red === "5반", b);
-  const tb = K.ContestTiebreakPlan.matchFor(t, "3반", "4반", 1);
-  t.matches[K.ContestTiebreakPlan.idOf("3반", "4반")] = tb;
-  check("타이브레이커는 단판(1경기)", K.ContestMatchRules.maxGames(tb) === 1 && K.ContestMatchRules.winsNeeded(tb) === 1);
+  check("두 반이 모두 같으면 서로 이긴 반이 위(1반 > 2반)", rows[0].cls === "1반" && rows[1].cls === "2반" && rows[0].points === rows[1].points && rows[0].scoreSum === rows[1].scoreSum && !rows[0].tied && !rows[1].tied, rows.map((r) => [r.cls, r.points, r.rank]));
 }
 
 {
-  // 3반·4반 동률 + 타이브레이커로 순서가 정해지는 경우를 만든다
-  const t = newTournament();
-  for (const id of K.ContestSchedule.orderedIds(t)) {
-    const m = t.matches[id];
-    const rank = { "1반": 1, "2반": 2, "3반": 3, "4반": 4, "5반": 5 };
-    let w = rank[m.blue] < rank[m.red] ? m.blue : m.red;
-    if ([m.blue, m.red].sort().join() === "3반,4반") w = "4반";
-    if ([m.blue, m.red].sort().join() === "2반,5반") w = "5반";
-    playMatch(t, id, w, 0);
-  }
+  const t = leagueOf((m, pair) => (pair === "1반,2반" ? "2반" : pair === "2반,5반" ? "5반" : [m.blue, m.red].sort()[0]));
   const rows = K.ContestStandings.compute(t);
-  check("3반·4반이 같은 성적이면 동률 그룹", K.ContestTiebreakPlan.unresolvedGroups(rows).some((g) => g.indexOf("3반") >= 0 && g.indexOf("4반") >= 0) || rows.find((r) => r.cls === "3반").points !== rows.find((r) => r.cls === "4반").points, rows.map((r) => [r.cls, r.points]));
+  check("반 번호가 뒤여도 상대 전적에서 이기면 위(2반 > 1반)", rows[0].cls === "2반" && rows[1].cls === "1반" && rows[0].points === rows[1].points && rows[0].rank === 1 && rows[1].rank === 2 && !rows[0].tied, rows.map((r) => [r.cls, r.points, r.rank]));
 }
 
 {
-  const t = newTournament();
-  for (const id of K.ContestSchedule.orderedIds(t)) {
-    const m = t.matches[id];
-    playMatch(t, id, m.blue, 0, 10, 5);
-  }
+  const t = leagueOf((m) => m.blue);
   t.meta.leagueClosed = true;
-  const groups = K.ContestTiebreakPlan.unresolvedGroups(K.ContestStandings.compute(t));
-  check("전원 동률이면 마감 뒤에도 플레이오프 못 감", !K.ContestStageGate.canStartPlayoff(t) && groups.length === 1);
-  const id = K.ContestTiebreakPlan.idOf("1반", "2반");
-  t.matches[id] = K.ContestTiebreakPlan.matchFor(t, "1반", "2반", 1);
-  playGame(t, id, 1, t.matches[id].blue, 4, 2);
-  check("타이브레이커 승자가 같은 그룹에서 앞서 간다", (() => {
-    const rows = K.ContestStandings.compute(t);
-    const iw = rows.findIndex((r) => r.cls === t.matches[id].blue);
-    const il = rows.findIndex((r) => r.cls === t.matches[id].red);
-    return iw < il;
-  })());
+  const levels = K.ContestHeadToHead.levels(t, K.ContestRulesConfig.CLASSES);
+  check("전원 2승 2패면 한 묶음으로 남고 추첨으로 플레이오프 시작", levels.length === 1 && K.ContestStageGate.canStartPlayoff(t) && new Set(K.ContestStageGate.seedsFrom(t)).size === 5);
 }
 
 {
@@ -237,8 +213,8 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
   check("실격 반은 순위표에서 표시", before.disqualified === true);
   const rows = K.ContestStandings.compute(t);
   const won = rows.filter((r) => r.cls !== "3반" && r.wins === 1).length;
-  check("실격 반이 낀 안 한 대전은 상대 3-0 승", won === 4 && rows.find((r) => r.cls === "3반").losses === 4 && rows.find((r) => r.cls === "3반").gameDiff === -12);
-  check("실격 반 대전의 킬·데스는 0", rows.every((r) => r.kills === 0 && r.deaths === 0));
+  check("실격 반이 낀 안 한 대전은 상대 3-0 승", won === 4 && rows.find((r) => r.cls === "3반").losses === 4 && rows.find((r) => r.cls === "3반").setDiff === -12);
+  check("실격 반 대전의 스코어는 0", rows.every((r) => r.scoreSum === 0 && r.concededSum === 0));
   check("실격 반 대전은 끝난 것으로 셈", K.ContestLeagueProgress.finishedCount(t) === 4);
 }
 
@@ -248,8 +224,8 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
   playMatch(t, id, "1반", 1, 10, 5);
   const rows = K.ContestStandings.compute(t);
   const a = rows.find((r) => r.cls === "1반"), b = rows.find((r) => r.cls === "2반");
-  check("3:1 이면 포인트 득실 +2/-2", a.gameDiff === 2 && b.gameDiff === -2, [a.gameDiff, b.gameDiff]);
-  check("킬 합 40·데스 합 20(상대 킬)", a.kills === 40 && a.deaths === 20 && b.kills === 20 && b.deaths === 40, [a.kills, a.deaths]);
+  check("3:1 이면 세트 득실 +2/-2", a.setDiff === 2 && b.setDiff === -2, [a.setDiff, b.setDiff]);
+  check("스코어 합 40·내준 스코어 20", a.scoreSum === 40 && a.concededSum === 20 && b.scoreSum === 20 && b.concededSum === 40, [a.scoreSum, a.concededSum]);
 }
 
 if (failures.length) {

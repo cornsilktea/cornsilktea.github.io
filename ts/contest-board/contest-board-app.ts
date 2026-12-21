@@ -28,7 +28,7 @@ class ContestMenuView {
     const admin = this.roles.teacher ? '<a class="cb-menubtn" href="contest-board.html?c=contest&view=admin">관리<small>대회 만들기 · 기록 담당 · 마감 · 플레이오프 · 실격</small></a>' : "";
     this.root.innerHTML =
       '<header class="cb-head"><h1>대회 관리</h1><a class="cb-back" href="contest.html">← 대회서버</a></header><div class="cb-menu">' +
-      '<a class="cb-menubtn" href="contest-board.html?c=contest&view=record">기록 입력<small>경기마다 이긴 반과 킬 수를 입력합니다</small></a>' +
+      '<a class="cb-menubtn" href="contest-board.html?c=contest&view=record">기록 입력<small>경기마다 두 반의 스코어를 입력합니다</small></a>' +
       '<a class="cb-menubtn" href="contest-board.html?view=board" target="_blank" rel="noopener">전광판 보기 (새 탭)<small>서버 노트북 2번 탭으로 열어 두세요</small></a>' +
       admin + "</div>";
   }

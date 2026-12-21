@@ -60,7 +60,7 @@ class ContestAdminView {
         const tournament = this.store.tournament();
         const focused = document.activeElement;
         const keep = focused && this.root.contains(focused) && focused.tagName === "INPUT" ? { id: focused.id, value: focused.value } : null;
-        this.root.innerHTML = this.createHtml() + (tournament ? this.stageHtml(tournament) + this.disqualifyHtml(tournament) + this.tiebreakHtml(tournament) : "") + this.recordersHtml();
+        this.root.innerHTML = this.createHtml() + (tournament ? this.stageHtml(tournament) + this.disqualifyHtml(tournament) : "") + this.recordersHtml();
         if (keep && keep.id) {
             const input = document.getElementById(keep.id);
             if (input) {
@@ -74,10 +74,10 @@ class ContestAdminView {
             '<label>대회 이름 <input id="cb-title" value="학급 대항 e스포츠 대회"></label> ' + this.createStatus.buttonHtml(this.store.loadState() === "ready") + this.createStatus.messageHtml() + this.createStatus.currentHtml(this.store.tournament(), this.store.loadState()) + "</div>");
     }
     stageHtml(tournament) {
-        const unresolved = ContestTiebreakPlan.unresolvedGroups(ContestStandings.compute(tournament));
+        const unresolved = ContestRankDraw.tiedGroups(ContestStandings.compute(tournament));
         const finished = ContestLeagueProgress.finishedCount(tournament);
         const total = ContestLeagueProgress.total(tournament);
-        const closeNote = tournament.meta.leagueClosed ? "리그전이 마감되었습니다." + (unresolved.length ? " 동률: " + unresolved.map((group) => group.join("·")).join(" / ") : " 동률이 없습니다.") : "리그전 " + finished + "/" + total + "대전 완료";
+        const closeNote = tournament.meta.stage !== "league" ? "플레이오프를 진행하고 있습니다. 시드: " + (tournament.meta.seeds || []).map((cls, index) => index + 1 + "등 " + cls).join(", ") : tournament.meta.leagueClosed ? "리그전이 마감되었습니다." + (unresolved.length ? " 상대 전적까지 같은 반: " + unresolved.map((group) => group.join("·")).join(" / ") + " (플레이오프를 시작할 때 추첨합니다)" : " 순위가 모두 정해졌습니다.") : "리그전 " + finished + "/" + total + "대전 완료";
         const buttons = [];
         if (ContestStageGate.canClose(tournament))
             buttons.push('<button class="cb-btn cb-primary" data-act="close">리그전 마감</button>');
@@ -94,14 +94,8 @@ class ContestAdminView {
     disqualifyHtml(tournament) {
         const out = Object.keys(tournament.meta.disqualified || {}).filter((cls) => tournament.meta.disqualified[cls]);
         const list = out.length ? out.map((cls) => ContestHtml.escape(cls) + ' <button class="cb-btn cb-small" data-act="undisq" data-cls="' + ContestHtml.escape(cls) + '">실격 취소</button>').join(" · ") : "없음";
-        return ('<div class="cb-card"><h2>실격 처리</h2><p>실격 반의 남은 대전은 상대 3-0 승, 킬·데스 0 대 0으로 계산됩니다.</p><p>현재 실격: ' + list + "</p>" +
+        return ('<div class="cb-card"><h2>실격 처리</h2><p>실격 반의 남은 대전은 상대 3-0 승, 스코어 0 대 0으로 계산됩니다.</p><p>현재 실격: ' + list + "</p>" +
             '<label>반 <select id="cb-disq">' + this.classOptions(tournament) + '</select></label> <button class="cb-btn cb-danger" data-act="disq">실격 처리</button></div>');
-    }
-    tiebreakHtml(tournament) {
-        if (!tournament.meta.leagueClosed)
-            return "";
-        return ('<div class="cb-card"><h2>타이브레이커 대전 직접 추가</h2><p>동률이 3개 반 이상이면 여기서 한 대전씩 만듭니다. 진영은 리그전 1경기 진영의 반대로 자동 배정됩니다.</p>' +
-            '<label>반 A <select id="cb-tb-a">' + this.classOptions(tournament) + '</select></label> <label>반 B <select id="cb-tb-b">' + this.classOptions(tournament) + '</select></label> <button class="cb-btn" data-act="tiebreak">대전 추가</button></div>');
     }
     recordersHtml() {
         const list = this.recorders.length ? this.recorders.map((email) => ContestHtml.escape(email) + ' <button class="cb-btn cb-small" data-act="unrecorder" data-email="' + ContestHtml.escape(email) + '">해제</button>').join("<br>") : "아직 없습니다";
@@ -123,7 +117,6 @@ class ContestAdminView {
             playoff: () => this.startPlayoff(),
             disq: () => this.save(this.base() + "/meta/disqualified/" + this.input("cb-disq"), true),
             undisq: () => this.save(this.base() + "/meta/disqualified/" + button.getAttribute("data-cls"), null),
-            tiebreak: () => this.addTiebreak(),
             recorder: () => this.addRecorder(),
             unrecorder: () => this.removeRecorder(button.getAttribute("data-email"))
         };
@@ -156,35 +149,15 @@ class ContestAdminView {
         this.render();
     }
     async closeLeague() {
-        const tournament = this.store.tournament();
-        if (!window.confirm("리그전을 마감할까요? 마감하면 순위가 확정되고 동률은 타이브레이커로 갑니다."))
+        if (!window.confirm("리그전을 마감할까요? 승점·득실이 모두 같은 반은 상대 전적으로 순위가 정해집니다."))
             return;
         await this.save(this.base() + "/meta/leagueClosed", true);
-        const closed = Object.assign({}, tournament, { meta: Object.assign({}, tournament.meta, { leagueClosed: true }) });
-        const groups = ContestTiebreakPlan.unresolvedGroups(ContestStandings.compute(closed));
-        let order = Object.keys(tournament.matches).filter((id) => tournament.matches[id].stage === "tiebreak").length;
-        for (const group of groups) {
-            if (group.length !== 2) {
-                window.alert(group.join("·") + " 는 3개 반 이상 동률입니다. 아래 '타이브레이커 대전 직접 추가'로 대전을 만드세요.");
-                continue;
-            }
-            order += 1;
-            await this.save(this.base() + "/matches/" + ContestTiebreakPlan.idOf(group[0], group[1]), ContestTiebreakPlan.matchFor(tournament, group[0], group[1], order));
-        }
-    }
-    async addTiebreak() {
-        const tournament = this.store.tournament();
-        const a = this.input("cb-tb-a");
-        const b = this.input("cb-tb-b");
-        if (!a || !b || a === b) {
-            window.alert("서로 다른 두 반을 고르세요.");
-            return;
-        }
-        const order = Object.keys(tournament.matches).filter((id) => tournament.matches[id].stage === "tiebreak").length + 1;
-        await this.save(this.base() + "/matches/" + ContestTiebreakPlan.idOf(a, b), ContestTiebreakPlan.matchFor(tournament, a, b, order));
     }
     async startPlayoff() {
         const tournament = this.store.tournament();
+        const tied = ContestRankDraw.tiedGroups(ContestStandings.compute(tournament));
+        if (tied.length && !window.confirm(tied.map((group) => group.join("·")).join(" / ") + "은 상대 전적까지 같습니다. 지금 추첨으로 순위를 정할까요?"))
+            return;
         const seeds = ContestStageGate.seedsFrom(tournament);
         if (!window.confirm("플레이오프를 시작할까요?\n시드: " + seeds.map((cls, index) => (index + 1) + "등 " + cls).join(", ")))
             return;

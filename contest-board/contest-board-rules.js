@@ -3,7 +3,6 @@ class ContestRulesConfig {
 }
 ContestRulesConfig.GAMES_TO_WIN = 3;
 ContestRulesConfig.MAX_GAMES = 5;
-ContestRulesConfig.TIEBREAK_GAMES = 1;
 ContestRulesConfig.FORFEIT_WINNER_KILLS = 10;
 ContestRulesConfig.MAX_KILLS = 999;
 ContestRulesConfig.CLASSES = ["1반", "2반", "3반", "4반", "5반"];
@@ -31,7 +30,7 @@ class ContestSchedule {
         return matches;
     }
     static sortKey(match) {
-        const stageRank = match.stage === "league" ? 0 : match.stage === "tiebreak" ? 1 : 2;
+        const stageRank = match.stage === "league" ? 0 : 1;
         return stageRank * 1000 + (match.day || 0) * 100 + match.order;
     }
     static orderedIds(tournament) {
@@ -59,12 +58,6 @@ class ContestMatchRules {
             return { blue: match.blue || null, red: match.red || null };
         return ContestPlayoff.resolve(tournament)[matchId] || { blue: null, red: null };
     }
-    static winsNeeded(match) {
-        return match.stage === "tiebreak" ? ContestRulesConfig.TIEBREAK_GAMES : ContestRulesConfig.GAMES_TO_WIN;
-    }
-    static maxGames(match) {
-        return match.stage === "tiebreak" ? ContestRulesConfig.TIEBREAK_GAMES : ContestRulesConfig.MAX_GAMES;
-    }
     static stateOf(match, teams) {
         const wins = {};
         if (teams.blue)
@@ -72,7 +65,7 @@ class ContestMatchRules {
         if (teams.red)
             wins[teams.red] = 0;
         const state = { wins, winner: null, done: false, played: 0, nextGame: 1, extraGames: [], countedGames: [] };
-        const needed = ContestMatchRules.winsNeeded(match);
+        const needed = ContestRulesConfig.GAMES_TO_WIN;
         const missing = ContestMatchRules.missingGameOf(match);
         for (const number of ContestGameKeys.listOf(match)) {
             const record = (match.games || {})[ContestGameKeys.keyOf(number)];
@@ -90,7 +83,7 @@ class ContestMatchRules {
                 state.winner = record.winner;
             }
         }
-        state.nextGame = missing || ContestMatchRules.nextGameOf(match, state);
+        state.nextGame = missing || ContestMatchRules.nextGameOf(state);
         return state;
     }
     static missingGameOf(match) {
@@ -101,11 +94,11 @@ class ContestMatchRules {
                 return number;
         return null;
     }
-    static nextGameOf(match, state) {
+    static nextGameOf(state) {
         if (state.done)
             return null;
         const next = state.countedGames.length + 1;
-        return next <= ContestMatchRules.maxGames(match) ? next : null;
+        return next <= ContestRulesConfig.MAX_GAMES ? next : null;
     }
     static sideOfTeam(gameNumber, teams, cls) {
         const firstSideTeam = cls === teams.blue;
@@ -137,7 +130,7 @@ class ContestGameEdit {
     static canWrite(match, teams, gameNumber) {
         if (!ContestMatchRules.isReady(teams))
             return false;
-        if (gameNumber < 1 || gameNumber > ContestMatchRules.maxGames(match))
+        if (gameNumber < 1 || gameNumber > ContestRulesConfig.MAX_GAMES)
             return false;
         const state = ContestMatchRules.stateOf(match, teams);
         const exists = Boolean(match.games && match.games[ContestGameKeys.keyOf(gameNumber)]);
@@ -172,11 +165,11 @@ class ContestStandings {
             ContestStandings.addMatch(tournament, match, rows);
         }
         const sorted = Object.keys(rows).map((cls) => rows[cls]).sort((a, b) => ContestStandings.compareKey(a, b));
-        return ContestStandings.rankWithTiebreaks(tournament, sorted);
+        return ContestStandings.rankWithHeadToHead(tournament, sorted);
     }
     static emptyRow(cls, tournament) {
         return {
-            cls, points: 0, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, gameDiff: 0, kills: 0, deaths: 0, killDiff: 0, rank: 0, tied: false,
+            cls, points: 0, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, setDiff: 0, scoreSum: 0, concededSum: 0, scoreDiff: 0, rank: 0, tied: false,
             disqualified: Boolean(tournament.meta.disqualified && tournament.meta.disqualified[cls])
         };
     }
@@ -198,19 +191,19 @@ class ContestStandings {
             ContestStandings.addResult(rows, virtual, loser, ContestRulesConfig.GAMES_TO_WIN, 0, 0, 0);
             return;
         }
-        let blueKills = 0;
-        let redKills = 0;
+        let blueScore = 0;
+        let redScore = 0;
         for (const number of state.countedGames) {
             const record = (match.games || {})[ContestGameKeys.keyOf(number)];
-            blueKills += ContestGameEdit.normalKills(record.kills[blue] || 0);
-            redKills += ContestGameEdit.normalKills(record.kills[red] || 0);
+            blueScore += ContestGameEdit.normalKills(record.kills[blue] || 0);
+            redScore += ContestGameEdit.normalKills(record.kills[red] || 0);
         }
-        ContestStandings.addGames(rows, blue, red, state.wins[blue], state.wins[red], blueKills, redKills);
+        ContestStandings.addGames(rows, blue, red, state.wins[blue], state.wins[red], blueScore, redScore);
         if (state.done)
             ContestStandings.addMatchResult(rows, state.winner, state.winner === blue ? red : blue);
     }
-    static addResult(rows, winner, loser, winnerGames, loserGames, winnerKills, loserKills) {
-        ContestStandings.addGames(rows, winner, loser, winnerGames, loserGames, winnerKills, loserKills);
+    static addResult(rows, winner, loser, winnerGames, loserGames, winnerScore, loserScore) {
+        ContestStandings.addGames(rows, winner, loser, winnerGames, loserGames, winnerScore, loserScore);
         ContestStandings.addMatchResult(rows, winner, loser);
     }
     static addMatchResult(rows, winner, loser) {
@@ -218,27 +211,27 @@ class ContestStandings {
         rows[winner].points += 1;
         rows[loser].losses += 1;
     }
-    static addGames(rows, a, b, aGames, bGames, aKills, bKills) {
+    static addGames(rows, a, b, aGames, bGames, aScore, bScore) {
         rows[a].gameWins += aGames;
         rows[a].gameLosses += bGames;
         rows[b].gameWins += bGames;
         rows[b].gameLosses += aGames;
-        rows[a].kills += aKills;
-        rows[a].deaths += bKills;
-        rows[b].kills += bKills;
-        rows[b].deaths += aKills;
+        rows[a].scoreSum += aScore;
+        rows[a].concededSum += bScore;
+        rows[b].scoreSum += bScore;
+        rows[b].concededSum += aScore;
         for (const cls of [a, b]) {
-            rows[cls].gameDiff = rows[cls].gameWins - rows[cls].gameLosses;
-            rows[cls].killDiff = rows[cls].kills - rows[cls].deaths;
+            rows[cls].setDiff = rows[cls].gameWins - rows[cls].gameLosses;
+            rows[cls].scoreDiff = rows[cls].scoreSum - rows[cls].concededSum;
         }
     }
     static compareKey(a, b) {
-        return b.points - a.points || b.gameDiff - a.gameDiff || b.killDiff - a.killDiff || b.kills - a.kills || a.cls.localeCompare(b.cls);
+        return b.points - a.points || b.setDiff - a.setDiff || b.scoreDiff - a.scoreDiff || b.scoreSum - a.scoreSum || a.cls.localeCompare(b.cls);
     }
     static sameKey(a, b) {
-        return a.points === b.points && a.gameDiff === b.gameDiff && a.killDiff === b.killDiff && a.kills === b.kills;
+        return a.points === b.points && a.setDiff === b.setDiff && a.scoreDiff === b.scoreDiff && a.scoreSum === b.scoreSum;
     }
-    static rankWithTiebreaks(tournament, sorted) {
+    static rankWithHeadToHead(tournament, sorted) {
         const result = [];
         let index = 0;
         while (index < sorted.length) {
@@ -251,18 +244,15 @@ class ContestStandings {
         return result;
     }
     static orderGroup(tournament, group, startIndex) {
-        if (group.length === 1) {
-            group[0].rank = startIndex + 1;
-            return group;
+        const ordered = [];
+        for (const level of ContestHeadToHead.levels(tournament, group.map((row) => row.cls))) {
+            const rank = startIndex + ordered.length + 1;
+            for (const row of group.filter((candidate) => level.indexOf(candidate.cls) >= 0)) {
+                row.rank = rank;
+                row.tied = level.length > 1;
+                ordered.push(row);
+            }
         }
-        const tiebreakWins = ContestTiebreakPlan.winsAmong(tournament, group.map((row) => row.cls));
-        const ordered = group.slice().sort((a, b) => tiebreakWins[b.cls] - tiebreakWins[a.cls] || a.cls.localeCompare(b.cls));
-        ordered.forEach((row, offset) => {
-            const prev = ordered[offset - 1];
-            const sameAsPrev = prev && tiebreakWins[prev.cls] === tiebreakWins[row.cls];
-            row.rank = sameAsPrev ? prev.rank : startIndex + offset + 1;
-            row.tied = ordered.filter((other) => tiebreakWins[other.cls] === tiebreakWins[row.cls]).length > 1;
-        });
         return ordered;
     }
 }
@@ -282,50 +272,43 @@ class ContestLeagueProgress {
         return ContestLeagueProgress.finishedCount(tournament) === ContestLeagueProgress.total(tournament);
     }
 }
-class ContestTiebreakPlan {
-    static idOf(a, b) {
-        return "T_" + [a, b].sort().join("_");
-    }
-    static leagueSides(tournament, a, b) {
-        for (const id of ContestSchedule.orderedIds(tournament)) {
-            const match = tournament.matches[id];
-            if (match.stage !== "league" || !match.blue || !match.red)
-                continue;
-            const pair = [match.blue, match.red];
-            if (pair.indexOf(a) >= 0 && pair.indexOf(b) >= 0)
-                return { blue: match.red, red: match.blue };
-        }
-        return { blue: a, red: b };
-    }
-    static matchFor(tournament, a, b, order) {
-        const sides = ContestTiebreakPlan.leagueSides(tournament, a, b);
-        return { stage: "tiebreak", order, blue: sides.blue, red: sides.red };
-    }
-    static unresolvedGroups(rows) {
-        const groups = {};
-        for (const row of rows) {
-            if (!row.tied)
-                continue;
-            const key = row.rank;
-            groups[key] = (groups[key] || []).concat(row.cls);
-        }
-        return Object.keys(groups).map((key) => groups[Number(key)]).filter((group) => group.length > 1);
+class ContestHeadToHead {
+    static levels(tournament, classes) {
+        const wins = ContestHeadToHead.winsAmong(tournament, classes);
+        const counts = Array.from(new Set(classes.map((cls) => wins[cls]))).sort((a, b) => b - a);
+        if (counts.length <= 1)
+            return [classes];
+        return counts.reduce((levels, count) => levels.concat(ContestHeadToHead.levels(tournament, classes.filter((cls) => wins[cls] === count))), []);
     }
     static winsAmong(tournament, classes) {
         const wins = {};
         for (const cls of classes)
             wins[cls] = 0;
-        for (const id of Object.keys(tournament.matches)) {
-            const match = tournament.matches[id];
-            if (match.stage !== "tiebreak" || !match.blue || !match.red)
+        for (const match of Object.keys(tournament.matches).map((id) => tournament.matches[id])) {
+            if (match.stage !== "league" || !match.blue || !match.red)
                 continue;
             if (wins[match.blue] === undefined || wins[match.red] === undefined)
                 continue;
-            const state = ContestMatchRules.stateOf(match, { blue: match.blue, red: match.red });
-            if (state.winner)
-                wins[state.winner] += 1;
+            const winner = ContestMatchRules.stateOf(match, { blue: match.blue, red: match.red }).winner || ContestStandings.virtualWinner(tournament, match);
+            if (winner)
+                wins[winner] += 1;
         }
         return wins;
+    }
+}
+class ContestRankDraw {
+    static tiedGroups(rows) {
+        const groups = {};
+        for (const row of rows)
+            if (row.tied)
+                groups[row.rank] = (groups[row.rank] || []).concat(row.cls);
+        return Object.keys(groups).map((rank) => groups[Number(rank)]);
+    }
+    static order(rows, random) {
+        const lots = {};
+        for (const row of rows)
+            lots[row.cls] = random();
+        return rows.slice().sort((a, b) => a.rank - b.rank || lots[a.cls] - lots[b.cls]).map((row) => row.cls);
     }
 }
 class ContestPlayoff {
@@ -405,17 +388,11 @@ class ContestStageGate {
     static canClose(tournament) {
         return tournament.meta.stage === "league" && !tournament.meta.leagueClosed && ContestLeagueProgress.allFinished(tournament);
     }
-    static tiebreakDone(tournament) {
-        return ContestTiebreakPlan.unresolvedGroups(ContestStandings.compute(tournament)).length === 0;
-    }
     static canStartPlayoff(tournament) {
-        if (tournament.meta.stage !== "league" || !tournament.meta.leagueClosed)
-            return false;
-        const tiebreaksOpen = Object.keys(tournament.matches).some((id) => tournament.matches[id].stage === "tiebreak" && ContestNextMatch.isOpen(tournament, id));
-        return !tiebreaksOpen && ContestStageGate.tiebreakDone(tournament);
+        return tournament.meta.stage === "league" && Boolean(tournament.meta.leagueClosed);
     }
-    static seedsFrom(tournament) {
-        return ContestStandings.compute(tournament).map((row) => row.cls);
+    static seedsFrom(tournament, random = Math.random) {
+        return ContestRankDraw.order(ContestStandings.compute(tournament), random);
     }
     static isFinished(tournament) {
         return tournament.meta.stage === "done" || ContestPlayoff.champion(tournament) !== null;
