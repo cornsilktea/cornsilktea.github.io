@@ -9,6 +9,16 @@ let passed = 0;
 const failures = [];
 function check(name, ok, detail) { if (ok) passed++; else failures.push(name + (detail !== undefined ? " — " + JSON.stringify(detail) : "")); }
 
+{
+  const byScore = K.ContestGameEdit.recordFromScore({ "1반": 10, "2반": 20 });
+  check("스코어가 큰 반이 승", byScore.winner === "2반" && byScore.kills["1반"] === 10);
+  check("스코어가 같으면 기록 안 됨", K.ContestGameEdit.recordFromScore({ "1반": 5, "2반": 5 }) === null);
+  const teams = { blue: "1반", red: "2반" };
+  const win = (cls) => ({ winner: cls, kills: { "1반": 1, "2반": 0 } });
+  const hole = K.ContestMatchRules.stateOf({ stage: "league", order: 1, games: { g2: win("1반"), g3: win("1반"), g4: win("1반") } }, teams);
+  check("가운데 경기를 지우면 그 경기부터 다시 입력", hole.nextGame === 1 && !hole.done, hole);
+}
+
 function newTournament() { return K.ContestTournamentFactory.create("시험 대회", 1); }
 
 function playGame(t, id, number, winner, killsOfWinner, killsOfLoser) {

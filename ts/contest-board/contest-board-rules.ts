@@ -145,6 +145,7 @@ class ContestMatchRules {
     if (teams.red) wins[teams.red] = 0;
     const state: ContestMatchState = { wins, winner: null, done: false, played: 0, nextGame: 1, extraGames: [], countedGames: [] };
     const needed = ContestMatchRules.winsNeeded(match);
+    const missing = ContestMatchRules.missingGameOf(match);
     for (const number of ContestGameKeys.listOf(match)) {
       const record = (match.games || {})[ContestGameKeys.keyOf(number)];
       if (state.done) {
@@ -155,13 +156,20 @@ class ContestMatchRules {
       wins[record.winner] += 1;
       state.played = number;
       state.countedGames.push(number);
-      if (wins[record.winner] >= needed) {
+      if (!missing && wins[record.winner] >= needed) {
         state.done = true;
         state.winner = record.winner;
       }
     }
-    state.nextGame = ContestMatchRules.nextGameOf(match, state);
+    state.nextGame = missing || ContestMatchRules.nextGameOf(match, state);
     return state;
+  }
+
+  private static missingGameOf(match: ContestMatchData): number | null {
+    const numbers = ContestGameKeys.listOf(match);
+    const last = numbers.length ? Math.max(...numbers) : 0;
+    for (let number = 1; number < last; number++) if (numbers.indexOf(number) < 0) return number;
+    return null;
   }
 
   private static nextGameOf(match: ContestMatchData, state: ContestMatchState): number | null {
@@ -187,6 +195,12 @@ class ContestGameEdit {
     kills[loser] = 0;
     kills[winner] = ContestRulesConfig.FORFEIT_WINNER_KILLS;
     return { winner, kills, forfeit: loser };
+  }
+
+  static recordFromScore(kills: Record<string, number>): ContestGameRecord | null {
+    const [first, second] = Object.keys(kills);
+    if (!first || !second || kills[first] === kills[second]) return null;
+    return { winner: kills[first] > kills[second] ? first : second, kills };
   }
 
   static normalKills(value: number): number {

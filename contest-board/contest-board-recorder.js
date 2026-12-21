@@ -1,12 +1,27 @@
 "use strict";
 class ContestRecorderDraft {
     constructor() {
-        this.winner = null;
         this.kills = {};
     }
     reset() {
-        this.winner = null;
         this.kills = {};
+    }
+    scoreOf(classes) {
+        const score = {};
+        for (const cls of classes) {
+            const text = this.kills[cls] || "";
+            if (!text)
+                return null;
+            score[cls] = ContestGameEdit.normalKills(Number(text));
+        }
+        return score;
+    }
+    resultText(classes) {
+        const score = this.scoreOf(classes);
+        if (!score)
+            return "두 반의 스코어를 넣으면 이긴 반이 정해집니다.";
+        const record = ContestGameEdit.recordFromScore(score);
+        return record ? "→ " + record.winner + " 승" : "스코어가 같습니다. 연장전까지 끝난 스코어를 넣으세요.";
     }
 }
 class ContestRecorderView {
@@ -72,12 +87,17 @@ class ContestRecorderView {
             const exists = Boolean(match.games && match.games[ContestGameKeys.keyOf(n)]);
             if (exists)
                 rows.push(this.savedGameHtml(match, teams, n));
-            else if (state.nextGame === n)
+            else if (state.nextGame === n && !this.draftKey)
                 rows.push(this.newGameHtml(match, teams, n));
         }
         const done = state.done ? '<p class="cb-resultline">이 대전은 끝났습니다 — 승자 ' + ContestHtml.escape(state.winner || "") + ". 아래 경기를 눌러 고칠 수 있습니다.</p>" : "";
         return ('<div class="cb-card"><h2>' + ContestHtml.escape(ContestLabels.matchTitle(tournament, id)) + '</h2><p class="cb-big"><span class="cb-blue">' + ContestHtml.escape(teams.blue) + "</span> <b>" + score + '</b> <span class="cb-red">' + ContestHtml.escape(teams.red) + "</span></p>" +
-            start + done + rows.join("") + "</div>");
+            start + done + rows.join("") + this.clearHtml(match) + "</div>");
+    }
+    clearHtml(match) {
+        if (!this.isTeacher || !Object.keys(match.games || {}).length)
+            return "";
+        return '<p><button class="cb-btn cb-small cb-danger" data-act="clear">이 대전 기록 모두 삭제</button></p>';
     }
     savedGameHtml(match, teams, n) {
         const record = match.games[ContestGameKeys.keyOf(n)];
@@ -91,14 +111,18 @@ class ContestRecorderView {
     newGameHtml(match, teams, n) {
         return '<div class="cb-game cb-newgame"><div class="cb-gline"><b>' + n + "경기 입력</b> · " + ContestLabels.composition(match, n) + "</div>" + this.formHtml(match, teams, n) + "</div>";
     }
-    formHtml(match, teams, n) {
+    sidesOf(teams, n) {
         const blueOfGame = ContestLabels.blueClassOf(teams, n);
-        const sides = [[blueOfGame, "블루"], [blueOfGame === teams.blue ? teams.red : teams.blue, "레드"]];
-        const winners = sides.map(([cls, side], index) => '<button class="cb-btn cb-win' + (this.draft.winner === cls ? " cb-picked" : "") + '" data-act="winner" data-cls="' + ContestHtml.escape(cls) + '" title="키 ' + (index + 1) + '">' + side + " " + ContestHtml.escape(cls) + "</button>").join("");
-        const inputs = sides.map(([cls, side]) => '<label>' + side + " " + ContestHtml.escape(cls) + ' 킬 <input id="cb-kill-' + cls + '" inputmode="numeric" data-cls="' + ContestHtml.escape(cls) + '" value="' + ContestHtml.escape(this.draft.kills[cls] || "") + '"></label>').join("");
+        return [[blueOfGame, "블루"], [blueOfGame === teams.blue ? teams.red : teams.blue, "레드"]];
+    }
+    formHtml(match, teams, n) {
+        const sides = this.sidesOf(teams, n);
+        const inputs = sides.map(([cls, side], index) => '<label class="' + (index ? "cb-red" : "cb-blue") + '">' + side + " " + ContestHtml.escape(cls) + ' <input id="cb-kill-' + cls + '" inputmode="numeric" autocomplete="off" data-cls="' + ContestHtml.escape(cls) + '" value="' + ContestHtml.escape(this.draft.kills[cls] || "") + '"></label>').join("<b>:</b>");
         const forfeit = this.forfeitFor === n ? '<div class="cb-forfeit">몰수패 반: ' + sides.map(([cls]) => '<button class="cb-btn cb-danger" data-act="forfeit-pick" data-game="' + n + '" data-cls="' + ContestHtml.escape(cls) + '">' + ContestHtml.escape(cls) + "</button>").join("") + ' <button class="cb-btn" data-act="forfeit-cancel">취소</button></div>' : "";
-        return ('<div class="cb-form" data-game="' + n + '"><div class="cb-wins">이긴 반 ' + winners + '</div><div class="cb-kills">' + inputs + "</div>" +
-            '<div class="cb-actions"><button class="cb-btn cb-primary" data-act="save" data-game="' + n + '">저장</button> <button class="cb-btn" data-act="forfeit" data-game="' + n + '">몰수</button></div>' + forfeit + "</div>");
+        const forfeitButton = this.isTeacher ? ' <button class="cb-btn" data-act="forfeit" data-game="' + n + '">몰수</button>' : "";
+        const cancel = this.draftKey ? ' <button class="cb-btn" data-act="edit-cancel">취소</button>' : "";
+        return ('<div class="cb-form" data-game="' + n + '"><div class="cb-kills">스코어 ' + inputs + ' <span id="cb-result" class="cb-resultline" role="status">' + ContestHtml.escape(this.draft.resultText(sides.map(([cls]) => cls))) + "</span></div>" +
+            '<div class="cb-actions"><button class="cb-btn cb-primary" data-act="save" data-game="' + n + '">저장</button>' + cancel + forfeitButton + "</div>" + forfeit + "</div>");
     }
     onInput(event) {
         const target = event.target;
@@ -110,20 +134,24 @@ class ContestRecorderView {
             return;
         }
         const cls = target.getAttribute("data-cls");
-        if (cls && target.tagName === "INPUT")
-            this.draft.kills[cls] = target.value.replace(/[^0-9]/g, "");
+        if (!cls || target.tagName !== "INPUT")
+            return;
+        this.draft.kills[cls] = target.value.replace(/[^0-9]/g, "");
+        if (target.value !== this.draft.kills[cls])
+            target.value = this.draft.kills[cls];
+        const inputs = Array.from(this.root.querySelectorAll(".cb-kills input"));
+        const result = document.getElementById("cb-result");
+        if (result)
+            result.textContent = this.draft.resultText(inputs.map((input) => input.getAttribute("data-cls")));
     }
     onKey(event) {
         const target = event.target;
-        if (target.tagName !== "INPUT" && target.tagName !== "SELECT" && (event.key === "1" || event.key === "2")) {
-            const picked = this.root.querySelectorAll('[data-act="winner"]')[Number(event.key) - 1];
-            if (picked)
-                this.pickWinner(picked.getAttribute("data-cls"));
-            return;
-        }
         if (event.key === "Enter" && target.tagName === "INPUT") {
             const form = target.closest(".cb-form");
-            if (form)
+            const empty = form ? Array.from(form.querySelectorAll("input")).find((input) => !input.value) : undefined;
+            if (empty)
+                empty.focus();
+            else if (form)
                 this.save(Number(form.getAttribute("data-game")));
         }
     }
@@ -135,8 +163,6 @@ class ContestRecorderView {
         const game = Number(button.getAttribute("data-game"));
         if (act === "start")
             this.startMatch();
-        else if (act === "winner")
-            this.pickWinner(button.getAttribute("data-cls"));
         else if (act === "save")
             this.save(game);
         else if (act === "forfeit") {
@@ -151,11 +177,17 @@ class ContestRecorderView {
             this.forfeit(game, button.getAttribute("data-cls"));
         else if (act === "edit")
             this.beginEdit(game);
+        else if (act === "edit-cancel")
+            this.endEdit();
         else if (act === "remove")
             this.remove(game);
+        else if (act === "clear")
+            this.clearMatch();
     }
-    pickWinner(cls) {
-        this.draft.winner = cls;
+    endEdit() {
+        this.draft.reset();
+        this.draftKey = "";
+        this.forfeitFor = null;
         this.render();
     }
     beginEdit(game) {
@@ -166,7 +198,6 @@ class ContestRecorderView {
         const record = (tournament.matches[id].games || {})[ContestGameKeys.keyOf(game)];
         this.draft.reset();
         if (record) {
-            this.draft.winner = record.winner;
             for (const cls of Object.keys(record.kills))
                 this.draft.kills[cls] = String(record.kills[cls]);
         }
@@ -187,16 +218,17 @@ class ContestRecorderView {
             return;
         const match = tournament.matches[id];
         const teams = ContestMatchRules.teamsOf(tournament, id);
-        if (!this.draft.winner) {
-            window.alert("이긴 반을 먼저 고르세요.");
+        const score = this.draft.scoreOf(this.sidesOf(teams, game).map(([cls]) => cls));
+        if (!score) {
+            window.alert("두 반의 스코어를 모두 넣으세요.");
             return;
         }
-        const blueOfGame = ContestLabels.blueClassOf(teams, game);
-        const redOfGame = blueOfGame === teams.blue ? teams.red : teams.blue;
-        const kills = {};
-        kills[blueOfGame] = ContestGameEdit.normalKills(Number(this.draft.kills[blueOfGame] || 0));
-        kills[redOfGame] = ContestGameEdit.normalKills(Number(this.draft.kills[redOfGame] || 0));
-        await this.commit(tournament, id, match, teams, game, { winner: this.draft.winner, kills });
+        const record = ContestGameEdit.recordFromScore(score);
+        if (!record) {
+            window.alert("스코어가 같으면 저장할 수 없습니다. 연장전까지 끝난 스코어를 넣으세요.");
+            return;
+        }
+        await this.commit(tournament, id, match, teams, game, record);
     }
     async forfeit(game, loser) {
         const tournament = this.tournament();
@@ -260,5 +292,29 @@ class ContestRecorderView {
             return;
         const games = ContestGameEdit.remove(tournament.matches[id], game);
         await this.store.save(ContestBoardPaths.tournament(this.store.tournamentId()) + "/matches/" + id + "/games", Object.keys(games).length ? games : null);
+        this.endEdit();
+    }
+    async clearMatch() {
+        const tournament = this.tournament();
+        const id = tournament ? this.activeId(tournament) : null;
+        if (!tournament || !id)
+            return;
+        const later = tournament.matches[id].stage === "playoff" ? ContestPlayoff.clearedGameCount(tournament, id, {}) : 0;
+        const laterText = later > 0 ? "\n뒤 대전 기록 " + later + "건도 지워집니다." : "";
+        if (!window.confirm(ContestLabels.matchTitle(tournament, id) + "의 경기 기록을 모두 삭제할까요? 되돌릴 수 없습니다." + laterText))
+            return;
+        this.selectedId = id;
+        const base = ContestBoardPaths.tournament(this.store.tournamentId()) + "/matches/" + id;
+        try {
+            await this.store.save(base + "/games", null);
+            await this.store.save(base + "/started", null);
+            if (laterText)
+                await this.clearDependents(tournament, id, {});
+        }
+        catch (error) {
+            window.alert("삭제하지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.");
+            return;
+        }
+        this.endEdit();
     }
 }

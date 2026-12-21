@@ -6,7 +6,7 @@
 <title>대회 관리</title>
 <link rel="stylesheet" href="common/theme.css">
 <style>
-  :root { --cb-bg: 6,12,9; --cb-accent: #D97B4F; --cb-blue: #5B9BFF; --cb-red: #FF4D45; --cb-ok: #7FD39B; --cb-ink: #EEF3EE; --cb-soft: #A8B5AA; --cb-line: rgba(255,255,255,.16); }
+  :root { color-scheme: dark; --cb-bg: 6,12,9; --cb-accent: #D97B4F; --cb-blue: #5B9BFF; --cb-red: #FF4D45; --cb-ok: #7FD39B; --cb-ink: #EEF3EE; --cb-soft: #A8B5AA; --cb-line: rgba(255,255,255,.16); }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: rgb(var(--cb-bg)); color: var(--cb-ink); font-family: var(--sg-font, "Nanum Gothic", "Malgun Gothic", sans-serif); }
   body { padding: 12px 18px 16px; }
@@ -75,6 +75,7 @@
 
   .cb-recbar { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; font-size: 18px; }
   .cb-recbar select, .cb-card select, .cb-card input { font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--cb-line); background: rgba(255,255,255,.08); color: var(--cb-ink); }
+  .cb-recbar option, .cb-card option { background: #16211B; color: #EEF3EE; }
   .cb-card input { width: 220px; }
   .cb-kills input { width: 96px; font-size: 28px; text-align: center; }
   .cb-btn { font: inherit; font-size: 18px; font-weight: 800; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--cb-line); background: rgba(255,255,255,.1); color: var(--cb-ink); cursor: pointer; }
@@ -119,12 +120,12 @@
 
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/account-login.js"></script>
-<script charset="utf-8" src="contest-board/contest-board-rules.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-api.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-store.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-board.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-recorder.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-admin.js?v=3"></script>
-<script charset="utf-8" src="contest-board/contest-board-app.js?v=3"></script>
+<script charset="utf-8" src="contest-board/contest-board-rules.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-api.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-store.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-board.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-recorder.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-admin.js?v=4"></script>
+<script charset="utf-8" src="contest-board/contest-board-app.js?v=4"></script>
 </body>
 </html>

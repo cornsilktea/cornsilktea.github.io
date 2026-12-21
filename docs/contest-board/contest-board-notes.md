@@ -20,7 +20,7 @@
 ```powershell
 cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tools/contest-board-unit.js
 ```
-- 규칙 검사 51건: 리그전 대진(블루·레드 2회씩, 연속 대전 없음), 3승 종료·5경기 열림, 동점 순서, 몰수 0:10, 실격 3-0, 타이브레이커 진영, 플레이오프 진출·수정 경고.
+- 규칙 검사 54건: 리그전 대진(블루·레드 2회씩, 연속 대전 없음), 3승 종료·5경기 열림, 동점 순서, 몰수 0:10, 실격 3-0, 타이브레이커 진영, 플레이오프 진출·수정 경고.
 - 화면 시험: `node tools/contest-board-lab.js` 로 `.claude/contest-board-lab.html` 을 만들고 `http://localhost:8765/.claude/contest-board-lab.html?c=contest&view=admin&role=teacher` 를 연다(`role=teacher|recorder|none`, 가짜 메모리 DB 라 실제 Firebase 에 아무것도 안 보냄).
 
 ## 선생님이 해야 하는 것
@@ -39,3 +39,8 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - Firebase REST 는 HTTP/1.1 이라 한 브라우저가 동시에 6개까지만 연결한다. 전에는 탭마다 실시간 연결(EventSource)을 2개씩 잡아 3탭이면 가득 차고, 그다음 읽기·쓰기가 끝없이 기다렸다. 화면은 읽지 못한 것을 "아직 만들어진 대회가 없습니다"로 보여 줬다.
 - 지금은 `ContestLiveFeed` 가 `navigator.locks` 로 한 탭만 연결을 잡고 나머지 탭에는 `BroadcastChannel` 로 알린다(그 탭을 닫으면 다른 탭이 이어받음). 탭이 몇 개든 연결은 2개다. 이 화면에 탭마다 붙드는 연결을 새로 더하지 않는다.
 - 읽기·쓰기는 8초 안에 답이 없으면 실패로 보고 5초 뒤 다시 읽는다. `ContestLoadNotice` 가 불러오는 중·읽지 못함·대회 없음을 나눠 보여 주고, 다 읽기 전에는 `새 대회 만들기` 가 눌리지 않는다.
+
+## 기록 입력은 스코어만 (2026-12-21 선생님 요청, 설계서 3절의 "이긴 반 고르기"를 대체)
+- 두 반의 스코어(킬)만 넣으면 큰 쪽이 승(`ContestGameEdit.recordFromScore`). 이긴 반 버튼과 `1`/`2` 키는 없앴다. 대회모드는 연장전이라 동점이 없으므로 같은 스코어는 저장되지 않는다.
+- `몰수`·`삭제`·`이 대전 기록 모두 삭제`는 교사에게만 보인다. 학생은 스코어 입력과 고치기만 한다.
+- 가운데 경기를 지우면 그 경기부터 다시 입력한다(빈 경기가 있는 동안은 대전이 끝난 것으로 보지 않음).
