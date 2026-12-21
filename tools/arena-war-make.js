@@ -20,6 +20,13 @@ class ArenaWarBuilder {
     this.text = parts.join(to);
   }
 
+  /* 30번 CSS 주소의 ?v= 는 team-battle-build.js 가 올릴 때마다 바뀌므로 값을 적어 두지 않고 읽는다 */
+  arenaStyleLink() {
+    const found = this.text.match(/<link rel="stylesheet" href="games\/30\.team-battle\/30\.team-battle-arena\.css\?v=[^"]+">/);
+    if (!found) throw new Error("30번 CSS 주소를 못 찾음");
+    return found[0];
+  }
+
   /* 캐릭터 전체 통계: 30번과 같은 패치 번호(StatsPatches.LIST 를 그대로 따라감)로, 경로만 arenawar/patchstats/<패치>. 45번이 생기기 전 패치(FIRST_PATCH 미만)는 뺀다 */
   static FIRST_PATCH = 7;
 
@@ -208,8 +215,8 @@ class ArenaWarBuilder {
 
   build() {
     this.rep('data-game="teambattle"', 'data-game="arenawar"');
-    this.rep('<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122102">',
-      '<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122102">' + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">');
+    const arenaStyle = this.arenaStyleLink();
+    this.rep(arenaStyle, arenaStyle + this.nl + '<link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">');
     this.rep('<h1 class="titleMain"><span class="tb">팀</span> 배틀 <span class="tr">아레나</span></h1>',
       '<h1 class="titleMain"><span class="tb">11</span> 대 <span class="tr">11</span> 아레나 대전</h1>');
     

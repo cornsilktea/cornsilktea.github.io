@@ -861,9 +861,13 @@
   .sdv-slot { flex: none; width: clamp(200px, 20vw, 330px); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; align-items: center; column-gap: 10px; padding: 6px 10px 6px 14px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.07); }
   .sdv-side.blue .sdv-slot { border-right-color: #6FA8FF; }
   .sdv-side.red .sdv-slot { grid-template-columns: auto minmax(0, 1fr); padding: 6px 14px 6px 10px; border-left-color: #FF7A70; }
-  .sdv-slot .sdv-nick { grid-column: 1; grid-row: 1; align-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 3vh, 28px); font-weight: 900; }
-  .sdv-slot .sdv-label { grid-column: 1; grid-row: 2; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(15px, 2.4vh, 22px); font-weight: 800; color: #F2D06B; }
+  .sdv-slot .sdv-nick { grid-column: 1; grid-row: 1; align-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, min(3vh, 1.5vw), 26px); font-weight: 900; }
+  .sdv-slot .sdv-label { grid-column: 1; grid-row: 2; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(15px, min(2.4vh, 1.25vw), 22px); font-weight: 800; color: #F2D06B; }
   .sdv-slot .sdv-face { grid-column: 2; grid-row: 1 / 3; align-self: stretch; height: auto; width: auto; aspect-ratio: 1 / 1; max-height: 100%; }
+  @supports (width: 1cqh) {
+    .sdv-slot { container-type: size; min-height: 72px; }
+    .sdv-slot .sdv-face { align-self: center; width: min(60cqw, 100cqh); }
+  }
   .sdv-side.red .sdv-slot .sdv-face { grid-column: 1; }
   .sdv-side.red .sdv-slot .sdv-nick, .sdv-side.red .sdv-slot .sdv-label { grid-column: 2; text-align: right; }
   .sdv-slot.waiting .sdv-label, .sdv-slot.empty .sdv-label { color: #A3B0A6; font-weight: 700; }
