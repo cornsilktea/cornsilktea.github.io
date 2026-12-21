@@ -33,6 +33,16 @@ class ContestBoardApi {
     constructor(dbUrl) {
         this.dbUrl = dbUrl;
     }
+    async request(address, options) {
+        const limit = new AbortController();
+        const timer = window.setTimeout(() => limit.abort(), ContestBoardApi.TIMEOUT_MS);
+        try {
+            return await fetch(address, Object.assign({ signal: limit.signal }, options));
+        }
+        finally {
+            window.clearTimeout(timer);
+        }
+    }
     address(path, token) {
         const base = this.dbUrl.replace(/\/+$/, "") + "/" + path + ".json";
         return token ? base + "?auth=" + encodeURIComponent(token) : base;
@@ -41,13 +51,13 @@ class ContestBoardApi {
         return this.address(path, null);
     }
     async read(path, token = null) {
-        const response = await fetch(this.address(path, token), { cache: "no-store" });
+        const response = await this.request(this.address(path, token), { cache: "no-store" });
         if (!response.ok)
             throw new Error(String(response.status));
         return (await response.json());
     }
     async put(path, value, token) {
-        const response = await fetch(this.address(path, token) + "&print=silent", {
+        const response = await this.request(this.address(path, token) + "&print=silent", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(value)
@@ -56,3 +66,4 @@ class ContestBoardApi {
             throw new ContestWriteError(response.status);
     }
 }
+ContestBoardApi.TIMEOUT_MS = 8000;

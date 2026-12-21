@@ -36,7 +36,19 @@ class ContestWriteError extends Error {
 }
 
 class ContestBoardApi {
+  private static readonly TIMEOUT_MS = 8000;
+
   constructor(private readonly dbUrl: string) {}
+
+  private async request(address: string, options: RequestInit): Promise<Response> {
+    const limit = new AbortController();
+    const timer = window.setTimeout(() => limit.abort(), ContestBoardApi.TIMEOUT_MS);
+    try {
+      return await fetch(address, Object.assign({ signal: limit.signal }, options));
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
 
   private address(path: string, token: string | null): string {
     const base = this.dbUrl.replace(/\/+$/, "") + "/" + path + ".json";
@@ -48,13 +60,13 @@ class ContestBoardApi {
   }
 
   async read<T>(path: string, token: string | null = null): Promise<T | null> {
-    const response = await fetch(this.address(path, token), { cache: "no-store" });
+    const response = await this.request(this.address(path, token), { cache: "no-store" });
     if (!response.ok) throw new Error(String(response.status));
     return (await response.json()) as T | null;
   }
 
   async put(path: string, value: unknown, token: string): Promise<void> {
-    const response = await fetch(this.address(path, token) + "&print=silent", {
+    const response = await this.request(this.address(path, token) + "&print=silent", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(value)

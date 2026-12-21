@@ -37,7 +37,7 @@ class ContestRecorderView {
     render() {
         const tournament = this.tournament();
         if (!tournament) {
-            this.root.innerHTML = '<p class="cb-empty">아직 만들어진 대회가 없습니다. 선생님이 관리 화면에서 대회를 만들어야 합니다.</p>';
+            this.root.innerHTML = '<p class="cb-empty">' + ContestLoadNotice.text(this.store.loadState(), "아직 만들어진 대회가 없습니다. 선생님이 관리 화면에서 대회를 만들어야 합니다.") + "</p>";
             return;
         }
         const focused = document.activeElement;

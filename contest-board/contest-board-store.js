@@ -31,21 +31,54 @@ class ContestLiveFeed {
     constructor(api, onSignal) {
         this.api = api;
         this.onSignal = onSignal;
+        this.channel = "BroadcastChannel" in window ? new BroadcastChannel(ContestLiveFeed.SHARED_NAME) : null;
         this.sources = [];
+        this.paths = [];
+        this.leading = false;
     }
-    open(paths) {
-        this.close();
-        for (const path of paths) {
-            const source = new EventSource(this.api.streamAddress(path));
-            source.addEventListener("put", () => this.onSignal());
-            source.addEventListener("patch", () => this.onSignal());
-            this.sources.push(source);
+    start() {
+        if (!this.channel || !navigator.locks) {
+            this.lead();
+            return;
         }
+        this.channel.addEventListener("message", () => this.onSignal());
+        navigator.locks.request(ContestLiveFeed.SHARED_NAME, () => {
+            this.lead();
+            return new Promise(() => undefined);
+        }).catch(() => this.lead());
     }
-    close() {
+    watch(paths) {
+        this.paths = paths;
+        if (this.leading)
+            this.connect();
+    }
+    lead() {
+        this.leading = true;
+        this.connect();
+    }
+    connect() {
         for (const source of this.sources)
             source.close();
-        this.sources = [];
+        this.sources = this.paths.map((path) => {
+            const source = new EventSource(this.api.streamAddress(path));
+            source.addEventListener("put", () => this.announce());
+            source.addEventListener("patch", () => this.announce());
+            return source;
+        });
+    }
+    announce() {
+        this.onSignal();
+        this.channel?.postMessage("changed");
+    }
+}
+ContestLiveFeed.SHARED_NAME = "contest-board-feed";
+class ContestLoadNotice {
+    static text(state, whenEmpty) {
+        if (state === "loading")
+            return "대회 자료를 불러오는 중입니다…";
+        if (state === "failed")
+            return "대회 자료를 읽지 못했습니다. 인터넷 연결을 확인하세요. 저절로 다시 시도합니다.";
+        return whenEmpty;
     }
 }
 class ContestBoardStore {
@@ -59,6 +92,9 @@ class ContestBoardStore {
         this.currentId = null;
         this.current = null;
         this.connected = true;
+        this.loaded = false;
+        this.refreshOrder = 0;
+        this.rereadTimer = 0;
     }
     onChange(listener) {
         this.listeners.push(listener);
@@ -72,11 +108,17 @@ class ContestBoardStore {
     isConnected() {
         return this.connected;
     }
+    loadState() {
+        if (this.loaded)
+            return "ready";
+        return this.connected ? "loading" : "failed";
+    }
     pendingCount() {
         return this.outbox.count();
     }
     start() {
-        this.feed.open([ContestBoardPaths.CURRENT]);
+        this.feed.watch([ContestBoardPaths.CURRENT]);
+        this.feed.start();
         this.refresh();
         window.addEventListener("online", () => this.flushOutbox());
     }
@@ -85,17 +127,26 @@ class ContestBoardStore {
         this.refreshTimer = window.setTimeout(() => this.refresh(), ContestBoardStore.REFRESH_DELAY_MS);
     }
     async refresh() {
+        const order = ++this.refreshOrder;
+        window.clearTimeout(this.rereadTimer);
         try {
             const id = await this.api.read(ContestBoardPaths.CURRENT);
-            if (id !== this.currentId) {
-                this.currentId = id;
-                this.feed.open(id ? [ContestBoardPaths.CURRENT, ContestBoardPaths.tournament(id)] : [ContestBoardPaths.CURRENT]);
-            }
-            this.current = id ? ContestTournamentCodec.normalize(await this.api.read(ContestBoardPaths.tournament(id))) : null;
+            const tournament = id ? ContestTournamentCodec.normalize(await this.api.read(ContestBoardPaths.tournament(id))) : null;
+            if (order !== this.refreshOrder)
+                return;
+            const moved = id !== this.currentId;
+            this.currentId = id;
+            this.current = tournament;
             this.connected = true;
+            this.loaded = true;
+            if (moved)
+                this.feed.watch(id ? [ContestBoardPaths.CURRENT, ContestBoardPaths.tournament(id)] : [ContestBoardPaths.CURRENT]);
         }
         catch (error) {
+            if (order !== this.refreshOrder)
+                return;
             this.connected = false;
+            this.rereadTimer = window.setTimeout(() => this.refresh(), ContestBoardStore.RETRY_MS);
         }
         this.notify();
     }

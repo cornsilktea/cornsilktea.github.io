@@ -197,7 +197,7 @@ class ContestBoardView {
 
   private html(tournament: ContestTournament | null): string {
     const offline = this.store.isConnected() ? "" : '<span class="cb-offline">연결 끊김 · 마지막 화면</span>';
-    if (!tournament) return '<header class="cb-head"><h1>대회 전광판</h1>' + offline + '</header><p class="cb-empty">아직 만들어진 대회가 없습니다.</p>';
+    if (!tournament) return '<header class="cb-head"><h1>대회 전광판</h1>' + offline + '</header><p class="cb-empty">' + ContestLoadNotice.text(this.store.loadState(), "아직 만들어진 대회가 없습니다.") + "</p>";
     const head = '<header class="cb-head"><h1>' + ContestHtml.escape(tournament.meta.title) + "</h1><span class=\"cb-stage\">" + ContestLabels.stage(tournament) + "</span>" + offline + "</header>";
     const body = tournament.meta.stage === "league" ? ContestLeagueView.html(tournament) : ContestPlayoffView.html(tournament);
     return head + body;

@@ -18,15 +18,15 @@ class ContestCreateStatus {
         this.message = message;
         this.failed = failed;
     }
-    buttonHtml() {
-        return '<button class="cb-btn cb-primary" data-act="create"' + (this.saving ? " disabled" : "") + ">" + (this.saving ? "만드는 중…" : "새 대회 만들기") + "</button>";
+    buttonHtml(ready) {
+        return '<button class="cb-btn cb-primary" data-act="create"' + (this.saving || !ready ? " disabled" : "") + ">" + (this.saving ? "만드는 중…" : "새 대회 만들기") + "</button>";
     }
     messageHtml() {
         return this.message ? '<p class="' + (this.failed ? "cb-fail" : "cb-saved") + '" role="status">' + ContestHtml.escape(this.message) + "</p>" : "";
     }
-    currentHtml(tournament, connected) {
-        if (!connected)
-            return '<p class="cb-fail">대회 자료를 읽지 못했습니다. 인터넷 연결을 확인하세요.</p>';
+    currentHtml(tournament, state) {
+        if (state !== "ready")
+            return '<p class="cb-fail">' + ContestLoadNotice.text(state, "") + "</p>";
         if (!tournament)
             return "<p>지금 대회: <b>아직 없음</b></p>";
         return ("<p>지금 대회: <b>" + ContestHtml.escape(tournament.meta.title) + "</b> (" + ContestCreateStatus.timeText(tournament.meta.createdAt) + "에 만듦)</p>" +
@@ -71,7 +71,7 @@ class ContestAdminView {
     }
     createHtml() {
         return ('<div class="cb-card"><h2>대회 만들기</h2><p>새 대회를 만들면 전광판이 새 대회를 보여 줍니다. 이전 대회 자료는 지워지지 않습니다.</p>' +
-            '<label>대회 이름 <input id="cb-title" value="학급 대항 e스포츠 대회"></label> ' + this.createStatus.buttonHtml() + this.createStatus.messageHtml() + this.createStatus.currentHtml(this.store.tournament(), this.store.isConnected()) + "</div>");
+            '<label>대회 이름 <input id="cb-title" value="학급 대항 e스포츠 대회"></label> ' + this.createStatus.buttonHtml(this.store.loadState() === "ready") + this.createStatus.messageHtml() + this.createStatus.currentHtml(this.store.tournament(), this.store.loadState()) + "</div>");
     }
     stageHtml(tournament) {
         const unresolved = ContestTiebreakPlan.unresolvedGroups(ContestStandings.compute(tournament));
