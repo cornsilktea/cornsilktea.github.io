@@ -568,6 +568,7 @@
         <button id="lagToggle" type="button" aria-expanded="false">펼치기</button>
         <button id="charMvpToggle" type="button" aria-expanded="false">펼치기</button>
         <button id="replayLibToggle" type="button" aria-expanded="false">펼치기</button>
+        <button id="teamRecordToggle" type="button" aria-expanded="false">펼치기</button>
         <button id="forestToggle" type="button" aria-expanded="false">펼치기</button>
         <button id="forestAdminToggle" type="button" aria-expanded="false">펼치기</button>
         <button id="typingToggle" type="button" aria-expanded="false">펼치기</button>
@@ -662,6 +663,7 @@
           <button type="button" data-sub="lag" aria-pressed="false">렉 진단</button>
           <button type="button" data-sub="charMvp" aria-pressed="false">MVP율</button>
           <button type="button" data-sub="replayLib" aria-pressed="false">다시보기</button>
+          <button type="button" data-sub="teamRecord" aria-pressed="false">대표팀 기록지</button>
         </div>
 
         <!-- 30번 팀 구성(2026-11-02): 고른 반의 classStats/<반> 을 불러올 때 한 번만 읽고(폴링 없음) MVP율 순으로 티어를 나눠 조를 짠다.
@@ -719,6 +721,27 @@
           </div>
           <p class="msg" id="charMvpMsg"></p>
           <div id="charMvpTable" class="stats-box"></div>
+        </div>
+
+        <!-- 30번 대표팀 기록지(2026-12-21 선생님 요청, 대회 규정 제4조의2): 명단을 적고 만들기를 누르면 classStats 한 번 + 선수마다 users/<uid>/stats/teambattle 을 한 번 읽어(폴링·쓰기 없음)
+             A4 가로 한 장에 한 팀(3명)씩 그린다. 명단은 학생 실명이라 이 기기 localStorage 에만 남긴다. 동작은 ts/games/30.team-battle/30.team-record-sheet.ts 의 TeamRecordPanel. -->
+        <div id="teamRecordBody" hidden>
+          <p class="hint">
+            한 줄에 한 반씩 <b>1반 남 남 남 / 여 여 여</b> 모양으로 적습니다. 아직 정하지 않은 자리는 <b>?</b> 로 두면 빈칸으로 나옵니다. 명단은 이 기기에만 저장됩니다.
+          </p>
+          <textarea id="teamRecordRoster" rows="6" spellcheck="false" placeholder="1반 이름 이름 이름 / 이름 이름 이름" style="width:100%"></textarea>
+          <div class="actions">
+            <select id="teamRecordGrade">
+              <option value="">학년 자동(명단과 가장 많이 맞는 학년)</option>
+              <option value="1">1학년</option>
+              <option value="2">2학년</option>
+              <option value="3">3학년</option>
+            </select>
+            <button id="teamRecordMake" type="button">기록지 만들기</button>
+            <button id="teamRecordPrint" type="button" disabled>인쇄 · PDF 저장</button>
+          </div>
+          <p class="msg" id="teamRecordMsg" style="white-space:pre-line"></p>
+          <iframe id="teamRecordFrame" title="대표팀 기록지 미리 보기" hidden style="width:100%;height:820px;border:1px solid var(--sg-line-mid);background:#fff"></iframe>
         </div>
 
         <!-- 30번 다시보기 목록(2026-12-12 선생님 요청): 경기 보관소 matchArchive/teambattle 을 at 순으로 1000경기씩 읽어(처음 펼칠 때 1번, 더 불러오기·새로고침을 누를 때만 1번씩, 폴링 없음)
@@ -854,6 +877,7 @@
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261221b"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-record-sheet.js?v=20261221a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
 <script charset="utf-8" src="games/25.fps-survival/25.fps-survival-stats.js?v=20261028c"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-outbreak-stats.js?v=20261104a"></script>
@@ -3498,6 +3522,14 @@ $("charMvpToggle").addEventListener("click", () => {
   $("charMvpToggle").textContent = open ? "접기" : "펼치기";
   $("charMvpToggle").setAttribute("aria-expanded", open ? "true" : "false");
 });
+new TeamRecordPanel(new AdminRestIo(), { grade: $("teamRecordGrade"), roster: $("teamRecordRoster"), make: $("teamRecordMake"), print: $("teamRecordPrint"),
+  msg: $("teamRecordMsg"), frame: $("teamRecordFrame") }, StudentStatsWindow.tableChars()).bind();
+$("teamRecordToggle").addEventListener("click", () => {
+  const open = $("teamRecordBody").hidden;
+  $("teamRecordBody").hidden = !open;
+  $("teamRecordToggle").textContent = open ? "접기" : "펼치기";
+  $("teamRecordToggle").setAttribute("aria-expanded", open ? "true" : "false");
+});
 /* 30번 다시보기 목록(2026-12-12): 다시보기는 녹화를 받아 재생할 수 있는 30번 화면을 교사용 주소(?c=teacher)로 새 탭에 연다.
    배포용(?c=test) 주소를 선생님 화면에 드러내지 않기 위해서다 — 교사용 주소는 교사 계정만 열린다(common/access-guard.js).
    교사 계정으로 로그인돼 있으면 그 탭도 같은 계정이라 Storage 읽기 규칙(로그인)을 통과한다. */
@@ -3548,7 +3580,7 @@ $("replayLibToggle").addEventListener("click", () => {
    실제 펼치기·처음 읽기는 각 도구의 숨은 펼치기 버튼(<키>Toggle)이 하고 여기서는 눌러 줄 뿐이다. 묶음 탭 자체를 닫으면 열려 있던 도구도 함께 접는다.
    키 g 의 묶음은 #gBody(덮개)·#gToggle(숨은 펼치기 버튼)·#gSubs(도구 버튼 줄, 버튼의 data-sub 가 도구 키)를 쓴다. */
 class ToolGroup {
-  static GROUPS = { arena: ["teamForm", "lag", "charMvp", "replayLib"], records: ["rec", "crec", "rank", "bbTeach"], forestHub: ["forest", "forestAdmin"] };
+  static GROUPS = { arena: ["teamForm", "lag", "charMvp", "replayLib", "teamRecord"], records: ["rec", "crec", "rank", "bbTeach"], forestHub: ["forest", "forestAdmin"] };
 
   static bindAll() { Object.keys(ToolGroup.GROUPS).forEach((key) => new ToolGroup(key, ToolGroup.GROUPS[key]).bind()); }
 
