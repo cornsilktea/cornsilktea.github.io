@@ -15,13 +15,15 @@ class SpectatorDraftView {
         if (key === this.shownKey)
             return;
         this.shownKey = key;
-        this.bannedIds = [blue.ban.charId, red.ban.charId].filter((id) => !!id);
+        this.bannedIds = blue.sharedBans || [blue.ban.charId, red.ban.charId].filter((id) => !!id);
         this.pickedIds = blue.seats.concat(red.seats).map((seat) => seat.pickId).filter((id) => !!id);
         this.root.innerHTML = '<div class="sdv-vs">VS</div>' + this.sideHtml(blue) + this.sideHtml(red);
     }
     sideHtml(side) {
-        return '<section class="sdv-side ' + side.team + '"><div class="sdv-head"><span class="sdv-team">' + AccountHtml.esc(side.teamName) + "</span>"
-            + this.banHtml(side.ban) + '</div><div class="sdv-rows">' + side.seats.map((seat) => this.seatHtml(seat)).join("") + "</div></section>";
+        return '<section class="sdv-side ' + side.team + '">' + (side.sharedBans ? "" : this.headHtml(side)) + '<div class="sdv-rows">' + side.seats.map((seat) => this.seatHtml(seat)).join("") + "</div></section>";
+    }
+    headHtml(side) {
+        return '<div class="sdv-head"><span class="sdv-team">' + AccountHtml.esc(side.teamName) + "</span>" + this.banHtml(side.ban) + "</div>";
     }
     banHtml(ban) {
         if (ban.state === "done")

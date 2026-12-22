@@ -6,7 +6,7 @@ interface SpectatorDraftMost {
   wins: number;
 }
 
-type SpectatorDraftSeatState = "empty" | "waiting" | "turn" | "picked";
+type SpectatorDraftSeatState = "empty" | "waiting" | "turn" | "banned" | "picked";
 
 interface SpectatorDraftSeat {
   nick: string;
@@ -33,6 +33,7 @@ interface SpectatorDraftSide {
   teamName: string;
   ban: SpectatorDraftBan;
   seats: SpectatorDraftSeat[];
+  sharedBans?: string[];
 }
 
 class SpectatorDraftView {
@@ -52,14 +53,17 @@ class SpectatorDraftView {
     const key = JSON.stringify([blue, red]);
     if (key === this.shownKey) return;
     this.shownKey = key;
-    this.bannedIds = [blue.ban.charId, red.ban.charId].filter((id) => !!id);
+    this.bannedIds = blue.sharedBans || [blue.ban.charId, red.ban.charId].filter((id) => !!id);
     this.pickedIds = blue.seats.concat(red.seats).map((seat) => seat.pickId).filter((id) => !!id);
     this.root.innerHTML = '<div class="sdv-vs">VS</div>' + this.sideHtml(blue) + this.sideHtml(red);
   }
 
   private sideHtml(side: SpectatorDraftSide): string {
-    return '<section class="sdv-side ' + side.team + '"><div class="sdv-head"><span class="sdv-team">' + AccountHtml.esc(side.teamName) + "</span>"
-      + this.banHtml(side.ban) + '</div><div class="sdv-rows">' + side.seats.map((seat) => this.seatHtml(seat)).join("") + "</div></section>";
+    return '<section class="sdv-side ' + side.team + '">' + (side.sharedBans ? "" : this.headHtml(side)) + '<div class="sdv-rows">' + side.seats.map((seat) => this.seatHtml(seat)).join("") + "</div></section>";
+  }
+
+  private headHtml(side: SpectatorDraftSide): string {
+    return '<div class="sdv-head"><span class="sdv-team">' + AccountHtml.esc(side.teamName) + "</span>" + this.banHtml(side.ban) + "</div>";
   }
 
   private banHtml(ban: SpectatorDraftBan): string {
