@@ -65,11 +65,28 @@ class TurboScenery {
         this.group = new this.three.Group();
         this.group.add(this.shadowPassSwitch());
     }
+    finishLook() { }
+    coveringMaterials() { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+    coveredMaterials() { return [this.common.grass]; }
+    setDrawOrder() {
+        const first = new Set(this.coveringMaterials()), last = new Set(this.coveredMaterials());
+        this.group.traverse(object => {
+            const mesh = object;
+            if (!mesh.isMesh)
+                return;
+            if (first.has(mesh.material))
+                mesh.renderOrder = TurboScenery.DRAW_FIRST;
+            if (last.has(mesh.material))
+                mesh.renderOrder = TurboScenery.DRAW_LAST;
+        });
+    }
     baseHeight(_x, _z) { return 0; }
     construct() {
         const passSwitch = this.group.children[0];
         this.build();
         new TurboStaticMerger(this.three, this.mergeGeometries).merge(this.group, this.animations, new Set(this.shadowOnly.concat(passSwitch)));
+        this.setDrawOrder();
+        this.finishLook();
         return this;
     }
     animate(dt, seconds) {
@@ -400,4 +417,6 @@ class TurboScenery {
         });
     }
 }
+TurboScenery.DRAW_FIRST = -2;
+TurboScenery.DRAW_LAST = 2;
 TurboScenery.SHADOW_CELL = 160;

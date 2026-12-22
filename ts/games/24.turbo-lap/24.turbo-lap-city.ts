@@ -92,12 +92,30 @@ abstract class TurboScenery {
 
   protected abstract build(): void;
 
+  protected finishLook(): void {}
+
+  protected coveringMaterials(): TurboMaterial[] { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+
+  protected coveredMaterials(): TurboMaterial[] { return [this.common.grass]; }
+
+  private setDrawOrder(): void {
+    const first = new Set<TurboMaterialSlot>(this.coveringMaterials()), last = new Set<TurboMaterialSlot>(this.coveredMaterials());
+    this.group.traverse(object => {
+      const mesh = object as Three<"Mesh">;
+      if (!mesh.isMesh) return;
+      if (first.has(mesh.material)) mesh.renderOrder = TurboScenery.DRAW_FIRST;
+      if (last.has(mesh.material)) mesh.renderOrder = TurboScenery.DRAW_LAST;
+    });
+  }
+
   protected baseHeight(_x: number, _z: number): number { return 0; }
 
   construct(): this {
     const passSwitch = this.group.children[0];
     this.build();
     new TurboStaticMerger(this.three, this.mergeGeometries).merge(this.group, this.animations, new Set<TurboObject>(this.shadowOnly.concat(passSwitch)));
+    this.setDrawOrder();
+    this.finishLook();
     return this;
   }
 
@@ -108,6 +126,8 @@ abstract class TurboScenery {
 
   lookFrom(camera: Three<"PerspectiveCamera">, x: number, z: number): void { if (this.forest) this.forest.update(camera, x, z); }
 
+  static readonly DRAW_FIRST = -2;
+  static readonly DRAW_LAST = 2;
   static readonly SHADOW_CELL = 160;
 
   readonly shadowOnly: Three<"Object3D">[] = [];

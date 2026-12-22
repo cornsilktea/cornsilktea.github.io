@@ -166,3 +166,46 @@ class TurboStaticMerger {
 TurboStaticMerger.CELL_M = 220;
 TurboStaticMerger.MAX_RADIUS_M = 130;
 TurboStaticMerger.PROBE_SECONDS = [1, 47];
+class TurboNightMatte {
+    constructor(three) {
+        this.three = three;
+        this.swapped = new Map();
+    }
+    apply(group) {
+        group.traverse(object => {
+            const mesh = object;
+            if (mesh.isMesh)
+                mesh.material = Array.isArray(mesh.material) ? mesh.material.map(material => this.matteOf(material)) : this.matteOf(mesh.material);
+        });
+    }
+    matteOf(material) {
+        const source = material;
+        if (!source.isMeshStandardMaterial || source.metalness > TurboNightMatte.SHINY_FROM || source.roughness < TurboNightMatte.GLOSSY_BELOW)
+            return material;
+        let matte = this.swapped.get(material);
+        if (!matte)
+            this.swapped.set(material, matte = this.convert(source));
+        return matte;
+    }
+    convert(source) {
+        const matte = new this.three.MeshLambertMaterial({
+            color: source.color, map: source.map,
+            emissive: source.emissive, emissiveMap: source.emissiveMap, emissiveIntensity: source.emissiveIntensity,
+            side: source.side, vertexColors: source.vertexColors, transparent: source.transparent, opacity: source.opacity, alphaTest: source.alphaTest, depthWrite: source.depthWrite
+        });
+        matte.alphaMap = source.alphaMap;
+        matte.normalMap = source.normalMap;
+        matte.normalScale.copy(source.normalScale);
+        matte.onBeforeCompile = (shader, renderer) => {
+            source.onBeforeCompile(shader, renderer);
+            shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\n\tirradiance += mix(vec3(" + TurboNightMatte.GROUND_LIGHT + "), vec3(" + TurboNightMatte.SKY_LIGHT + "), 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz));\n\tfloat moonGrazing = 1.0 - abs(dot(normal, geometryViewDir));\n\ttotalEmissiveRadiance += vec3(" + TurboNightMatte.MOON_SHEEN + ") * moonGrazing * moonGrazing;");
+        };
+        matte.customProgramCacheKey = () => source.customProgramCacheKey() + "night";
+        return matte;
+    }
+}
+TurboNightMatte.SHINY_FROM = 0.35;
+TurboNightMatte.GLOSSY_BELOW = 0.2;
+TurboNightMatte.SKY_LIGHT = [0.3, 0.33, 0.38];
+TurboNightMatte.GROUND_LIGHT = [0.1, 0.1, 0.09];
+TurboNightMatte.MOON_SHEEN = [0.013, 0.013, 0.018];

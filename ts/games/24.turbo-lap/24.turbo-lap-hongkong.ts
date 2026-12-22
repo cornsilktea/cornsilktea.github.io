@@ -617,6 +617,12 @@ class TurboHongKongScenery extends TurboScenery {
     });
   }
 
+  protected coveringMaterials(): TurboMaterial[] { return super.coveringMaterials().concat(this.materials.escTread, this.materials.escRoof, this.materials.escFloor, this.materials.handrail, this.materials.escLanding); }
+
+  protected coveredMaterials(): TurboMaterial[] { return super.coveredMaterials().concat(this.materials.hill, this.materials.pavement, this.materials.plaza, this.materials.water); }
+
+  protected finishLook(): void { new TurboNightMatte(this.three).apply(this.group); }
+
   protected build(): void {
     this.hills = this.fitHillsToTrack(TurboHongKongScenery.PLAN.hills);
     const escalatorZone = this.setupEscalatorLanes();

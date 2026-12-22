@@ -357,6 +357,7 @@ class TurboSeoulScenery extends TurboScenery {
             this.group.add(mesh);
         });
     }
+    coveredMaterials() { return super.coveredMaterials().concat(this.materials.hill, this.materials.pavement, this.materials.water); }
     build() {
         this.buildRoadSurface();
         this.buildRiverRoadside(TurboSeoulScenery.PLAN.river);

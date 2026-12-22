@@ -300,6 +300,7 @@ class TurboSingaporeScenery extends TurboScenery {
         this.buildFlowerBeds();
         this.plantTrees(this.treeSpots());
     }
+    coveredMaterials() { return super.coveredMaterials().concat(this.materials.pavement, this.materials.sea, this.materials.bay); }
     build() {
         this.buildParkRoad();
         this.buildLandmarks();
