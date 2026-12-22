@@ -103,6 +103,8 @@ class TurboRaceBoard {
         this.box = box;
         this.rows = new Map();
         this.time = this.append(box, "div", "rbTime");
+        this.score = this.append(box, "div", "rbScore");
+        this.score.hidden = true;
         this.list = this.append(box, "div", "rbList");
     }
     show(visible, spectating) {
@@ -111,6 +113,15 @@ class TurboRaceBoard {
         this.time.hidden = !spectating;
     }
     clear() { this.rows.forEach(row => row.remove()); this.rows.clear(); }
+    showScore(score) {
+        const text = score ? score.blue + ":" + score.red : "";
+        if (this.score.dataset.text === text)
+            return;
+        this.score.dataset.text = text;
+        this.score.hidden = !score;
+        if (score)
+            this.score.innerHTML = '<b class="blue">파랑 ' + score.blue + "</b><i>:</i><b class=\"red\">" + score.red + " 빨강</b>";
+    }
     render(rows, timeText) {
         const live = new Set(rows.map(row => row.id));
         this.rows.forEach((element, id) => { if (!live.has(id)) {

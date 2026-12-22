@@ -247,36 +247,38 @@ class TurboLapVersusView {
         this.root = root;
         this.carLabel = carLabel;
         this.shownKey = "";
-        this.course = "";
     }
     reset() {
         this.shownKey = "";
         this.root.textContent = "";
     }
-    render(course, left, right, rivalHint) {
-        const key = JSON.stringify([course, left, right, rivalHint]);
+    render(table) {
+        const key = JSON.stringify(table);
         if (key === this.shownKey)
             return;
         const animate = !this.shownKey;
         this.shownKey = key;
-        this.course = course;
         this.root.classList.toggle("tv-enter", animate);
-        this.root.innerHTML = '<div class="tv-course">🗺️ ' + AccountHtml.esc(TurboLapCourses.nameOf(course)) + "</div>"
-            + '<div class="tv-arena">' + this.sideHtml("left", left, rivalHint)
-            + '<div class="tv-vs"><span class="tv-spark"></span><b>VS</b></div>'
-            + this.sideHtml("right", right, rivalHint) + "</div>"
+        this.root.classList.toggle("tv-many", table.seats > 2);
+        this.root.classList.toggle("tv-teams", table.team);
+        this.root.classList.toggle("tv-solo", !table.team && table.seats > 2);
+        this.root.innerHTML = '<div class="tv-course">🗺️ ' + AccountHtml.esc(TurboLapCourses.nameOf(table.course)) + (table.team ? " · 2대2 팀전" : table.seats > 2 ? " · " + table.seats + "명 개인전" : "") + "</div>"
+            + '<div class="tv-arena">' + this.columnHtml(table, 0) + '<div class="tv-vs"><span class="tv-spark"></span><b>VS</b></div>' + this.columnHtml(table, 1) + "</div>"
             + '<div class="tv-road"><span class="tv-dash left"></span><span class="tv-dash right"></span></div>';
         if (animate)
             window.setTimeout(() => this.root.classList.remove("tv-enter"), 1200);
     }
-    sideHtml(side, racer, rivalHint) {
-        const label = side === "left" ? "왼쪽 자리" : "오른쪽 자리";
+    columnHtml(table, column) {
+        const seats = Array.from({ length: table.seats }, (_, seat) => seat).filter((seat) => seat % 2 === column);
+        return '<div class="tv-column">' + (table.team ? '<div class="tv-team ' + (column ? "right" : "left") + '">' + TurboLapVersusView.TEAM_NAMES[column] + "</div>" : "")
+            + seats.map((seat) => this.cardHtml(table, column ? "right" : "left", table.racers.find((racer) => racer.seat === seat) || null, seat)).join("") + "</div>";
+    }
+    cardHtml(table, side, racer, seat) {
         if (!racer) {
-            return '<div class="tv-side ' + side + ' waiting"><small>' + label + '</small><b>' + AccountHtml.esc(rivalHint || "상대") + '</b><span class="tv-car-name">입장하는 중…</span>'
-                + '<span class="tv-rate">&nbsp;</span><span class="tv-rate">&nbsp;</span></div>';
+            return '<div class="tv-side ' + side + ' waiting"><b>' + AccountHtml.esc(table.waitingNames[seat] || "상대") + '</b><span class="tv-car-name">입장하는 중…</span><span class="tv-rate">&nbsp;</span><span class="tv-rate">&nbsp;</span></div>';
         }
-        const lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(TurboLapCourses.nameOf(this.course) + " 승률", racer.rate ? racer.rate.c[this.course] || { g: 0, w: 0 } : null)];
-        return '<div class="tv-side ' + side + (racer.me ? " me" : "") + '"><small>' + label + (racer.me ? " · 나" : "") + "</small>"
+        const course = TurboLapCourses.nameOf(table.course), lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(course + " 승률", racer.rate ? racer.rate.c[table.course] || { g: 0, w: 0 } : null)];
+        return '<div class="tv-side ' + side + (racer.me ? " me" : "") + '">' + (racer.me ? "<small>나</small>" : "")
             + "<b>" + (racer.bot ? "🤖 " : "") + AccountHtml.esc(racer.nick) + "</b>"
             + '<span class="tv-car-name">🚗 ' + AccountHtml.esc(this.carLabel(racer.car)) + "</span>"
             + lines.map((line) => '<span class="tv-rate">' + line + "</span>").join("") + "</div>";
@@ -287,6 +289,7 @@ class TurboLapVersusView {
         return AccountHtml.esc(label) + " <em>" + Math.round(pair.w / pair.g * 100) + "%</em> <small>" + pair.w + "승 " + (pair.g - pair.w) + "패</small>";
     }
 }
+TurboLapVersusView.TEAM_NAMES = ["파랑 팀", "빨강 팀"];
 /* 결과표 정리와 승자 판정(2026-10-29, 랜덤 매칭 승자 기록이 사라진 문제).
    상대가 경기 중에 사라졌는데 방장이 '나간 편'(quitSide)으로 판정하지 못하면 결과표에 승자 한 줄만 남았다.
    그러면 승자의 보고는 "2명 이상인 판만 기록"에 걸려 저장되지 않고 미리 적은 칸까지 지워졌다(나간 학생은 미리 적은 패배로 남음).
