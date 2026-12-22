@@ -1,8 +1,5 @@
 "use strict";
 class TurboCourseCatalog {
-    static isOpen(course) {
-        return !course.trial || !!(window.PORTAL_CLASS && window.PORTAL_CLASS.test && new URLSearchParams(location.search).has(course.trial));
-    }
     static descendFrom(pts, yTop, yEnd) {
         const d = [0];
         for (let i = 1; i < pts.length; i++)
@@ -13,7 +10,7 @@ class TurboCourseCatalog {
 }
 TurboCourseCatalog.ALL = {
     hawaii: {
-        key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, trial: "hawaii",
+        key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, botPace: 1.08,
         finish: [-430, -270],
         points: [
             [-640, 124, 196], [-585, 119.9, 211], [-530, 111.2, 226], [-475, 102.6, 240], [-420, 94.1, 250], [-374, 86.6, 268], [-362, 82.5, 292], [-388, 77.6, 312], [-440, 69.6, 308],
@@ -59,7 +56,7 @@ TurboCourseCatalog.ALL = {
         ]
     }
 };
-TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii"].filter(key => TurboCourseCatalog.isOpen(TurboCourseCatalog.ALL[key]));
+TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii"];
 class TurboMinimapFrame {
     constructor(line) {
         const xs = line.points.map(s => s.p.x), zs = line.points.map(s => s.p.z), room = TurboMinimapFrame.SIZE - TurboMinimapFrame.PADDING * 2;

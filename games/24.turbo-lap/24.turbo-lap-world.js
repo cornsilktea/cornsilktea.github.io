@@ -3,11 +3,13 @@ class TurboStage {
     constructor(three, touch) {
         this.three = three;
         this.touch = touch;
+        this.sharpness = 1;
         this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? TurboStage.TOUCH_PIXEL_RATIO : 2));
         this.modest = touch || this.sharesMemoryGpu();
-        if (this.modest && !touch)
-            this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), Math.max(TurboStage.MIN_PIXEL_RATIO, Math.sqrt(TurboStage.MODEST_PIXELS / Math.max(1, window.innerWidth * window.innerHeight)))));
+        if (touch)
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
+        else
+            this.fitPixels(window.innerWidth, window.innerHeight);
         this.renderer.domElement.id = "gl";
         document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
         this.scene = new three.Scene();
@@ -24,6 +26,13 @@ class TurboStage {
         const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
         return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
     }
+    fitPixels(width, height) {
+        if (this.touch)
+            return;
+        const budget = Math.sqrt((this.modest ? TurboStage.MODEST_PIXELS : TurboStage.DESKTOP_PIXELS) / Math.max(1, width * height));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.DESKTOP_PIXEL_RATIO, budget) * this.sharpness);
+    }
+    sharpen(sharpness) { this.sharpness = sharpness; }
     lowerResolution() {
         const ratio = this.renderer.getPixelRatio();
         if (ratio <= TurboStage.MIN_PIXEL_RATIO)
@@ -37,6 +46,57 @@ TurboStage.MIN_PIXEL_RATIO = 0.75;
 TurboStage.TOUCH_PIXEL_RATIO = 1.25;
 TurboStage.MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
 TurboStage.MODEST_PIXELS = 2100000;
+TurboStage.DESKTOP_PIXELS = 3700000;
+TurboStage.DESKTOP_PIXEL_RATIO = 2;
+class TurboDesktopQuality {
+    constructor(stage, refit, isPlaying, effects) {
+        this.stage = stage;
+        this.refit = refit;
+        this.isPlaying = isPlaying;
+        this.effects = effects;
+        this.sharpness = 1;
+        this.slowFrames = 0;
+        this.seenFrames = 0;
+        this.cappedFrames = 0;
+        this.settled = false;
+    }
+    restore() { }
+    update(frameSec) {
+        if (this.settled || !this.isPlaying() || frameSec > TurboDesktopQuality.PAUSE_SEC)
+            return;
+        this.seenFrames++;
+        if (Math.abs(frameSec - TurboDesktopQuality.CAPPED_SEC) < TurboDesktopQuality.CAPPED_SLACK_SEC)
+            this.cappedFrames++;
+        if (frameSec > TurboDesktopQuality.SLOW_SEC)
+            this.slowFrames++;
+        else if (this.slowFrames > 0)
+            this.slowFrames--;
+        if (this.slowFrames <= TurboDesktopQuality.SLOW_LIMIT)
+            return;
+        const capped = this.cappedFrames / this.seenFrames > TurboDesktopQuality.CAPPED_SHARE;
+        this.slowFrames = this.seenFrames = this.cappedFrames = 0;
+        this.lighten(capped);
+    }
+    lighten(capped) {
+        if (this.sharpness > TurboDesktopQuality.MIN_SHARPNESS + 0.001)
+            this.show(this.sharpness - TurboDesktopQuality.SHARPNESS_STEP);
+        else if (capped) {
+            this.settled = true;
+            this.show(1);
+        }
+        else
+            this.settled = !this.effects.some(turnOff => turnOff());
+    }
+    show(sharpness) { this.sharpness = sharpness; this.stage.sharpen(sharpness); this.refit(); }
+}
+TurboDesktopQuality.SLOW_SEC = 0.022;
+TurboDesktopQuality.SLOW_LIMIT = 30;
+TurboDesktopQuality.PAUSE_SEC = 0.25;
+TurboDesktopQuality.SHARPNESS_STEP = 0.1;
+TurboDesktopQuality.MIN_SHARPNESS = 0.7;
+TurboDesktopQuality.CAPPED_SEC = 1 / 30;
+TurboDesktopQuality.CAPPED_SLACK_SEC = 0.003;
+TurboDesktopQuality.CAPPED_SHARE = 0.85;
 class TurboSun {
     constructor(three, scene, mapSize) {
         const box = TurboSun.BOX;
@@ -170,6 +230,7 @@ class TurboWorld {
             this.stage.renderer.render(this.stage.scene, this.stage.camera);
     }
     resize(width, height) {
+        this.stage.fitPixels(width, height);
         this.stage.renderer.setSize(width, height);
         this.stage.camera.aspect = width / height;
         this.stage.camera.updateProjectionMatrix();

@@ -1,7 +1,7 @@
 class TurboCourseCatalog {
   static readonly ALL: Record<string, TurboCourseDefinition> = {
     hawaii: {
-      key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, trial: "hawaii",
+      key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, botPace: 1.08,
       finish: [-430, -270],
       points: [
         [-640, 124, 196], [-585, 119.9, 211], [-530, 111.2, 226], [-475, 102.6, 240], [-420, 94.1, 250], [-374, 86.6, 268], [-362, 82.5, 292], [-388, 77.6, 312], [-440, 69.6, 308],
@@ -48,11 +48,7 @@ class TurboCourseCatalog {
     }
   };
 
-  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii"].filter(key => TurboCourseCatalog.isOpen(TurboCourseCatalog.ALL[key]));
-
-  private static isOpen(course: TurboCourseDefinition): boolean {
-    return !course.trial || !!(window.PORTAL_CLASS && window.PORTAL_CLASS.test && new URLSearchParams(location.search).has(course.trial));
-  }
+  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii"];
 
   private static descendFrom(pts: number[][], yTop: number, yEnd: number): number[][] {
     const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
