@@ -115,10 +115,13 @@ class TurboRaceBoard {
   static readonly ROW_PX = 34;
   private readonly rows = new Map<string, HTMLElement>();
   private readonly time: HTMLElement;
+  private readonly score: HTMLElement;
   private readonly list: HTMLElement;
 
   constructor(private readonly box: HTMLElement) {
     this.time = this.append(box, "div", "rbTime");
+    this.score = this.append(box, "div", "rbScore");
+    this.score.hidden = true;
     this.list = this.append(box, "div", "rbList");
   }
 
@@ -129,6 +132,13 @@ class TurboRaceBoard {
   }
 
   clear(): void { this.rows.forEach(row => row.remove()); this.rows.clear(); }
+
+  showScore(score: Record<TurboTeam, number> | null): void {
+    const text = score ? score.blue + ":" + score.red : "";
+    if (this.score.dataset.text === text) return;
+    this.score.dataset.text = text; this.score.hidden = !score;
+    if (score) this.score.innerHTML = '<b class="blue">파랑 ' + score.blue + "</b><i>:</i><b class=\"red\">" + score.red + " 빨강</b>";
+  }
 
   render(rows: TurboBoardRow[], timeText: string): void {
     const live = new Set(rows.map(row => row.id));

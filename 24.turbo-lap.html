@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="터보 랩">
-<meta property="og:description" content="3D 실사 레이싱 / 타임어택(홍콩 편도·싱가포르 2바퀴·서울 2바퀴 완주 시간 개인전·고스트) + 대전모드(방 코드 1대1 실시간 레이스·충돌·관전) (WASD·방향키)">
+<meta property="og:description" content="3D 실사 레이싱 / 타임어택(홍콩 편도·싱가포르 2바퀴·서울 2바퀴 완주 시간 개인전·고스트) + 대전모드(방 코드로 2~4명 개인전·2대2 팀전, 충돌·관전) (WASD·방향키)">
 <meta property="og:url" content="https://cornsilktea.github.io/24.turbo-lap.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -123,12 +123,23 @@
   .tv-curtain .tv-vs b { font-size: clamp(36px, 6vw, 80px); }
   .tv-curtain .tv-spark { width: 12vw; height: 12vw; margin: -6vw 0 0 -6vw; }
   .tv-curtain .tv-road { height: 12px; margin-top: 3vh; }
+  .tv-curtain .tv-many .tv-side { gap: .5vh; padding: 1.7vh 2vw; }
+  .tv-curtain .tv-many .tv-side b { font-size: clamp(20px, 3.2vw, 38px); }
+  .tv-curtain .tv-many .tv-side small { font-size: clamp(12px, 1.3vw, 16px); }
+  .tv-curtain .tv-many .tv-rate { font-size: clamp(14px, 1.7vw, 21px); }
+  .tv-teams .tv-side.left { border-color: #1F6FE0; background: rgba(31, 111, 224, .2); }
+  .tv-teams .tv-side.right { border-color: #D93A2B; background: rgba(217, 58, 43, .2); }
+  .tv-solo .tv-side.left, .tv-solo .tv-side.right { border-color: #8A93AB; background: rgba(138, 147, 171, .16); }
   .tv-course { margin-bottom: 8px; text-align: center; font-size: 16px; font-weight: 800; color: #FFB08C; }
   .tv-arena { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
   .tv-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 10px; border-radius: 8px; border: 2px solid; }
   .tv-side.left { border-color: #4C8DFF; background: rgba(76, 141, 255, .16); text-align: left; animation: tvRevL 1.6s ease-in-out infinite; }
   .tv-side.right { border-color: #D97B4F; background: rgba(217, 123, 79, .16); text-align: right; animation: tvRevR 1.6s ease-in-out infinite; }
   .tv-side.me { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45); }
+  .tv-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; justify-content: center; }
+  .tv-team { padding: 4px 10px; border-radius: 8px; text-align: center; font-size: clamp(15px, 2vw, 24px); font-weight: 900; color: #fff; }
+  .tv-team.left { background: #1F6FE0; }
+  .tv-team.right { background: #D93A2B; }
   .tv-side small { font-size: 12px; font-weight: 800; }
   .tv-side.left small { color: #8DB8FF; }
   .tv-side.right small { color: #FFB08C; }
@@ -194,7 +205,7 @@
   #overlay.st-screen #btnBStart { background: #D97B4F; border-color: #D97B4F; }
   #lobbyMatchNote { display: none; font-size: 16px; }
   #cardLobby.matched #lobbyMatchNote { display: block; }
-  #cardLobby.matched #mapBtns, #cardLobby.matched .join, #cardLobby.matched #btnJoinSpec, #cardLobby.matched #btnBStart, #cardLobby.matched .botBtn, #cardLobby.matched #mapHint { display: none !important; }
+  #cardLobby.matched #mapBtns, #cardLobby.matched #modeBtns, #cardLobby.matched #btnJoinSpec, #cardLobby.matched #btnBStart, #cardLobby.matched .seatBtns, #cardLobby.matched #mapHint { display: none !important; }
   .card { width: min(480px, 100%); background: var(--sg-panel); border: 3px solid var(--sg-line-strong); border-radius: 14px; padding: 22px 22px 18px; box-shadow: 0 10px 0 rgba(27,43,32,.3), 0 20px 40px rgba(0,0,0,.2); text-align: center; }
   .logo { font-size: clamp(44px, 9vw, 64px); font-weight: 800; line-height: 1.05; color: #D97B4F; -webkit-text-stroke: 2px var(--sg-ink); text-shadow: 4px 5px 0 var(--sg-ink); letter-spacing: -1px; margin-bottom: 4px; }
   .logo small { display: block; font-size: 15px; -webkit-text-stroke: 0; text-shadow: none; color: var(--sg-ink-soft); letter-spacing: 0; margin-top: 8px; font-weight: 700; }
@@ -298,22 +309,34 @@
   .mapBtn.on { background: #fff; border-color: #D97B4F; outline: 2px solid #D97B4F; }
   .mapBtn:disabled { cursor: default; }
   .mapBtn:disabled:not(.on) { opacity: .5; }
-  .sides { display: flex; gap: 10px; margin-top: 12px; }
-  .side { flex: 1 1 0; min-width: 0; border: 3px solid; border-radius: 12px; padding: 10px; text-align: left; }
-  .side.left { border-color: var(--sg-primary); background: var(--sg-primary-soft); }
-  .side.right { border-color: #D97B4F; background: #FBEDE6; }
-  .side h3 { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 16px; font-weight: 800; margin-bottom: 8px; }
-  .side.left h3 { color: var(--sg-primary); }
-  .side.right h3 { color: #D97B4F; }
-  .side .join { font: inherit; font-size: 12px; font-weight: 800; height: 28px; padding: 0 10px; border-radius: 7px; border: 0; color: #fff; cursor: pointer; }
-  .side.left .join { background: var(--sg-primary); }
-  .side.right .join { background: #D97B4F; }
-  .side .join:disabled { background: #B8BDB5; cursor: default; }
-  .slot { min-height: 46px; display: flex; flex-direction: column; justify-content: center; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 17px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .seats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .seatTeam { padding: 5px 10px; border-radius: 8px; font-size: 15px; font-weight: 800; color: #fff; text-align: center; }
+  .seatTeam.blue { background: #1F6FE0; }
+  .seatTeam.red { background: #D93A2B; }
+  .slot { min-width: 0; min-height: 74px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 7px 10px; border-radius: 8px; border-left: 5px solid #6F7688; font-size: 17px; font-weight: 800; text-align: left; }
+  .slot.blue { border-left-color: #1F6FE0; }
+  .slot.red { border-left-color: #D93A2B; }
+  .seatName, .slot small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .seatBtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seatBtn { min-height: 32px; font-size: 13px; }
+  #modeBtns { margin-top: 10px; }
+  @media (min-width: 1000px) {
+    #overlay.st-screen #cardLobby.card.wide { width: 90vw; max-width: 1080px; }
+    .lobbyGrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    #lobbyCarBox[hidden] { display: none; }
+  }
+  .teamScore { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 6px 0 10px; }
+  .teamScore[hidden] { display: none; }
+  .teamScore span { min-width: 104px; padding: 6px 12px; border-radius: 10px; opacity: .72; text-align: center; color: #fff; }
+  .teamScore span.blue { background: #1F6FE0; }
+  .teamScore span.red { background: #D93A2B; }
+  .teamScore span.win { opacity: 1; box-shadow: 0 0 0 3px #FFD479; }
+  .teamScore small { display: block; font-size: 13px; font-weight: 700; }
+  .teamScore b { font-size: 32px; line-height: 1.1; }
+  .teamScore i { font-style: normal; font-size: 28px; font-weight: 800; }
+  .rtab .pts { margin-left: 6px; color: #FFD479; }
+  .rtab tr.mine td { background: rgba(255,176,140,.16); }
   .slot small { font-size: 12px; font-weight: 700; color: var(--sg-ink-soft); }
-  .slot.empty { color: var(--sg-ink-faint); font-weight: 700; background: rgba(255,255,255,.45); }
-  .slot.mine { box-shadow: inset 0 0 0 2px var(--sg-ink); }
-  .slot .botBtn { align-self: flex-start; height: 28px; margin-top: 4px; font-size: 12px; }
   .specBox { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--sg-line-mid); background: var(--sg-panel-alt); font-size: 15px; text-align: left; }
   .specBox .none { color: var(--sg-ink-faint); font-weight: 400; }
   #btnBStart { width: 100%; margin-top: 12px; }
@@ -332,6 +355,12 @@
   #raceBoard { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 122px); left: 14px; z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
   #raceBoard.spectating { top: 8px; width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
   .rbTime { margin: 0 0 8px 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rbScore { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 2px; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .rbScore[hidden] { display: none; }
+  .rbScore b { padding: 2px 9px; border-radius: 6px; font-weight: 800; }
+  .rbScore b.blue { background: #1F6FE0; }
+  .rbScore b.red { background: #D93A2B; }
+  .rbScore i { font-style: normal; font-weight: 800; }
   .rbList { position: relative; }
   .rbRow { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding-right: 9px; border-radius: 7px; overflow: hidden; background: rgba(16,18,28,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .45s cubic-bezier(.3, 1, .4, 1); }
   .rbRow.mine { background: rgba(217,123,79,.6); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
@@ -439,6 +468,16 @@
       </div>
     </div>
     <div class="st-card">
+      <h2>대전 규칙</h2>
+      <ul class="st-rules">
+        <li><b>개인전</b>: 2~4명이 달려 1등이 이깁니다.</li>
+        <li><b>2대2 팀전</b>: 순위마다 10·8·6·3점을 받고, 팀 점수가 높은 쪽이 이깁니다. 1등과 4등이 한 팀이면 집니다(13 대 14).</li>
+        <li>1등이 들어오고 10초 안에 못 들어오면 미완주이고, 팀전에서는 0점입니다.</li>
+        <li>앞차 바로 뒤를 3초 따라가면 부스트가 켜집니다. 앞차와 멀수록 속도가 더 붙습니다.</li>
+        <li>팀전에서 한 명이 나가면 AI가 이어 달립니다. 한 팀이 모두 나가면 상대 팀이 이깁니다.</li>
+      </ul>
+    </div>
+    <div class="st-card">
       <div class="credits creditText"></div>
     </div>
   </div>
@@ -489,26 +528,29 @@
       <button type="button" class="mini danger" id="btnLeaveLobby">방 나가기</button>
     </div>
     <div class="hello left">내 닉네임: <b id="lobbyNick"></b> <button type="button" class="mini" data-maker-open data-nick-setting>✏️ 닉네임 설정</button></div>
+    <div class="lobbyGrid">
+    <div class="lobbyMain">
     <div class="sect">🗺️ 맵 <span id="mapHint" style="font-weight:700"></span></div>
     <div class="mapBtns" id="mapBtns"></div>
-    <div class="sides">
-      <div class="side left"><h3>왼쪽 자리 <button type="button" class="join" id="btnJoinLeft">이동하기</button></h3><div id="slotLeft"></div></div>
-      <div class="side right"><h3>오른쪽 자리 <button type="button" class="join" id="btnJoinRight">이동하기</button></h3><div id="slotRight"></div></div>
-    </div>
+    <div class="mapBtns" id="modeBtns"></div>
+    <div class="seats" id="seatBox"></div>
     <div class="specBox"><div><b>📺 관전자</b> <span id="listSpec"></span></div><button type="button" class="mini" id="btnJoinSpec">📺 관전자로 보기</button></div>
+    <div class="mk-notice" id="lobbyMatchNote">매칭됐어요! 곧 출발해요.</div>
+    <button type="button" class="btn" id="btnBStart" hidden>게임 시작</button>
+    <div class="hint" id="lobbyHint"></div>
+    </div>
     <div id="lobbyCarBox">
       <div class="sect">🚗 차량 선택</div>
       <div class="carPick"></div>
     </div>
-    <div class="mk-notice" id="lobbyMatchNote">매칭됐어요! 곧 출발해요.</div>
-    <button type="button" class="btn" id="btnBStart" hidden>게임 시작</button>
-    <div class="hint" id="lobbyHint"></div>
+    </div>
   </div>
 
   <div class="card" id="cardBDone" style="display:none">
     <div class="logo" style="font-size:38px">🏁 경기 결과</div>
     <div class="courseTag" id="bDoneCourse">홍콩</div>
     <div class="msg" id="bDoneMsg"></div>
+    <div class="teamScore" id="bDoneScore" hidden></div>
     <table class="rtab res"><tbody id="bDoneRows"></tbody></table>
     <div class="btns">
       <button type="button" class="btn" id="btnToLobby">대기실로</button>
@@ -553,14 +595,16 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
@@ -574,7 +618,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222e"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -941,7 +985,7 @@ function refreshCars() {
 renderLoadGate();
 
 
-const carContact = new TurboCarContact((id, nx, nz, impulse) => BT.ref.child("hit/" + id).set(TurboStateLine.writeNotice(BT.myId, ++BT.hitSeq, nx, nz, impulse, tnow())));
+const carContact = new TurboCarContact((id, nx, nz, impulse) => BT.ref.child("hit/" + id + "/" + BT.myId).set(TurboStateLine.writeNotice(BT.myId, ++BT.hitSeq, nx, nz, impulse, tnow())));
 const P = new TurboDriver(() => courseStage.road, {
   boostFired: nearTopSpeed => { chaseCamera.shakeAtLeast(nearTopSpeed ? 0.3 : 0.2); sound.boost(nearTopSpeed); },
   wallHit: (x, y, z, nx, nz) => { groundFx.sparks(x, y + 0.3, z, nx, nz, 14); sound.wall(); chaseCamera.shakeExactly(0.35); },
@@ -1001,7 +1045,7 @@ class TurboRoomVersus {
   }
   requestStart() {
     if (turboRandom.ticket()) { hostStart(); return; }
-    if (!isHost() || BT.status !== "lobby" || !humanRacerReady() || battleLoadSync.blocksStart() || this.leftMs() > 0) return;
+    if (!isHost() || BT.status !== "lobby" || !roomReady() || battleLoadSync.blocksStart() || this.leftMs() > 0) return;
     BT.ref.update({ vsAt: tnow() });
     clearTimeout(this.hostTimer);
     this.hostTimer = setTimeout(() => hostStart(), TurboRoomVersus.SHOW_MS);
@@ -1165,7 +1209,7 @@ function updateCamera(dt) {
 }
 function minimapDots() {
   if (playMode !== "battle") return ghostRunner.spot ? [{ x: ghostRunner.spot.x, z: ghostRunner.spot.z, color: "#8FD3FF", alpha: 0.85 }] : [];
-  return Object.values(BT.ents).filter(e => e.seen && e.id !== BT.myId).map(e => ({ x: e.x, z: e.z, color: SIDE_COLOR[(BT.players[e.id] || {}).team] || "#FFFFFF", alpha: 1 }));
+  return Object.values(BT.ents).filter(e => e.seen && e.id !== BT.myId).map(e => ({ x: e.x, z: e.z, color: BT.mode === "team" ? TurboTeamPalette.of(raceLabels.teamOf(e.id)) : "#8FD3FF", alpha: 1 }));
 }
 
 function setText(el, text) {
@@ -1289,16 +1333,14 @@ $("btnRecover").onclick = e => { e.currentTarget.blur(); recover(); };
 $("btnToMenu").onclick = e => { e.currentTarget.blur(); if (confirm("맵 선택 화면으로 나갈까요? 지금 기록은 저장되지 않습니다.")) showMenu(); };
 
 const BATTLE = {
-  root: "turbolap/rooms", specMax: 1, countMs: 3600, dnfMs: 10000,
+  root: "turbolap/rooms", countMs: 3600,
   sdk: ["https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js", "https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"]
 };
 
 const SIDES = ["left", "right"];
-const SIDE_NAME = { left: "왼쪽", right: "오른쪽", spec: "관전" };
-const SIDE_COLOR = { left: "#24402F", right: "#D97B4F" };
 const BT = {
   db: null, ref: null, code: "", resume: new RoomResumeStore("turbo"), myId: new RoomResumeStore("turbo").identity(),
-  players: {}, status: "", host: null, hostLoaded: false, course: "seoul", startAt: 0, result: null,
+  players: {}, seats: null, mode: "solo", outcome: null, status: "", host: null, hostLoaded: false, course: "seoul", startAt: 0, result: null,
   subs: [], leaving: false, spec: false, match: null, ents: {}, raw: {}, sent: "", lastNet: 0, forceNet: false, statusSent: "",
   viewId: null, serverOffset: 0, hitSeq: 0, lobbyCarSig: "", queued: false
 };
@@ -1330,7 +1372,7 @@ class BattleLoadSync {
   pendingIds() { return racerIds().filter(id => !isBot(id) && BT.players[id].loaded !== BT.course); }
   blocksStart() {
     const pending = this.pendingIds(), key = BT.code + ":" + BT.course + ":" + pending.join(",");
-    if (!pending.length || !humanRacerReady()) { this.waitKey = ""; return false; }
+    if (!pending.length || !roomReady()) { this.waitKey = ""; return false; }
     if (this.waitKey !== key) {
       this.waitKey = key; this.waitSince = performance.now();
       clearTimeout(this.capTimer); this.capTimer = setTimeout(playersChanged, BattleLoadSync.WAIT_CAP_MS + 50);
@@ -1348,16 +1390,15 @@ const battleLoadSync = new BattleLoadSync();
 
 refreshNick();
 const BOTS = {};
-const MAX_BOTS = 1;
 const tnow = () => Date.now() + BT.serverOffset;
 const okeys = o => o ? Object.keys(o) : [];
 const byJoin = ps => (a, b) => ((ps[a] && ps[a].joinedAt) || 0) - ((ps[b] && ps[b].joinedAt) || 0);
 const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function setHtml(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
-function sideIds(side, ps) { ps = ps || BT.players; return okeys(ps).filter(id => ps[id] && ps[id].team === side).sort(byJoin(ps)); }
-function racerOf(side) { return sideIds(side)[0] || null; }
-function racerIds() { return SIDES.map(racerOf).filter(Boolean); }
-function myTeam() { const p = BT.players[BT.myId]; return p ? p.team : "left"; }
+function seatsNow() { return BT.seats || (BT.seats = new TurboSeats(BT.players)); }
+function racerIds() { return seatsNow().racers(); }
+function roomReady() { return seatsNow().canStart(BT.mode); }
+function amRacer() { return seatsNow().isRacing(BT.myId); }
 function isHost() { return !!BT.ref && BT.host === BT.myId; }
 function nickOf(id) { const p = BT.players[id]; return p ? p.nickname : "?"; }
 function sub(ref, ev, fn) { ref.on(ev, fn); BT.subs.push([ref, ev, fn]); }
@@ -1394,7 +1435,7 @@ function askNickFirst() {
   CharacterMakerDialog.requestOpen();
 }
 function bMsg(t) { $("bStartMsg").textContent = t || ""; }
-function newPlayer(team, t) { const rate = turboRandom.rates.forRoom(); return Object.assign({ nickname: PlayerProfile.storedNick(), team, car: garage.key, joinedAt: t }, rate ? { rate } : {}); }
+function newPlayer(seat, t) { const rate = turboRandom.rates.forRoom(); return Object.assign({ nickname: PlayerProfile.storedNick(), car: garage.key, joinedAt: t }, seat === null ? { team: "spec" } : { team: TurboRoomRules.teamOf(seat), seat }, rate ? { rate } : {}); }
 
 function roomCodes() {
   const local = TurboLapClassroomRoute.roomKeys(BT.db, BATTLE.root);
@@ -1428,7 +1469,7 @@ async function createRoom() {
     for (let n = 0; n < 8; n++) {
       const code = String(10000 + Math.floor(Math.random() * 90000)), t = tnow();
       if (await turboRandom.codeTaken(code)) continue;
-      const obj = { status: "lobby", hostPlayerId: BT.myId, createdAt: t, course: pendingCourse, players: { [BT.myId]: newPlayer("left", t) } };
+      const obj = { status: "lobby", hostPlayerId: BT.myId, createdAt: t, course: pendingCourse, mode: "solo", players: { [BT.myId]: newPlayer(0, t) } };
       const res = await BT.db.ref(BATTLE.root + "/" + code).transaction(cur => cur === null ? obj : undefined);
       if (res.committed) { bMsg(""); enterRoom(code); return; }
     }
@@ -1447,12 +1488,10 @@ async function joinRoom() {
     const st = (await ref.child("status").once("value")).val();
     const ps = (await ref.child("players").once("value")).val() || {};
     if (!st || !humanIds(ps).length) { bMsg("그런 방이 없어요. 코드를 확인해 주세요."); return; }
-    let team = null;
-    if (st === "lobby") team = !sideIds("left", ps).length ? "left" : !sideIds("right", ps).length ? "right" : null;
-    if (!team && sideIds("spec", ps).length < BATTLE.specMax) team = "spec";
-    if (!team) { bMsg(st === "lobby" ? "방이 가득 찼어요." : "경기 중이고 관전자 자리도 찼어요."); return; }
+    const seats = new TurboSeats(ps), seat = st === "lobby" ? seats.freeSeat() : null;
+    if (seat === null && !seats.hasWatcherRoom()) { bMsg(st === "lobby" ? "방이 가득 찼어요." : "경기 중이고 관전자 자리도 찼어요."); return; }
     await turboRandom.rates.loadOnce();
-    await ref.child("players/" + BT.myId).set(newPlayer(team, tnow()));
+    await ref.child("players/" + BT.myId).set(newPlayer(seat, tnow()));
     bMsg("");
     enterRoom(code);
   } catch (e) { bMsg("입장하지 못했어요. (인터넷 확인)"); }
@@ -1463,17 +1502,18 @@ function enterRoom(code) {
   $("hudRoomCode").textContent = "방 코드 " + code;
   $("joinCode").value = code;
   BT.leaving = false; BT.code = code; BT.ref = BT.db.ref(BATTLE.root + "/" + code);
-  BT.players = {}; BT.status = "lobby"; BT.startAt = 0; BT.host = null; BT.hostLoaded = false; BT.raw = {}; BT.result = null; BT.lobbyCarSig = "";
+  BT.players = {}; BT.seats = null; BT.mode = "solo"; BT.outcome = null; BT.status = "lobby"; BT.startAt = 0; BT.host = null; BT.hostLoaded = false; BT.raw = {}; BT.result = null; BT.lobbyCarSig = "";
   resetMatchLocal();
   const ref = BT.ref;
   roomPresence.arm(ref);
-  quitGrace.reset();
+  leaveWatch.hearByes(null);
   const pref = ref.child("players");
   BT.resume.keepFresh(() => BT.ref ? { code: BT.code, myId: BT.myId, record: BT.players[BT.myId] || null } : null);
-  sub(pref, "child_added", s => { BT.players[s.key] = s.val(); if (s.key === BT.myId) BT.resume.save(BT.code, BT.myId, s.val()); playersChanged(); });
-  sub(pref, "child_changed", s => { BT.players[s.key] = s.val(); if (s.key === BT.myId) BT.resume.save(BT.code, BT.myId, s.val()); playersChanged(); });
+  sub(pref, "child_added", s => { BT.players[s.key] = s.val(); BT.seats = null; if (s.key === BT.myId) BT.resume.save(BT.code, BT.myId, s.val()); playersChanged(); });
+  sub(pref, "child_changed", s => { BT.players[s.key] = s.val(); BT.seats = null; if (s.key === BT.myId) BT.resume.save(BT.code, BT.myId, s.val()); playersChanged(); });
   sub(pref, "child_removed", s => {
-    delete BT.players[s.key]; removeEnt(s.key); delete BT.raw[s.key];
+    standIns.remember(s.key);
+    delete BT.players[s.key]; BT.seats = null; removeEnt(s.key); delete BT.raw[s.key];
     if (s.key === BT.myId && !BT.leaving) { roomPresence.rejoin(ref, s.val()); return; }
     checkHost(); playersChanged();
   });
@@ -1483,6 +1523,7 @@ function enterRoom(code) {
     if (!BT.match && BT.course !== course) { showCourse(BT.course); BT.lobbyCarSig = ""; }
     playersChanged();
   });
+  sub(ref.child("mode"), "value", s => { BT.mode = TurboRoomRules.modeOf(s.val()); playersChanged(); });
   sub(ref.child("startAt"), "value", s => {
     BT.startAt = s.val() || 0;
     if (!BT.match) return;
@@ -1491,27 +1532,23 @@ function enterRoom(code) {
   });
   sub(ref.child("result"), "value", s => { BT.result = s.val(); if (cardNow === "bdone") renderResult(); });
   TurboRoomVersus.main.watch(ref);
-  sub(ref.child("quitSide"), "value", s => { BT.quitSide = s.val(); if (cardNow === "bdone") renderResult(); });
-  sub(ref.child("bye"), "value", s => quitGrace.setByes(s.val()));
+  sub(ref.child("outcome"), "value", s => { BT.outcome = s.val(); if (cardNow === "bdone") renderResult(); });
+  sub(ref.child("bye"), "value", s => leaveWatch.hearByes(s.val()));
   sub(ref.child("status"), "value", s => onStatus(s.val()));
   const stRef = ref.child("st");
   sub(stRef, "child_added", s => onRemoteState(s.key, s.val()));
   sub(stRef, "child_changed", s => onRemoteState(s.key, s.val()));
   sub(stRef, "child_removed", s => { delete BT.raw[s.key]; });
-  sub(ref.child("hit/" + BT.myId), "value", s => onHitNotice(s.val()));
-  const hitRef = ref.child("hit"), botHit = s => { if (isBot(s.key) && isHost()) onBotHit(s.key, s.val()); };
-  sub(hitRef, "child_added", botHit);
-  sub(hitRef, "child_changed", botHit);
+  const hitRef = ref.child("hit"), myHit = s => onHitNotice(s.val()), botHit = s => { if (isBot(s.key) && isHost()) Object.values(s.val() || {}).forEach(text => onBotHit(s.key, text)); };
+  ["child_added", "child_changed"].forEach(change => { sub(hitRef.child(BT.myId), change, myHit); sub(hitRef, change, botHit); });
   $("lobbyCode").textContent = code;
   refreshNick();
   showCard(turboRandom.roomCard());
 }
-const HOST_ORDER = { left: 0, right: 1, spec: 2 };
 function nextHost(ps) {
   const join = byJoin(ps);
   return humanIds(ps).sort((a, b) => {
-    const ta = HOST_ORDER[ps[a].team] == null ? 3 : HOST_ORDER[ps[a].team], tb = HOST_ORDER[ps[b].team] == null ? 3 : HOST_ORDER[ps[b].team];
-    return ta !== tb ? ta - tb : join(a, b);
+    return (ps[a].team === "spec" ? 1 : 0) - (ps[b].team === "spec" ? 1 : 0) || join(a, b);
   })[0];
 }
 function checkHost() {
@@ -1545,7 +1582,7 @@ function exitRoom(msg) {
 }
 function closeRoomLocal(msg) {
   $("hudRoomCode").textContent = "";
-  BT.ref = null; BT.players = {}; BT.raw = {}; BT.result = null;
+  BT.ref = null; BT.players = {}; BT.seats = null; BT.outcome = null; BT.raw = {}; BT.result = null;
   resetMatchLocal();
   playMode = "ta"; setBattleHud(false);
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car); resetCar(); updateCar(0);
@@ -1558,42 +1595,34 @@ function playersChanged() {
   BT.queued = true;
   setTimeout(() => { BT.queued = false; fixSeat(); battleLoadSync.refresh(); renderLobby(); if (cardNow === "bdone") renderResult(); turboRandom.roomChanged(); }, 0);
 }
-function capOf(team) { return team === "spec" ? BATTLE.specMax : 1; }
-function canMoveTo(team) {
-  const me = BT.players[BT.myId];
-  if (!BT.ref || BT.status !== "lobby" || !me || me.team === team) return false;
-  return sideIds(team).filter(id => id !== BT.myId).length < capOf(team);
+function canWatch() {
+  return !!BT.ref && BT.status === "lobby" && amRacer() && seatsNow().hasWatcherRoom();
 }
-function pickTeam(team) {
-  if (!canMoveTo(team)) return;
+function takeSeat(seat) {
+  if (!BT.ref || BT.status !== "lobby" || !BT.players[BT.myId]) return;
   BT.ref.child("players").transaction(ps => {
     if (!ps || !ps[BT.myId]) return ps;
-    if (okeys(ps).filter(id => id !== BT.myId && ps[id] && ps[id].team === team).length >= capOf(team)) return;
-    ps[BT.myId].team = team; return ps;
+    const others = Object.assign({}, ps); delete others[BT.myId];
+    const seats = new TurboSeats(others);
+    if (seat === null ? !seats.hasWatcherRoom() : seats.at(seat) !== null) return;
+    Object.assign(ps[BT.myId], seat === null ? { team: "spec", seat: null } : { team: TurboRoomRules.teamOf(seat), seat });
+    return ps;
   }).then(res => { if (!res.committed) $("lobbyHint").textContent = "자리가 다 찼어요."; });
 }
 function fixSeat() {
-  const me = BT.players[BT.myId];
-  if (!BT.ref || BT.status !== "lobby" || !me) return;
-  if (sideIds(me.team).indexOf(BT.myId) < capOf(me.team)) return;
-  const free = ["left", "right", "spec"].find(t => t !== me.team && sideIds(t).length < capOf(t));
-  if (free) pickTeam(free);
+  const me = BT.players[BT.myId], seats = seatsNow();
+  if (!BT.ref || BT.status !== "lobby" || !me || me.team === "spec") return;
+  if (seats.overflow.indexOf(BT.myId) >= 0) { if (seats.hasWatcherRoom()) takeSeat(null); else { leaveRoom(); bMsg("방이 가득 찼어요."); } return; }
+  const seat = seats.seatOf(BT.myId);
+  if (me.seat !== seat || me.team !== TurboRoomRules.teamOf(seat)) BT.ref.child("players/" + BT.myId).update({ seat, team: TurboRoomRules.teamOf(seat) });
 }
+function lobbyCarSig() { return [garage.key, amRacer(), gridOrderOf(BT.myId), course].join(":"); }
 function showLobbyCar() {
-  const me = BT.players[BT.myId];
-  BT.lobbyCarSig = garage.key + ":" + myTeam() + ":" + course;
+  BT.lobbyCarSig = lobbyCarSig();
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car);
-  car.visible = !!me && me.team !== "spec";
+  car.visible = amRacer();
   resetCar(); updateCar(0);
 }
-function slotHtml(side) {
-  const id = racerOf(side), host = isHost();
-  if (!id) return '<div class="slot empty">빈 자리' + (host && canAddBot(side) ? '<button type="button" class="mini botBtn" data-bot-add="' + side + '">🤖 AI 추가</button>' : "") + "</div>";
-  const p = BT.players[id], bot = !!p.bot;
-  return '<div class="slot' + (id === BT.myId ? " mine" : "") + '">' + (BT.host === id ? "👑 " : "") + (bot ? "🤖 " : "") + escHtml(p.nickname) + (id === BT.myId ? " (나)" : "") +
-    "<small>🚗 " + escHtml(carLabel(p.car)) + "</small>" + (bot && host ? '<button type="button" class="mini botBtn" data-bot-del="' + id + '">AI 빼기</button>' : "") + "</div>";
-}
-function humanRacerReady() { return !!racerOf("left") && !!racerOf("right") && racerIds().some(id => !isBot(id)); }
 function renderLobby() {
   if (!BT.ref || cardNow !== "lobby") return;
   const me = BT.players[BT.myId]; if (!me) return;
@@ -1601,21 +1630,17 @@ function renderLobby() {
   setHtml($("mapBtns"), COURSES.map(k => '<button type="button" class="mapBtn' + (k === BT.course ? " on" : "") + '" data-course="' + k + '"' + (host ? "" : " disabled") + ">" +
     TRACKS[k].name + "<small>" + (TRACKS[k].open ? "편도 코스" : TRACKS[k].laps + "바퀴") + "</small></button>").join(""));
   $("mapHint").textContent = host ? "" : "— 방장이 고릅니다";
-  setHtml($("slotLeft"), slotHtml("left"));
-  setHtml($("slotRight"), slotHtml("right"));
-  $("btnJoinLeft").hidden = me.team === "left"; $("btnJoinLeft").disabled = !canMoveTo("left");
-  $("btnJoinRight").hidden = me.team === "right"; $("btnJoinRight").disabled = !canMoveTo("right");
-  const specs = sideIds("spec");
+  const view = { mode: BT.mode, players: BT.players, seats: seatsNow(), myId: BT.myId, hostId: BT.host, carLabel };
+  lobbyView.render(view);
+  const specs = seatsNow().watchers;
   setHtml($("listSpec"), (specs.length ? specs.map(id => (BT.host === id ? "👑" : "") + escHtml(nickOf(id)) + (id === BT.myId ? "(나)" : "")).join(", ") : '<span class="none">없음</span>') +
-    " (" + specs.length + "/" + BATTLE.specMax + ")");
-  $("btnJoinSpec").hidden = me.team === "spec"; $("btnJoinSpec").disabled = !canMoveTo("spec");
-  $("lobbyCarBox").hidden = me.team === "spec";
+    " (" + specs.length + "/" + TurboRoomRules.SPECTATORS + ")");
+  $("btnJoinSpec").hidden = !amRacer(); $("btnJoinSpec").disabled = !canWatch();
+  $("lobbyCarBox").hidden = !amRacer();
   carPicker.mark();
-  if (BT.lobbyCarSig !== garage.key + ":" + me.team + ":" + course) showLobbyCar();
-  const ok = humanRacerReady(), full = !!racerOf("left") && !!racerOf("right");
-  let hint = ok ? nickOf(racerOf("left")) + " vs " + nickOf(racerOf("right")) + " · " + TRACKS[BT.course].name
-    : full ? "사람이 한 명은 왼쪽이나 오른쪽 자리에 있어야 시작할 수 있어요."
-    : "왼쪽·오른쪽 자리에 한 명씩 있어야 시작할 수 있어요. 방 코드를 알려 주거나 방장이 🤖 AI를 추가하세요.";
+  if (BT.lobbyCarSig !== lobbyCarSig()) showLobbyCar();
+  const ok = roomReady();
+  let hint = TurboLobbyView.hint(view, TRACKS[BT.course].name);
   const loading = ok && battleLoadSync.blocksStart(), loadWait = ok ? battleLoadSync.waitText() : "";
   if (!host && !loadWait) hint = (ok ? "방장이 시작하기를 기다리는 중… " : "") + hint;
   if (loadWait) hint = loadWait + " " + hint;
@@ -1623,13 +1648,15 @@ function renderLobby() {
   $("btnBStart").hidden = !host; $("btnBStart").disabled = !ok || loading;
 }
 function hostStart() {
-  if (!isHost() || BT.status !== "lobby" || !humanRacerReady() || battleLoadSync.blocksStart()) return;
+  if (!isHost() || BT.status !== "lobby" || !roomReady() || battleLoadSync.blocksStart()) return;
   sound.wake();
-  BT.ref.update({ status: "countdown", startAt: tnow() + BATTLE.countMs, endedAt: null, st: null, result: null, quitSide: null, bye: null });
+  BT.ref.update({ status: "countdown", startAt: tnow() + BATTLE.countMs, endedAt: null, st: null, hit: null, result: null, outcome: null, bye: null });
 }
 function hostBackToLobby() {
   if (!isHost()) return;
-  BT.ref.update({ status: "lobby", st: null, result: null, quitSide: null, startAt: null, endedAt: null, bye: null });
+  const change = { status: "lobby", st: null, hit: null, result: null, outcome: null, startAt: null, endedAt: null, bye: null };
+  okeys(BT.players).filter(id => BT.players[id].standInFor).forEach(id => { change["players/" + id] = null; });
+  BT.ref.update(change);
 }
 
 function onStatus(st) {
@@ -1662,16 +1689,16 @@ function resetMatchLocal() {
 }
 function startMatchLocal() {
   resetMatchLocal();
-  const me = BT.players[BT.myId];
-  BT.spec = !me || me.team === "spec";
+  BT.spec = !amRacer();
   if (BT.course !== course) showCourse(BT.course);
   ghostRunner.clear();
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car); car.visible = !BT.spec;
   resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
-  BT.match = { startAt: BT.startAt, firstFinAt: 0, humansAtStart: { left: humansOnSide("left"), right: humansOnSide("right") } };
-  raceRoster.reset();
+  BT.match = { startAt: BT.startAt, firstFinAt: 0, timedOut: false };
+  raceRoster.reset(); standIns.reset();
+  leaveWatch.start(racerIds().map(id => ({ id, team: TurboRoomRules.teamOf(seatsNow().seatOf(id)), bot: isBot(id) })));
   BT.statusSent = ""; BT.sent = ""; BT.lastNet = 0; BT.forceNet = true;
-  BT.viewId = racerOf("left") || racerOf("right");
+  BT.viewId = racerIds()[0] || null;
   spectatorScreen.reset();
   BT.match.goPerf = performance.now() + goDelayMs();
   const late = msToGo() < -1000;
@@ -1680,7 +1707,6 @@ function startMatchLocal() {
   $("hudGhost").style.display = "none";
   countBox.style.display = late ? "none" : "flex"; countNum.textContent = ""; countNum.className = ""; lapToast.className = "";
   hudLap.parentElement.style.display = courseStage.open ? "none" : "";
-  quitGrace.reset();
   hudLap.textContent = "1 / " + courseStage.laps; hudTime.firstChild.nodeValue = fmtTime(0); hudOff.textContent = "";
   sound.startEngine();
   okeys(BT.raw).forEach(id => onRemoteState(id, BT.raw[id]));
@@ -1698,17 +1724,16 @@ function endMatchLocal() {
   sound.engineAt(0, false);
   showCard("bdone"); renderResult();
 }
-function rankCmp(a, b) {
-  if (a.fin && b.fin) return a.fin - b.fin;
-  if (a.fin) return -1;
-  if (b.fin) return 1;
-  return b.prog - a.prog;
-}
 function gapToRival() {
   if (BT.spec || state !== "race" || P.fin) return TurboBooster.NO_RIVAL;
-  const e = BT.ents[racerIds().find(id => id !== BT.myId)];
-  if (!e || !e.seen || e.fin) return TurboBooster.NO_RIVAL;
-  return { behind: (e.progressNow - P.progress) * P.road.raceMetres, side: Math.abs(P.road.lateral(P.ci, P.x, P.z) - P.road.lateral(e.ci, e.x, e.z)) };
+  const myLat = P.road.lateral(P.ci, P.x, P.z), ahead = racerIds().map(id => BT.ents[id]).filter(e => e && e.seen && !e.fin && e.id !== BT.myId)
+    .map(e => ({ behind: (e.progressNow - P.progress) * P.road.raceMetres, side: Math.abs(myLat - P.road.lateral(e.ci, e.x, e.z)) })).filter(gap => gap.behind > 0);
+  return ahead.length ? ahead.reduce((near, gap) => gap.behind < near.behind ? gap : near) : TurboBooster.NO_RIVAL;
+}
+function rankCmp(a, b) {
+  if (a.fin && b.fin) return a.fin - b.fin;
+  if (a.fin || b.fin) return a.fin ? -1 : 1;
+  return b.prog - a.prog;
 }
 function racerState(id) {
   if (id === BT.myId && !BT.spec) return { prog: P.progress, fin: P.fin };
@@ -1726,28 +1751,17 @@ function progText(prog) {
   if (courseStage.open) return Math.max(0, Math.min(100, Math.round(prog * 100))) + "%";
   return Math.min(courseStage.laps, Math.max(0, Math.floor(prog)) + 1) + "/" + courseStage.laps + "바퀴";
 }
+function resultLines() {
+  const saved = Object.values(BT.result || {});
+  return saved.length ? saved.sort((a, b) => a.place - b.place) : [];
+}
 function renderResult() {
-  const r = BT.result || {};
-  const listed = okeys(r).map(id => Object.assign({ id }, r[id]));
-  const rows = (BT.status === "ended" && listed.length ? TurboLapOutcome.withLeavers(listed, raceRoster.seen) : listed).sort((a, b) => (a.quit ? 1 : 0) - (b.quit ? 1 : 0) || rankCmp(a, b));
-  const finishes = rows.map(x => x.quit ? 0 : x.fin || 0);
-  $("bDoneCourse").textContent = TRACKS[BT.course].name;
-  setHtml($("bDoneRows"), rows.length ? rows.map((x, i) => '<tr><td>' + (i + 1) + "위</td><td>" +
-    '<span class="sideDot" style="background:' + (SIDE_COLOR[x.team] || "#8A978C") + '"></span>' + escHtml(x.nick) + (x.id === BT.myId ? " (나)" : "") + "</td><td>" +
-    (x.quit ? '<em class="none">나감 · 패배</em>' : x.fin ? "<em>" + TurboLapClock.text(x.fin, finishes) + "</em>" : '<em class="none">미완주 · ' + progText(x.prog) + "</em>") + "</td></tr>").join("")
-    : '<tr><td colspan="3">결과를 불러오는 중…</td></tr>');
-  const mine = rows.findIndex(x => x.id === BT.myId);
-  let msg = "";
-  const quitWinner = (BT.quitSide && rows.find(x => x.team !== BT.quitSide && (x.team === "left" || x.team === "right"))) || (rows.length && !rows[0].fin ? TurboLapOutcome.winner(rows, null) : null);
-  if (quitWinner) msg = quitWinner.id === BT.myId ? "🏆 상대가 나가서 승리했습니다!" : "🏆 상대가 나가서 " + quitWinner.nick + " 승리";
-  else if (rows.length && mine === 0 && rows[0].fin) msg = "🏆 승리했습니다!";
-  else if (mine > 0) msg = "아쉽게 " + (mine + 1) + "위! 다시 도전해 보세요.";
-  else if (rows.length && rows[0].fin) msg = "🏆 승리: " + rows[0].nick;
-  $("bDoneMsg").textContent = msg;
-  const host = isHost();
+  const lines = resultLines(), verdict = lines.length ? BT.outcome || TurboReferee.judge(BT.mode, lines, null, null) : null, host = isHost();
+  $("bDoneCourse").textContent = TRACKS[BT.course].name + " · " + TurboLobbyView.MODES[BT.mode][0];
+  resultView.render(BT.mode, lines, verdict, BT.myId, progText);
   $("btnToLobby").disabled = !host;
   $("bDoneHint").textContent = host ? "대기실로 돌아가면 같은 방에서 맵·차량을 바꿔 다시 할 수 있어요." : "방장이 '대기실로'를 누르면 다시 할 수 있어요.";
-  turboRandom.decorateResult(rows, quitWinner);
+  turboRandom.decorateResult(lines, verdict ? lines.find(line => TurboReferee.won(verdict, line)) || null : null);
 }
 
 function ensureEnt(id) {
@@ -1768,7 +1782,7 @@ function onRemoteState(id, str) {
   BT.raw[id] = str;
   if (!BT.match || (id === BT.myId && !BT.spec)) return;
   const p = BT.players[id];
-  if (!p || (p.team !== "left" && p.team !== "right")) return;
+  if (!p || !seatsNow().isRacing(id)) return;
   const e = ensureEnt(id);
   if (e && e.receive(str, tnow(), BT.spec) && BT.spec && id === BT.viewId) snapCamera();
 }
@@ -1793,19 +1807,18 @@ function battleFinish() {
 }
 function isBot(id) { const p = BT.players[id]; return !!(p && p.bot); }
 function humanIds(ps) { ps = ps || BT.players; return okeys(ps).filter(id => ps[id] && !ps[id].bot); }
-function botCount() { return okeys(BT.players).filter(isBot).length; }
-function canAddBot(side) { return BT.status === "lobby" && !racerOf(side) && botCount() < MAX_BOTS; }
+function canAddBot(seat) { return BT.status === "lobby" && seatsNow().at(seat) === null; }
 function freeBotName() {
   const used = okeys(BT.players).map(nickOf);
   let n = 1; while (used.indexOf("AI" + n) >= 0) n++;
   return "AI" + n;
 }
-function addBot(side) {
-  if (!isHost() || !canAddBot(side)) return;
-  const rival = racerOf(side === "left" ? "right" : "left"), rivalCar = rival && BT.players[rival].car;
-  const cars = [].concat(...CAR_MODEL_KEYS.map(m => CAR_COLOR_KEYS.map(c => carId(m, c)))).filter(k => k !== rivalCar), id = "bot" + Math.random().toString(36).slice(2, 10);
-  BT.ref.child("players/" + id).set({ nickname: freeBotName(), team: side, car: cars[(Math.random() * cars.length) | 0], joinedAt: tnow(), bot: true });
+function addBot(seat) {
+  if (!isHost() || !canAddBot(seat)) return;
+  const used = racerIds().map(id => BT.players[id].car), cars = [].concat(...CAR_MODEL_KEYS.map(m => CAR_COLOR_KEYS.map(c => carId(m, c)))).filter(key => used.indexOf(key) < 0);
+  BT.ref.child("players/" + newBotId()).set({ nickname: freeBotName(), team: TurboRoomRules.teamOf(seat), seat, car: cars[(Math.random() * cars.length) | 0], joinedAt: tnow(), bot: true });
 }
+function newBotId() { return "bot" + Math.random().toString(36).slice(2, 10); }
 function removeBot(id) {
   if (!isHost() || BT.status !== "lobby" || !isBot(id)) return;
   BT.ref.child("st/" + id).remove(); BT.ref.child("hit/" + id).remove(); BT.ref.child("players/" + id).remove();
@@ -1813,6 +1826,8 @@ function removeBot(id) {
 function newBot(id) {
   const b = new TurboBotDriver(id, courseStage.road, courseStage.botGuide(), gridOrderOf(id));
   b.takeOver(BT.raw[id], BT.startAt - 5000);
+  const left = standIns.placeOf(id);
+  if (left && !BT.raw[id]) b.continueFrom(left, left.progress);
   return b;
 }
 function racerPoint(id) {
@@ -1831,7 +1846,7 @@ function botsTick(dt) {
   if (!isHost() || !BT.match || BT.status === "ended") return;
   okeys(BT.players).forEach(id => {
     const p = BT.players[id];
-    if (!p.bot || (p.team !== "left" && p.team !== "right")) return;
+    if (!p.bot || !seatsNow().isRacing(id)) return;
     const b = BOTS[id] || (BOTS[id] = newBot(id));
     b.step(dt, botRivals(b), -msToGo());
     const nowMs = Date.now();
@@ -1859,39 +1874,49 @@ function hostTick() {
   const t = tnow();
   if (BT.status === "countdown" && msToGo() <= 0 && BT.statusSent !== "playing") { BT.statusSent = "playing"; BT.ref.update({ status: "playing" }); }
   if (BT.status !== "playing" && BT.status !== "countdown") return;
-  if (quitGrace.waiting(t)) return;
-  const st = frameStandings.get(), quitSide = sideAllQuit();
-  const over = !st.length || st.every(r => r.fin) || (BT.match.firstFinAt && t - BT.match.firstFinAt > BATTLE.dnfMs) || !!quitSide;
-  if (!over || BT.statusSent === "ended") return;
+  const present = racerIds(), { gone, waiting } = leaveWatch.look(present, t);
+  if (waiting) return;
+  const st = frameStandings.get(), walkoverTeam = BT.mode === "team" ? leaveWatch.teamWalkover(gone) : null, walkoverId = BT.mode === "solo" ? leaveWatch.soloWalkover(gone, present) : null;
+  const late = BT.match.firstFinAt ? t - BT.match.firstFinAt > TurboRoomRules.AFTER_FIRST_MS : -msToGo() > TurboRoomRules.NO_FINISH_MS;
+  if (!walkoverTeam && !walkoverId && st.length && !st.every(r => r.fin) && !late) { if (BT.mode === "team") standIns.fill(gone); return; }
+  if (BT.statusSent === "ended") return;
   BT.statusSent = "ended";
-  const result = {};
-  st.forEach(r => { const p = BT.players[r.id] || {}; result[r.id] = { nick: p.nickname || "?", team: p.team || "left", car: p.car || "", fin: r.fin || 0, prog: +(+r.prog).toFixed(4) }; });
-  raceRoster.leavers(st).forEach(r => { result[r.id] = { nick: r.nick, team: r.team, car: r.car, fin: 0, prog: r.prog, quit: 1 }; });
-  BT.ref.update({ status: "ended", endedAt: t, result, quitSide: quitSide || null });
+  const ranked = TurboReferee.rank(raceRoster.report(present)), result = {};
+  ranked.forEach(line => { result[line.id] = line; });
+  BT.ref.update({ status: "ended", endedAt: t, result, outcome: TurboReferee.judge(BT.mode, ranked, walkoverTeam, walkoverId) });
 }
-class RaceRoster {
-  constructor() { this.seen = {}; }
-  reset() { this.seen = {}; }
-  note(st) {
-    st.forEach(r => { const p = BT.players[r.id]; if (p) this.seen[r.id] = { nick: p.nickname || "?", team: p.team || "left", car: p.car || "", prog: Math.max(0, +(+r.prog).toFixed(4)) }; });
-  }
-  leavers(st) {
-    return TurboLapOutcome.withLeavers(st.map(r => ({ id: r.id })), this.seen).filter(r => r.quit);
+class StandIns {
+  constructor() { this.places = {}; this.filled = {}; }
+  reset() { this.places = {}; this.filled = {}; }
+  remember(id) { const e = BT.ents[id]; if (e && e.seen) this.places[id] = { x: e.x, z: e.z, h: e.h, v: e.v, ci: e.ci, progress: e.progressNow }; }
+  placeOf(botId) { const p = BT.players[botId]; return p && p.standInFor ? this.places[p.standInFor] || null : null; }
+  fill(gone) {
+    gone.filter(id => !this.filled[id]).forEach(id => {
+      const line = raceRoster.lineOf(id);
+      this.filled[id] = true;
+      if (!line || line.fin || seatsNow().at(line.seat) !== null) return;
+      BT.ref.child("players/" + newBotId()).set({ nickname: (line.nick.slice(0, 9) + " AI").slice(0, 12), team: line.team, seat: line.seat, car: line.car, joinedAt: tnow(), bot: true, standInFor: id });
+    });
   }
 }
-const raceRoster = new RaceRoster();
-function humansOnSide(side) { return sideIds(side).filter(id => !isBot(id)).length; }
-function sideAllQuit() {
-  const started = BT.match && BT.match.humansAtStart;
-  if (!started || !started.left || !started.right) return null;
-  const l = humansOnSide("left"), r = humansOnSide("right");
-  if (!r && l) return "right";
-  if (!l && r) return "left";
-  return null;
+const standIns = new StandIns(), raceRoster = new TurboRaceRoster(), leaveWatch = new TurboLeaveWatch();
+const lobbyView = new TurboLobbyView($("modeBtns"), $("seatBox")), resultView = new TurboResultView($("bDoneRows"), $("bDoneScore"), $("bDoneMsg"));
+function rosterLines(st) {
+  return st.map(r => {
+    const p = BT.players[r.id] || {}, seat = seatsNow().seatOf(r.id), line = { id: r.id, nick: p.nickname || "?", team: TurboRoomRules.teamOf(seat), seat, car: p.car || "", fin: r.fin || 0, prog: r.prog };
+    if (p.bot) line.bot = true;
+    if (p.standInFor) line.standInFor = p.standInFor;
+    return line;
+  });
 }
 function setNote(text) { const el = $("battleNote"); el.hidden = !text; setText(el, text); }
 class RaceLabels {
-  teamOf(id) { return null; }
+  teamOf(id) { return BT.mode === "team" ? TurboRoomRules.colorOf(TurboRoomRules.teamOf(seatsNow().seatOf(id))) : null; }
+  liveScore(st) {
+    if (BT.mode !== "team") return null;
+    const score = TurboReferee.score(rosterLines(st).map((line, i) => Object.assign(line, { points: TurboRoomRules.POINTS[i] || 0 })));
+    return { blue: score.left, red: score.right };
+  }
   card(id) { return { id, name: nickOf(id), team: this.teamOf(id) }; }
   boardRows(st, highlightId) {
     const leader = st[0];
@@ -1933,6 +1958,7 @@ const spectatorScreen = new SpectatorScreen();
 function renderBattleHud() {
   const st = frameStandings.get(), t = tnow();
   if (st.some(r => r.fin) && !BT.match.firstFinAt) BT.match.firstFinAt = t;
+  raceBoard.showScore(raceLabels.liveScore(st));
   if (BT.spec) {
     spectatorScreen.update(st);
     raceBoard.render(raceLabels.boardRows(st, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0));
@@ -1941,8 +1967,8 @@ function renderBattleHud() {
   const idx = st.findIndex(r => r.id === BT.myId);
   raceBoard.render(raceLabels.boardRows(st, BT.myId), "");
   let note = "";
-  if (P.fin) note = "🏁 완주! " + fmtTime(P.fin) + " · " + (idx + 1) + "위" + (st.every(r => r.fin) ? "" : " — 상대를 기다리는 중…");
-  else if (BT.match.firstFinAt) note = "⏱ 상대가 완주했어요! " + Math.max(0, Math.ceil((BATTLE.dnfMs - (t - BT.match.firstFinAt)) / 1000)) + "초 안에 들어오세요";
+  if (P.fin) note = "🏁 완주! " + fmtTime(P.fin) + " · " + (idx + 1) + "위" + (st.every(r => r.fin) ? "" : " — 다른 선수를 기다리는 중…");
+  else if (BT.match.firstFinAt) note = "⏱ 1등이 들어왔어요! " + Math.max(0, Math.ceil((TurboRoomRules.AFTER_FIRST_MS - (t - BT.match.firstFinAt)) / 1000)) + "초 안에 들어오세요";
   setNote(note);
 }
 class RoomPresence {
@@ -1960,7 +1986,7 @@ class RoomPresence {
     ref.child("status").once("value").then(s => {
       if (BT.ref !== ref || BT.leaving) return;
       if (s.val() === null) { lost("방이 종료되었어요."); return; }
-      if (saved.team !== "spec" && sideIds(saved.team).some(id => id !== BT.myId)) { lost("방에서 나가졌어요."); return; }
+      if (saved.team !== "spec" && seatsNow().at(saved.seat) !== null) { lost("방에서 나가졌어요."); return; }
       this.arm(ref);
       BT.sent = ""; BT.forceNet = true;
       return ref.child("players/" + BT.myId).set(saved);
@@ -1968,24 +1994,6 @@ class RoomPresence {
   }
 }
 const roomPresence = new RoomPresence();
-
-class QuitGrace {
-  static GRACE_MS = 8000;
-  constructor() { this.byes = {}; this.goneSince = {}; }
-  reset() { this.goneSince = {}; }
-  setByes(byes) { this.byes = byes || {}; }
-  saidBye(side) { return okeys(this.byes).some(id => this.byes[id] === side); }
-  waiting(now) {
-    const started = BT.match && BT.match.humansAtStart;
-    if (!started) return false;
-    return SIDES.some(side => {
-      if (!started[side] || humansOnSide(side) || this.saidBye(side)) { delete this.goneSince[side]; return false; }
-      if (!this.goneSince[side]) this.goneSince[side] = now;
-      return now - this.goneSince[side] < QuitGrace.GRACE_MS;
-    });
-  }
-}
-const quitGrace = new QuitGrace();
 
 class TurboRecentCourses {
   static KEY = "turbolap_recent_courses_v1";
@@ -2017,17 +2025,15 @@ class TurboRandomMatch {
     const ticket = this.ticket();
     if ((!ticket && !TurboRoomVersus.main.active()) || !BT.ref) return;
     $("versusCurtain").querySelector(".tv-curtain-head").textContent = ticket ? "🏁 상대를 찾았어요!" : "🏁 곧 출발해요!";
-    const racer = side => {
-      const id = racerOf(side), p = id ? BT.players[id] : null;
-      return p ? { nick: p.nickname || "?", car: p.car || "", bot: isBot(id), me: id === BT.myId, rate: TurboLapRates.cardOf(p.rate) } : null;
-    };
-    this.versus.render(ticket ? TurboRandomMatch.courseOf(ticket) : BT.course, racer("left"), racer("right"), ticket ? (ticket.rivals || [])[0] || "🤖 AI" : "상대");
+    const seats = ticket ? SIDES.length : Math.max(2, ...racerIds().map(id => seatsNow().seatOf(id) + 1)), rival = ticket ? (ticket.rivals || [])[0] || "🤖 AI" : "";
+    this.versus.render({ course: ticket ? TurboRandomMatch.courseOf(ticket) : BT.course, team: BT.mode === "team", seats, waitingNames: Array(seats).fill(rival),
+      racers: racerIds().map((id, order) => { const p = BT.players[id]; return { seat: ticket ? seatsNow().seatOf(id) : order, nick: p.nickname || "?", car: p.car || "", bot: isBot(id), me: id === BT.myId, rate: TurboLapRates.cardOf(p.rate) }; }) });
   }
   static courseOf(ticket) {
     return COURSES.find(key => TRACKS[key].name === ticket.map) || BT.course;
   }
   player(team, t) {
-    const player = newPlayer(team, t), rate = this.rates.forRoom();
+    const player = newPlayer(Math.max(0, SIDES.indexOf(team)), t), rate = this.rates.forRoom();
     if (rate) player.rate = rate;
     return player;
   }
@@ -2087,13 +2093,13 @@ class TurboRandomMatch {
   startMatch() { this.versusUntil = performance.now() + TurboRandomMatch.VERSUS_MS; this.wantStart = true; this.tryStart(TurboRandomMatch.START_TRIES); }
   tryStart(triesLeft) {
     if (!isHost() || BT.status !== "lobby") return;
-    if (humanRacerReady()) {
+    if (roomReady()) {
       const wait = this.versusUntil - performance.now();
       if (wait > 0) { clearTimeout(this.versusTimer); this.versusTimer = setTimeout(() => this.tryStart(triesLeft), wait); return; }
       if (!battleLoadSync.blocksStart()) { this.wantStart = false; hostStart(); }
       return;
     }
-    SIDES.forEach(side => { if (!racerOf(side) && !this.botAsked[side]) { this.botAsked[side] = true; addBot(side); } });
+    SIDES.forEach((side, seat) => { if (seatsNow().at(seat) === null && !this.botAsked[side]) { this.botAsked[side] = true; addBot(seat); } });
     if (triesLeft > 0) setTimeout(() => this.tryStart(triesLeft - 1), TurboRandomMatch.START_RETRY_MS);
   }
   showParty() { showCard("party"); refreshNick(); carPicker.mark(); }
@@ -2101,7 +2107,7 @@ class TurboRandomMatch {
   roomChanged() {
     $("foundHint").textContent = (BT.ref && battleLoadSync.waitText()) || TurboRandomMatch.FOUND_HINT;
     if (BT.status && BT.status !== "lobby") this.wantStart = false;
-    if (this.wantStart && isHost() && BT.status === "lobby" && humanRacerReady()) this.tryStart(0);
+    if (this.wantStart && isHost() && BT.status === "lobby" && roomReady()) this.tryStart(0);
     if (this.flow && BT.ref) this.flow.roomChanged(racerIds().filter(id => !isBot(id)).length, isHost(), BT.status === "lobby");
     if (cardNow === "found") this.renderVersus();
   }
@@ -2146,7 +2152,7 @@ class TurboRandomMatch {
     this.flow.matchEnded({ result, rivals: this.resultRivals(rows, mine) }, () => { $("bDoneHint").textContent = this.flow.endHint(); });
   }
   resultOf(rows, quitWinner, ticket) {
-    const winner = TurboLapOutcome.winner(rows, quitWinner);
+    const winner = quitWinner;
     return !winner ? "draw" : winner.team === SIDES[ticket.side] ? "win" : "lose";
   }
   record(report) {
@@ -2165,7 +2171,7 @@ class TurboRandomMatch {
     return rival ? TurboRandomMatch.rivalsOf(rival.id, rival.nick) : undefined;
   }
   racingRivals() {
-    const ticket = this.ticket(), rivalId = ticket ? racerOf(SIDES[1 - ticket.side]) : null;
+    const ticket = this.ticket(), rivalId = ticket ? seatsNow().at(1 - ticket.side) : null;
     return TurboRandomMatch.rivalsOf(rivalId, nickOf(rivalId));
   }
 }
@@ -2178,7 +2184,7 @@ function battleFrame(dt) {
   frameStandings.nextFrame();
   updateEnts(dt);
   netTick();
-  if (BT.match && state !== "menu") { botsTick(dt); raceRoster.note(frameStandings.get()); hostTick(); renderBattleHud(); }
+  if (BT.match && state !== "menu") { botsTick(dt); raceRoster.note(rosterLines(frameStandings.get()), courseStage.road.raceLaps, Math.max(0, -msToGo())); hostTick(); renderBattleHud(); }
 }
 
 document.addEventListener(PlayerProfile.CHANGE_EVENT, refreshNick);
@@ -2192,14 +2198,20 @@ $("btnLeaveEnd").onclick = e => { e.currentTarget.blur(); turboRandom.recordBefo
 $("btnMatchLeave").onclick = e => { e.currentTarget.blur(); if (confirm(turboRandom.leaveQuestion())) { turboRandom.recordBeforeLeave(); leaveRoom(); } };
 $("btnToLobby").onclick = e => { e.currentTarget.blur(); hostBackToLobby(); };
 $("btnBStart").onclick = e => { e.currentTarget.blur(); TurboRoomVersus.main.requestStart(); };
-$("btnJoinLeft").onclick = e => { e.currentTarget.blur(); pickTeam("left"); };
-$("btnJoinRight").onclick = e => { e.currentTarget.blur(); pickTeam("right"); };
-$("btnJoinSpec").onclick = e => { e.currentTarget.blur(); pickTeam("spec"); };
-document.querySelector("#cardLobby .sides").onclick = e => {
-  const b = e.target.closest ? e.target.closest(".botBtn") : null;
+$("btnJoinSpec").onclick = e => { e.currentTarget.blur(); if (canWatch()) takeSeat(null); };
+$("seatBox").onclick = e => {
+  const b = e.target.closest(".seatBtn");
   if (!b) return;
   b.blur();
-  if (b.hasAttribute("data-bot-add")) addBot(b.getAttribute("data-bot-add")); else removeBot(b.getAttribute("data-bot-del"));
+  if (b.dataset.seatMove) takeSeat(+b.dataset.seatMove);
+  else if (b.dataset.botAdd) addBot(+b.dataset.botAdd);
+  else removeBot(b.dataset.botDel);
+};
+$("modeBtns").onclick = e => {
+  const b = e.target.closest(".mapBtn");
+  if (!b || b.disabled || !isHost() || BT.status !== "lobby") return;
+  b.blur();
+  if (b.dataset.mode !== BT.mode) BT.ref.update({ mode: b.dataset.mode });
 };
 $("mapBtns").onclick = e => {
   const b = e.target.closest ? e.target.closest(".mapBtn") : null;

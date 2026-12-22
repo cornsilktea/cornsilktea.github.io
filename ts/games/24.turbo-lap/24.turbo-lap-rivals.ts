@@ -245,7 +245,7 @@ class TurboBotDriver extends TurboBooster {
   sentAt = 0; sentFin = -1;
   private readonly lane: number;
   private slideLat = 0;
-  private hitKey = "";
+  private readonly heardHits = new Map<string, number>();
 
   constructor(readonly id: string, private readonly road: TurboRoad, private readonly guide: TurboBotGuide, order: number) {
     super();
@@ -269,6 +269,14 @@ class TurboBotDriver extends TurboBooster {
     if (!this.h) this.faceRoad();
   }
 
+  continueFrom(car: { x: number; z: number; h: number; v: number; ci: number }, progress: number): void {
+    const line = this.road.line;
+    this.dist = line.open ? progress * (line.finish - line.start) : progress * line.count - line.start + line.count;
+    this.lat = this.road.lateral(car.ci, car.x, car.z); this.v = Math.max(0, car.v);
+    this.settle();
+    this.h = car.h;
+  }
+
   step(dt: number, rivals: TurboRivalSighting[], raceMs: number): void {
     const go = raceMs >= 0, ahead = go && !this.fin ? TurboBotDriver.nextAhead(rivals) : null;
     this.stepBoost(ahead ? { behind: ahead.aheadM, side: Math.abs(ahead.lat - this.lat) } : TurboBooster.NO_RIVAL, Math.max(0, TurboBooster.START_LOCK_SEC - raceMs / 1000), dt);
@@ -279,9 +287,8 @@ class TurboBotDriver extends TurboBooster {
   }
 
   takeHit(notice: TurboHitNotice, now: number): void {
-    const key = notice.from + ":" + notice.seq;
-    if (this.fin || now - notice.at > TurboContactRules.NOTICE_STALE_MS || this.hitKey === key) return;
-    this.hitKey = key;
+    if (this.fin || now - notice.at > TurboContactRules.NOTICE_STALE_MS || this.heardHits.get(notice.from) === notice.seq) return;
+    this.heardHits.set(notice.from, notice.seq);
     const s = this.road.line.points[this.ci], push = Math.min(notice.impulse, TurboContactRules.NOTICE_MAX_IMPULSE) * TurboContactRules.IMPACT;
     this.v = Math.max(0, this.v + (notice.nx * s.t.x + notice.nz * s.t.z) * push);
     this.slideLat += (notice.nx * s.n.x + notice.nz * s.n.z) * push;

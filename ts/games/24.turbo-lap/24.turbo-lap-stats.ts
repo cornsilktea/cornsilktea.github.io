@@ -301,7 +301,8 @@ class TurboLapRates {
   }
 }
 
-interface TurboLapVersusSide {
+interface TurboLapVersusRacer {
+  seat: number;
   nick: string;
   car: string;
   bot: boolean;
@@ -309,9 +310,17 @@ interface TurboLapVersusSide {
   rate: TurboLapRateCard | null;
 }
 
+interface TurboLapVersusTable {
+  course: string;
+  team: boolean;
+  seats: number;
+  racers: TurboLapVersusRacer[];
+  waitingNames: string[];
+}
+
 class TurboLapVersusView {
+  static readonly TEAM_NAMES = ["파랑 팀", "빨강 팀"];
   private shownKey = "";
-  private course = "";
 
   constructor(private readonly root: HTMLElement, private readonly carLabel: (id: string) => string) {}
 
@@ -320,29 +329,33 @@ class TurboLapVersusView {
     this.root.textContent = "";
   }
 
-  render(course: string, left: TurboLapVersusSide | null, right: TurboLapVersusSide | null, rivalHint: string): void {
-    const key = JSON.stringify([course, left, right, rivalHint]);
+  render(table: TurboLapVersusTable): void {
+    const key = JSON.stringify(table);
     if (key === this.shownKey) return;
     const animate = !this.shownKey;
     this.shownKey = key;
-    this.course = course;
     this.root.classList.toggle("tv-enter", animate);
-    this.root.innerHTML = '<div class="tv-course">🗺️ ' + AccountHtml.esc(TurboLapCourses.nameOf(course)) + "</div>"
-      + '<div class="tv-arena">' + this.sideHtml("left", left, rivalHint)
-      + '<div class="tv-vs"><span class="tv-spark"></span><b>VS</b></div>'
-      + this.sideHtml("right", right, rivalHint) + "</div>"
+    this.root.classList.toggle("tv-many", table.seats > 2);
+    this.root.classList.toggle("tv-teams", table.team);
+    this.root.classList.toggle("tv-solo", !table.team && table.seats > 2);
+    this.root.innerHTML = '<div class="tv-course">🗺️ ' + AccountHtml.esc(TurboLapCourses.nameOf(table.course)) + (table.team ? " · 2대2 팀전" : table.seats > 2 ? " · " + table.seats + "명 개인전" : "") + "</div>"
+      + '<div class="tv-arena">' + this.columnHtml(table, 0) + '<div class="tv-vs"><span class="tv-spark"></span><b>VS</b></div>' + this.columnHtml(table, 1) + "</div>"
       + '<div class="tv-road"><span class="tv-dash left"></span><span class="tv-dash right"></span></div>';
     if (animate) window.setTimeout(() => this.root.classList.remove("tv-enter"), 1200);
   }
 
-  private sideHtml(side: "left" | "right", racer: TurboLapVersusSide | null, rivalHint: string): string {
-    const label = side === "left" ? "왼쪽 자리" : "오른쪽 자리";
+  private columnHtml(table: TurboLapVersusTable, column: number): string {
+    const seats = Array.from({ length: table.seats }, (_, seat) => seat).filter((seat) => seat % 2 === column);
+    return '<div class="tv-column">' + (table.team ? '<div class="tv-team ' + (column ? "right" : "left") + '">' + TurboLapVersusView.TEAM_NAMES[column] + "</div>" : "")
+      + seats.map((seat) => this.cardHtml(table, column ? "right" : "left", table.racers.find((racer) => racer.seat === seat) || null, seat)).join("") + "</div>";
+  }
+
+  private cardHtml(table: TurboLapVersusTable, side: string, racer: TurboLapVersusRacer | null, seat: number): string {
     if (!racer) {
-      return '<div class="tv-side ' + side + ' waiting"><small>' + label + '</small><b>' + AccountHtml.esc(rivalHint || "상대") + '</b><span class="tv-car-name">입장하는 중…</span>'
-        + '<span class="tv-rate">&nbsp;</span><span class="tv-rate">&nbsp;</span></div>';
+      return '<div class="tv-side ' + side + ' waiting"><b>' + AccountHtml.esc(table.waitingNames[seat] || "상대") + '</b><span class="tv-car-name">입장하는 중…</span><span class="tv-rate">&nbsp;</span><span class="tv-rate">&nbsp;</span></div>';
     }
-    const lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(TurboLapCourses.nameOf(this.course) + " 승률", racer.rate ? racer.rate.c[this.course] || { g: 0, w: 0 } : null)];
-    return '<div class="tv-side ' + side + (racer.me ? " me" : "") + '"><small>' + label + (racer.me ? " · 나" : "") + "</small>"
+    const course = TurboLapCourses.nameOf(table.course), lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(course + " 승률", racer.rate ? racer.rate.c[table.course] || { g: 0, w: 0 } : null)];
+    return '<div class="tv-side ' + side + (racer.me ? " me" : "") + '">' + (racer.me ? "<small>나</small>" : "")
       + "<b>" + (racer.bot ? "🤖 " : "") + AccountHtml.esc(racer.nick) + "</b>"
       + '<span class="tv-car-name">🚗 ' + AccountHtml.esc(this.carLabel(racer.car)) + "</span>"
       + lines.map((line) => '<span class="tv-rate">' + line + "</span>").join("") + "</div>";
