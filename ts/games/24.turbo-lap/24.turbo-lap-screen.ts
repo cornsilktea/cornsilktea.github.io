@@ -125,6 +125,8 @@ class TurboChaseCamera {
   static readonly FOV_SPEED = 16;
   static readonly FOV_SURGE = 14;
   static readonly CUT_M = 60;
+  static readonly MENU = { away: 26, up: 9, look: 4 };
+  static readonly MENU_STREET = { away: 6.5, up: 3.2, look: 1.6 };
   private readonly target: Three<"Vector3">;
   private readonly look: Three<"Vector3">;
   private shake = 0;
@@ -140,10 +142,11 @@ class TurboChaseCamera {
     this.setFov(TurboChaseCamera.FOV);
   }
 
-  circle(car: TurboCameraSubject, dt: number): void {
+  circle(car: TurboCameraSubject, dt: number, street?: boolean): void {
+    const { away, up, look } = street ? TurboChaseCamera.MENU_STREET : TurboChaseCamera.MENU;
     this.menuAngle += dt * 0.2;
-    this.camera.position.set(car.x + Math.cos(this.menuAngle) * 26, car.y + 9, car.z + Math.sin(this.menuAngle) * 26);
-    this.camera.lookAt(car.x, car.y + 4, car.z);
+    this.camera.position.set(car.x + Math.cos(this.menuAngle) * away, car.y + up, car.z + Math.sin(this.menuAngle) * away);
+    this.camera.lookAt(car.x, car.y + look, car.z);
   }
 
   follow(car: TurboCameraSubject, surge: number, dt: number): void {
