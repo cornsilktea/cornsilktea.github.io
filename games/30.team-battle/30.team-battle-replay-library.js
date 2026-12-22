@@ -11,11 +11,14 @@ class ReplayLibraryLoader {
         this.hasOlder = true;
         this.batches = 0;
     }
+    get replayable() {
+        return this.matches.filter((match) => match.replay);
+    }
     get loadedBatches() {
         return this.batches;
     }
     static paramsBefore(oldestAt) {
-        return 'orderBy="at"&limitToLast=' + ReplayLibraryLoader.BATCH + (oldestAt > 0 ? "&endAt=" + (oldestAt - 1) : "");
+        return 'orderBy="at"&startAt=' + ReplayLibraryLoader.FIRST_REPLAY_AT + "&limitToLast=" + ReplayLibraryLoader.BATCH + (oldestAt > 0 ? "&endAt=" + (oldestAt - 1) : "");
     }
     static decodeAll(raw) {
         const record = AccountShape.slots(raw);
@@ -39,6 +42,7 @@ class ReplayLibraryLoader {
     }
 }
 ReplayLibraryLoader.BATCH = 1000;
+ReplayLibraryLoader.FIRST_REPLAY_AT = Date.UTC(2026, 11, 11, 15);
 class ReplayLibraryFilter {
     constructor() {
         this.cls = "";
@@ -77,9 +81,7 @@ class ReplayLibraryRow {
         const esc = AccountHtml.esc;
         const side = (team) => match.players.filter((line) => line.team === team)
             .map((line) => (line.ai ? "🤖 " : "") + esc(line.name) + " <small>" + esc(labelOf(line.char)) + "</small>" + (line.left ? "(나감)" : "")).join(" · ");
-        const replay = match.replay
-            ? '<span class="rpl-replay" role="button" data-replay="' + index + '">' + ReplayLibraryRow.REPLAY_TEXT + "</span>"
-            : '<span class="rpl-replay none">' + ReplayLibraryRow.NO_REPLAY_TEXT + "</span>";
+        const replay = '<span class="rpl-replay" role="button" data-replay="' + index + '">' + ReplayLibraryRow.REPLAY_TEXT + "</span>";
         return '<div class="rpl-item ' + ReplayLibraryRow.outcomeClass(match) + '" data-match="' + index + '">'
             + '<span class="rpl-head"><b>' + esc(ReplayLibraryRow.outcomeText(match)) + "</b><small>" + esc(RecentBlockList.whenText(match.at)) + "</small></span>"
             + '<span class="rpl-score"><span class="b">' + match.score[0] + '</span> : <span class="r">' + match.score[1] + "</span></span>"
@@ -90,7 +92,6 @@ class ReplayLibraryRow {
     }
 }
 ReplayLibraryRow.REPLAY_TEXT = "▶ 다시보기";
-ReplayLibraryRow.NO_REPLAY_TEXT = "다시보기 없음";
 class ReplayLibraryPager {
     static pageCount(total) {
         return Math.max(1, Math.ceil(total / ReplayLibraryPager.PAGE));
@@ -196,7 +197,7 @@ class ReplayLibraryPanel {
         this.restart(true);
     }
     restart(keepPage = false) {
-        this.picked = this.loader.matches.filter((match) => this.filter.matches(match));
+        this.picked = this.loader.replayable.filter((match) => this.filter.matches(match));
         if (!keepPage)
             this.page = 0;
         this.page = Math.min(this.page, ReplayLibraryPager.pageCount(this.picked.length) - 1);
@@ -207,14 +208,14 @@ class ReplayLibraryPanel {
         this.parts.chars.innerHTML = all + this.look.chars.map((item) => '<button type="button" class="rpl-chip' + (this.filter.char === item.id ? " on" : "") + '" data-char="' + AccountHtml.esc(item.id) + '">' + AccountHtml.esc(item.label) + "</button>").join("");
     }
     summaryText() {
-        const loaded = this.loader.matches.length;
+        const loaded = this.loader.replayable.length;
         if (this.loading)
             return ReplayLibraryPanel.LOADING;
         if (this.failed && !loaded)
             return ReplayLibraryPanel.FAILED;
         if (!loaded)
             return ReplayLibraryPanel.EMPTY;
-        const head = this.filter.active() ? "불러온 " + loaded + "경기 중 조건에 맞는 경기 " + this.picked.length + "개" : "불러온 경기 " + loaded + "개";
+        const head = this.filter.active() ? "불러온 다시보기 " + loaded + "개 중 조건에 맞는 경기 " + this.picked.length + "개" : "불러온 다시보기 " + loaded + "개";
         const tail = !this.picked.length ? " · " + ReplayLibraryPanel.NO_MATCH : " · " + (this.page + 1) + " / " + ReplayLibraryPager.pageCount(this.picked.length) + "쪽";
         return head + tail + (this.failed ? " · " + ReplayLibraryPanel.FAILED : "");
     }
@@ -257,7 +258,7 @@ class ReplayLibraryPanel {
 }
 ReplayLibraryPanel.LOADING = "경기 보관소를 불러오는 중…";
 ReplayLibraryPanel.FAILED = "경기 보관소를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
-ReplayLibraryPanel.EMPTY = "보관된 대회모드 경기가 없어요.";
+ReplayLibraryPanel.EMPTY = "다시보기가 있는 경기가 없어요.";
 ReplayLibraryPanel.NO_MATCH = "조건에 맞는 경기가 없어요.";
 ReplayLibraryPanel.OLDER = "더 오래된 경기 불러오기";
 ReplayLibraryPanel.OLDER_SEARCH = "더 오래된 경기에서도 찾기";
@@ -281,7 +282,6 @@ ReplayLibraryPanel.STYLE = [
     ".rpl-teams i{font-style:normal;margin-right:6px;}",
     ".rpl-teams small{font-weight:400;opacity:.7;}",
     ".rpl-replay{padding:5px 12px;border-radius:999px;background:#D97B4F;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;}",
-    ".rpl-replay.none{background:rgba(127,127,127,.15);color:inherit;opacity:.6;font-weight:700;}",
     ".rpl-detail{margin:0 0 6px;}",
     ".rpl-pager{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:10px;}",
     ".rpl-pager button.on{background:#D97B4F;color:#fff;border-color:#D97B4F;}",
