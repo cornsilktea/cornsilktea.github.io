@@ -166,9 +166,10 @@ class TurboStaticMerger {
 TurboStaticMerger.CELL_M = 220;
 TurboStaticMerger.MAX_RADIUS_M = 130;
 TurboStaticMerger.PROBE_SECONDS = [1, 47];
-class TurboNightMatte {
-    constructor(three) {
+class TurboMatte {
+    constructor(three, keep = new Set()) {
         this.three = three;
+        this.keep = keep;
         this.swapped = new Map();
     }
     apply(group) {
@@ -180,7 +181,7 @@ class TurboNightMatte {
     }
     matteOf(material) {
         const source = material;
-        if (!source.isMeshStandardMaterial || source.metalness > TurboNightMatte.SHINY_FROM || source.roughness < TurboNightMatte.GLOSSY_BELOW)
+        if (this.keep.has(material) || !source.isMeshStandardMaterial || source.metalness > TurboMatte.SHINY_FROM || source.roughness < TurboMatte.GLOSSY_BELOW)
             return material;
         let matte = this.swapped.get(material);
         if (!matte)
@@ -196,16 +197,26 @@ class TurboNightMatte {
         matte.alphaMap = source.alphaMap;
         matte.normalMap = source.normalMap;
         matte.normalScale.copy(source.normalScale);
+        matte.normalMapType = source.normalMapType;
         matte.onBeforeCompile = (shader, renderer) => {
             source.onBeforeCompile(shader, renderer);
-            shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\n\tirradiance += mix(vec3(" + TurboNightMatte.GROUND_LIGHT + "), vec3(" + TurboNightMatte.SKY_LIGHT + "), 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz));\n\tfloat moonGrazing = 1.0 - abs(dot(normal, geometryViewDir));\n\ttotalEmissiveRadiance += vec3(" + TurboNightMatte.MOON_SHEEN + ") * moonGrazing * moonGrazing;");
+            this.light(shader);
         };
-        matte.customProgramCacheKey = () => source.customProgramCacheKey() + "night";
+        matte.customProgramCacheKey = () => source.customProgramCacheKey() + this.name;
         return matte;
     }
 }
-TurboNightMatte.SHINY_FROM = 0.35;
-TurboNightMatte.GLOSSY_BELOW = 0.2;
+TurboMatte.SHINY_FROM = 0.35;
+TurboMatte.GLOSSY_BELOW = 0.2;
+class TurboNightMatte extends TurboMatte {
+    constructor() {
+        super(...arguments);
+        this.name = "night";
+    }
+    light(shader) {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\n\tirradiance += mix(vec3(" + TurboNightMatte.GROUND_LIGHT + "), vec3(" + TurboNightMatte.SKY_LIGHT + "), 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz));\n\tfloat moonGrazing = 1.0 - abs(dot(normal, geometryViewDir));\n\ttotalEmissiveRadiance += vec3(" + TurboNightMatte.MOON_SHEEN + ") * moonGrazing * moonGrazing;");
+    }
+}
 TurboNightMatte.SKY_LIGHT = [0.3, 0.33, 0.38];
 TurboNightMatte.GROUND_LIGHT = [0.1, 0.1, 0.09];
 TurboNightMatte.MOON_SHEEN = [0.013, 0.013, 0.018];

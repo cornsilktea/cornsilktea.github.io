@@ -49,6 +49,9 @@ class TurboSunset {
     vec3 hazeAt(vec3 dir) { return mix(dayHaze, duskSky(vec3(dir.x, 0.02, dir.z)), dusk); }
   `;
 
+  static readonly SKY_GLOW = [3.89, 4.07, 4.5];
+  static readonly GROUND_GLOW = [0.5, 0.58, 0.82];
+  readonly skyGlow = { value: 0.9 };
   readonly uniforms: TurboSunsetUniforms;
   readonly shadowDirection: Three<"Vector3">;
   readonly sunColor: Three<"Color">;
@@ -78,7 +81,7 @@ class TurboSunset {
     this.aim(this.uniforms.sunDirection.value, azimuth, elevation);
     this.aim(this.shadowDirection, azimuth, Math.max(TurboSunset.LOWEST_SHADOW, elevation));
     this.uniforms.dusk.value = between(a.dusk, b.dusk);
-    this.sunPower = between(a.sunPower, b.sunPower); this.ambient = between(a.ambient, b.ambient); this.reflection = between(a.reflection, b.reflection);
+    this.sunPower = between(a.sunPower, b.sunPower); this.ambient = between(a.ambient, b.ambient); this.reflection = this.skyGlow.value = between(a.reflection, b.reflection);
     this.blend(this.sunColor, a.sunColor, b.sunColor, k); this.blend(this.skyLight, a.skyLight, b.skyLight, k);
     this.blend(this.groundLight, a.groundLight, b.groundLight, k); this.blend(this.fog, a.fog, b.fog, k);
   }
@@ -86,6 +89,18 @@ class TurboSunset {
   private aim(target: Three<"Vector3">, azimuth: number, elevation: number): void { target.set(Math.cos(elevation) * Math.cos(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.sin(azimuth)); }
 
   private blend(target: Three<"Color">, from: number, to: number, k: number): void { target.setHex(from).lerp(this.later.setHex(to), k); }
+}
+
+class TurboSunsetMatte extends TurboMatte {
+  protected readonly name = "sunset";
+
+  constructor(three: ThreeModule, private readonly sunset: TurboSunset, keep: ReadonlySet<Three<"Material">>) { super(three, keep); }
+
+  protected light(shader: { fragmentShader: string; uniforms: Record<string, unknown> }): void {
+    shader.uniforms.skyGlow = this.sunset.skyGlow;
+    shader.fragmentShader = "uniform float skyGlow;\n" + shader.fragmentShader.replace("#include <lights_fragment_begin>",
+      "#include <lights_fragment_begin>\n\tirradiance += skyGlow * mix(vec3(" + TurboSunset.GROUND_GLOW + "), vec3(" + TurboSunset.SKY_GLOW + "), pow(0.5 + 0.5 * dot(normal, viewMatrix[1].xyz), 2.0));");
+  }
 }
 
 class TurboSunsetDome {

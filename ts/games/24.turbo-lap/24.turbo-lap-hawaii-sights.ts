@@ -1,0 +1,172 @@
+class TurboRockSurface {
+  static readonly STONE = [0x5A5049, 0x6B5C50, 0x453E3A, 0x77604E];
+  static readonly MOSS = 0x47703A;
+  private readonly tone: Three<"Color">;
+  private readonly moss: Three<"Color">;
+
+  constructor(private readonly three: ThreeModule, private readonly shapes: TurboShapes) { this.tone = new three.Color(); this.moss = new three.Color(TurboRockSurface.MOSS); }
+
+  rough(x: number, y: number, z: number): number { return this.soft(x, y, z) * 0.6 + this.soft(x * 2.3 + 5, y * 2.3, z * 2.3) * 0.28 + this.soft(x * 5.1, y * 5.1 + 3, z * 5.1) * 0.12; }
+
+  sheet(rows: number, columns: number, spot: (row: number, column: number) => number[], bright: number, mossy: number, flip: boolean): TurboGeometry {
+    const positions: number[] = [], colors: number[] = [], index: number[] = [], across = columns + 1;
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= columns; c++) positions.push(...spot(r, c));
+    for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) { const a = r * across + c, b = a + 1, d = a + across, e = d + 1; if (flip) index.push(a, d, b, b, d, e); else index.push(a, b, d, b, e, d); }
+    const geometry = new this.three.BufferGeometry();
+    geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3)); geometry.setIndex(index); geometry.computeVertexNormals();
+    const normals = geometry.attributes.normal;
+    for (let i = 0; i < normals.count; i++) {
+      const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2], band = this.rough(x * 0.16, y * 0.55, z * 0.16), stones = TurboRockSurface.STONE;
+      this.tone.setHex(stones[Math.min(stones.length - 1, Math.floor(band * 1.15 * stones.length))]).multiplyScalar(bright * (0.55 + 0.9 * this.rough(x * 0.7, y * 0.7, z * 0.7)));
+      this.tone.lerp(this.moss, mossy * TurboIslandLand.smooth(normals.getY(i) + (this.rough(x * 0.3, 1, z * 0.3) - 0.5) * 0.8, 0.28, 0.62)); colors.push(this.tone.r, this.tone.g, this.tone.b);
+    }
+    geometry.setAttribute("color", new this.three.Float32BufferAttribute(colors, 3));
+    return geometry;
+  }
+
+  private soft(x: number, y: number, z: number): number {
+    const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z), a = TurboIslandLand.smooth(x - cx, 0, 1), b = TurboIslandLand.smooth(y - cy, 0, 1), c = TurboIslandLand.smooth(z - cz, 0, 1), h = (p: number, q: number, r: number) => this.shapes.hash3(cx + p, cy + q, cz + r);
+    const layer = (r: number) => (h(0, 0, r) * (1 - a) + h(1, 0, r) * a) * (1 - b) + (h(0, 1, r) * (1 - a) + h(1, 1, r) * a) * b;
+    return layer(0) * (1 - c) + layer(1) * c;
+  }
+}
+
+class TurboRockVault {
+  static readonly RING = 30;
+  private readonly surface: TurboRockSurface;
+
+  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly shapes: TurboShapes) { this.surface = new TurboRockSurface(three, shapes); }
+
+  build(from: number, to: number, thickness: number, height: number, rough: number): TurboGeometry[] {
+    const ring = TurboRockVault.RING, half = 13.4;
+    const place = (i: number, k: number, layer: number) => {
+      const angle = -0.1 + (Math.PI + 0.2) * k / ring, s = this.line.points[i], c = Math.cos(angle), up = Math.max(-0.4, Math.sin(angle)), swell = Math.min(1, 0.55 + Math.min(i - from, to - i) / 9);
+      const lump = this.surface.rough(i * 0.2 + layer * 9, k * 0.34, layer * 3) - 0.5, thick = layer * thickness * swell, wide = half + thick + lump * (layer ? rough * 2.6 : 1.6) + (layer ? 0 : 0.5), tall = height + thick + lump * (layer ? rough * 2.6 : 1.9);
+      const along = i === from || i === to ? (this.surface.rough(k * 0.5, layer * 2, i) - 0.5) * rough * 2 : 0;
+      return [s.p.x + s.n.x * c * wide + s.t.x * along, s.p.y - (layer ? 2.8 : 0.6) + up * tall, s.p.z + s.n.z * c * wide + s.t.z * along];
+    };
+    return [
+      this.surface.sheet(to - from, ring, (r, k) => place(from + r, k, 1), 1, 1, false), this.surface.sheet(to - from, ring, (r, k) => place(from + r, k, 0), 1.15, 0, true),
+      this.surface.sheet(3, ring, (r, k) => place(from, k, r / 3), 0.9, 0.4, false), this.surface.sheet(3, ring, (r, k) => place(to, k, r / 3), 0.9, 0.4, true)
+    ];
+  }
+
+  gloom(from: number, to: number, fade: number): TurboGeometry {
+    const positions: number[] = [], colors: number[] = [], index: number[] = [];
+    for (let i = from - fade; i <= to + fade; i++) {
+      const dark = TurboIslandLand.smooth(Math.min(i - from + fade, to + fade - i), 0, fade * 2) * 0.72;
+      [1, -1].forEach(side => { const e = this.line.edgeAt(i, side * 13.2, 0.17); positions.push(e.x, e.y, e.z); colors.push(0.03, 0.014, 0.008, dark); });
+      if (i > from - fade) { const a = (i - from + fade) * 2; index.push(a - 2, a - 1, a, a - 1, a + 1, a); }
+    }
+    const geometry = new this.three.BufferGeometry();
+    geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3)); geometry.setAttribute("color", new this.three.Float32BufferAttribute(colors, 4));
+    return geometry.setIndex(index);
+  }
+
+  lava(from: number, to: number): TurboGeometry {
+    const positions: number[] = [];
+    [1, -1].forEach(side => { for (let lane = 0; lane < 2; lane++) for (let i = from + 3; i < to - 3; i++) {
+      if (this.shapes.hash3(Math.floor(i / 5), lane, side) < 0.3) continue;
+      const spot = (n: number, up: number) => { const s = this.line.points[n], y = 0.7 + lane * 2.1 + Math.sin(n * 0.9 + lane * 2 + side) * 0.6 + up, out = 12.55 - y * 0.05; return [s.p.x + s.n.x * side * out, s.p.y + y, s.p.z + s.n.z * side * out]; };
+      const thin = 0.1 + 0.16 * this.shapes.hash3(i, lane, side), next = 0.1 + 0.16 * this.shapes.hash3(i + 1, lane, side), a = spot(i, -thin), b = spot(i + 1, -next), c = spot(i + 1, next), d = spot(i, thin);
+      [a, b, c, a, c, d].forEach(p => positions.push(...p));
+    } });
+    const geometry = new this.three.BufferGeometry(); geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3)); geometry.computeVertexNormals();
+    return geometry;
+  }
+}
+
+class TurboIslandProps {
+  constructor(private readonly three: ThreeModule, private readonly model: TurboPaintedModel, private readonly shapes: TurboShapes) {}
+
+  umbrella(first: number, second: number): void {
+    const m = this.model, slices = 10, tilt = TurboRandom.between(-0.16, 0.16);
+    m.pillar(0.045, 0.045, 2.5, 0, 0, 0, 0xE8E2D2, 5);
+    for (let k = 0; k < slices; k++) m.add(new this.three.CylinderGeometry(0.05, 1.75, 0.62, 1, 1, true, k / slices * Math.PI * 2, Math.PI * 2 / slices).rotateZ(tilt).translate(0, 2.35, 0), k % 2 ? first : second);
+    [-1, 1].forEach(side => { m.box(0.7, 0.14, 1.9, side * 1.15, 0.28, 0.4, 0xF3EFE6); m.add(new this.three.BoxGeometry(0.7, 0.12, 0.85).rotateX(-0.7).translate(side * 1.15, 0.62, -0.75), 0xF3EFE6); m.box(0.78, 0.04, 1.5, side * 1.15, 0.43, 0.5, side > 0 ? first : 0x4FA6B8); });
+  }
+
+  surfRack(): void {
+    const m = this.model, boards = [0xF2C94C, 0xE4572E, 0x2A9D8F, 0xF7F4EC, 0x3C6FB0, 0xEB8FB0, 0xF7F4EC, 0x57B894];
+    [-3, 3].forEach(x => m.box(0.14, 1.7, 0.14, x, 0, 0, 0x7A5A3E)); m.box(6.4, 0.12, 0.12, 0, 1.2, 0, 0x7A5A3E);
+    boards.forEach((hex, k) => m.add(new this.three.SphereGeometry(1, 8, 8).scale(0.29, 1.42, 0.05).rotateX(-0.2).translate(-2.7 + k * 0.77, 1.36, 0.24), hex));
+  }
+
+  lifeguard(): void {
+    const m = this.model;
+    [-1, 1].forEach(a => [-1, 1].forEach(b => m.add(new this.three.BoxGeometry(0.18, 2.7, 0.18).translate(a * 1.15, 1.3, b * 1.05), 0xDAD4C4)));
+    m.box(3.4, 0.18, 3.2, 0, 2.55, 0, 0xCFC7B4); m.box(2.3, 2, 2, 0, 2.7, -0.4, 0xF0C22F); m.box(1.7, 0.9, 0.1, 0, 3.4, 0.62, 0x2C3E48); m.roof(3.4, 3.4, 0.8, 1, 0, 4.7, 0, 0xD8472B); m.add(new this.three.BoxGeometry(0.9, 0.1, 4).rotateX(0.72).translate(0, 1.3, 2.9), 0xBFB59E);
+  }
+
+  turtle(): void {
+    const m = this.model, skin = 0x6D7A4C, shell = [0x5B4A2C, 0x6F5A33, 0x4C4027];
+    const dome = new this.three.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.78, 0.44, 1).translate(0, 0.16, 0).toNonIndexed(), faces = dome.attributes.position.count / 6;
+    m.add(dome, 0xFFFFFF); const colors = dome.attributes.color, c = new this.three.Color();
+    for (let f = 0; f < faces; f++) { c.setHex(shell[f * 7 % 3]); for (let k = 0; k < 6; k++) c.toArray(colors.array as Float32Array, (f * 6 + k) * 3); }
+    m.add(new this.three.CylinderGeometry(0.86, 0.8, 0.12, 12).scale(1, 1, 1.24).translate(0, 0.15, 0), 0x8C7A48);
+    m.add(new this.three.SphereGeometry(0.23, 8, 6).scale(0.9, 0.8, 1.35).translate(0, 0.28, 1.35), skin); m.add(new this.three.CylinderGeometry(0.13, 0.17, 0.5, 7).rotateX(1.35).translate(0, 0.22, 1.05), skin);
+    [-1, 1].forEach(side => { m.add(new this.three.SphereGeometry(1, 7, 4).scale(0.68, 0.06, 0.25).rotateY(side * 0.6).translate(side * 1.15, 0.12, 0.6), skin); m.add(new this.three.SphereGeometry(1, 6, 4).scale(0.36, 0.05, 0.18).rotateY(side * -0.7).translate(side * 0.72, 0.1, -0.95), skin); });
+  }
+
+  catamaran(sail: number): void {
+    const m = this.model;
+    [-1.7, 1.7].forEach(x => m.add(new this.three.SphereGeometry(1, 8, 6).scale(0.55, 0.62, 5.6).translate(x, 0.3, 0), 0xF4F1EA));
+    m.box(3.6, 0.16, 5, 0, 0.75, 0, 0xCDBB95); m.pillar(0.11, 0.07, 11.5, 0, 0.8, 0.8, 0xD9D6CE, 6);
+    const triangle = (points: number[], hex: number) => { const g = new this.three.BufferGeometry(); g.setAttribute("position", new this.three.Float32BufferAttribute(points.concat(points.slice(6, 9), points.slice(3, 6), points.slice(0, 3)), 3)); g.computeVertexNormals(); m.add(g, hex); };
+    triangle([0, 1.6, 0.6, 0, 11.8, 0.7, 0.9, 1.9, -4.8], sail); triangle([0, 1.5, 5, 0, 10.4, 1, -0.7, 1.6, 1.2], 0xF7F3EA);
+  }
+
+  outrigger(hull: number): void { const m = this.model; m.add(new this.three.SphereGeometry(1, 8, 6).scale(0.42, 0.4, 5).translate(0, 0.25, 0), hull); m.add(new this.three.SphereGeometry(1, 6, 5).scale(0.17, 0.17, 2.4).translate(2.3, 0.12, 0.3), 0xF0E7D2); [-1.2, 1.7].forEach(z => m.box(2.5, 0.09, 0.1, 1.15, 0.6, z, 0x8A6A46)); }
+
+  lighthouse(): void {
+    const m = this.model, white = 0xF3F0E8, red = 0xB5382E;
+    m.pillar(3.9, 3.9, 1.2, 0, 0, 0, 0xB9B2A4, 20); m.pillar(3, 2.2, 13, 0, 1.2, 0, white, 24); m.pillar(3.1, 3.1, 0.4, 0, 14.2, 0, 0x4A4C50, 20); m.pillar(1.75, 1.75, 2.5, 0, 14.6, 0, 0x9CC1CE, 12); m.pillar(2.2, 0.3, 1.8, 0, 17.1, 0, red, 20); m.add(new this.three.SphereGeometry(0.34, 8, 6).translate(0, 19.1, 0), red);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; m.box(0.07, 1, 0.07, Math.cos(a) * 2.95, 14.6, Math.sin(a) * 2.95, 0x4A4C50); }
+    m.add(new this.three.TorusGeometry(2.95, 0.05, 4, 24).rotateX(Math.PI / 2).translate(0, 15.6, 0), 0x4A4C50); [[0, 4], [0.5, 8.5]].forEach(([a, y]) => m.add(new this.three.BoxGeometry(0.9, 1.5, 0.4).translate(0, y, 2.55 - y * 0.03).rotateY(a), 0x33424C));
+    m.box(7, 3.1, 5, -8.2, 0.2, 1, white); m.roof(8.4, 6.4, 1.9, 4, -8.2, 3.3, 1, red); m.box(1, 2.1, 0.12, -7.4, 0.3, 3.5, 0x40525C); m.box(1.3, 1.1, 0.12, -9.8, 1.4, 3.5, 0x40525C);
+  }
+
+  boulder(size: number, hex: number): void { this.model.add(this.shapes.lumpy(new this.three.IcosahedronGeometry(size, 1).scale(1, 0.72, 0.9), 0.36), hex, 0.22); }
+
+  torch(): void { const m = this.model; m.pillar(0.09, 0.07, 2.7, 0, 0, 0, 0x6B4A30, 6); m.pillar(0.12, 0.24, 0.42, 0, 2.6, 0, 0x3D2D22, 8); m.add(new this.three.ConeGeometry(0.17, 0.55, 7).translate(0, 3.28, 0), 0xFFB347); }
+}
+
+class TurboFallingWater {
+  readonly group: Three<"Group">;
+  private readonly flow: Three<"Texture">;
+
+  constructor(three: ThreeModule, tex: TurboTextureKit, land: TurboIslandLand, shapes: TurboShapes, painted: TurboMaterial) {
+    const F = TurboHawaiiPlan.FALLS, sideX = -F.faceZ, sideZ = F.faceX; this.group = new three.Group();
+    this.flow = tex.cityCanvas(128, 512, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      for (let i = 0; i < 420; i++) { const x = TurboRandom.between(6, w - 6), y = TurboRandom.between(-60, h), long = TurboRandom.between(40, 190); c.fillStyle = "rgba(" + (Math.random() < 0.75 ? "255,255,255" : "176,208,222") + "," + TurboRandom.between(0.1, 0.42).toFixed(2) + ")"; [0, -h, h].forEach(o => c.fillRect(x, y + o, TurboRandom.between(1, 4), long)); }
+      const edge = c.createLinearGradient(0, 0, w, 0); edge.addColorStop(0, "rgba(0,0,0,1)"); edge.addColorStop(0.16, "rgba(0,0,0,0)"); edge.addColorStop(0.84, "rgba(0,0,0,0)"); edge.addColorStop(1, "rgba(0,0,0,1)");
+      c.globalCompositeOperation = "destination-out"; c.fillStyle = edge; c.fillRect(0, 0, w, h);
+    });
+    this.flow.wrapS = this.flow.wrapT = three.RepeatWrapping;
+    const sheet = new three.MeshLambertMaterial({ map: this.flow, transparent: true, depthWrite: false, side: three.DoubleSide, emissive: 0x6E7E86, emissiveMap: this.flow }); sheet.forceSinglePass = true;
+    const ledge = (shift: number, y: number) => { let out = F.radius - 9; while (out < F.radius + 16 && land.heightAt(F.x + F.faceX * out + sideX * shift, F.z + F.faceZ * out + sideZ * shift) > y - 0.6) out += 0.5; return out; };
+    const surface = new TurboRockSurface(three, shapes), rows = 26, columns = 44;
+    const face = new three.Mesh(surface.sheet(rows, columns, (r, k) => {
+      const t = r / rows, shift = (k / columns - 0.5) * 74, y = F.top + 3 - (F.top + 5 - F.poolHeight) * t, crag = surface.rough(shift * 0.17, y * 0.07, 4), rim = Math.abs(k / columns - 0.5) * 2;
+      const out = Math.sqrt(Math.max(4, F.radius * F.radius - shift * shift * 0.72)) - 1 + t * 5 + crag * 6.5 - 8 * Math.pow(rim, 6) - (r === 0 ? 7 : 0);
+      return [F.x + F.faceX * out + sideX * shift, y, F.z + F.faceZ * out + sideZ * shift];
+    }, 0.95, 1, true), painted); face.receiveShadow = true; this.group.add(face);
+    [[0, 9.5, 1], [-9, 3, 0.7], [7.6, 2.2, 0.86]].forEach(([shift, width, reach]) => {
+      const steps = 16, positions: number[] = [], uvs: number[] = [], index: number[] = [], topY = F.top + 0.6 - (1 - reach) * 16;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, y = topY + (F.poolHeight - topY) * t, spread = width * (0.9 + 0.35 * t) / 2; const out = Math.max(ledge(shift, y), F.radius + t * 5 + 4.6);
+        const x = F.x + F.faceX * out + sideX * shift, z = F.z + F.faceZ * out + sideZ * shift;
+        [-1, 1].forEach(side => { positions.push(x + sideX * side * spread, y, z + sideZ * side * spread); uvs.push(side < 0 ? 0 : 1, -t * 2.2); });
+        if (k < steps) { const a = k * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      }
+      const g = new three.BufferGeometry(); g.setAttribute("position", new three.Float32BufferAttribute(positions, 3)); g.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2)); g.setIndex(index); g.computeVertexNormals();
+      const mesh = new three.Mesh(g, sheet); mesh.renderOrder = TurboScenery.DRAW_LAST + 2; this.group.add(mesh);
+    });
+    const pool = new three.Mesh(new three.CircleGeometry(F.poolRadius + 5, 30).rotateX(-Math.PI / 2), new three.MeshStandardMaterial({ color: 0x3E8F88, roughness: 0.12, metalness: 0.1 })); pool.position.set(F.poolX, F.poolHeight, F.poolZ); this.group.add(pool);
+    const puff = tex.cityCanvas(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,0.6)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+    [-4, 0.5, 5].forEach((shift, k) => { const mist = new three.Sprite(new three.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.55 })); mist.scale.set(13, 7 + k, 1); mist.position.set(F.x + F.faceX * (F.radius + 9) + sideX * shift, F.poolHeight + 2.4, F.z + F.faceZ * (F.radius + 9) + sideZ * shift); this.group.add(mist); });
+  }
+
+  pour(seconds: number): void { this.flow.offset.y = (seconds * 0.55) % 1; }
+}

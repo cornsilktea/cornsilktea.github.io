@@ -35,10 +35,10 @@ class TurboShapes {
     palmGeometries(steps) {
         const bend = [[0, 0, 0], [0.25, 3, 0], [0.8, 6, 0], [1.5, 8.6, 0]].map(p => new this.three.Vector3(p[0], p[1], p[2]));
         const top = bend[3], fronds = [];
-        for (let k = 0; k < 11; k++) {
-            const ang = k / 11 * Math.PI * 2 + (k % 2) * 0.2, dx = Math.cos(ang), dz = Math.sin(ang), len = 3.9 + (k % 3) * 0.45, lift = 0.7 + (k % 4) * 0.25, pos = [], uv = [], idx = [];
+        for (let k = 0; k < 13; k++) {
+            const ang = k / 13 * Math.PI * 2 + (k % 2) * 0.2, dx = Math.cos(ang), dz = Math.sin(ang), len = 4.3 + (k % 3) * 0.45, lift = 0.7 + (k % 4) * 0.25, pos = [], uv = [], idx = [];
             for (let s = 0; s <= steps; s++) {
-                const u = s / steps, w = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.95 + 0.05)), 0.7) + 0.04;
+                const u = s / steps, w = (steps > 4 ? (s % 2 ? 1.05 : 0.42) : 0.7) * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.95 + 0.05)), 0.7) + 0.04;
                 const cx = top.x + dx * len * u, cy = top.y + 0.3 + lift * u - 3.1 * u * u, cz = top.z + dz * len * u;
                 pos.push(cx - dz * w, cy - 0.25 * w, cz + dx * w, cx, cy + 0.12, cz, cx + dz * w, cy - 0.25 * w, cz - dx * w);
                 uv.push(0, u, 0.5, u, 1, u);

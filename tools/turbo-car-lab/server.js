@@ -6,7 +6,11 @@ const path = require("path");
 class TurboCarLabServer {
   static PORT = Number(process.env.PORT) || 8796;
   static ROOT = path.resolve(__dirname, "..", "..");
-  static OUTPUTS = /^(porsche|valkyrie|chiron)-lite\.glb$/;
+  static OUTPUTS = [
+    { name: /^(porsche|valkyrie|chiron)-lite\.glb$/, to: "img/turbo/" },
+    { name: /^(land|far)_(color|light)\.jpg$/, to: "img/turbo/hawaii/" },
+    { name: /^hawaii-heights\.ts$/, to: "ts/games/24.turbo-lap/24.turbo-lap-" }
+  ];
   static TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".glb": "model/gltf-binary" };
 
   start() {
@@ -24,12 +28,13 @@ class TurboCarLabServer {
   }
 
   save(name, request, response) {
-    if (!TurboCarLabServer.OUTPUTS.test(name)) { response.writeHead(400).end(); return; }
+    const output = TurboCarLabServer.OUTPUTS.find(rule => rule.name.test(name));
+    if (!output) { response.writeHead(400).end(); return; }
     const chunks = [];
     request.on("data", chunk => chunks.push(chunk));
     request.on("end", () => {
       const bytes = Buffer.concat(chunks);
-      fs.writeFileSync(path.join(TurboCarLabServer.ROOT, "img", "turbo", name), bytes);
+      fs.writeFileSync(path.join(TurboCarLabServer.ROOT, output.to + name), bytes);
       response.writeHead(200).end(String(bytes.length));
     });
   }
