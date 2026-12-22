@@ -177,6 +177,8 @@ class RuleNode {
 }
 
 class RuleChecker {
+  static STATS_KEYS = { turbolap: "turbolapfour" };
+  static statsKeyOf(key) { return RuleChecker.STATS_KEYS[key] || key; }
   static evaluate(expr, nv, ov, given) {
     const vars = Object.assign({ auth: { uid: "u1" } }, given);
     const names = Object.keys(vars);
@@ -194,7 +196,8 @@ class RuleChecker {
       RuleChecker.validate(childRule, nv[key], old, Object.assign({}, vars, !exact && wild ? { [wild]: key } : {}), label + "/" + key, errors);
     });
   }
-  static checkRanks(key, writes, errors) {
+  static checkRanks(gameKey, writes, errors) {
+    const key = RuleChecker.statsKeyOf(gameKey);
     const rule = RANK_RULES.$game.$cls.$uid;
     Object.keys(writes).filter((k) => k.indexOf("gameRanks/") === 0 && writes[k] !== null).forEach((k) => {
       const [, game, cls, uid] = k.split("/");
@@ -219,8 +222,8 @@ class RuleChecker {
   static check(key, writes, baseStats, baseRecent) {
     const errors = [];
     RuleChecker.checkRanks(key, writes, errors);
-    const stats = RuleChecker.after(baseStats, writes, "users/u1/stats/" + key + "/");
-    if (Object.keys(writes).some((k) => k.indexOf("users/u1/stats/" + key + "/") === 0)) RuleChecker.validate(RULES.stats[key], stats, baseStats, {}, "stats/" + key, errors);
+    const statsKey = RuleChecker.statsKeyOf(key), stats = RuleChecker.after(baseStats, writes, "users/u1/stats/" + statsKey + "/");
+    if (Object.keys(writes).some((k) => k.indexOf("users/u1/stats/" + statsKey + "/") === 0)) RuleChecker.validate(RULES.stats[statsKey], stats, baseStats, {}, "stats/" + statsKey, errors);
     const slots = {};
     Object.keys(writes).filter((k) => k.indexOf("users/u1/recent/" + key + "/") === 0).forEach((k) => { slots[k.split("/").pop()] = JSON.parse(JSON.stringify(writes[k])); });
     RuleChecker.validate(RULES.recent[key], slots, baseRecent || {}, {}, "recent/" + key, errors);
@@ -228,7 +231,7 @@ class RuleChecker {
   }
 }
 class GameCase {
-  constructor(name, profile, codec, key) { this.name = name; this.profile = profile; this.codec = codec; this.key = key; }
+  constructor(name, profile, codec, key) { this.name = name; this.profile = profile; this.codec = codec; this.key = key; this.statsKey = profile.statsKey; }
   roundTrip(report, win) {
     const stored = JSON.parse(JSON.stringify(this.codec.encode(report, "k1", win)));
     stored.at = 1700000000000;
@@ -243,29 +246,29 @@ class GameCase {
     const first = this.store({});
     const status = await first.store.record(report, null);
     const w = first.writes[0] || {};
-    check(this.name + " 저장: 쓰기 1번·경로 recent/" + this.key + "/0 · stats/" + this.key, status === "stats" && first.writes.length === 1 && !!w["users/u1/recent/" + this.key + "/0"] && Object.keys(w).some((k) => k.indexOf("users/u1/stats/" + this.key + "/g") === 0), Object.keys(w));
-    const rank = w["gameRanks/" + this.key + "/none/u1"];
-    check(this.name + " 저장: 같은 PATCH 에 반별 순위 요약(gameRanks/" + this.key + "/none)", !!rank && rank.g === 1 && rank.n === "홍" && typeof rank.x === "number", rank);
+    check(this.name + " 저장: 쓰기 1번·경로 recent/" + this.key + "/0 · stats/" + this.key, status === "stats" && first.writes.length === 1 && !!w["users/u1/recent/" + this.key + "/0"] && Object.keys(w).some((k) => k.indexOf("users/u1/stats/" + this.statsKey + "/g") === 0), Object.keys(w));
+    const rank = w["gameRanks/" + this.statsKey + "/none/u1"];
+    check(this.name + " 저장: 같은 PATCH 에 반별 순위 요약(gameRanks/" + this.statsKey + "/none)", !!rank && rank.g === 1 && rank.n === "홍" && typeof rank.x === "number", rank);
     const dup = this.store({ ["recent/" + this.key]: { 0: w["users/u1/recent/" + this.key + "/0"] } });
     check(this.name + " 저장: 같은 경기는 쓰기 없음", (await dup.store.record(report, null)) === "duplicate" && dup.writes.length === 0);
     const loaded = await this.store({ ["recent/" + this.key]: { 3: Object.assign(JSON.parse(JSON.stringify(w["users/u1/recent/" + this.key + "/0"])), { at: 5 }) } }).store.loadRecent();
     check(this.name + " 읽기: 최근 매치 불러오기", loaded.length === 1);
     const ruled = RuleChecker.check(this.key, w, undefined, undefined);
     check(this.name + " 규칙: 첫 판 쓰기가 데이터베이스규칙.json 을 통과", ruled.errors.length === 0, ruled.errors);
-    const second = this.store({ ["stats/" + this.key]: ruled.stats, ["recent/" + this.key]: ruled.slots });
+    const second = this.store({ ["stats/" + this.statsKey]: ruled.stats, ["recent/" + this.key]: ruled.slots });
     await second.store.record(Object.assign({}, report, { matchId: "second" }), null);
     const w2 = second.writes[0] || {};
     const ruled2 = RuleChecker.check(this.key, w2, ruled.stats, ruled.slots);
     check(this.name + " 규칙: 둘째 판 쓰기도 통과(판 수 +1)", second.writes.length === 1 && ruled2.errors.length === 0 && ruled2.stats.g === 2, ruled2.errors);
     const cheat = JSON.parse(JSON.stringify(w2));
-    cheat["users/u1/stats/" + this.key + "/g"] = 5;
+    cheat["users/u1/stats/" + this.statsKey + "/g"] = 5;
     check(this.name + " 규칙: 판 수를 한 번에 3 올리면 거부", RuleChecker.check(this.key, cheat, ruled.stats, ruled.slots).errors.length > 0);
   }}
 
 const turbo = new GameCase("24번", new K.TurboLapProfile(), K.TurboLapCodec, "turbolap");
 const fourTurboReport = (extra) => turboReport(Object.assign({ rows: [["가", 2, 91000, false], ["나", 0, 91500, false], ["AI1", 1, 92000, true], ["다", 3, 0, false]].map(([nick, side, fin, bot]) => ({ nick, side, fin, prog: fin ? 2 : 1.4, car: "porscheblue", bot })) }, extra || {}));
 const turboReport = (extra) => Object.assign({ matchId: "m24", course: "seoul", result: "win", myIndex: 0,
-  rows: [{ nick: "가".repeat(25), side: 0, fin: 65432, prog: 1, car: "porsche:blue", bot: false }, { nick: "나", side: 1, fin: 0, prog: 0.4217, car: "audi:red", bot: false }] }, extra || {});
+  rows: [{ nick: "가".repeat(25), side: 0, fin: 65432, prog: 1, car: "porsche:blue", bot: false }, { nick: "나", side: 1, fin: 0, prog: 0.4217, car: "audi:red", bot: false }, { nick: "AI1", side: 2, fin: 0, prog: 0.4, car: "chironred", bot: true }, { nick: "AI2", side: 3, fin: 0, prog: 0.3, car: "chironred", bot: true }] }, extra || {});
 {
   check("24번 판정: 사람끼리 승리는 최근·누적 모두", (() => { const p = new K.TurboLapPlan(turboReport()); return p.recordsRecent && p.countsStats && p.win; })());
   const fourReport = fourTurboReport;
@@ -279,10 +282,18 @@ const turboReport = (extra) => Object.assign({ matchId: "m24", course: "seoul", 
   check("24번 판정: AI 상대는 최근 매치만", (() => { const p = new K.TurboLapPlan(withBot); return p.recordsRecent && !p.countsStats && p.withAi; })());
   const r = turbo.roundTrip(turboReport(), true);
   check("24번 값 배열: 왕복(이름 20자·진행률 ‰·차량·완주 기록)", r.back.course === "seoul" && r.back.rows[0].nick.length === 20 && r.back.rows[0].fin === 65432 && Math.abs(r.back.rows[1].prog - 0.422) < 1e-9 && r.back.rows[0].car === "porsche:blue" && r.back.win && r.size < 500, r.size);
-  const a = K.TurboLapStatsMath.apply(null, turboReport(), true, "k1", 1);
-  const b = K.TurboLapStatsMath.apply(JSON.parse(JSON.stringify(a.node)), turboReport({ myIndex: 1, matchId: "m2" }), false, "k2", 2);
+  const a = K.TurboLapStatsMath.apply(null, turboReport(), new K.TurboLapPlan(turboReport()), "k1", 1);
+  const b = K.TurboLapStatsMath.apply(JSON.parse(JSON.stringify(a.node)), turboReport({ myIndex: 1, matchId: "m2" }), new K.TurboLapPlan(turboReport({ myIndex: 1, result: "lose" })), "k2", 2);
   check("24번 누적: 판·승·패·완주·코스별 시간 합계", b.node.g === 2 && b.node.w === 1 && b.node.l === 1 && b.node.f === 1 && b.node.c.seoul.g === 2 && b.node.c.seoul.tm === 65432, b.node);
-  check("24번 누적: 같은 열쇠는 무시", K.TurboLapStatsMath.apply(b.node, turboReport(), true, "k1", 3) === null);
+  check("24번 누적: 같은 열쇠는 무시", K.TurboLapStatsMath.apply(b.node, turboReport(), new K.TurboLapPlan(turboReport()), "k1", 3) === null);
+  const placeOf = (extra) => new K.TurboLapPlan(fourReport(extra)).place;
+  check("24번 등수: 1등 1, 진 사람은 줄 순서, 나가면 맨 끝", [placeOf(), placeOf({ myIndex: 1, result: "lose" }), placeOf({ myIndex: 3, result: "lose" }), placeOf({ myIndex: 0, result: "lose", left: true })].join() === "1,2,4,4");
+  check("24번 평균 등수: 합계 ÷ 판", b.node.rs === 3 && b.node.c.seoul.rs === 3 && K.TurboLapStatsMath.averagePlace(b.node) === "1.5위" && K.TurboLapStatsMath.averagePlace(K.TurboLapStatsMath.empty()) === "—", b.node);
+  check("24번 새 집계: 1대1 때 판(두 줄)은 누적에 넣지 않음", !new K.TurboLapPlan(turboReport({ rows: turboReport().rows.slice(0, 2) })).countsStats);
+  check("24번 새 집계: 통계는 turbolapfour, 최근 매치는 turbolap", new K.TurboLapProfile().statsPath === "stats/turbolapfour" && new K.TurboLapProfile().recentPath === "recent/turbolap");
+  const summary = new K.TurboLapProfile().rankFields(b.node);
+  check("24번 반 별 요약: 등수 합계와 판 수", summary.extra.rs === 3 && summary.extra.rn === 2, summary);
+  check("24번 통계 창: 평균 등수 칸", new K.TurboLapStatsView((id) => id).statsHtml(b.node).includes("1.5위"));
 }
 
 const fps = new GameCase("25번", new K.FpsProfile(), K.FpsCodec, "fpsbattle");
@@ -558,7 +569,7 @@ async function pendingCase(name, key, makeStore, lossReport, winReport, context)
   const armed = db.at("users/u1/pending/" + key);
   const pendErrors = [];
   RuleChecker.validate(RULES.pending.$game, armed, undefined, { $game: key }, "pending/" + key, pendErrors);
-  check(name + " 미리 적기: pending 에 보고 1개, 통계는 아직 그대로, 규칙 통과", !!armed && armed.id === store.keyOf(lossReport) && !db.at("users/u1/stats/" + key) && pendErrors.length === 0, pendErrors);
+  check(name + " 미리 적기: pending 에 보고 1개, 통계는 아직 그대로, 규칙 통과", !!armed && armed.id === store.keyOf(lossReport) && !db.at("users/u1/stats/" + RuleChecker.statsKeyOf(key)) && pendErrors.length === 0, pendErrors);
   await store.record(winReport, context);
   const recent = db.at("users/u1/recent/" + key) || {};
   check(name + " 정상 종료: 진짜 결과로 기록하고 pending 지움", !db.at("users/u1/pending/" + key) && Object.keys(recent).length === 1 && recent[0].r === 1, recent);
@@ -568,7 +579,7 @@ async function pendingCase(name, key, makeStore, lossReport, winReport, context)
   const later = makeStore(gone);
   await later.settlePending();
   const lost = gone.at("users/u1/recent/" + key) || {};
-  const stats = gone.at("users/u1/stats/" + key);
+  const stats = gone.at("users/u1/stats/" + RuleChecker.statsKeyOf(key));
   check(name + " 사라진 판: 다음에 정산하면 패배 1판, pending 지움", !gone.at("users/u1/pending/" + key) && lost[0] && lost[0].r === 0 && stats && stats.g === 1 && stats.w === 0, [lost, stats]);
   const settleRule = RuleChecker.check(key, gone.writes[gone.writes.length - 1], undefined, undefined);
   check(name + " 사라진 판: 정산 쓰기가 규칙 통과", settleRule.errors.length === 0, settleRule.errors);
@@ -579,7 +590,7 @@ async function pendingCase(name, key, makeStore, lossReport, winReport, context)
   const next = Object.assign(JSON.parse(JSON.stringify(winReport)), { matchId: "next_match" });
   await s2.record(next, context);
   const rows = Object.values(twice.at("users/u1/recent/" + key) || {});
-  check(name + " 사라진 판 뒤 다음 판: 먼저 패배 정산, 다음 판 승리, 판 수 2", rows.length === 2 && rows.filter((r) => r.r === 0).length === 1 && twice.at("users/u1/stats/" + key).g === 2 && !twice.at("users/u1/pending/" + key), rows);
+  check(name + " 사라진 판 뒤 다음 판: 먼저 패배 정산, 다음 판 승리, 판 수 2", rows.length === 2 && rows.filter((r) => r.r === 0).length === 1 && twice.at("users/u1/stats/" + RuleChecker.statsKeyOf(key)).g === 2 && !twice.at("users/u1/pending/" + key), rows);
 
   const quiet = new LiveDb();
   const s3 = makeStore(quiet);
@@ -608,7 +619,7 @@ const pendingChecks = (async () => {
   turboSender.stash(turboReport());
   await new Promise((r) => setTimeout(r, 20));
   await new K.AccountMatchStore(turboClosed, pendingUser, new K.TurboLapProfile()).settlePending();
-  check("24번 끝난 직후 화면이 닫힘: 미리 적은 패배 대신 진짜 승리로 정산", !turboClosed.at("users/u1/pending/turbolap") && turboClosed.at("users/u1/stats/turbolap").w === 1 && turboClosed.at("users/u1/stats/turbolap").l === 0, turboClosed.at("users/u1/stats/turbolap"));
+  check("24번 끝난 직후 화면이 닫힘: 미리 적은 패배 대신 진짜 승리로 정산", !turboClosed.at("users/u1/pending/turbolap") && turboClosed.at("users/u1/stats/turbolapfour").w === 1 && turboClosed.at("users/u1/stats/turbolapfour").l === 0, turboClosed.at("users/u1/stats/turbolapfour"));
 
   const ordered = new LiveDb();
   const tbSender = new K.AccountMatchSender(() => new K.AccountStatsStore(ordered, pendingUser));
@@ -640,7 +651,7 @@ const pendingChecks = (async () => {
   sender.record(turboReport(), null);
   sender.arm(turboReport({ result: "lose" }));
   await new Promise((r) => setTimeout(r, 20));
-  check("기록 창구: 미리 적기 직후 진짜 결과 — 순서대로 보내 pending 이 남지 않고, 같은 판 다시 미리 적기는 무시", !order.at("users/u1/pending/turbolap") && order.at("users/u1/stats/turbolap").w === 1, order.writes.map((w) => Object.keys(w).length));
+  check("기록 창구: 미리 적기 직후 진짜 결과 — 순서대로 보내 pending 이 남지 않고, 같은 판 다시 미리 적기는 무시", !order.at("users/u1/pending/turbolap") && order.at("users/u1/stats/turbolapfour").w === 1, order.writes.map((w) => Object.keys(w).length));
 
   const S = K.MkStreakMath, rule = RULES.streak.$game;
   const legal = (before, after) => { const errors = []; RuleChecker.validate(rule, after, before.id ? before : undefined, { $game: "soccer" }, "streak", errors); return errors.length === 0; };

@@ -4,18 +4,21 @@
    집계 규칙(2026-10-26, 선생님 요청 · 승 정의는 코드 기준으로 정함)
      - 대상: 랜덤 매칭 경기만(2026-12-22 부터 4명 개인전, 그 전은 1대1). 방 코드로 만든 대전·타임어택은 기록하지 않는다.
      - 승: 1등(화면의 "승리"와 같다). 2~4등은 모두 패.
+     - 등수(2026-12-22 선생님 요청): 판마다 1~4등을 더해(rs) 평균 등수를 보인다. AI 도 등수에 들어간다. 중간에 나가면 맨 끝 등수.
+     - 누적 통계는 4명 개인전부터 새 칸(turbolapfour)에 0부터 센다. 1대1 때의 stats/turbolap 은 지우지 않고 두기만 한다(화면에 쓰지 않음).
      - 누적 통계: 나 말고 사람이 한 명이라도 있었던 판만. 최근 매치: AI 와만 한 판도 기록.
      - 경기 절반 뒤에 나가면 패배(누적·최근 매치), 절반 전에 나가면 기록 없음(호출하지 않는다).
      - 개인 최고 기록(PersonalBest·turbolap_best_v1)과 겹치지 않게 코스별 판 수·승·완주 횟수·완주 시간 합계만 둔다.
 
    저장:
-     users/<uid>/stats/turbolap   { g, w, l, f 완주 수, c/<코스> = { g, w, f, tm 완주 시간 합계(ms) }, ids/<경기열쇠> }
+     users/<uid>/stats/turbolapfour   { g, w, l, f 완주 수, rs 등수 합계, c/<코스> = { g, w, f, tm 완주 시간 합계(ms), rs }, ids/<경기열쇠> }
+     gameRanks/turbolapfour/<반>/<uid>   { n, g, w, x 완주 수, rs, rn 등수를 센 판 }
      users/<uid>/recent/turbolap/<0~19>  { v, id, at, r, ai, co 코스 번호, me 내 줄, p [[닉네임, 출발 자리 0~3, 기록ms(0=미완주), 진행‰, 차량, AI 0/1]] }
 
    승률 표시·승률 구간 매칭(2026-10-27 선생님 요청)
      - 랜덤 매칭 대기실에 들어갈 때 내 누적 통계를 한 번 읽어(TurboLapRates) 대기열 항목(MkMember.rate)과 경기장 내 자리(players/<id>/rate)에 싣는다.
        판이 끝나면 다시 읽지 않고 기록한 결과를 기기 안에서 더한다(요청을 늘리지 않음).
-     - 상대를 찾았을 때 대결 화면(TurboLapVersusView): 자리마다 이름·차·전체 승률·그 코스 승률.
+     - 상대를 찾았을 때 대결 화면(TurboLapVersusView): 자리마다 이름·차·전체 승률·그 코스 승률, 옆에 평균 등수.
    ===================================================================== */
 
 interface TurboLapRow {
@@ -33,14 +36,15 @@ interface TurboLapReport {
   myIndex: number;
   rows: TurboLapRow[];
   result: string;
+  left?: boolean;
 }
 
 interface TurboLapCourseNode {
-  g: number; w: number; f: number; tm: number;
+  g: number; w: number; f: number; tm: number; rs: number;
 }
 
 interface TurboLapStatsNode {
-  g: number; w: number; l: number; f: number;
+  g: number; w: number; l: number; f: number; rs: number;
   c: Record<string, TurboLapCourseNode>;
   ids: Record<string, number>;
 }
@@ -82,6 +86,8 @@ class TurboLapCourses {
 }
 
 class TurboLapPlan implements AccountMatchPlanBase {
+  static readonly LEAST_RACERS = 3;
+  readonly place: number;
   readonly recordsRecent: boolean;
   readonly countsStats: boolean;
   readonly win: boolean;
@@ -90,8 +96,9 @@ class TurboLapPlan implements AccountMatchPlanBase {
   constructor(report: TurboLapReport) {
     this.withAi = report.rows.some((row) => row.bot);
     this.recordsRecent = report.result !== "draw" && report.rows.length >= 2 && !!report.rows[report.myIndex] && TurboLapCourses.KEYS.indexOf(report.course) >= 0;
-    this.countsStats = this.recordsRecent && report.rows.some((row, index) => index !== report.myIndex && !row.bot);
+    this.countsStats = this.recordsRecent && report.rows.length >= TurboLapPlan.LEAST_RACERS && report.rows.some((row, index) => index !== report.myIndex && !row.bot);
     this.win = report.result === "win";
+    this.place = this.win ? 1 : report.left ? report.rows.length : Math.max(2, report.myIndex + 1);
   }
 }
 
@@ -134,35 +141,39 @@ class TurboLapCodec {
 
 class TurboLapStatsMath {
   static empty(): TurboLapStatsNode {
-    return { g: 0, w: 0, l: 0, f: 0, c: {}, ids: {} };
+    return { g: 0, w: 0, l: 0, f: 0, rs: 0, c: {}, ids: {} };
   }
 
   static normalize(raw: unknown): TurboLapStatsNode {
     const node = TurboLapStatsMath.empty();
     if (!raw || typeof raw !== "object") return node;
     const source = raw as Record<string, unknown>;
-    (["g", "w", "l", "f"] as const).forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
+    (["g", "w", "l", "f", "rs"] as const).forEach((key) => { node[key] = AccountNumbers.count(source[key]); });
     const courses = AccountShape.slots(source.c);
     Object.keys(courses).forEach((key) => {
       const item = (courses[key] && typeof courses[key] === "object" ? courses[key] : {}) as Record<string, unknown>;
-      node.c[key] = { g: AccountNumbers.count(item.g), w: AccountNumbers.count(item.w), f: AccountNumbers.count(item.f), tm: AccountNumbers.count(item.tm) };
+      node.c[key] = { g: AccountNumbers.count(item.g), w: AccountNumbers.count(item.w), f: AccountNumbers.count(item.f), tm: AccountNumbers.count(item.tm), rs: AccountNumbers.count(item.rs) };
     });
     const ids = AccountShape.slots(source.ids);
     Object.keys(ids).forEach((key) => { node.ids[key] = Number(ids[key]) || 0; });
     return node;
   }
 
-  static apply(raw: unknown, report: TurboLapReport, win: boolean, key: string, at: number): { node: TurboLapStatsNode; evicted: string[] } | null {
+  static averagePlace(pair: { g: number; rs: number }): string {
+    return pair.g > 0 && pair.rs > 0 ? (pair.rs / pair.g).toFixed(1) + "위" : "—";
+  }
+
+  static apply(raw: unknown, report: TurboLapReport, plan: TurboLapPlan, key: string, at: number): { node: TurboLapStatsNode; evicted: string[] } | null {
     const before = TurboLapStatsMath.normalize(raw);
     if (before.ids[key] != null) return null;
     const me = report.rows[report.myIndex];
-    const finished = me.fin > 0;
-    const course = before.c[report.course] || { g: 0, w: 0, f: 0, tm: 0 };
+    const finished = me.fin > 0, win = plan.win;
+    const course = before.c[report.course] || { g: 0, w: 0, f: 0, tm: 0, rs: 0 };
     const node: TurboLapStatsNode = {
-      g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), f: before.f + (finished ? 1 : 0),
+      g: before.g + 1, w: before.w + (win ? 1 : 0), l: before.l + (win ? 0 : 1), f: before.f + (finished ? 1 : 0), rs: before.rs + plan.place,
       c: Object.assign({}, before.c), ids: Object.assign({}, before.ids)
     };
-    node.c[report.course] = { g: course.g + 1, w: course.w + (win ? 1 : 0), f: course.f + (finished ? 1 : 0), tm: course.tm + (finished ? me.fin : 0) };
+    node.c[report.course] = { g: course.g + 1, w: course.w + (win ? 1 : 0), f: course.f + (finished ? 1 : 0), tm: course.tm + (finished ? me.fin : 0), rs: course.rs + plan.place };
     node.ids[key] = at;
     const evicted = AccountKeyLedger.overflowKeys(node.ids);
     evicted.forEach((id) => { delete node.ids[id]; });
@@ -173,18 +184,20 @@ class TurboLapStatsMath {
 class TurboLapProfile extends AccountGameProfile<TurboLapReport, TurboLapPlan, TurboLapStatsNode, TurboLapRecentEntry, null> {
   readonly gameKey = "turbolap";
 
+  get statsKey(): string { return "turbolapfour"; }
+
   matchIdOf(report: TurboLapReport): string { return report.matchId; }
-  rankFields(node: TurboLapStatsNode): AccountRankFields { return { g: node.g, w: node.w, x: node.f }; }
+  rankFields(node: TurboLapStatsNode): AccountRankFields { return { g: node.g, w: node.w, x: node.f, extra: { rs: node.rs, rn: node.g } }; }
   planOf(report: TurboLapReport): TurboLapPlan { return new TurboLapPlan(report); }
   encodeRecent(report: TurboLapReport, key: string, win: boolean): object { return TurboLapCodec.encode(report, key, win); }
   decodeRecent(raw: unknown): TurboLapRecentEntry | null { return TurboLapCodec.decode(raw); }
   normalizeStats(raw: unknown): TurboLapStatsNode { return TurboLapStatsMath.normalize(raw); }
 
   applyStats(raw: unknown, report: TurboLapReport, plan: TurboLapPlan, key: string, at: number): AccountStatsChangeBase<TurboLapStatsNode> | null {
-    const change = TurboLapStatsMath.apply(raw, report, plan.win, key, at);
+    const change = TurboLapStatsMath.apply(raw, report, plan, key, at);
     if (!change) return null;
     const node = change.node;
-    const patch: Record<string, unknown> = { g: node.g, w: node.w, l: node.l, f: node.f };
+    const patch: Record<string, unknown> = { g: node.g, w: node.w, l: node.l, f: node.f, rs: node.rs };
     patch["c/" + report.course] = node.c[report.course];
     patch["ids/" + key] = node.ids[key];
     change.evicted.forEach((id) => { patch["ids/" + id] = null; });
@@ -201,13 +214,13 @@ class TurboLapStatsView implements AccountDialogView<TurboLapStatsNode, TurboLap
   statsHtml(node: TurboLapStatsNode | null): string {
     const stats = node || TurboLapStatsMath.empty();
     const rows = TurboLapCourses.KEYS.map((key) => {
-      const c = stats.c[key] || { g: 0, w: 0, f: 0, tm: 0 };
-      return [TurboLapCourses.nameOf(key), String(c.g), String(c.w), AccountHtml.percent(c.w, c.g), c.f ? AccountHtml.clock(c.tm / c.f) : "—"];
+      const c = stats.c[key] || { g: 0, w: 0, f: 0, tm: 0, rs: 0 };
+      return [TurboLapCourses.nameOf(key), String(c.g), AccountHtml.percent(c.w, c.g), TurboLapStatsMath.averagePlace(c), c.f ? AccountHtml.clock(c.tm / c.f) : "—"];
     });
     return AccountHtml.record(stats.g, stats.w, stats.l)
-      + AccountHtml.grid([["완주 횟수", String(stats.f)], ["완주율", AccountHtml.percent(stats.f, stats.g)]])
-      + '<div class="asd-sec">코스별</div>' + AccountHtml.table(["코스", "판", "승", "승률", "평균 완주"], rows)
-      + '<div class="asd-sec">사람이 함께한 랜덤 매칭만 세요. 1등이 승리예요. 최고 기록은 시작 화면의 개인 기록을 보세요.</div>';
+      + AccountHtml.grid([["평균 등수", TurboLapStatsMath.averagePlace(stats)], ["완주율", AccountHtml.percent(stats.f, stats.g)]])
+      + '<div class="asd-sec">코스별</div>' + AccountHtml.table(["코스", "판", "승률", "평균 등수", "평균 완주"], rows)
+      + '<div class="asd-sec">4명 경기부터 새로 세고 있어요. 사람이 함께한 랜덤 매칭만 세요. 1등이 승리이고, 중간에 나가면 맨 끝 등수예요. 최고 기록은 시작 화면의 개인 기록을 보세요.</div>';
   }
 
   blockBodyHtml(entry: TurboLapRecentEntry): string {
@@ -255,6 +268,7 @@ class TurboLapAccount extends AccountGameAccount<TurboLapReport, TurboLapPlan, T
 interface TurboLapWinPair {
   g: number;
   w: number;
+  rs: number;
 }
 
 interface TurboLapRateCard extends TurboLapWinPair {
@@ -277,10 +291,10 @@ class TurboLapRates {
 
   static cardOf(raw: unknown): TurboLapRateCard | null {
     if (!raw || typeof raw !== "object") return null;
-    const source = raw as Record<string, unknown>, courses = AccountShape.slots(source.c), card: TurboLapRateCard = { g: AccountNumbers.count(source.g), w: AccountNumbers.count(source.w), c: {} };
+    const source = raw as Record<string, unknown>, courses = AccountShape.slots(source.c), card: TurboLapRateCard = { g: AccountNumbers.count(source.g), w: AccountNumbers.count(source.w), rs: AccountNumbers.count(source.rs), c: {} };
     Object.keys(courses).forEach((key) => {
       const item = (courses[key] && typeof courses[key] === "object" ? courses[key] : {}) as Record<string, unknown>;
-      card.c[key] = { g: AccountNumbers.count(item.g), w: AccountNumbers.count(item.w) };
+      card.c[key] = { g: AccountNumbers.count(item.g), w: AccountNumbers.count(item.w), rs: AccountNumbers.count(item.rs) };
     });
     return card;
   }
@@ -292,14 +306,14 @@ class TurboLapRates {
   forRoom(): TurboLapRateCard | null {
     if (!this.node) return null;
     const node = this.node, courses: Record<string, TurboLapWinPair> = {};
-    TurboLapCourses.KEYS.forEach((key) => { if (node.c[key]) courses[key] = { g: node.c[key].g, w: node.c[key].w }; });
-    return { g: node.g, w: node.w, c: courses };
+    TurboLapCourses.KEYS.forEach((key) => { if (node.c[key]) courses[key] = { g: node.c[key].g, w: node.c[key].w, rs: node.c[key].rs }; });
+    return { g: node.g, w: node.w, rs: node.rs, c: courses };
   }
 
   note(report: TurboLapReport): void {
     const plan = new TurboLapPlan(report);
     if (!window.PORTAL_USER || !plan.countsStats) return;
-    const change = TurboLapStatsMath.apply(this.node, report, plan.win, AccountMatchKey.of(report.matchId), Date.now());
+    const change = TurboLapStatsMath.apply(this.node, report, plan, AccountMatchKey.of(report.matchId), Date.now());
     if (change) this.node = change.node;
   }
 }
@@ -357,7 +371,7 @@ class TurboLapVersusView {
     if (!racer) {
       return '<div class="tv-side ' + side + ' waiting"><b>' + AccountHtml.esc(table.waitingNames[seat] || "상대") + '</b><span class="tv-car-name">입장하는 중…</span><span class="tv-rate">&nbsp;</span><span class="tv-rate">&nbsp;</span></div>';
     }
-    const course = TurboLapCourses.nameOf(table.course), lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(course + " 승률", racer.rate ? racer.rate.c[table.course] || { g: 0, w: 0 } : null)];
+    const course = TurboLapCourses.nameOf(table.course), lines = racer.bot ? ["🤖 컴퓨터가 운전해요", "&nbsp;"] : [this.rateLine("전체 승률", racer.rate), this.rateLine(course + " 승률", racer.rate ? racer.rate.c[table.course] || { g: 0, w: 0, rs: 0 } : null)];
     return '<div class="tv-side ' + side + (racer.me ? " me" : "") + '">' + (racer.me ? "<small>나</small>" : "")
       + "<b>" + (racer.bot ? "🤖 " : "") + AccountHtml.esc(racer.nick) + "</b>"
       + '<span class="tv-car-name">🚗 ' + AccountHtml.esc(this.carLabel(racer.car)) + "</span>"
@@ -366,7 +380,7 @@ class TurboLapVersusView {
 
   private rateLine(label: string, pair: TurboLapWinPair | null): string {
     if (!pair || !pair.g) return AccountHtml.esc(label) + " <em>기록 없음</em>";
-    return AccountHtml.esc(label) + " <em>" + Math.round(pair.w / pair.g * 100) + "%</em> <small>" + pair.w + "승 " + (pair.g - pair.w) + "패</small>";
+    return AccountHtml.esc(label) + " <em>" + Math.round(pair.w / pair.g * 100) + "%</em> <small>평균 " + TurboLapStatsMath.averagePlace(pair) + "</small>";
   }
 }
 

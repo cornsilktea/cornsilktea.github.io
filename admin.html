@@ -869,7 +869,7 @@
 <!-- 반 별 통계에서 학생 이름을 누르면 여는 개인 통계 창이 게임과 같은 계산·되살리기·표 클래스를 쓰려고 불러온다.
      30번은 StudentStatsWindow(common/account-stats.js), 나머지는 각 게임 통계 모듈의 Profile·View + AccountStatsDialog(StudentAccountWindow).
      통계가 있는 새 게임을 만들면 그 게임의 통계 .js 를 여기 한 줄 더하고 ClassRankPanel.GAMES 에 account 를 넘긴다. -->
-<script charset="utf-8" src="common/account-match-kit.js?v=20261211a"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261222g"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3"></script>
@@ -878,7 +878,7 @@
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-record-sheet.js?v=20261221a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222f"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222g"></script>
 <script charset="utf-8" src="games/25.fps-survival/25.fps-survival-stats.js?v=20261028c"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-outbreak-stats.js?v=20261104a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261218a"></script>
@@ -899,7 +899,7 @@
 <script charset="utf-8" src="games/43.arena-chess/43.chess-data.js?v=20261208acct"></script>
 <script charset="utf-8" src="games/43.arena-chess/43.chess-account.js?v=20261208acct"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-territory-account.js?v=20261214terr"></script>
-<script charset="utf-8" src="common/account-stats-repair.js?v=20261222a"></script>
+<script charset="utf-8" src="common/account-stats-repair.js?v=20261222g"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-core.js?v=20261214a"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-records.js?v=20261214a"></script>
 <script charset="utf-8" src="games/44.typing/44.typing-practice.js?v=20261214a"></script>
@@ -1444,8 +1444,10 @@ class ZombieRankGame extends RankGame {
   }
 }
 
-/* 32번 미니게임: 승 = 우승(최종 1등)이라 승률 대신 "우승 확률", 순위 합(rs)·순위 센 판(rn)으로 평균 등수 열을 더한다(2026-12-02 선생님 요청) */
-class MinigamesRankGame extends RankGame {
+/* 순위 합(rs)·순위 센 판(rn)으로 평균 등수 열을 더하는 게임 */
+class AverageRankGame extends RankGame {
+  rateLabel() { return "승률"; }
+
   rowOf(uid, v) { return Object.assign(super.rowOf(uid, v), { rs: +v.rs || 0, rn: +v.rn || 0 }); }
 
   stored(row) { return Object.assign(super.stored(row), { rs: row.rs, rn: row.rn }); }
@@ -1453,13 +1455,23 @@ class MinigamesRankGame extends RankGame {
   average(row) { return row.rn > 0 ? row.rs / row.rn : null; }
 
   winColumns() {
-    return [["우승 확률", "rate", (r) => ClassRankPanel.pct(r.w, r.g)], ["평균 등수", "avgrank", (r) => this.average(r) === null ? "-" : this.average(r).toFixed(1) + "위"]];
+    return [[this.rateLabel(), "rate", (r) => ClassRankPanel.pct(r.w, r.g)], ["평균 등수", "avgrank", (r) => this.average(r) === null ? "-" : this.average(r).toFixed(1) + "위"]];
   }
 
   sortValue(key, row) {
     if (key === "avgrank") return this.average(row) === null ? -99 : -this.average(row);
     return super.sortValue(key, row);
   }
+}
+
+/* 32번 미니게임: 승 = 우승(최종 1등)이라 승률 대신 "우승 확률"(2026-12-02 선생님 요청) */
+class MinigamesRankGame extends AverageRankGame {
+  rateLabel() { return "우승 확률"; }
+}
+
+/* 24번은 4명 개인전부터 새 칸(turbolapfour)에 다시 센다(2026-12-22 선생님 요청). 1대1 때 요약 gameRanks/turbolap 은 남겨 두고 보이지 않는다 */
+class TurboLapRankGame extends AverageRankGame {
+  root() { return "gameRanks/" + new TurboLapProfile().statsKey; }
 }
 
 /* 30번만 classStats 에 MVP 수(m)를 둔다. 화면에서는 다른 게임의 x 칸처럼 보이고 MVP율 열이 하나 더 붙는다 */
@@ -1487,7 +1499,7 @@ class ClassRankPanel {
   static NONE = "none";
   static ALL = "all";
   static GAMES = [
-    new RankGame("turbolap", "터보 랩(24)", { label: "완주 수" }, "랜덤 매칭(4명 개인전) 중 사람이 함께한 판만 셉니다. 1등이 승리입니다.",
+    new TurboLapRankGame("turbolap", "터보 랩(24)", { label: "완주 수" }, "랜덤 매칭(4명 개인전) 중 사람이 함께한 판만 셉니다. 1등이 승리이고, 평균 등수에는 AI 도 들어갑니다. 1대1 때 기록과 섞지 않고 2026-12-22 부터 새로 셉니다.",
       () => ({ profile: new TurboLapProfile(), view: new TurboLapStatsView((id) => TurboLapCarNames.label(id)) })),
     new RankGame("fpsbattle", "서바이벌(25)", { label: "처치 합계" }, "팀 대전(방 만들기·코드 입장·랜덤 매칭) 중 AI 없는 판만 셉니다.",
       () => ({ profile: new FpsProfile(), view: new FpsStatsView() })),

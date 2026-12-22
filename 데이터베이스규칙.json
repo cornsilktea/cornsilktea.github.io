@@ -667,6 +667,30 @@
             },
             "$other": { ".validate": false }
           },
+          "turbolapfour": {
+            ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+            ".validate": "(newData.hasChildren(['g', 'w', 'l', 'f', 'rs']) && ((!data.exists() && newData.child('g').val() === 1 && newData.child('w').val() <= 1 && newData.child('l').val() <= 1 && newData.child('f').val() <= 1) || (data.exists() && newData.child('g').val() === data.child('g').val() + 1 && newData.child('w').val() >= data.child('w').val() && newData.child('l').val() >= data.child('l').val() && newData.child('f').val() >= data.child('f').val() && newData.child('f').val() <= data.child('f').val() + 1)) && newData.child('w').val() + newData.child('l').val() === newData.child('g').val() && newData.child('f').val() <= newData.child('g').val() && newData.child('rs').val() >= newData.child('g').val() && newData.child('rs').val() <= newData.child('g').val() * 4) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+            "g": { ".validate": "(newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+            "w": { ".validate": "(newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+            "l": { ".validate": "(newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+            "f": { ".validate": "(newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 1) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+            "rs": { ".validate": "(newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) + 1 && newData.val() <= (data.exists() ? data.val() : 0) + 4) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+            "ids": {
+              "$id": { ".validate": "($id.length >= 1 && $id.length <= 60 && newData.isNumber() && !data.exists()) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" }
+            },
+            "c": {
+              "$course": {
+                ".validate": "($course.matches(/^[a-z]{3,20}$/) && newData.hasChildren(['g', 'w', 'f', 'tm', 'rs']) && ((!data.exists() && newData.child('g').val() === 1 && newData.child('tm').val() <= 1800000) || (data.exists() && newData.child('g').val() === data.child('g').val() + 1 && newData.child('w').val() >= data.child('w').val() && newData.child('w').val() <= data.child('w').val() + 1 && newData.child('f').val() >= data.child('f').val() && newData.child('f').val() <= data.child('f').val() + 1 && newData.child('tm').val() >= data.child('tm').val() && newData.child('tm').val() <= data.child('tm').val() + 1800000)) && newData.child('w').val() <= newData.child('g').val() && newData.child('f').val() <= newData.child('g').val() && newData.child('rs').val() >= newData.child('g').val() && newData.child('rs').val() <= newData.child('g').val() * 4) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+                "g": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+                "w": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+                "f": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+                "tm": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+                "rs": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 400000) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          },
           "fpsbattle": {
             ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
             ".validate": "(newData.hasChildren(['g', 'w', 'l', 'k', 'd', 'dm']) && ((!data.exists() && newData.child('g').val() === 1 && newData.child('w').val() <= 1 && newData.child('l').val() <= 1 && newData.child('k').val() <= 99 && newData.child('d').val() <= 99 && newData.child('dm').val() <= 100000) || (data.exists() && newData.child('g').val() === data.child('g').val() + 1 && newData.child('w').val() >= data.child('w').val() && newData.child('l').val() >= data.child('l').val() && newData.child('k').val() >= data.child('k').val() && newData.child('k').val() <= data.child('k').val() + 99 && newData.child('d').val() >= data.child('d').val() && newData.child('d').val() <= data.child('d').val() + 99 && newData.child('dm').val() >= data.child('dm').val() && newData.child('dm').val() <= data.child('dm').val() + 100000)) && newData.child('w').val() + newData.child('l').val() === newData.child('g').val()) || (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
@@ -1496,7 +1520,7 @@
              "at": { ".validate": "(newData.val() === now) || ((auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3') && newData.isNumber() && newData.val() <= now)" },
              "r": { ".validate": "newData.val() === 0 || newData.val() === 1" },
              "ai": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
-             "co": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2" },
+             "co": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 19" },
              "me": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
              "p": {
                "$i": {
@@ -2192,7 +2216,7 @@
         "$cls": {
           "$uid": {
             ".write": "auth != null && ((auth.uid === $uid && auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr')) || auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
-            ".validate": "$game.matches(/^(arenawar|turbolap|fpsbattle|zombieoutbreak|zombiehorde|snowroyale|waterballoon|minigames|volleyball|soccer|baseballduel|arenachess|typingterritory)$/) && $cls.matches(/^([1-3]-[1-5]|none)$/) && newData.hasChildren(['n', 'g', 'w', 'x']) && newData.child('w').val() <= newData.child('g').val() && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (newData.child('g').val() === newData.parent().parent().parent().parent().child('users').child($uid).child('stats').child($game).child('g').val() && newData.child('w').val() === newData.parent().parent().parent().parent().child('users').child($uid).child('stats').child($game).child('w').val()))",
+            ".validate": "$game.matches(/^(arenawar|turbolap|turbolapfour|fpsbattle|zombieoutbreak|zombiehorde|snowroyale|waterballoon|minigames|volleyball|soccer|baseballduel|arenachess|typingterritory)$/) && $cls.matches(/^([1-3]-[1-5]|none)$/) && newData.hasChildren(['n', 'g', 'w', 'x']) && newData.child('w').val() <= newData.child('g').val() && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (newData.child('g').val() === newData.parent().parent().parent().parent().child('users').child($uid).child('stats').child($game).child('g').val() && newData.child('w').val() === newData.parent().parent().parent().parent().child('users').child($uid).child('stats').child($game).child('w').val()))",
             "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
             "g": { ".validate": "newData.isNumber() && newData.val() >= 0" },
             "w": { ".validate": "newData.isNumber() && newData.val() >= 0" },
