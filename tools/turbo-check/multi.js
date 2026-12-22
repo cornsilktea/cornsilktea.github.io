@@ -6,7 +6,12 @@ class FakeServer {
   constructor(now) { this.now = now; this.tree = {}; this.listeners = []; this.queue = []; this.writes = 0; this.denied = []; }
   static parts(path) { return path.split("/").filter(Boolean); }
   read(path, tree = this.tree) { return FakeServer.parts(path).reduce((node, key) => node == null || typeof node !== "object" ? null : node[key] === undefined ? null : node[key], tree); }
-  copy(value) { return value == null ? null : JSON.parse(JSON.stringify(value)); }
+  copy(value) { return value == null ? null : FakeServer.asFirebase(JSON.parse(JSON.stringify(value))); }
+  static asFirebase(value) {
+    if (value === null || typeof value !== "object") return value;
+    const keys = Object.keys(value), out = {}; keys.forEach(key => { out[key] = FakeServer.asFirebase(value[key]); });
+    return keys.length && keys.every((key, i) => key === String(i)) ? Object.values(out) : out;
+  }
   static prune(value) {
     if (value === null || value === undefined) return null;
     if (typeof value !== "object") return value;

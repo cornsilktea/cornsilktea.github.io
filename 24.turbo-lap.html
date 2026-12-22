@@ -408,7 +408,7 @@
 <body>
 <div id="versusCurtain" class="tv-curtain" hidden>
   <div class="tv-curtain-in" id="cardFound">
-    <div class="tv-curtain-head">🏁 상대를 찾았어요!</div>
+    <div class="tv-curtain-head">🏁 함께 달릴 선수를 찾았어요!</div>
     <div class="tv" id="foundVersus"></div>
     <div class="hint" id="foundHint">곧 출발해요. 잠시만 기다려 주세요.</div>
   </div>
@@ -595,7 +595,7 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222d"></script>
@@ -1337,7 +1337,6 @@ const BATTLE = {
   sdk: ["https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js", "https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"]
 };
 
-const SIDES = ["left", "right"];
 const BT = {
   db: null, ref: null, code: "", resume: new RoomResumeStore("turbo"), myId: new RoomResumeStore("turbo").identity(),
   players: {}, seats: null, mode: "solo", outcome: null, status: "", host: null, hostLoaded: false, course: "seoul", startAt: 0, result: null,
@@ -2006,6 +2005,8 @@ class TurboRandomMatch {
   static SETTLE_MS = 1000;
   static VERSUS_MS = 4000;
   static AI_FALLBACK_MS = 120000;
+  static QUEUE = "turbolap_solo";
+  static WAIT_MS_BY_COUNT = { 2: 20000, 3: 10000 };
   static MATCHER_TIMING = Object.assign({}, MkMatcher.TIMING, { rematchWaitMs: TurboRandomMatch.AI_FALLBACK_MS + 30000, busyMs: 300000 });
   static FOUND_HINT = "곧 출발해요. 잠시만 기다려 주세요.";
   constructor(account) { this.flow = null; this.quiet = false; this.botAsked = {}; this.wantStart = false; this.settleFor = ""; this.settledFor = ""; this.versusUntil = 0; this.versusTimer = 0; this.account = account; this.rates = new TurboLapRates(account); this.versus = new TurboLapVersusView($("foundVersus"), carLabel); }
@@ -2013,8 +2014,8 @@ class TurboRandomMatch {
     if (this.flow) return this.flow;
     const db = await connectDb();
     if (this.flow) return this.flow;
-    const options = { gameRoot: "turbolap", queue: "turbolap", partyLimit: 1, matcher: new MkWinBandVersusMatcher(1, TurboRandomMatch.MATCHER_TIMING), solo: true, allowBots: false, aiFallbackMs: TurboRandomMatch.AI_FALLBACK_MS, stats: new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(ticket => this.forfeitReport(ticket))),
-      intro: "매칭 시작을 누르면 아무 학생과 1대1로 달려요. 코스와 출발 자리는 무작위예요." };
+    const options = { gameRoot: "turbolap", queue: TurboRandomMatch.QUEUE, partyLimit: 1, matcher: new MkFillRoomMatcher(1, TurboRoomRules.SEATS, TurboRoomRules.MIN_SOLO, TurboRandomMatch.WAIT_MS_BY_COUNT, TurboRandomMatch.MATCHER_TIMING), solo: true, allowBots: false, aiFallbackMs: TurboRandomMatch.AI_FALLBACK_MS, stats: new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(ticket => this.forfeitReport(ticket))),
+      intro: "매칭 시작을 누르면 네 명이 개인전으로 달려요. 사람이 모자라면 AI가 들어와요. 코스와 출발 자리는 무작위예요." };
     const panel = new MkPartyPanel($("overlay"), $("partyMount"), options);
     this.flow = new MkRandomFlow(db, { now: tnow }, BT.myId, options, this, panel);
     return this.flow;
@@ -2024,16 +2025,17 @@ class TurboRandomMatch {
   renderVersus() {
     const ticket = this.ticket();
     if ((!ticket && !TurboRoomVersus.main.active()) || !BT.ref) return;
-    $("versusCurtain").querySelector(".tv-curtain-head").textContent = ticket ? "🏁 상대를 찾았어요!" : "🏁 곧 출발해요!";
-    const seats = ticket ? SIDES.length : Math.max(2, ...racerIds().map(id => seatsNow().seatOf(id) + 1)), rival = ticket ? (ticket.rivals || [])[0] || "🤖 AI" : "";
-    this.versus.render({ course: ticket ? TurboRandomMatch.courseOf(ticket) : BT.course, team: BT.mode === "team", seats, waitingNames: Array(seats).fill(rival),
-      racers: racerIds().map((id, order) => { const p = BT.players[id]; return { seat: ticket ? seatsNow().seatOf(id) : order, nick: p.nickname || "?", car: p.car || "", bot: isBot(id), me: id === BT.myId, rate: TurboLapRates.cardOf(p.rate) }; }) });
+    $("versusCurtain").querySelector(".tv-curtain-head").textContent = ticket ? "🏁 함께 달릴 선수를 찾았어요!" : "🏁 곧 출발해요!";
+    const seats = ticket ? TurboRoomRules.SEATS : Math.max(TurboRoomRules.MIN_SOLO, racerIds().length), entered = racerIds().map(nickOf), coming = ticket ? Object.values(ticket.rivals || {}).filter(nick => entered.indexOf(nick) < 0) : [];
+    const racers = racerIds().map((id, order) => { const p = BT.players[id]; return { seat: ticket || BT.mode === "team" ? seatsNow().seatOf(id) : order, nick: p.nickname || "?", car: p.car || "", bot: isBot(id), me: id === BT.myId, rate: TurboLapRates.cardOf(p.rate) }; });
+    const waitingNames = Array.from({ length: seats }, (_, seat) => racers.some(racer => racer.seat === seat) ? "" : coming.shift() || "🤖 AI");
+    this.versus.render({ course: ticket ? TurboRandomMatch.courseOf(ticket) : BT.course, team: BT.mode === "team", seats, waitingNames, racers });
   }
   static courseOf(ticket) {
     return COURSES.find(key => TRACKS[key].name === ticket.map) || BT.course;
   }
-  player(team, t) {
-    const player = newPlayer(Math.max(0, SIDES.indexOf(team)), t), rate = this.rates.forRoom();
+  player(seat, t) {
+    const player = newPlayer(seat, t), rate = this.rates.forRoom();
     if (rate) player.rate = rate;
     return player;
   }
@@ -2051,13 +2053,12 @@ class TurboRandomMatch {
   updateMe() { if (this.flow) this.flow.updateMe(); }
   member() { return { nick: PlayerProfile.storedNick() || "학생", joinedAt: tnow(), look: null, rate: this.rates.forMatching(), recentMaps: TurboRecentCourses.read() }; }
   async create(plan) {
-    const course = MkRecentMaps.pick(COURSES, plan), assign = {};
-    plan.groups.forEach(g => MkSeatAssign.peopleOf(g).forEach(id => { assign[id] = SIDES[g.side]; }));
+    const course = MkRecentMaps.pick(COURSES, plan), assign = MkSeatAssign.bySide(plan, 1);
     await sweepRooms();
     for (let n = 0; n < 8; n++) {
       const code = String(10000 + Math.floor(Math.random() * 90000)), t = tnow();
       if (await this.flow.codeTaken(code)) continue;
-      const obj = { status: "lobby", hostPlayerId: BT.myId, createdAt: t, course, assign, matchId: plan.matchId, players: { [BT.myId]: this.player(assign[BT.myId] || "left", t) } };
+      const obj = { status: "lobby", hostPlayerId: BT.myId, createdAt: t, course, mode: "solo", assign, matchId: plan.matchId, players: { [BT.myId]: this.player(assign[BT.myId] || 0, t) } };
       const res = await BT.db.ref(BATTLE.root + "/" + code).transaction(cur => cur === null ? obj : undefined);
       if (res.committed) return { room: code, host: BT.myId, map: TRACKS[course].name };
     }
@@ -2068,9 +2069,9 @@ class TurboRandomMatch {
     const ref = BT.db.ref(BATTLE.root + "/" + ticket.room);
     if (!hosting) {
       const status = (await ref.child("status").once("value")).val();
-      const team = (await ref.child("assign/" + BT.myId).once("value")).val();
-      if (status !== "lobby" || !team) return false;
-      await ref.child("players/" + BT.myId).set(this.player(team, tnow()));
+      const seat = (await ref.child("assign/" + BT.myId).once("value")).val();
+      if (status !== "lobby" || typeof seat !== "number") return false;
+      await ref.child("players/" + BT.myId).set(this.player(seat, tnow()));
     }
     this.botAsked = {}; this.wantStart = false;
     this.versus.reset();
@@ -2091,15 +2092,16 @@ class TurboRandomMatch {
     showCard("start"); bMsg(msg);
   }
   startMatch() { this.versusUntil = performance.now() + TurboRandomMatch.VERSUS_MS; this.wantStart = true; this.tryStart(TurboRandomMatch.START_TRIES); }
+  gridFull() { return roomReady() && racerIds().length === TurboRoomRules.SEATS; }
   tryStart(triesLeft) {
     if (!isHost() || BT.status !== "lobby") return;
-    if (roomReady()) {
+    if (this.gridFull()) {
       const wait = this.versusUntil - performance.now();
       if (wait > 0) { clearTimeout(this.versusTimer); this.versusTimer = setTimeout(() => this.tryStart(triesLeft), wait); return; }
       if (!battleLoadSync.blocksStart()) { this.wantStart = false; hostStart(); }
       return;
     }
-    SIDES.forEach((side, seat) => { if (seatsNow().at(seat) === null && !this.botAsked[side]) { this.botAsked[side] = true; addBot(seat); } });
+    for (let seat = 0; seat < TurboRoomRules.SEATS; seat++) if (seatsNow().at(seat) === null && !this.botAsked[seat]) { this.botAsked[seat] = true; addBot(seat); }
     if (triesLeft > 0) setTimeout(() => this.tryStart(triesLeft - 1), TurboRandomMatch.START_RETRY_MS);
   }
   showParty() { showCard("party"); refreshNick(); carPicker.mark(); }
@@ -2107,7 +2109,7 @@ class TurboRandomMatch {
   roomChanged() {
     $("foundHint").textContent = (BT.ref && battleLoadSync.waitText()) || TurboRandomMatch.FOUND_HINT;
     if (BT.status && BT.status !== "lobby") this.wantStart = false;
-    if (this.wantStart && isHost() && BT.status === "lobby" && roomReady()) this.tryStart(0);
+    if (this.wantStart && isHost() && BT.status === "lobby" && this.gridFull()) this.tryStart(0);
     if (this.flow && BT.ref) this.flow.roomChanged(racerIds().filter(id => !isBot(id)).length, isHost(), BT.status === "lobby");
     if (cardNow === "found") this.renderVersus();
   }
@@ -2126,14 +2128,14 @@ class TurboRandomMatch {
   recordBeforeLeave() {
     const ticket = this.ticket();
     if (!ticket) return;
-    if (this.forfeits()) { this.record(this.forfeitReport(ticket)); this.flow.matchEnded({ result: "lose", rivals: this.racingRivals() }); return; }
+    if (this.forfeits()) { this.record(this.forfeitReport(ticket)); this.flow.matchEnded({ result: "lose", rivals: TurboRandomMatch.humanRivals(rosterLines(standings())) }); return; }
     if (BT.status === "ended" && cardNow === "bdone") { this.settleFor = this.settledFor = ticket.matchId; renderResult(); }
   }
   forfeitReport(ticket) {
     if (!this.forfeits()) return null;
-    return this.accountReport(ticket, standings().map(r => Object.assign({ nick: nickOf(r.id), team: (BT.players[r.id] || {}).team }, r)), "lose");
+    return this.accountReport(ticket, rosterLines(standings()), "lose");
   }
-  decorateResult(rows, quitWinner) {
+  decorateResult(rows, winner) {
     const ticket = this.ticket();
     $("btnToLobby").hidden = !!ticket;
     $("btnLeaveEnd").textContent = ticket ? "랜덤 매칭 대기실로" : "방 나가기";
@@ -2142,19 +2144,16 @@ class TurboRandomMatch {
     if (!rows.length || BT.status !== "ended") return;
     if (this.settleFor !== ticket.matchId) {
       this.settleFor = ticket.matchId;
-      this.account.stash(this.accountReport(ticket, rows, this.resultOf(rows, quitWinner, ticket)));
+      this.account.stash(this.accountReport(ticket, rows, this.resultOf(winner)));
       setTimeout(() => { this.settledFor = ticket.matchId; if (cardNow === "bdone") renderResult(); }, TurboRandomMatch.SETTLE_MS);
       return;
     }
     if (this.settledFor !== ticket.matchId) return;
-    const mine = SIDES[ticket.side], result = this.resultOf(rows, quitWinner, ticket);
+    const result = this.resultOf(winner);
     this.record(this.accountReport(ticket, rows, result));
-    this.flow.matchEnded({ result, rivals: this.resultRivals(rows, mine) }, () => { $("bDoneHint").textContent = this.flow.endHint(); });
+    this.flow.matchEnded({ result, rivals: TurboRandomMatch.humanRivals(rows) }, () => { $("bDoneHint").textContent = this.flow.endHint(); });
   }
-  resultOf(rows, quitWinner, ticket) {
-    const winner = quitWinner;
-    return !winner ? "draw" : winner.team === SIDES[ticket.side] ? "win" : "lose";
-  }
+  resultOf(winner) { return !winner ? "draw" : winner.id === BT.myId ? "win" : "lose"; }
   record(report) {
     TurboRecentCourses.note(report.course);
     this.account.record(report);
@@ -2163,17 +2162,9 @@ class TurboRandomMatch {
   accountReport(ticket, rows, result) {
     const players = BT.players;
     return { matchId: ticket.matchId, course: BT.course, result, myIndex: rows.findIndex(x => x.id === BT.myId),
-      rows: rows.map(x => ({ nick: x.nick, side: SIDES.indexOf(x.team), fin: x.fin || 0, prog: Math.max(0, +x.prog || 0), car: x.car || (players[x.id] || {}).car || "", bot: isBot(x.id) })) };
+      rows: rows.map(x => ({ nick: x.nick, side: x.seat, fin: x.fin || 0, prog: Math.max(0, +x.prog || 0), car: x.car || (players[x.id] || {}).car || "", bot: isBot(x.id) })) };
   }
-  static rivalsOf(id, nick) { return !id ? undefined : id.indexOf("bot") === 0 ? [] : [nick]; }
-  resultRivals(rows, mine) {
-    const rival = rows.find(x => x.team !== mine && SIDES.indexOf(x.team) >= 0);
-    return rival ? TurboRandomMatch.rivalsOf(rival.id, rival.nick) : undefined;
-  }
-  racingRivals() {
-    const ticket = this.ticket(), rivalId = ticket ? seatsNow().at(1 - ticket.side) : null;
-    return TurboRandomMatch.rivalsOf(rivalId, nickOf(rivalId));
-  }
+  static humanRivals(rows) { return rows.filter(row => row.id !== BT.myId && !row.bot).map(row => row.nick); }
 }
 const turboAccount = new TurboLapAccount(carLabel);
 const turboRandom = new TurboRandomMatch(turboAccount);

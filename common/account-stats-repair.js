@@ -66,8 +66,8 @@ class TurboLapRepairGame extends AccountRepairGame {
         const mine = source.rows[source.myIndex], other = source.rows[index];
         if (!mine || !other)
             return null;
-        const sameSide = other.side === mine.side;
-        return { matchId: source.id, course: source.course, myIndex: index, rows: source.rows, result: sameSide === source.win ? "win" : "lose" };
+        const others = source.rows.filter((row) => row !== mine).sort(TurboLapStatsView.compare), winner = source.win ? mine : others[0];
+        return { matchId: source.id, course: source.course, myIndex: index, rows: source.rows, result: other === winner ? "win" : "lose" };
     }
 }
 class FpsRepairGame extends AccountRepairGame {

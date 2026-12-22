@@ -1497,10 +1497,10 @@
              "r": { ".validate": "newData.val() === 0 || newData.val() === 1" },
              "ai": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
              "co": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2" },
-             "me": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
+             "me": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
              "p": {
                "$i": {
-                 ".validate": "$i.matches(/^[0-1]$/)",
+                 ".validate": "$i.matches(/^[0-3]$/)",
                  "$j": { ".validate": "$j.matches(/^([0-9]|1[0-3])$/) && newData.isString() === ($j === '0' || $j === '4') && (newData.isString() ? newData.val().length <= 30 : (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000))" }
                }
              },

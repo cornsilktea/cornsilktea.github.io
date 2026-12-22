@@ -8,7 +8,7 @@ const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyL
   "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
   "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder", "TerritoryAccountPlan", "TerritoryAccountCodec", "TerritoryAccountMath", "TerritoryAccountProfile", "TerritoryAccountView", "TerritoryResultTable",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
-  "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TurboLapOutcome", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
+  "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
 const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
 const fakeStorage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
 const K = vm.runInNewContext(src, { Event, CustomEvent, localStorage: fakeStorage, console, Math, Set, Map, Array, Object, Number, String, JSON, isFinite, Date, Promise, window: { dispatchEvent: () => true, addEventListener: () => {}, localStorage: fakeStorage, setTimeout: (fn) => { fn(); return 0; } }, WbBalance: { RATE: 30 } });
@@ -263,23 +263,17 @@ class GameCase {
   }}
 
 const turbo = new GameCase("24번", new K.TurboLapProfile(), K.TurboLapCodec, "turbolap");
+const fourTurboReport = (extra) => turboReport(Object.assign({ rows: [["가", 2, 91000, false], ["나", 0, 91500, false], ["AI1", 1, 92000, true], ["다", 3, 0, false]].map(([nick, side, fin, bot]) => ({ nick, side, fin, prog: fin ? 2 : 1.4, car: "porscheblue", bot })) }, extra || {}));
 const turboReport = (extra) => Object.assign({ matchId: "m24", course: "seoul", result: "win", myIndex: 0,
   rows: [{ nick: "가".repeat(25), side: 0, fin: 65432, prog: 1, car: "porsche:blue", bot: false }, { nick: "나", side: 1, fin: 0, prog: 0.4217, car: "audi:red", bot: false }] }, extra || {});
 {
   check("24번 판정: 사람끼리 승리는 최근·누적 모두", (() => { const p = new K.TurboLapPlan(turboReport()); return p.recordsRecent && p.countsStats && p.win; })());
-  (() => {
-    const seen = { a: { nick: "가", team: "left", car: "c1", prog: 0.4 }, b: { nick: "나", team: "right", car: "c2", prog: 1 } };
-    const onlyMe = [{ id: "b", nick: "나", team: "right", fin: 65000, prog: 3 }];
-    const rows = K.TurboLapOutcome.withLeavers(onlyMe, seen);
-    check("24번 결과표: 경기 중 사라진 상대를 나간 줄로 붙임(승자 기록이 1줄이라 빠지던 문제)", rows.length === 2 && rows[1].id === "a" && rows[1].quit === 1 && rows[1].fin === 0, rows);
-    check("24번 결과표: 이미 있는 줄은 다시 붙이지 않음", K.TurboLapOutcome.withLeavers(rows, seen).length === 2);
-    check("24번 승자: 완주한 1위", K.TurboLapOutcome.winner(rows, null).id === "b");
-    const noFinish = [{ id: "b", nick: "나", team: "right", fin: 0, prog: 1.2 }, { id: "a", nick: "가", team: "left", fin: 0, prog: 0.4, quit: 1 }];
-    check("24번 승자: 아무도 완주 못 했어도 상대가 모두 나갔으면 남은 편", (K.TurboLapOutcome.winner(noFinish, null) || {}).id === "b");
-    check("24번 승자: 아무도 나가지 않고 완주도 없으면 무승부", K.TurboLapOutcome.winner([{ id: "a", team: "left", fin: 0, prog: 1 }, { id: "b", team: "right", fin: 0, prog: 2 }], null) === null);
-    const plan = new K.TurboLapPlan({ matchId: "m", course: "seoul", result: "win", myIndex: 0, rows: rows.map((r) => ({ nick: r.nick, side: r.team === "right" ? 1 : 0, fin: r.fin, prog: r.prog, car: r.car || "", bot: false })) });
-    check("24번 판정: 상대가 사라진 판의 승자도 최근·누적 기록", plan.recordsRecent && plan.countsStats && plan.win);
-  })();
+  const fourReport = fourTurboReport;
+  check("24번 4명: 사람이 한 명이라도 있으면 AI 가 섞여도 누적", (() => { const p = new K.TurboLapPlan(fourReport()); return p.countsStats && p.withAi && p.win; })());
+  check("24번 4명: 나 말고 모두 AI 면 최근 매치만", (() => { const r = fourReport(); r.rows.forEach((row, i) => { row.bot = i > 0; }); const p = new K.TurboLapPlan(r); return p.recordsRecent && !p.countsStats; })());
+  check("24번 4명: 자리·순서가 저장하고 읽어도 그대로", (() => { const back = turbo.roundTrip(fourReport({ myIndex: 3, result: "lose" }), false).back; return back && back.rows.length === 4 && back.myIndex === 3 && back.rows.map((row) => row.side).join("") === "2013"; })());
+  const four = new K.TurboLapRepairGame(), decoded = turbo.roundTrip(fourReport({ myIndex: 1, result: "lose" }), false).back;
+  check("정상화(24번 4명): 진 학생의 결과표로 1등만 승리", [0, 2, 3].map((index) => four.reportFor(decoded, index).result).join() === "win,lose,lose");
   check("24번 판정: 무승부는 기록 없음", !new K.TurboLapPlan(turboReport({ result: "draw" })).recordsRecent);
   const withBot = turboReport(); withBot.rows[1].bot = true;
   check("24번 판정: AI 상대는 최근 매치만", (() => { const p = new K.TurboLapPlan(withBot); return p.recordsRecent && !p.countsStats && p.withAi; })());
@@ -687,6 +681,7 @@ const pendingChecks = (async () => {
 })();
 const gameChecks = (async () => {
   await turbo.verifyStore(turboReport());
+  await turbo.verifyStore(fourTurboReport({ myIndex: 3, result: "lose" }));
   await fps.verifyStore(fpsReport());
   await zombie.verifyStore(zombieReport({ rows: zombieRows().slice(0, 3) }));
   const cleanSnow = K.SnReportBuilder.fromEnd("m38", snowMatch, snowEnd, "a"); cleanSnow.players[3].ai = false;
