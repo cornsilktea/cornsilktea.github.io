@@ -99,15 +99,16 @@ class TurboScenery {
     ribbon(group, edgeFn, vRepeat, mat, from, to) {
         from = from || 0;
         to = (to === undefined) ? (this.line.open ? this.line.count - 1 : this.line.count) : Math.min(to, this.line.open ? this.line.count - 1 : this.line.count);
-        const cnt = to - from + 1, pos = new Float32Array(cnt * 6), uv = new Float32Array(cnt * 4), idx = [];
+        const cnt = to - from + 1, across = edgeFn(this.line.wrap(from)).length, pos = new Float32Array(cnt * across * 3), uv = new Float32Array(cnt * across * 2), idx = [];
         for (let k = 0; k < cnt; k++) {
             const e = edgeFn(this.line.wrap(from + k)), v = k / (cnt - 1) * vRepeat;
-            pos.set([e[0].x, e[0].y, e[0].z, e[1].x, e[1].y, e[1].z], k * 6);
-            uv.set([0, v, 1, v], k * 4);
-            if (k < cnt - 1) {
-                const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
-                idx.push(a, b, c, b, d, c);
-            }
+            e.forEach((at, column) => {
+                const a = k * across + column, b = a + 1, c = a + across, d = c + 1;
+                pos.set([at.x, at.y, at.z], a * 3);
+                uv.set([column / (across - 1), v], a * 2);
+                if (k < cnt - 1 && column < across - 1)
+                    idx.push(a, b, c, b, d, c);
+            });
         }
         const g = new this.three.BufferGeometry();
         g.setAttribute("position", new this.three.BufferAttribute(pos, 3));
@@ -175,7 +176,7 @@ class TurboScenery {
             const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
             ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(vRepeat * share)), mat, from, to));
         });
-        road(this.line.band(this.line.width / 2, -this.line.width / 2, 0.05, 0.05), 1, this.common.asphalt);
+        road(i => this.line.roadRow(i, 0.05), 1, this.common.asphalt);
         [1, -1].forEach(sg => road(this.line.band(sg * (this.line.width / 2 - 0.35), sg * (this.line.width / 2 - 0.6), 0.062, 0.062), 1, this.common.line));
         const curbRep = Math.round(this.line.length / 3);
         road(this.line.band(this.line.width / 2 + 1.3, this.line.width / 2, 0.15, 0.07), curbRep, this.common.curb);

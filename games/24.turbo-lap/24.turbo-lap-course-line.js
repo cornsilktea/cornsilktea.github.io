@@ -122,6 +122,10 @@ class TurboCourseLine {
     band(a, b, ya, yb) {
         return (i) => a >= b ? [this.edgeAt(i, a, ya), this.edgeAt(i, b, yb)] : [this.edgeAt(i, b, yb), this.edgeAt(i, a, ya)];
     }
+    roadRow(i, lift) {
+        const edge = this.width / 2, side = edge - TurboCourseLine.SIDE_LANE_M, center = TurboCourseLine.CENTER_LANE_M;
+        return [edge, side, center, -center, -side, -edge].map(off => this.edgeAt(i, off, lift));
+    }
     gridSlot(order) {
         const stepsBack = Math.floor(order / 2) * Math.round(TurboCourseLine.GRID_ROW_M / this.step);
         return { index: this.wrap(this.start - stepsBack), lat: (order % 2 ? -1 : 1) * this.width / 4, stepsBack };
@@ -174,3 +178,5 @@ TurboCourseLine.GRID_ROW_M = 9;
 TurboCourseLine.SHOULDER = 4.5;
 TurboCourseLine.GRID_CELL_M = 40;
 TurboCourseLine.STACKED_M = 5;
+TurboCourseLine.CENTER_LANE_M = 0.42;
+TurboCourseLine.SIDE_LANE_M = 0.75;

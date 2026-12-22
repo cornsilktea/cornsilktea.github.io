@@ -60,6 +60,8 @@ class TurboCourseLine {
   static readonly SHOULDER = 4.5;
   static readonly GRID_CELL_M = 40;
   static readonly STACKED_M = 5;
+  static readonly CENTER_LANE_M = 0.42;
+  static readonly SIDE_LANE_M = 0.75;
   readonly points: TurboCoursePoint[] = [];
   readonly count: number;
   readonly width: number;
@@ -109,6 +111,11 @@ class TurboCourseLine {
 
   band(a: number, b: number, ya: number, yb: number) {
     return (i: number) => a >= b ? [this.edgeAt(i, a, ya), this.edgeAt(i, b, yb)] : [this.edgeAt(i, b, yb), this.edgeAt(i, a, ya)];
+  }
+
+  roadRow(i: number, lift: number): TurboPoint[] {
+    const edge = this.width / 2, side = edge - TurboCourseLine.SIDE_LANE_M, center = TurboCourseLine.CENTER_LANE_M;
+    return [edge, side, center, -center, -side, -edge].map(off => this.edgeAt(i, off, lift));
   }
 
   gridSlot(order: number): TurboGridSlot {
