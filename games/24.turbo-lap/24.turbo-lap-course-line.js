@@ -1,0 +1,169 @@
+"use strict";
+class TurboPointGrid {
+    constructor(points, cell) {
+        this.cell = cell;
+        this.cells = new Map();
+        this.count = points.length;
+        points.forEach(p => {
+            const k = this.keyOf(Math.floor(p.x / cell), Math.floor(p.z / cell));
+            if (!this.cells.has(k))
+                this.cells.set(k, []);
+            this.cells.get(k).push(p);
+        });
+    }
+    keyOf(cx, cz) { return cx * 100003 + cz; }
+    someNear(x, z, r, test) {
+        const c = this.cell, x0 = Math.floor((x - r) / c), x1 = Math.floor((x + r) / c), z0 = Math.floor((z - r) / c), z1 = Math.floor((z + r) / c);
+        if ((x1 - x0 + 1) * (z1 - z0 + 1) > this.count) {
+            for (const list of this.cells.values())
+                if (list.some(test))
+                    return true;
+            return false;
+        }
+        for (let cx = x0; cx <= x1; cx++)
+            for (let cz = z0; cz <= z1; cz++) {
+                const list = this.cells.get(this.keyOf(cx, cz));
+                if (list && list.some(test))
+                    return true;
+            }
+        return false;
+    }
+    anyWithin(x, z, dist) { const d2 = dist * dist; return this.someNear(x, z, dist, p => (p.x - x) ** 2 + (p.z - z) ** 2 < d2); }
+    nearestWithin(x, z, r) {
+        const c = this.cell, cx = Math.floor(x / c), cz = Math.floor(z / c), rings = Math.ceil(r / c) + 1;
+        let best = r * r, hit = null;
+        const scan = (gx, gz) => {
+            const list = this.cells.get(this.keyOf(gx, gz));
+            if (!list)
+                return;
+            for (const p of list) {
+                const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+                if (d < best) {
+                    best = d;
+                    hit = p;
+                }
+            }
+        };
+        for (let k = 0; k <= rings; k++) {
+            const closest = Math.max(0, k - 1) * c;
+            if (closest * closest >= best)
+                break;
+            if (k === 0) {
+                scan(cx, cz);
+                continue;
+            }
+            for (let a = -k; a <= k; a++) {
+                scan(cx + a, cz - k);
+                scan(cx + a, cz + k);
+            }
+            for (let a = -k + 1; a < k; a++) {
+                scan(cx - k, cz + a);
+                scan(cx + k, cz + a);
+            }
+        }
+        return hit ? { d2: best, p: hit } : null;
+    }
+    sumWithin(x, z, r, add) {
+        const r2 = r * r;
+        this.someNear(x, z, r, p => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < r2)
+            add(p, d); return false; });
+    }
+}
+class TurboCourseLine {
+    constructor(three, def) {
+        this.three = three;
+        this.def = def;
+        this.points = [];
+        this.width = def.width;
+        this.open = !!def.open;
+        this.count = def.samples;
+        const curve = new three.CatmullRomCurve3(def.points.map(p => new three.Vector3(p[0], p[1], p[2])), !this.open, "catmullrom", 0.5);
+        this.length = curve.getLength();
+        this.step = this.length / (this.open ? this.count - 1 : this.count);
+        for (let i = 0; i < this.count; i++) {
+            const u = this.open ? i / (this.count - 1) : i / this.count, p = curve.getPointAt(u), tg = curve.getTangentAt(u);
+            p.y = Math.max(0, p.y);
+            const t = new three.Vector3(tg.x, 0, tg.z).normalize();
+            this.points.push({ p, t, n: new three.Vector3(t.z, 0, -t.x) });
+        }
+        this.grid = new TurboPointGrid(this.points.filter((_, i) => i % 2 === 0).map(s => s.p), TurboCourseLine.GRID_CELL_M);
+        this.start = this.open ? 7 : this.count - 14;
+        this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
+    }
+    closestTo(x, z) {
+        let best = Infinity, found = 0;
+        this.points.forEach((s, i) => { const d = Math.hypot(s.p.x - x, s.p.z - z); if (d < best) {
+            best = d;
+            found = i;
+        } });
+        return found;
+    }
+    wrap(i) { return this.open ? Math.max(0, Math.min(this.count - 1, i)) : ((i % this.count) + this.count) % this.count; }
+    edgeAt(i, off, yAdd) { const s = this.points[this.wrap(i)]; return new this.three.Vector3(s.p.x + s.n.x * off, s.p.y + (yAdd || 0), s.p.z + s.n.z * off); }
+    railPoints(off, sg, step) {
+        let folded = 0;
+        const ok = (i) => {
+            const e = this.edgeAt(i, off * sg, 0);
+            for (let j = 0; j < this.count; j += 2) {
+                const dx = this.points[j].p.x - e.x, dz = this.points[j].p.z - e.z;
+                if (dx * dx + dz * dz < (off - 0.3) * (off - 0.3)) {
+                    folded++;
+                    return false;
+                }
+            }
+            return true;
+        };
+        const idx = [];
+        for (let i = 0; i < this.count; i += step)
+            if (ok(i))
+                idx.push(i);
+        return { idx, ok, folded: () => folded };
+    }
+    band(a, b, ya, yb) {
+        return (i) => a >= b ? [this.edgeAt(i, a, ya), this.edgeAt(i, b, yb)] : [this.edgeAt(i, b, yb), this.edgeAt(i, a, ya)];
+    }
+    gridLat() { return this.width / 4; }
+    near(x, z, dist) { return this.grid.anyWithin(x, z, dist); }
+    ranges(pred) {
+        const out = [];
+        let start = -1;
+        for (let i = 0; i <= this.count; i++) {
+            const ok = i < this.count && pred(i);
+            if (ok && start < 0)
+                start = i;
+            if (!ok && start >= 0) {
+                out.push([Math.max(0, start - 1), Math.min(this.count, i)]);
+                start = -1;
+            }
+        }
+        return out;
+    }
+    unfoldedOffsets(off) {
+        const h = 3, reach = 6, raw = { 1: [], "-1": [] };
+        for (let i = 0; i < this.count; i++) {
+            const t0 = this.points[this.wrap(i - h)].t, t1 = this.points[this.wrap(i + h)].t, span = this.step * (this.wrap(i + h) - this.wrap(i - h) || 1);
+            const bend = ((t1.x - t0.x) * this.points[i].n.x + (t1.z - t0.z) * this.points[i].n.z) / span, inner = bend > 0 ? 1 : -1;
+            raw[inner][i] = Math.min(off, 0.9 / Math.max(Math.abs(bend), 1e-6));
+            raw[-inner][i] = off;
+        }
+        const res = {};
+        [1, -1].forEach(sg => {
+            res[sg] = raw[sg].map((_, i) => { let m = off; for (let d = -reach; d <= reach; d++)
+                m = Math.min(m, raw[sg][this.wrap(i + d)]); return m; });
+        });
+        return res;
+    }
+    nearestInRange(a, b, z) {
+        let bi = a % this.count, bd = Infinity;
+        for (let i = a; i <= b; i++) {
+            const d = Math.abs(this.points[i % this.count].p.z - z);
+            if (d < bd) {
+                bd = d;
+                bi = i % this.count;
+            }
+        }
+        return bi;
+    }
+}
+TurboCourseLine.SHOULDER = 4.5;
+TurboCourseLine.GRID_CELL_M = 40;
