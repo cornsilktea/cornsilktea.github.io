@@ -25,6 +25,7 @@ interface WorldRecordHandle extends RecordSlot {
 
 interface PersonalBestSyncOptions {
   storageKey: string;
+  companions?: string[];
   merge: (local: string | null, account: string | null) => string | null;
   onApply?: () => void;
 }

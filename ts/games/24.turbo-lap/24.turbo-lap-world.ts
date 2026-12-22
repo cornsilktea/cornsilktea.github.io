@@ -1,0 +1,263 @@
+interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean }
+
+interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> }
+
+interface TurboWorldParts {
+  manager: Three<"LoadingManager">;
+  textures: TurboTextureKit;
+  grass: Three<"Material">;
+  touch: boolean;
+  loadHdr(url: string, done: (texture: Three<"DataTexture">) => void, failed: (error: unknown) => void): void;
+  nightScreen(size: Three<"Vector2">): TurboNightScreen;
+  retry(name: string, attempt: (fail: () => void) => void): void;
+  nightChanged(on: boolean): void;
+}
+
+class TurboStage {
+  static readonly EXPOSURE = 0.95;
+  static readonly MIN_PIXEL_RATIO = 0.75;
+  static readonly TOUCH_PIXEL_RATIO = 1.25;
+  readonly renderer: Three<"WebGLRenderer">;
+  readonly scene: Three<"Scene">;
+  readonly camera: Three<"PerspectiveCamera">;
+
+  constructor(private readonly three: ThreeModule, readonly touch: boolean) {
+    this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? TurboStage.TOUCH_PIXEL_RATIO : 2));
+    this.renderer.domElement.id = "gl";
+    document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
+    this.scene = new three.Scene();
+    this.camera = new three.PerspectiveCamera(62, 1, 0.5, 1700);
+  }
+
+  makeRenderer(options: ConstructorParameters<ThreeModule["WebGLRenderer"]>[0]): Three<"WebGLRenderer"> {
+    const renderer = new this.three.WebGLRenderer(options);
+    renderer.outputColorSpace = this.three.SRGBColorSpace; renderer.toneMapping = this.three.ACESFilmicToneMapping; renderer.toneMappingExposure = TurboStage.EXPOSURE;
+    return renderer;
+  }
+
+  lowerResolution(): boolean {
+    const ratio = this.renderer.getPixelRatio();
+    if (ratio <= TurboStage.MIN_PIXEL_RATIO) return false;
+    this.renderer.setPixelRatio(Math.max(TurboStage.MIN_PIXEL_RATIO, ratio - 0.25));
+    return true;
+  }
+}
+
+class TurboSun {
+  static readonly BOX = 36;
+  static readonly DISTANCE = 150;
+  readonly light: Three<"DirectionalLight">;
+  readonly direction: Three<"Vector3">;
+  private readonly right: Three<"Vector3">;
+  private readonly up: Three<"Vector3">;
+  private readonly at: Three<"Vector3">;
+  private readonly skyward: Three<"Vector3">;
+  private readonly texel: number;
+
+  constructor(three: ThreeModule, scene: Three<"Scene">, mapSize: number) {
+    const box = TurboSun.BOX;
+    this.direction = new three.Vector3(0.45, 0.75, 0.35).normalize();
+    this.right = new three.Vector3(); this.up = new three.Vector3(); this.at = new three.Vector3(); this.skyward = new three.Vector3(0, 1, 0);
+    this.texel = box * 2 / mapSize;
+    this.light = new three.DirectionalLight(0xFFF2DF, 3.0);
+    this.light.castShadow = true; this.light.shadow.mapSize.set(mapSize, mapSize);
+    Object.assign(this.light.shadow.camera, { left: -box, right: box, top: box, bottom: -box, near: 1, far: 320 });
+    this.light.shadow.bias = -0.0004; this.light.shadow.normalBias = 0.04;
+    scene.add(this.light); scene.add(this.light.target);
+  }
+
+  setNight(on: boolean): void { this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; }
+
+  follow(x: number, y: number, z: number): void {
+    this.right.crossVectors(this.skyward, this.direction).normalize(); this.up.crossVectors(this.direction, this.right);
+    this.at.set(x, y, z);
+    const a = this.snap(this.at.dot(this.right)), b = this.snap(this.at.dot(this.up)), c = this.at.dot(this.direction);
+    this.at.copy(this.right).multiplyScalar(a).addScaledVector(this.up, b).addScaledVector(this.direction, c);
+    this.light.target.position.copy(this.at);
+    this.light.position.copy(this.at).addScaledVector(this.direction, TurboSun.DISTANCE);
+  }
+
+  private snap(value: number): number { return Math.round(value / this.texel) * this.texel; }
+}
+
+class TurboNightLights {
+  readonly headlight: Three<"SpotLight">;
+  readonly around: Three<"PointLight">;
+
+  constructor(three: ThreeModule, scene: Three<"Scene">, private readonly touch: boolean) {
+    this.headlight = new three.SpotLight(0xFFF1DC, 90, 90, 0.42, 0.55, 1.1);
+    this.around = new three.PointLight(0xFFF4E6, 40, 16, 1.6);
+    this.headlight.visible = this.around.visible = false;
+    scene.add(this.headlight); scene.add(this.headlight.target); scene.add(this.around);
+  }
+
+  turn(on: boolean): void { this.headlight.visible = on; this.around.visible = on && !this.touch; }
+
+  follow(x: number, y: number, z: number, h: number): void {
+    const fx = -Math.sin(h), fz = -Math.cos(h);
+    this.headlight.position.set(x + fx * 1.5, y + 1.6, z + fz * 1.5);
+    this.headlight.target.position.set(x + fx * 30, y - 0.5, z + fz * 30); this.headlight.target.updateMatrixWorld();
+    this.around.position.set(x + fx * 2.5, y + 4.5, z + fz * 2.5);
+  }
+}
+
+class TurboWorld {
+  static readonly ATMOSPHERE: Record<string, TurboAtmosphere> = {
+    seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
+    hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },
+    singapore: { near: 330, far: 2700, camFar: 3600, paved: false }
+  };
+  static readonly PLAIN: TurboAtmosphere = { near: 280, far: 1600, camFar: 1700, paved: false };
+  readonly sun: TurboSun;
+  night = false;
+  bloom: boolean;
+  private readonly fog: Three<"Fog">;
+  private readonly hemisphere: Three<"HemisphereLight">;
+  private readonly ground: Three<"Mesh">;
+  private readonly nightFog: Three<"Color">;
+  private nightLights: TurboNightLights | null = null;
+  private nightScreen: TurboNightScreen | null = null;
+  private nightSky: Three<"Texture"> | null = null;
+  private daySky: Three<"Texture"> | null = null;
+  private dayFog: Three<"Color"> | null = null;
+  private hdr: Three<"DataTexture"> | null = null;
+  private waitingForHdr: ((hdr: Three<"DataTexture">) => void)[] = [];
+
+  constructor(private readonly three: ThreeModule, private readonly stage: TurboStage, private readonly parts: TurboWorldParts) {
+    const { scene, renderer } = stage;
+    this.bloom = !parts.touch;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = parts.touch ? three.PCFShadowMap : three.PCFSoftShadowMap;
+    scene.background = new three.Color(0xA9C6E2);
+    scene.fog = this.fog = new three.Fog(0xC9D9E8, 280, 1600);
+    this.nightFog = new three.Color(0x1A2238);
+    this.hemisphere = new three.HemisphereLight(0xD8E8FF, 0x55703F, 0.45); scene.add(this.hemisphere);
+    this.sun = new TurboSun(three, scene, parts.touch ? 1024 : 2048);
+    this.ground = new three.Mesh(new three.PlaneGeometry(9000, 9000), parts.grass);
+    this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = -0.05; this.ground.receiveShadow = true; scene.add(this.ground);
+    this.loadSkyLight();
+    this.loadSkyPicture();
+  }
+
+  get nightTarget(): Three<"WebGLRenderTarget"> | null { return this.night && this.nightScreen ? this.nightScreen.target() : null; }
+
+  showCourse(key: string): void {
+    const air = TurboWorld.ATMOSPHERE[key] || TurboWorld.PLAIN;
+    this.fog.near = air.near; this.fog.far = air.far; this.stage.camera.far = air.camFar;
+    this.ground.visible = !air.paved;
+    this.stage.camera.updateProjectionMatrix();
+    this.setNight(!!air.night);
+  }
+
+  lightCar(x: number, y: number, z: number, h: number): void {
+    this.sun.follow(x, y, z);
+    if (this.night && this.nightLights) this.nightLights.follow(x, y, z, h);
+  }
+
+  render(dt: number): void {
+    if (this.night && this.bloom && this.nightScreen) this.nightScreen.render(dt);
+    else this.stage.renderer.render(this.stage.scene, this.stage.camera);
+  }
+
+  resize(width: number, height: number): void {
+    this.stage.renderer.setSize(width, height); this.stage.camera.aspect = width / height; this.stage.camera.updateProjectionMatrix();
+    if (this.nightScreen) this.nightScreen.resize(width, height, this.stage.renderer.getPixelRatio());
+  }
+
+  dropShadows(): boolean {
+    if (!this.stage.renderer.shadowMap.enabled) return false;
+    this.stage.renderer.shadowMap.enabled = false;
+    this.stage.scene.traverse(object => {
+      const material = (object as Three<"Mesh">).material;
+      if (material) (Array.isArray(material) ? material : [material]).forEach(item => { item.needsUpdate = true; });
+    });
+    return true;
+  }
+
+  dropBloom(): boolean { const had = this.bloom; this.bloom = false; return had; }
+
+  whenHdr(use: (hdr: Three<"DataTexture">) => void): void { if (this.hdr) use(this.hdr); else this.waitingForHdr.push(use); }
+
+  environmentFor(renderer: Three<"WebGLRenderer">, hdr: Three<"DataTexture">): Three<"Texture"> {
+    const generator = new this.three.PMREMGenerator(renderer), texture = generator.fromEquirectangular(hdr).texture;
+    generator.dispose();
+    return texture;
+  }
+
+  private setNight(on: boolean): void {
+    const { scene, renderer } = this.stage;
+    this.night = on;
+    if (on) this.prepareNight();
+    scene.background = on ? this.nightSky : this.daySky || scene.background;
+    this.fog.color.copy(on ? this.nightFog : this.dayFog || this.fog.color);
+    this.hemisphere.color.setHex(on ? 0x6479B0 : 0xD8E8FF); this.hemisphere.groundColor.setHex(on ? 0x2A2630 : 0x55703F); this.hemisphere.intensity = on ? 0.55 : 0.45;
+    this.sun.setNight(on);
+    scene.environmentIntensity = this.environmentStrength();
+    renderer.toneMappingExposure = on ? 0.9 : TurboStage.EXPOSURE;
+    if (this.nightLights) this.nightLights.turn(on);
+    this.parts.nightChanged(on);
+  }
+
+  private environmentStrength(): number { return this.night ? 0.12 : 0.9; }
+
+  private prepareNight(): void {
+    if (this.nightScreen) return;
+    const size = new this.three.Vector2(); this.stage.renderer.getSize(size);
+    this.nightScreen = this.parts.nightScreen(size);
+    this.nightScreen.resize(size.x, size.y, this.stage.renderer.getPixelRatio());
+    this.nightLights = new TurboNightLights(this.three, this.stage.scene, this.parts.touch);
+    this.nightSky = this.paintNightSky();
+  }
+
+  private paintNightSky(): Three<"Texture"> {
+    const texture = this.parts.textures.canvas(2048, 1024, (c, w, h) => {
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      [[0, "#02040C"], [0.36, "#08112A"], [0.49, "#2A2F52"], [0.53, "#4A3A4E"], [0.6, "#10131E"], [1, "#05060A"]].forEach(([at, color]) => sky.addColorStop(at as number, color as string));
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { const y = Math.pow(Math.random(), 1.6) * h * 0.46; c.fillStyle = "rgba(255,255,255," + TurboGroundFx.between(0.15, 0.8).toFixed(2) + ")"; c.fillRect(TurboGroundFx.between(0, w), y, 1, 1); }
+      const moon = c.createRadialGradient(w * 0.62, h * 0.2, 2, w * 0.62, h * 0.2, 26);
+      moon.addColorStop(0, "#FFFBEA"); moon.addColorStop(0.45, "#FFF3C8"); moon.addColorStop(1, "rgba(255,243,200,0)");
+      c.fillStyle = moon; c.beginPath(); c.arc(w * 0.62, h * 0.2, 26, 0, Math.PI * 2); c.fill();
+    });
+    return this.asSky(texture);
+  }
+
+  private asSky<Sky extends Three<"Texture">>(texture: Sky): Sky { texture.mapping = this.three.EquirectangularReflectionMapping; texture.colorSpace = this.three.SRGBColorSpace; return texture; }
+
+  private loadSkyLight(): void {
+    this.parts.retry("sky_1k.hdr", fail => this.parts.loadHdr(TurboTextureKit.DIRECTORY + "sky_1k.hdr", hdr => {
+      hdr.mapping = this.three.EquirectangularReflectionMapping;
+      this.sun.direction.copy(this.brightestDirection(hdr));
+      this.hdr = hdr;
+      this.stage.scene.environment = this.environmentFor(this.stage.renderer, hdr); this.stage.scene.environmentIntensity = this.environmentStrength();
+      this.waitingForHdr.forEach(use => use(hdr)); this.waitingForHdr = [];
+    }, error => { console.warn("[turbolap] 하늘 HDRI를 못 불러옴:", error); fail(); }));
+  }
+
+  private loadSkyPicture(): void {
+    this.parts.retry("sky.jpg?v=2", fail => new this.three.TextureLoader(this.parts.manager).load(TurboTextureKit.DIRECTORY + "sky.jpg?v=2", texture => {
+      this.daySky = this.asSky(texture); this.dayFog = this.horizonColor(texture.image as HTMLImageElement);
+      if (!this.night) { this.stage.scene.background = texture; this.fog.color.copy(this.dayFog); }
+    }, undefined, () => { console.warn("[turbolap] 하늘 배경을 못 불러옴"); fail(); }));
+  }
+
+  private brightestDirection(texture: Three<"DataTexture">): Three<"Vector3"> {
+    const { data, width, height } = texture.image as unknown as { data: Uint16Array | Float32Array; width: number; height: number };
+    const read = data instanceof Uint16Array ? (at: number) => this.three.DataUtils.fromHalfFloat(data[at]) : (at: number) => data[at];
+    let best = -1, bx = 0, by = 0;
+    for (let y = 0; y < height / 2; y++) for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4, light = read(at) + read(at + 1);
+      if (light > best) { best = light; bx = x; by = y; }
+    }
+    const lat = (0.5 - (by + 0.5) / height) * Math.PI, lon = ((bx + 0.5) / width - 0.5) * Math.PI * 2;
+    return new this.three.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
+  }
+
+  private horizonColor(image: HTMLImageElement): Three<"Color"> {
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 64;
+    const context = canvas.getContext("2d")!; context.drawImage(image, 0, 0, 64, 64);
+    const row = context.getImageData(0, 30, 64, 1).data, sum = [0, 0, 0];
+    for (let i = 0; i < row.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += row[i + k];
+    return new this.three.Color().setRGB(sum[0] / 64 / 255, sum[1] / 64 / 255, sum[2] / 64 / 255, this.three.SRGBColorSpace);
+  }
+}
