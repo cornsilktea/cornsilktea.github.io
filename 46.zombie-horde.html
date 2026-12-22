@@ -393,6 +393,7 @@
       <ul class="rules">
         <li>랜덤 매칭으로 최대 30명이 한 판에 모입니다. 방 코드로 친구들과 따로 방을 만들 수도 있습니다.</li>
         <li>시작하면 숙주 좀비가 무작위로 정해집니다. 10명 이하면 1명, 11~20명이면 2명, 21명 이상이면 3명입니다. 사람이 10명보다 적으면 모자란 자리는 AI가 채웁니다.</li>
+        <li>랜덤 매칭은 10명이 모인 뒤 30초, 20명이 모인 뒤 10초가 지나면 그때 기다리는 사람 모두로 시작합니다. 30명이 차면 바로 시작합니다.</li>
         <li>숙주 좀비는 중앙현관에서 10초 동안 기다린 뒤 출발합니다. 그동안에는 닿아도 감염되지 않습니다.</li>
         <li>밤이라 멀리까지 보이지 않습니다. 2층 건물 곳곳에 숨으세요.</li>
         <li>좀비에게 닿으면 2초 동안 굳은 뒤 좀비로 변합니다.</li>
@@ -474,6 +475,7 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261104a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261222a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-matcher.js?v=20261222a"></script>
 <script charset="utf-8" src="games/40.dongma-forest/40.forest-minigame.js?v=13"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-missions.js?v=20261222a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-missions.js?v=20261222a"></script>
@@ -5377,8 +5379,6 @@ class HordeConnection {
 }
 class HordeRandomMatch {
   static PARTY_LIMIT = 1;
-  static HOLD_FROM = 4;
-  static HOLD_MS = 40000;
   constructor() {
     this.quiet = false;
     this.flow = null;
@@ -5386,7 +5386,7 @@ class HordeRandomMatch {
   }
   connect() {
     if (this.flow || !db) return;
-    const options = { gameRoot: "zombiehorde", queue: "zombiehorde", partyLimit: HordeRandomMatch.PARTY_LIMIT, matcher: new MkFreeForAllMatcher(HordeRandomMatch.PARTY_LIMIT, MAX_PLAYERS, MkMatcher.TIMING, Infinity, HordeRandomMatch.HOLD_FROM, HordeRandomMatch.HOLD_MS), solo: true, stats: new AccountStatsOpener(() => zombieReporter.account.openStats(), new AccountLazyGuard(() => zombieReporter.guard)),
+    const options = { gameRoot: "zombiehorde", queue: "zombiehorde", partyLimit: HordeRandomMatch.PARTY_LIMIT, matcher: new HordeThresholdMatcher(HordeRandomMatch.PARTY_LIMIT, MAX_PLAYERS), solo: true, stats: new AccountStatsOpener(() => zombieReporter.account.openStats(), new AccountLazyGuard(() => zombieReporter.guard)),
       intro: "매칭 시작을 누르면 다른 학생들과 최대 " + MAX_PLAYERS + "명이 한 판에 모여요. 마지막 사람이 들어온 뒤 " + (HordeRandomMatch.HOLD_MS / 1000) + "초 동안 더 기다렸다가 시작해요. 숙주 좀비는 최대 " + HordeHeadcount.ORIGIN_FULL + "명이 무작위로 정해지고, " + HordeHeadcount.BOT_FILL_TO + "명이 안 되면 모자란 자리는 AI가 채워요." };
     this.flow = new MkRandomFlow(db, { now: serverNow }, myId, options, this, new MkPartyPanel($("scrParty"), $("partyMount"), options));
   }
