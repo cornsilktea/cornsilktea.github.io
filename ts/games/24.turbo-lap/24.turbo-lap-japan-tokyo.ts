@@ -2,25 +2,32 @@ class TurboTokyoSigns {
   static readonly SHOPS = ["ラーメン", "寿司", "うどん", "喫茶", "書店", "薬局", "花屋", "居酒屋", "天ぷら", "抹茶", "団子", "人形焼", "せんべい", "和菓子", "着物", "雑貨"];
   static readonly BOARDS = ["カラオケ", "ホテル", "居酒屋", "電器", "歯科", "書店", "ラーメン", "寿司", "喫茶室", "映画館", "時計店", "眼鏡", "ゲーム", "酒場", "焼肉", "銭湯"];
   static readonly COLORS = ["#C8372D", "#1F5FA8", "#1E7A4A", "#E08A1E", "#6B3A8C", "#22262C", "#C2185B", "#0F7F8C"];
+  static readonly GOODS = ["#D84B3A", "#F2C14E", "#4F8A5B", "#F4EFE2", "#3C6FA8", "#E98FA8", "#8C5A3C"];
   static readonly FONT = "\"Yu Gothic\", \"Noto Sans JP\", \"Malgun Gothic\", \"Nanum Gothic\", sans-serif";
 
   constructor(private readonly tex: TurboTextureKit) {}
 
   shops(): TurboTexture {
-    return this.tex.cityCanvas(1024, 512, (c, w, h) => TurboTokyoSigns.SHOPS.forEach((name, k) => {
-      const cw = w / 8, ch = h / 2, x = (k % 8) * cw, y = Math.floor(k / 8) * ch, color = TurboTokyoSigns.COLORS[(k * 5) % 8];
-      c.fillStyle = ["#5A4634", "#E9E2D2", "#3B3632", "#7A5B40"][k % 4]; c.fillRect(x, y, cw, ch);
-      const glass = c.createLinearGradient(0, y + 96, 0, y + ch); glass.addColorStop(0, "#F6DFA8"); glass.addColorStop(1, "#8F7450"); c.fillStyle = glass; c.fillRect(x + 8, y + 96, cw - 16, ch - 104);
-      c.fillStyle = "#3A2C20"; [0, 1, 2, 3].forEach(bar => c.fillRect(x + 8 + bar * (cw - 20) / 3, y + 96, 4, ch - 104)); c.fillRect(x + 8, y + 196, cw - 16, 4);
-      c.fillStyle = color; c.fillRect(x + 4, y + 10, cw - 8, 62); c.fillStyle = "#FFF8E8"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + (name.length > 3 ? 27 : 36) + "px " + TurboTokyoSigns.FONT; c.fillText(name, x + cw / 2, y + 43);
-      if (k % 3 === 2) return;
-      for (let flap = 0; flap < 4; flap++) { c.fillStyle = color; c.fillRect(x + 14 + flap * 26, y + 84, 23, 44); c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.arc(x + 25 + flap * 26, y + 106, 6, 0, 7); c.fill(); }
+    return this.tex.cityCanvas(2048, 512, (c, w, h) => TurboTokyoSigns.SHOPS.forEach((name, k) => {
+      c.save(); c.translate((k % 8) * w / 8, Math.floor(k / 8) * h / 2); this.shopFront(c, name, k); c.restore();
     }));
   }
 
+  private shopFront(c: CanvasRenderingContext2D, name: string, k: number): void {
+    const color = TurboTokyoSigns.COLORS[(k * 5) % 8], wood = ["#5A4030", "#E4DAC6", "#3B3632", "#7A5B40"][k % 4], glow = c.createLinearGradient(0, 74, 0, 256);
+    c.fillStyle = wood; c.fillRect(0, 0, 256, 256); glow.addColorStop(0, "#FFE9B8"); glow.addColorStop(0.55, "#D9A868"); glow.addColorStop(1, "#6B4A30"); c.fillStyle = glow; c.fillRect(12, 74, 232, 174);
+    for (let shelf = 0; shelf < 3; shelf++) { const y = 122 + shelf * 38; c.fillStyle = "#5B3E28"; c.fillRect(14, y, 150, 5); for (let x = 18; x < 158; x += TurboRandom.between(9, 17)) { c.fillStyle = TurboTokyoSigns.GOODS[(Math.random() * 7) | 0]; const tall = TurboRandom.between(10, 25); c.fillRect(x, y - tall, 8, tall); } }
+    c.fillStyle = "rgba(48,32,22,0.8)"; c.fillRect(172, 112, 66, 136); c.fillStyle = "rgba(255,236,196,0.85)"; c.fillRect(178, 118, 54, 88);
+    c.fillStyle = "rgba(255,255,255,0.16)"; c.beginPath(); c.moveTo(30, 74); c.lineTo(96, 74); c.lineTo(40, 248); c.lineTo(12, 248); c.lineTo(12, 130); c.fill();
+    c.fillStyle = "#33241A"; [10, 88, 166, 242].forEach(x => c.fillRect(x, 74, 5, 176)); c.fillRect(10, 72, 236, 5); c.fillRect(10, 246, 236, 10);
+    c.fillStyle = color; c.fillRect(4, 8, 248, 56); c.strokeStyle = "rgba(255,246,220,0.85)"; c.lineWidth = 3; c.strokeRect(10, 13, 236, 46); c.fillStyle = "#FFF8E8"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + (name.length > 3 ? 36 : 42) + "px " + TurboTokyoSigns.FONT; c.fillText(name, 128, 37);
+    if (k % 3 === 2) { for (let stripe = 0; stripe < 12; stripe++) { c.fillStyle = stripe % 2 ? "#FFF6E4" : color; c.fillRect(stripe * 21.4, 66, 21.4, 26); } return; }
+    for (let flap = 0; flap < 5; flap++) { c.fillStyle = color; c.fillRect(16 + flap * 45, 74, 41, 46); c.strokeStyle = "#FFFFFF"; c.lineWidth = 3; c.beginPath(); c.arc(36 + flap * 45, 97, 11, 0, 7); c.stroke(); }
+  }
+
   boards(): TurboTexture {
-    return this.tex.cityCanvas(1024, 512, (c, w, h) => TurboTokyoSigns.BOARDS.forEach((name, k) => {
-      const cw = w / 8, ch = h / 2, x = (k % 8) * cw, y = Math.floor(k / 8) * ch, dark = k % 3 !== 1, letters = [...name], gap = Math.min(66, (ch - 24) / letters.length);
+    return this.tex.cityCanvas(1536, 768, (c, w, h) => TurboTokyoSigns.BOARDS.forEach((name, k) => {
+      const cw = w / 8, ch = h / 2, x = (k % 8) * cw, y = Math.floor(k / 8) * ch, dark = k % 3 !== 1, letters = [...name], gap = Math.min(99, (ch - 36) / letters.length);
       c.fillStyle = dark ? TurboTokyoSigns.COLORS[(k * 3 + 1) % 8] : "#F7F3E8"; c.fillRect(x, y, cw, ch); c.strokeStyle = dark ? "#FFF3D0" : "#C8372D"; c.lineWidth = 6; c.strokeRect(x + 7, y + 7, cw - 14, ch - 14);
       c.fillStyle = dark ? "#FFFFFF" : "#B3261E"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(gap * 0.92) + "px " + TurboTokyoSigns.FONT;
       letters.forEach((letter, i) => c.fillText(letter === "ー" ? "｜" : letter, x + cw / 2, y + ch / 2 + (i - (letters.length - 1) / 2) * gap));
@@ -48,28 +55,16 @@ class TurboTokyoSigns {
       [w * 0.25, w * 0.75].forEach(x => ["雷", "門"].forEach((letter, k) => { c.lineWidth = 16; c.strokeStyle = "#F7EBD5"; c.strokeText(letter, x, h * (0.31 + k * 0.38)); c.fillStyle = "#17120F"; c.fillText(letter, x, h * (0.31 + k * 0.38)); }));
     });
   }
-
-  balconies(wall: string, rail: string): TurboTexture {
-    return this.tex.cityCanvas(512, 512, (c, w, h) => {
-      c.fillStyle = wall; c.fillRect(0, 0, w, h);
-      for (let row = 0; row < 5; row++) for (let column = 0; column < 4; column++) {
-        const x = column * w / 4, y = row * h / 5, glass = c.createLinearGradient(x, y, x + 90, y + 90); glass.addColorStop(0, "#40535F"); glass.addColorStop(0.55, "#7E96A2"); glass.addColorStop(1, "#3A4A55");
-        c.fillStyle = "#8E877B"; c.fillRect(x + 9, y + 10, 110, 82); c.fillStyle = glass; c.fillRect(x + 16, y + 16, 96, 62); c.fillStyle = "#E8E4DA"; c.fillRect(x + 62, y + 16, 4, 62);
-        if ((row * 3 + column * 5) % 4 === 0) { c.fillStyle = ["#F2F2EE", "#C9D8E6", "#E8C9C4"][(row + column) % 3]; c.fillRect(x + 22, y + 34, 30, 32); }
-        c.fillStyle = rail; c.fillRect(x + 5, y + 60, 118, 34); c.fillStyle = "rgba(60,55,48,0.35)"; c.fillRect(x + 5, y + 94, 118, 5); for (let bar = 0; bar < 14; bar++) c.fillRect(x + 9 + bar * 8.4, y + 65, 1.6, 27);
-      }
-    });
-  }
-
-  blossoms(): TurboTexture {
-    return this.tex.srgbCanvas(256, 256, (c, w, h) => {
-      c.fillStyle = "#F6C3D4"; c.fillRect(0, 0, w, h);
-      for (let k = 0; k < 2600; k++) { c.fillStyle = ["rgba(255,236,243,0.8)", "rgba(255,214,228,0.75)", "rgba(232,150,180,0.5)", "rgba(205,118,150,0.32)"][k % 4]; c.beginPath(); c.arc(TurboRandom.between(0, w), TurboRandom.between(0, h), TurboRandom.between(1.5, 5), 0, 7); c.fill(); }
-    }, [3, 3]);
-  }
 }
 
 class TurboRodModel extends TurboPaintedModel {
+  static readonly UNSEEN_FACES = [3, 5];
+
+  slab(w: number, h: number, d: number, x: number, y: number, z: number, hex: number): void {
+    const box = new this.three.BoxGeometry(w, h, d).translate(x, y + h / 2, z), index = Array.from(box.index!.array);
+    box.setIndex(index.filter((_, k) => !TurboRodModel.UNSEEN_FACES.includes(Math.floor(k / 6)))); this.add(box, hex);
+  }
+
   rod(from: number[], to: number[], thick: number, hex: number, sides = 4): void {
     const a = new this.three.Vector3(...from), b = new this.three.Vector3(...to), length = a.distanceTo(b), way = b.clone().sub(a).normalize();
     const turn = new this.three.Quaternion().setFromUnitVectors(new this.three.Vector3(0, 1, 0), way);

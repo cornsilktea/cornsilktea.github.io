@@ -6,7 +6,7 @@ TurboJapanPlan.VIADUCT = { from: 0.202, to: 0.474 };
 TurboJapanPlan.TUNNEL = { from: 0.578, to: 0.638 };
 TurboJapanPlan.GROUND = 3.3;
 TurboJapanPlan.PLAIN = 2.7;
-TurboJapanPlan.FUJI = { x: -1720, z: -900, radius: 1200, height: 800 };
+TurboJapanPlan.FUJI = { x: -2375, z: -1315 };
 TurboJapanPlan.CASTLE = { x: -741, z: 246, radius: 58 };
 class TurboLandNoise {
     constructor(shapes) {
@@ -73,39 +73,6 @@ TurboJapanLand.OVER_TUNNEL_M = 13;
 TurboJapanLand.MOUTH_M = 15;
 TurboJapanLand.HILLS = [{ x: -530, z: -115, rx: 190, rz: 190, height: 62 }, { x: -340, z: -360, rx: 260, rz: 170, height: 48 }, { x: 20, z: -480, rx: 380, rz: 200, height: 40 }, { x: -680, z: -330, rx: 260, rz: 200, height: 70 }];
 TurboJapanLand.COLORS = { town: [0.2, 0.195, 0.185], field: [0.24, 0.36, 0.12], wood: [0.12, 0.23, 0.09], sand: [0.6, 0.5, 0.34] };
-class TurboFuji {
-    constructor(three, noise) {
-        this.three = three;
-        this.noise = noise;
-    }
-    build() {
-        const { x, z, radius, height } = TurboJapanPlan.FUJI, { RINGS, SIDES } = TurboFuji, positions = [], colors = [], index = [];
-        for (let ring = 0; ring <= RINGS; ring++)
-            for (let side = 0; side <= SIDES; side++) {
-                const out = ring / RINGS, angle = side / SIDES * Math.PI * 2, c = Math.cos(angle), s = Math.sin(angle);
-                const gully = this.noise.at(c * 7 + 20, out * 1.4, s * 7 + 20) - 0.5, wander = this.noise.at(c * 16 + 50, out * 5, s * 16 + 50) - 0.5;
-                const slope = TurboFuji.profile(out), tall = slope * (1 + gully * 0.2 * Math.min(1, out * 6)) + (ring === 0 ? -0.03 : 0);
-                positions.push(x + c * out * radius, TurboJapanPlan.PLAIN - 1 + tall * height, z + s * out * radius);
-                const snow = TurboIslandLand.smooth(slope + gully * 0.55 + wander * 0.3, TurboFuji.SNOW_FROM - 0.05, TurboFuji.SNOW_FROM + 0.05), low = TurboIslandLand.smooth(slope, 0.04, 0.3);
-                [[0.13, 0.17, 0.24, 0.86], [0.2, 0.18, 0.27, 0.9], [0.1, 0.16, 0.32, 0.96]].forEach(([forest, , rock, white]) => colors.push((forest + (rock - forest) * low) * (1 - snow) + white * snow));
-            }
-        for (let ring = 0; ring < RINGS; ring++)
-            for (let side = 0; side < SIDES; side++) {
-                const a = ring * (SIDES + 1) + side, b = a + SIDES + 1;
-                index.push(a, a + 1, b, a + 1, b + 1, b);
-            }
-        const geometry = new this.three.BufferGeometry();
-        geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute("color", new this.three.Float32BufferAttribute(colors, 3));
-        geometry.setIndex(index);
-        geometry.computeVertexNormals();
-        return geometry;
-    }
-    static profile(out) { return out < 0.06 ? 0.94 + out : Math.pow(1 - (out - 0.06) / 0.94, 2.15); }
-}
-TurboFuji.RINGS = 34;
-TurboFuji.SIDES = 96;
-TurboFuji.SNOW_FROM = 0.5;
 class TurboRoadTunnel {
     constructor(three, line) {
         this.three = three;
