@@ -112,11 +112,11 @@ class ZombieMissionCatalog {
   static readonly COUNT = ZombieMissionCatalog.FLOOR_ORDER.length;
   static readonly SUCCESSES_NEEDED = 2;
 
-  static pick(seed: number, sites: readonly ZombieMissionSite[]): ZombieMissionPick[] {
+  static pick(seed: number, sites: readonly ZombieMissionSite[], floorOrder: ReadonlyArray<number> = ZombieMissionCatalog.FLOOR_ORDER): ZombieMissionPick[] {
     const rng = new ZombieMissionRng(seed);
     const usable = ZombieMissionCatalog.KINDS.map((kind, index) => index);
     const picks: ZombieMissionPick[] = [];
-    ZombieMissionCatalog.FLOOR_ORDER.forEach((floor) => {
+    floorOrder.forEach((floor) => {
       const sitesOf = (kindIndex: number): number[] => sites.map((site, index) => index).filter((index) => sites[index].floor === floor && ZombieMissionCatalog.KINDS[kindIndex].accepts(sites[index]));
       const onFloor = usable.filter((kindIndex) => sitesOf(kindIndex).length > 0);
       if (!onFloor.length) return;

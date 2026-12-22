@@ -1,8 +1,6 @@
 "use strict";
 class HordeHeadcount {
     static originCount(players) {
-        if (players >= HordeHeadcount.FULL_ORIGIN_FROM)
-            return HordeHeadcount.ORIGIN_FULL;
         return HordeHeadcount.clamp(Math.ceil(players / HordeHeadcount.PLAYERS_PER_ORIGIN), 1, HordeHeadcount.ORIGIN_FULL);
     }
     static roundSize(humans, fillWithBots) {
@@ -28,6 +26,5 @@ HordeHeadcount.MAX_PLAYERS = 30;
 HordeHeadcount.MIN_PLAYERS = 2;
 HordeHeadcount.MAX_SPECTATORS = 3;
 HordeHeadcount.BOT_FILL_TO = 10;
-HordeHeadcount.ORIGIN_FULL = 5;
-HordeHeadcount.FULL_ORIGIN_FROM = 20;
-HordeHeadcount.PLAYERS_PER_ORIGIN = 6;
+HordeHeadcount.ORIGIN_FULL = 3;
+HordeHeadcount.PLAYERS_PER_ORIGIN = 10;

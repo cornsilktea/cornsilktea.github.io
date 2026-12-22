@@ -3,12 +3,10 @@ class HordeHeadcount {
   static readonly MIN_PLAYERS = 2;
   static readonly MAX_SPECTATORS = 3;
   static readonly BOT_FILL_TO = 10;
-  static readonly ORIGIN_FULL = 5;
-  static readonly FULL_ORIGIN_FROM = 20;
-  static readonly PLAYERS_PER_ORIGIN = 6;
+  static readonly ORIGIN_FULL = 3;
+  static readonly PLAYERS_PER_ORIGIN = 10;
 
   static originCount(players: number): number {
-    if (players >= HordeHeadcount.FULL_ORIGIN_FROM) return HordeHeadcount.ORIGIN_FULL;
     return HordeHeadcount.clamp(Math.ceil(players / HordeHeadcount.PLAYERS_PER_ORIGIN), 1, HordeHeadcount.ORIGIN_FULL);
   }
 

@@ -45,11 +45,11 @@ class ZombieMissionSites {
 ZombieMissionSites.STAND_FROM_WALL = 0.3;
 ZombieMissionSites.REACH = 2.6;
 class ZombieMissionCatalog {
-    static pick(seed, sites) {
+    static pick(seed, sites, floorOrder = ZombieMissionCatalog.FLOOR_ORDER) {
         const rng = new ZombieMissionRng(seed);
         const usable = ZombieMissionCatalog.KINDS.map((kind, index) => index);
         const picks = [];
-        ZombieMissionCatalog.FLOOR_ORDER.forEach((floor) => {
+        floorOrder.forEach((floor) => {
             const sitesOf = (kindIndex) => sites.map((site, index) => index).filter((index) => sites[index].floor === floor && ZombieMissionCatalog.KINDS[kindIndex].accepts(sites[index]));
             const onFloor = usable.filter((kindIndex) => sitesOf(kindIndex).length > 0);
             if (!onFloor.length)

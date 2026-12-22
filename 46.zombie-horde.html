@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="미드나잇 좀비 아웃브레이크 30">
-<meta property="og:description" content="한밤중 2층 학교에서 최대 30명이 랜덤 매칭으로 모여 하는 3D 좀비 술래잡기 / 숙주 좀비 5명이 10초 뒤 출발, 닿으면 감염되어 좀비로 변신 / 2분 동안 한 명이라도 살아남으면 인간 승리 (WASD 이동·방향키 시점·Q 뒤돌기·스페이스 대쉬)">
+<meta property="og:description" content="한밤중 2층 학교에서 최대 30명이 랜덤 매칭으로 모여 하는 3D 좀비 술래잡기 / 숙주 좀비 최대 3명이 10초 뒤 출발, 닿으면 감염되어 좀비로 변신 / 미션 5개를 끝내고 2분을 버티면 인간 승리 (WASD 이동·방향키 시점·Q 뒤돌기·스페이스 대쉬)">
 <meta property="og:url" content="https://cornsilktea.github.io/46.zombie-horde.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -187,6 +187,33 @@
   #floorMap { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); width: min(460px, 58vw); display: block; border-radius: 6px; background: rgba(6, 9, 18, .62); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
   #hud.spec #floorMap { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); width: min(560px, calc(100vw - 244px)); }
   #floorMap { pointer-events: auto; cursor: zoom-in; }
+  #missionPanel { position: absolute; left: calc(50% + 92px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: min(260px, calc(50vw - 104px)); padding: 8px 12px 9px; border-radius: 4px; border-left: 4px solid #FFD23A; background: rgba(8, 10, 16, .72); text-shadow: none; }
+  #missionPanel[hidden] { display: none; }
+  .mpLab { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #FFD23A; }
+  .mpLab i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #FFD23A; box-shadow: 0 0 8px #FFD23A; }
+  .mpRow { display: flex; gap: 6px; margin-top: 3px; font-size: 13px; font-weight: 700; color: #F1F4FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mpRow b { flex: 0 0 auto; color: #FFD23A; }
+  .mpRow span { overflow: hidden; text-overflow: ellipsis; }
+  .mpRow.done { color: #7E8798; text-decoration: line-through; }
+  .mpRow.done b { color: #6FD08C; }
+  .mpDone { margin-top: 3px; font-size: 16px; font-weight: 800; color: #FFD23A; }
+  #missionPrompt { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translateX(-50%); pointer-events: auto; height: 44px; padding: 0 18px; border-radius: 4px; border: 2px solid #FFD23A; background: rgba(40, 30, 6, .82); color: #FFE79A; font-size: 16px; font-weight: 800; text-shadow: none; }
+  #missionPrompt[hidden] { display: none; }
+  #missionGame { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(420px, 88vw); padding: 14px 16px 16px; border-radius: 4px; border-left: 4px solid #FFD23A; background: rgba(8, 10, 16, .88); text-shadow: none; pointer-events: auto; text-align: center; }
+  #missionGame[hidden] { display: none; }
+  #mgTitle { font-size: 22px; font-weight: 800; }
+  #mgSteps { margin: 2px 0 10px; font-size: 14px; font-weight: 800; color: #FFD23A; }
+  #mgStage { min-height: 74px; display: flex; align-items: center; justify-content: center; }
+  #mgNote { margin-top: 8px; font-size: 13px; font-weight: 700; color: #C9D3E6; }
+  #mgPress { margin-top: 10px; width: 100%; height: 46px; border-radius: 4px; border: 2px solid #D97B4F; background: rgba(217, 123, 79, .25); color: #fff; font-size: 17px; font-weight: 800; }
+  .mgBar, .mgTrack { position: relative; width: 100%; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+  .mgBar i { display: block; height: 100%; width: 0; background: #D97B4F; }
+  .mgGreen { position: absolute; top: 0; bottom: 0; background: rgba(110, 200, 110, .8); }
+  .mgNeedle { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: #fff; box-shadow: 0 0 6px #fff; }
+  .mgRingHolder { position: relative; width: 120px; height: 120px; }
+  .mgRing { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box; }
+  .mgRing.target { border: 4px solid #FFD23A; }
+  .mgRing.moving { width: 100%; height: 100%; border: 4px solid #fff; }
   #hud #floorMap.big { position: fixed !important; left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important; transform: translate(-50%, -50%); z-index: 26; cursor: zoom-out; background: rgba(6, 9, 18, .94); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .6); }
   #touchPad { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 19; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #touchPad[hidden] { display: none; }
@@ -318,6 +345,15 @@
   </div>
   <div id="specList"></div>
   <canvas id="floorMap"></canvas>
+  <div id="missionPanel" hidden></div>
+  <button type="button" id="missionPrompt" hidden></button>
+  <div id="missionGame" hidden>
+    <div id="mgTitle"></div>
+    <div id="mgSteps"></div>
+    <div id="mgStage"></div>
+    <div id="mgNote"></div>
+    <button type="button" id="mgPress">누르기 [Space]</button>
+  </div>
   <button type="button" id="btnGameLeave">나가기</button>
 </div>
 
@@ -347,22 +383,23 @@
         <span><kbd>←</kbd> <kbd>→</kbd></span><span>카메라를 좌우로 돌립니다.</span>
         <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>카메라 높이(각도)를 바꿉니다.</span>
         <span><kbd>Q</kbd></span><span>뒤로 돌아섭니다.</span>
-        <span><kbd>Space</kbd></span><span>숙주 좀비는 바라보는 방향으로 대쉬합니다. (감염된 좀비는 대쉬할 수 없습니다)</span>
+        <span><kbd>Space</kbd></span><span>숙주 좀비는 바라보는 방향으로 대쉬합니다. (감염된 좀비는 대쉬할 수 없습니다) 인간은 미션 장소 근처에서 미션을 시작하고, 미니게임에서 누르기도 합니다.</span>
         <span><kbd>M</kbd></span><span>지도 크게 보기/닫기</span>
-        <span><kbd>태블릿</kbd></span><span>왼쪽 조이스틱으로 이동, 오른쪽 화면을 끌어 카메라 회전, 오른쪽 화면을 톡 치면 대쉬(숙주 좀비), ↻ 버튼으로 뒤돌기</span>
+        <span><kbd>태블릿</kbd></span><span>왼쪽 조이스틱으로 이동, 오른쪽 화면을 끌어 카메라 회전, 오른쪽 화면을 톡 치면 대쉬(숙주 좀비), 미션 버튼으로 미션 시작, ↻ 버튼으로 뒤돌기</span>
       </div>
     </div>
     <div class="card">
       <h2>규칙</h2>
       <ul class="rules">
         <li>랜덤 매칭으로 최대 30명이 한 판에 모입니다. 방 코드로 친구들과 따로 방을 만들 수도 있습니다.</li>
-        <li>시작하면 숙주 좀비가 무작위로 정해집니다. 20명 이상이면 5명이고, 그보다 적으면 6명마다 1명씩(최소 1명) 정해집니다. 사람이 10명보다 적으면 모자란 자리는 AI가 채웁니다.</li>
+        <li>시작하면 숙주 좀비가 무작위로 정해집니다. 10명 이하면 1명, 11~20명이면 2명, 21명 이상이면 3명입니다. 사람이 10명보다 적으면 모자란 자리는 AI가 채웁니다.</li>
         <li>숙주 좀비는 중앙현관에서 10초 동안 기다린 뒤 출발합니다. 그동안에는 닿아도 감염되지 않습니다.</li>
         <li>밤이라 멀리까지 보이지 않습니다. 2층 건물 곳곳에 숨으세요.</li>
         <li>좀비에게 닿으면 2초 동안 굳은 뒤 좀비로 변합니다.</li>
         <li>1분마다 학교 종이 울리고, 마지막 30초에는 좀비가 더 빨라집니다.</li>
-        <li>2분이 끝날 때 인간이 한 명이라도 살아 있으면 인간 승리, 모두 감염되면 좀비 승리입니다.</li>
-        <li>오른쪽 아래 학교 지도(1·2층)를 누르면 크게 보이고 교실 이름이 나옵니다. 내 위치가 보이고, 좀비는 다른 좀비의 위치(빨간 불빛)를 항상 볼 수 있습니다. 남은 시간 2분 5초부터 20초마다 3초 동안만, 좀비는 인간(초록 불빛)의 위치를, 인간은 좀비(빨간 불빛)의 위치를 볼 수 있습니다. 마지막 10초에는 내내 볼 수 있습니다.</li>
+        <li>인간에게는 판마다 달라지는 미션 5개가 시작 10초 뒤 한꺼번에 나옵니다(2층 3곳, 1층 2곳). 미션 장소(교실 앞쪽 벽)에 가서 미니게임을 2번 성공하면 그 미션이 끝나고, 누가 끝내도 모두에게 끝난 것으로 칩니다. 좀비는 미션을 알 수 없습니다.</li>
+        <li>인간이 미션 5개를 모두 끝내고 2분을 버티면 인간 승리입니다. 미션을 못 끝낸 채 2분이 지나거나 모두 감염되면 좀비 승리입니다.</li>
+        <li>오른쪽 아래 학교 지도(1·2층)를 누르면 크게 보이고 교실 이름이 나옵니다. 내 위치가 보이고, 인간에게는 남은 미션 장소가 노란 불빛으로 나옵니다. 좀비는 다른 좀비의 위치(빨간 불빛)를 항상 볼 수 있습니다. 남은 시간 2분 5초부터 20초마다 3초 동안만, 좀비는 인간(초록 불빛)의 위치를, 인간은 좀비(빨간 불빛)의 위치를 볼 수 있습니다. 마지막 10초에는 내내 볼 수 있습니다.</li>
         <li>몸이 대부분 보이는 캐릭터는 머리 위에 닉네임이 나옵니다(좀비 빨강, 인간 초록). 벽이나 캐비닛 뒤에 숨었거나 멀어서 흐릿하면 나오지 않습니다.</li>
         <li>방마다 관전자 3명까지 따로 들어와 플레이어들의 시점을 번갈아 볼 수 있습니다. 게임 중에 들어온 플레이어는 다음 판부터 참가합니다.</li>
       </ul>
@@ -410,7 +447,7 @@
     </div>
     <div class="card">
       <table class="res">
-        <thead><tr><th>닉네임</th><th>결과</th><th class="num">생존 시간</th><th class="num">감염</th></tr></thead>
+        <thead><tr><th>닉네임</th><th>결과</th><th class="num">생존 시간</th><th class="num">미션</th><th class="num">감염</th></tr></thead>
         <tbody id="resBody"></tbody>
       </table>
       <div class="myRec" id="resMine"></div>
@@ -436,7 +473,10 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261104a"></script>
-<script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261218a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261222a"></script>
+<script charset="utf-8" src="games/40.dongma-forest/40.forest-minigame.js?v=13"></script>
+<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-missions.js?v=20261222a"></script>
+<script charset="utf-8" src="games/46.zombie-horde/46.horde-missions.js?v=20261222a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-stats.js?v=20261218a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-versus.js?v=20261218a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-top-messages.js?v=20261218a"></script>
@@ -3291,13 +3331,13 @@ function enterRoom(code) {
   zombieStateCache.clear();
   sub(pref, "child_added", s => {
     const returning = !HordeSeatGate.present(room.players[s.key]);
-    room.players[s.key] = HordeInfectionLedger.overlay(s.key, s.val()); if (s.key === myId) HordeSeatGate.mineArrived(s.val());
+    room.players[s.key] = HordeInfectionLedger.adopt(s.key, s.val()); if (s.key === myId) HordeSeatGate.mineArrived(s.val());
     if (returning && s.key !== myId && HordeSeatGate.present(room.players[s.key])) zombieRejoin.otherCameBack(s.key);
     playersChanged();
   });
   sub(pref, "child_changed", s => {
     const returning = !HordeSeatGate.present(room.players[s.key]);
-    room.players[s.key] = HordeInfectionLedger.overlay(s.key, s.val()); if (s.key === myId) HordeSeatGate.mineArrived(s.val());
+    room.players[s.key] = HordeInfectionLedger.adopt(s.key, s.val()); if (s.key === myId) HordeSeatGate.mineArrived(s.val());
     if (returning && s.key !== myId && HordeSeatGate.present(room.players[s.key])) zombieRejoin.otherCameBack(s.key);
     playersChanged();
   });
@@ -3314,6 +3354,8 @@ function enterRoom(code) {
   sub(ref.child("fillBots"), "value", s => { room.fillBots = s.val() !== false; playersChanged(); });
   sub(ref.child("originZombieIds"), "value", s => { room.originZombieIds = s.val() || {}; });
   HordeInfectionLedger.watch(ref);
+  hordeMissions.watch(ref);
+  sub(ref.child("missionCleared"), "value", s => { room.missionCleared = s.val() || 0; });
   zombieVersus.watch(ref);
   sub(ref.child("final"), "value", s => { room.final = s.val(); if (screenNow === "result") renderResult(); else zombieReporter.endedWhenKnown(); });
   sub(ref.child("winner"), "value", s => { room.winner = s.val(); if (screenNow === "result") renderResult(); else zombieReporter.endedWhenKnown(); });
@@ -3401,21 +3443,27 @@ class HordeSeatGate {
 }
 class HordeInfectionLedger {
   static marks = {};
+  static records = {};
+  static adopt(id, record) {
+    HordeInfectionLedger.records[id] = record;
+    return HordeInfectionLedger.overlay(id, record);
+  }
   static watch(ref) {
     HordeInfectionLedger.marks = {};
+    HordeInfectionLedger.records = {};
     sub(ref.child("zombieIds"), "value", s => {
       HordeInfectionLedger.marks = s.val() || {};
-      for (const id in room.players) room.players[id] = HordeInfectionLedger.overlay(id, room.players[id]);
+      for (const id in room.players) room.players[id] = HordeInfectionLedger.overlay(id, id in HordeInfectionLedger.records ? HordeInfectionLedger.records[id] : room.players[id]);
       playersChanged();
     });
   }
-  static infectedAt(id) {
+  static infectedAt(id, record) {
     const marks = HordeInfectionLedger.marks, at = Number(marks[id]) || 0;
     const roundStart = Math.min(...okeys(marks).map(k => Number(marks[k]) || Infinity));
-    return at > roundStart && at > (room.startAt || 0) ? at : 0;
+    return at > roundStart && at > (room.startAt || 0) && at > (Number(record && record.roundAt) || 0) ? at : 0;
   }
   static overlay(id, record) {
-    const at = HordeInfectionLedger.infectedAt(id);
+    const at = HordeInfectionLedger.infectedAt(id, record);
     if (!record || !at || !record.inRound || (record.role === "zombie" && record.infected)) return record;
     return Object.assign({}, record, { role: "zombie", infected: true, infectedAt: record.infectedAt || at });
   }
@@ -3557,13 +3605,126 @@ const zombieTop = new HordeTopMessages((text, small, red) => {
 }, () => performance.now());
 
 
+class HordeMissionController {
+  static OPEN_AFTER_MS = ZOMBIE_HOLD_MS;
+  static FLOOR_REACH_Y = 2.5;
+  constructor() {
+    this.sites = ZombieMissionSites.build(FLOOR_PLANS, BUILDING_X, BAY_W, CORRIDOR_Z, BUILDING_Z);
+    this.list = []; this.doneRaw = null; this.done = []; this.announced = -1; this.run = null; this.runIndex = -1; this.near = null; this.builtKind = "";
+    const geo = new THREE.CylinderGeometry(0.7, 0.7, 2.4, 24, 1, true);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xFFD23A, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.beacons = [];
+    for (let i = 0; i < HordeMissionBoard.COUNT; i++) { const beacon = new THREE.Mesh(geo, mat); beacon.visible = false; scene.add(beacon); this.beacons.push(beacon); }
+  }
+  watch(ref) {
+    this.list = []; this.doneRaw = null; this.done = []; this.announced = -1; this.stopRun();
+    sub(ref.child("missions"), "value", s => { this.list = ZombieMissionCatalog.decode(s.val(), this.sites); this.refreshDone(); });
+    sub(ref.child("missionsDone"), "value", s => { this.doneRaw = s.val(); this.refreshDone(); });
+  }
+  refreshDone() {
+    this.done = HordeMissionBoard.decodeDone(this.doneRaw, this.list.length);
+    const count = this.doneCount();
+    if (this.runIndex >= 0 && this.done[this.runIndex]) this.stopRun();
+    if (this.announced < 0 || count < this.announced) { this.announced = count; return; }
+    if (count > this.announced && this.humanActive()) {
+      flashCenter(HordeMissionBoard.clearText(count, this.list.length), "", 2000, false);
+      if (HordeMissionBoard.complete(this.list, this.done)) flashCenter(ZombieMissionProgress.allClear(), "끝까지 살아남으세요!", 2600, false);
+    }
+    this.announced = count;
+  }
+  humanActive() { return room.status === "playing" && round.active && round.iAmIn && !amIZombieRole() && !round.myInfectedAt; }
+  opened() { return this.humanActive() && serverNow() >= room.startAt + HordeMissionController.OPEN_AFTER_MS; }
+  openSlots() { return HordeMissionBoard.open(this.list, this.done); }
+  mapMissions() { return this.opened() ? this.openSlots().map(slot => slot.mission) : []; }
+  doneCount() { return HordeMissionBoard.doneCount(this.list, this.done); }
+  humansWin(survivors) { return HordeMissionBoard.humansWin(survivors, this.list, this.done); }
+  reaches(slot) { const site = slot.mission.site; return ZombieMissionSites.within(site, me.x, me.z) && Math.abs(me.y - site.floor * FLOOR_H) < HordeMissionController.FLOOR_REACH_Y; }
+  interact() {
+    if (!this.humanActive()) return;
+    if (this.run) { this.run.press(); return; }
+    if (this.near) this.startRun();
+  }
+  spaceAction() {
+    if (!this.humanActive()) return false;
+    if (this.run) { this.run.press(); return true; }
+    if (!this.near) return false;
+    this.startRun();
+    return true;
+  }
+  startRun() {
+    if (!this.near) return;
+    this.run = new ZombieMissionRun(this.near.mission.game); this.runIndex = this.near.index; this.builtKind = "";
+    $("missionGame").hidden = false;
+  }
+  stopRun() { this.run = null; this.runIndex = -1; this.builtKind = ""; $("missionGame").hidden = true; }
+  finish() {
+    const index = this.runIndex, ref = room.ref;
+    this.stopRun();
+    if (!ref || index < 0) return;
+    ref.child("missionsDone/" + index).transaction(cur => cur ? undefined : true).then(result => {
+      if (result.committed) ref.child("players/" + myId + "/missions").transaction(count => (count || 0) + 1);
+    }).catch(() => {});
+  }
+  tick(dt, t) {
+    const slots = this.opened() ? this.openSlots() : [];
+    this.near = slots.find(slot => this.reaches(slot)) || null;
+    if (this.run) {
+      if (!this.near || this.near.index !== this.runIndex) this.stopRun();
+      else { this.run.tick(dt); if (this.run.done) this.finish(); }
+    }
+    this.draw(slots);
+  }
+  hide() {
+    if (this.run) this.stopRun();
+    show($("missionPanel"), false); show($("missionPrompt"), false);
+    this.beacons.forEach(beacon => { beacon.visible = false; });
+  }
+  draw(slots) {
+    const panel = $("missionPanel"), active = this.opened() && this.list.length > 0;
+    show(panel, active);
+    this.beacons.forEach((beacon, i) => {
+      const slot = slots[i];
+      beacon.visible = !!slot;
+      if (slot) beacon.position.set(slot.mission.site.x + 0.5, slot.mission.site.floor * FLOOR_H + 1.2, slot.mission.site.z);
+    });
+    if (active) {
+      const rows = HordeMissionBoard.slots(this.list, this.done).map(slot => '<div class="mpRow' + (slot.done ? " done" : "") + '"><b>' + (slot.done ? "✔" : "●") + "</b><span>" + escapeHtml(slot.mission.title + " · " + (slot.mission.site.label || "교실") + " " + (slot.mission.site.floor + 1) + "층") + "</span></div>").join("");
+      const html = '<div class="mpLab"><i></i>MISSION ' + this.doneCount() + " / " + this.list.length + "</div>" + rows + (HordeMissionBoard.complete(this.list, this.done) ? '<div class="mpDone">' + ZombieMissionProgress.allClear() + "</div>" : "");
+      if (panel.dataset.html !== html) { panel.dataset.html = html; panel.innerHTML = html; }
+    }
+    const prompt = $("missionPrompt");
+    show(prompt, !!this.near && !this.run);
+    if (this.near && !this.run) setText(prompt, "미션 시작 [Space] · " + this.near.mission.title);
+    if (this.run) this.drawRun();
+  }
+  drawRun() {
+    const view = this.run.view(), stage = $("mgStage");
+    if (this.builtKind !== view.kind) {
+      this.builtKind = view.kind;
+      stage.innerHTML = view.kind === "mash" ? '<div class="mgBar"><i id="mgFill"></i></div>'
+        : view.kind === "center" ? '<div class="mgTrack"><div class="mgGreen" style="left:' + (50 - view.green * 50) + "%;width:" + view.green * 100 + '%"></div><div class="mgNeedle" id="mgNeedle"></div></div>'
+        : '<div class="mgRingHolder"><div class="mgRing target" style="width:' + view.ringTarget * 100 + "%;height:" + view.ringTarget * 100 + '%"></div><div class="mgRing moving" id="mgRing"></div></div>';
+      setText($("mgNote"), view.kind === "mash" ? "스페이스를 빠르게 계속 누르세요" : view.kind === "center" ? "바늘이 초록 칸에 있을 때 누르세요" : "큰 원이 고리에 겹칠 때 누르세요");
+    }
+    if (this.run.kind === "mash") $("mgFill").style.width = view.progress * 100 + "%";
+    else if (this.run.kind === "center") $("mgNeedle").style.left = view.needle * 100 + "%";
+    else $("mgRing").style.width = $("mgRing").style.height = Math.max(0, view.ring) * 100 + "%";
+    setText($("mgTitle"), this.near ? this.near.mission.title : "");
+    setText($("mgSteps"), view.successes + " / " + view.needed + " 성공" + (view.state === "fail" ? " · 다시!" : ""));
+  }
+  static missionsDoneBy(id) { const p = room.players[id]; return p ? Math.min(HordeMissionBoard.COUNT, Number(p.missions) || 0) : 0; }
+}
+const hordeMissions = new HordeMissionController();
+$("missionPrompt").addEventListener("pointerdown", e => { e.preventDefault(); hordeMissions.interact(); });
+$("mgPress").addEventListener("pointerdown", e => { e.preventDefault(); hordeMissions.interact(); });
+
 class HordeSpaceKey {
   static RESULT_GRACE_MS = 1500;
   constructor() { this.resultShownAt = 0; }
   resultShown() { this.resultShownAt = performance.now(); }
   matchedRoom() { return $("scrResult").classList.contains("matched"); }
   press() {
-    if (screenNow === "game") { tryDash(); return; }
+    if (screenNow === "game") { if (!hordeMissions.spaceAction()) tryDash(); return; }
     if (this.matchedRoom()) return;
     if (screenNow === "lobby") { if (isHost()) hostStart(); }
     else if (screenNow === "result" && performance.now() - this.resultShownAt >= HordeSpaceKey.RESULT_GRACE_MS) playAgain();
@@ -3694,6 +3855,7 @@ function beginRound() {
   for (let k = participants.length; k < roundSize; k++) botIds.push("bot" + (botIds.length + 1) + Math.random().toString(36).slice(2, 8));
   const origins = originsForRound(participants, botIds), isOrigin = id => origins.includes(id);
   u.originPick = null;
+  u.missions = HordeMissionBoard.pick((t0 ^ 0x9e3779b9) >>> 0, hordeMissions.sites); u.missionsDone = null; u.missionCleared = null;
   participants.forEach(id => { u["players/" + id + "/hostGap"] = HordeOriginRotation.nextGap(HordeOriginRotation.gapFromRoom(room.players[id].hostGap), isOrigin(id)); });
   const startAt = t0 + COUNTDOWN_MS;
   Object.assign(u, { status: "playing", startAt, endedAt: null, winner: null, quitSide: null, final: null, originZombieIds: Object.fromEntries(origins.map(id => [id, true])), zombieIds: Object.fromEntries(origins.map(id => [id, startAt])) });
@@ -3709,6 +3871,7 @@ function beginRound() {
     u["players/" + id + "/infected"] = false;
     u["players/" + id + "/infectedAt"] = null;
     u["players/" + id + "/infectedBy"] = null;
+    u["players/" + id + "/missions"] = 0;
   });
   room.ref.update(u);
 }
@@ -4543,6 +4706,7 @@ const MAP_COLORS = { slab: "#27303C", slabEdge: "#121821", corridor: "#3A4555", 
 class HordeMapLight {
   static HUMAN = "62, 232, 112";
   static ZOMBIE = "255, 38, 56";
+  static MISSION = "255, 210, 58";
   static solid(rgb) { return "rgb(" + rgb + ")"; }
   static alpha(rgb, a) { return "rgba(" + rgb + ", " + a.toFixed(2) + ")"; }
   static glow(c, x, y, radius, rgb, strength) {
@@ -4664,6 +4828,12 @@ function drawFloorMap(t) {
     c.fillStyle = HordeMapLight.solid(rgb); c.fill();
     c.lineWidth = focus ? 2 : 1.2;
     c.strokeStyle = focus ? "#FFFFFF" : zombie && isOriginZombie(id) ? MAP_COLORS.origin : "rgba(0, 0, 0, .65)"; c.stroke();
+  });
+  hordeMissions.mapMissions().forEach(mission => {
+    const mp = floorMapPoint(mission.site.x, mission.site.z, mission.site.floor, s), pulse = 0.5 + 0.5 * Math.sin(t / 220), rgb = HordeMapLight.MISSION;
+    HordeMapLight.glow(c, mp[0], mp[1], r * 3.6, rgb, 0.6 + 0.4 * pulse);
+    c.beginPath(); c.arc(mp[0], mp[1], r * (1.9 + 0.5 * pulse), 0, Math.PI * 2); c.strokeStyle = HordeMapLight.alpha(rgb, 0.35 + 0.4 * pulse); c.lineWidth = 2; c.stroke();
+    c.beginPath(); c.arc(mp[0], mp[1], r * 1.3, 0, Math.PI * 2); c.fillStyle = HordeMapLight.solid(rgb); c.fill(); c.lineWidth = 1.4; c.strokeStyle = "rgba(0, 0, 0, .7)"; c.stroke();
   });
   if (round.iAmIn) {
     const elapsed = t - room.startAt, active = elapsed >= 0 && HordeHumanPing.activeAt(elapsed);
@@ -4833,12 +5003,12 @@ function roundEvents(t) {
     round.countBeeped.go = true; playCountBeep(true);
     if (!round.iAmIn) flashCenter("시작!", "", 1500);
     else if (isOriginZombie(myId)) flashCenter("당신은 좀비입니다", (ZOMBIE_HOLD_MS / 1000) + "초 동안 중앙현관에서 기다린 뒤 추격을 시작합니다.", 3500, true);
-    else flashCenter("도망치세요!", (ZOMBIE_HOLD_MS / 1000) + "초 뒤 숙주 좀비 " + okeys(room.originZombieIds || {}).length + "명이 풀려납니다.", 2500);
+    else flashCenter("도망치세요!", (ZOMBIE_HOLD_MS / 1000) + "초 뒤 숙주 좀비 " + okeys(room.originZombieIds || {}).length + "명이 풀려나고 미션이 나옵니다.", 2500);
   }
   holdRing.visible = elapsed < ZOMBIE_HOLD_MS && okeys(room.originZombieIds || {}).some(id => !!avatars[id]);
   if (elapsed >= ZOMBIE_HOLD_MS && prev < ZOMBIE_HOLD_MS && !round.releaseAnnounced) {
     round.releaseAnnounced = true; playReleaseHorn();
-    flashCenter(isOriginZombie(myId) ? "추격을 시작하세요!" : "좀비가 풀려났습니다!", "", 2200, true);
+    flashCenter(isOriginZombie(myId) ? "추격을 시작하세요!" : "좀비가 풀려났습니다!", hordeMissions.humanActive() ? "미션 " + HordeMissionBoard.COUNT + "개가 나왔습니다. 지도에서 노란 불빛을 찾으세요." : "", 2200, true);
   }
   for (const mark of BELL_ELAPSED_MS) {
     if (elapsed >= mark && prev < mark && prev > -1e8 && !round.bellsRung[mark]) {
@@ -4889,8 +5059,8 @@ function checkRoundEnd(t) {
       final[id] = { n: p.nickname || "이름 없음", r: result, s: secs, j: p.joinedAt || 0 };
     });
     const survivors = okeys(final).filter(id => final[id].r === "survived").length;
-    const winner = quitSide ? (quitSide === "zombie" ? "human" : "zombie") : survivors > 0 ? "human" : "zombie";
-    return room.ref.update({ final, winner, quitSide: quitSide || null, endedAt: serverNow() });
+    const winner = quitSide ? (quitSide === "zombie" ? "human" : "zombie") : hordeMissions.humansWin(survivors) ? "human" : "zombie";
+    return room.ref.update({ final, winner, quitSide: quitSide || null, endedAt: serverNow(), missionCleared: hordeMissions.doneCount() });
   }).catch(() => { round.endRequested = false; });
 }
 
@@ -4909,12 +5079,12 @@ function renderResult() {
   const survivors = ids.filter(id => final[id].r === "survived").map(id => final[id].n);
   setText($("resSub"), room.quitSide === "zombie" ? "좀비가 모두 나가서 인간이 승리했습니다."
     : room.quitSide === "human" ? "인간이 모두 나가서 좀비가 승리했습니다."
-    : humansWon ? "2분 동안 살아남은 학생 " + survivors.length + "명: " + survivors.slice(0, 10).join(", ") + (survivors.length > 10 ? " 외 " + (survivors.length - 10) + "명" : "")
-    : "모든 학생이 감염되었습니다.");
+    : humansWon ? "미션 " + HordeMissionBoard.COUNT + "개를 모두 끝내고 2분 동안 살아남은 학생 " + survivors.length + "명: " + survivors.slice(0, 10).join(", ") + (survivors.length > 10 ? " 외 " + (survivors.length - 10) + "명" : "")
+    : survivors.length ? "2분이 지났지만 미션을 모두 끝내지 못했습니다. (" + (room.missionCleared || 0) + " / " + HordeMissionBoard.COUNT + ")" : "모든 학생이 감염되었습니다.");
   const label = { origin: '<span class="badge origin">숙주 좀비</span>', infected: '<span class="badge infected">감염</span>', survived: '<span class="badge alive">생존</span>' };
   $("resBody").innerHTML = ids.map(id => {
     const f = final[id];
-    return '<tr class="' + (id === myId ? "me" : "") + '"><td>' + escapeHtml(f.n) + (id === myId ? " (나)" : "") + "</td><td>" + label[f.r] + '</td><td class="num">' + (f.r === "origin" ? "-" : f.s + "초") + '</td><td class="num">' + infectsMadeBy(id) + "</td></tr>";
+    return '<tr class="' + (id === myId ? "me" : "") + '"><td>' + escapeHtml(f.n) + (id === myId ? " (나)" : "") + "</td><td>" + label[f.r] + '</td><td class="num">' + (f.r === "origin" ? "-" : f.s + "초") + '</td><td class="num">' + HordeMissionController.missionsDoneBy(id) + '</td><td class="num">' + infectsMadeBy(id) + "</td></tr>";
   }).join("");
   const mine = final[myId];
   if (mine && round.resultSaved !== room.startAt) {
@@ -5171,7 +5341,7 @@ function stepWorld(nowMs) {
     const fogEnd = GAME_VIEW.far * viewScale;
     const clipAtFog = fogClipIndoors && isIndoor(camera.position.x, camera.position.y, camera.position.z);
     setViewDistance(GAME_VIEW.near * viewScale, fogEnd, clipAtFog ? Math.ceil(fogEnd + 2) : GAME_VIEW.cameraFar);
-    if (round.iAmIn) { zombieTouch.adoptReportedInfection(t); updateLocalPlayer(dt, t, nowMs); }
+    if (round.iAmIn) { zombieTouch.adoptReportedInfection(t); updateLocalPlayer(dt, t, nowMs); hordeMissions.tick(dt, t); } else hordeMissions.hide();
     updateRemotePlayers(dt, t, nowMs);
     zombieTouch.checkOnMyScreen(t);
     botsTick(dt, t, nowMs);

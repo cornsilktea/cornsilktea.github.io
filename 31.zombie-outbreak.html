@@ -450,7 +450,7 @@
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-outbreak-stats.js?v=20261104a"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-versus.js?v=20261104a"></script>
 <script charset="utf-8" src="games/40.dongma-forest/40.forest-minigame.js?v=13"></script>
-<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-missions.js?v=20261106b"></script>
+<script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-missions.js?v=20261222a"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-hud.js?v=20261106a"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
@@ -3302,13 +3302,13 @@ function enterRoom(code) {
   zombieStateCache.clear();
   sub(pref, "child_added", s => {
     const returning = !ZombieSeatGate.present(room.players[s.key]);
-    room.players[s.key] = ZombieInfectionLedger.overlay(s.key, s.val()); if (s.key === myId) ZombieSeatGate.mineArrived(s.val());
+    room.players[s.key] = ZombieInfectionLedger.adopt(s.key, s.val()); if (s.key === myId) ZombieSeatGate.mineArrived(s.val());
     if (returning && s.key !== myId && ZombieSeatGate.present(room.players[s.key])) zombieRejoin.otherCameBack(s.key);
     playersChanged();
   });
   sub(pref, "child_changed", s => {
     const returning = !ZombieSeatGate.present(room.players[s.key]);
-    room.players[s.key] = ZombieInfectionLedger.overlay(s.key, s.val()); if (s.key === myId) ZombieSeatGate.mineArrived(s.val());
+    room.players[s.key] = ZombieInfectionLedger.adopt(s.key, s.val()); if (s.key === myId) ZombieSeatGate.mineArrived(s.val());
     if (returning && s.key !== myId && ZombieSeatGate.present(room.players[s.key])) zombieRejoin.otherCameBack(s.key);
     playersChanged();
   });
@@ -3414,21 +3414,27 @@ class ZombieSeatGate {
 }
 class ZombieInfectionLedger {
   static marks = {};
+  static records = {};
+  static adopt(id, record) {
+    ZombieInfectionLedger.records[id] = record;
+    return ZombieInfectionLedger.overlay(id, record);
+  }
   static watch(ref) {
     ZombieInfectionLedger.marks = {};
+    ZombieInfectionLedger.records = {};
     sub(ref.child("zombieIds"), "value", s => {
       ZombieInfectionLedger.marks = s.val() || {};
-      for (const id in room.players) room.players[id] = ZombieInfectionLedger.overlay(id, room.players[id]);
+      for (const id in room.players) room.players[id] = ZombieInfectionLedger.overlay(id, id in ZombieInfectionLedger.records ? ZombieInfectionLedger.records[id] : room.players[id]);
       playersChanged();
     });
   }
-  static infectedAt(id) {
+  static infectedAt(id, record) {
     const marks = ZombieInfectionLedger.marks, at = Number(marks[id]) || 0;
     const roundStart = Math.min(...okeys(marks).map(k => Number(marks[k]) || Infinity));
-    return at > roundStart && at > (room.startAt || 0) ? at : 0;
+    return at > roundStart && at > (room.startAt || 0) && at > (Number(record && record.roundAt) || 0) ? at : 0;
   }
   static overlay(id, record) {
-    const at = ZombieInfectionLedger.infectedAt(id);
+    const at = ZombieInfectionLedger.infectedAt(id, record);
     if (!record || !at || !record.inRound || (record.role === "zombie" && record.infected)) return record;
     return Object.assign({}, record, { role: "zombie", infected: true, infectedAt: record.infectedAt || at });
   }

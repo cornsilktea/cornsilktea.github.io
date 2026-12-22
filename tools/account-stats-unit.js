@@ -309,7 +309,7 @@ const hordeReport = (extra) => Object.assign({ matchId: "m46", myIndex: 20, rows
 {
   const H = K.HordeHeadcount;
   check("46번 인원: 최대 30명·관전 3명·봇은 10명까지", H.MAX_PLAYERS === 30 && H.MAX_SPECTATORS === 3 && H.roundSize(3, true) === 10 && H.roundSize(25, true) === 25 && H.roundSize(40, false) === 30 && H.roundSize(3, false) === 3);
-  check("46번 숙주 수: 20명 이상 5명, 그보다 적으면 6명당 1명(최소 1)", H.originCount(30) === 5 && H.originCount(20) === 5 && H.originCount(19) === 4 && H.originCount(10) === 2 && H.originCount(6) === 1 && H.originCount(2) === 1);
+  check("46번 숙주 수: 10명 이하 1명, 11~20명 2명, 21명 이상 3명", H.originCount(30) === 3 && H.originCount(21) === 3 && H.originCount(20) === 2 && H.originCount(11) === 2 && H.originCount(10) === 1 && H.originCount(2) === 1);
   check("46번 숙주 수: 봇이 섞이면 사람 비율만큼 사람 숙주", H.humanOrigins(2, 3, 10) >= 0 && H.humanOrigins(2, 3, 10) <= 2 && H.humanOrigins(5, 30, 30) === 5);
   const picked = K.HordeOriginRotation.pickMany([{ id: "a", gap: 3 }, { id: "b", gap: 5 }, { id: "c", gap: 0 }, { id: "d", gap: 4 }], 3, () => 0.5);
   check("46번 숙주 여러 명 뽑기: 겹치지 않고 쿨다운 끝난 사람부터", picked.length === 3 && new Set(picked).size === 3 && picked.indexOf("c") < 0 && K.HordeOriginRotation.pickMany([{ id: "a", gap: 3 }, { id: "c", gap: 0 }], 2, () => 0.5)[1] === "c", picked);
