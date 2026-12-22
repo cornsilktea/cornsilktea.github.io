@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="터보 랩">
-<meta property="og:description" content="3D 실사 레이싱 / 타임어택(홍콩 편도·싱가포르 3바퀴·서울 2바퀴 완주 시간 개인전·고스트) + 대전모드(방 코드 1대1 실시간 레이스·충돌·관전) (WASD·방향키)">
+<meta property="og:description" content="3D 실사 레이싱 / 타임어택(홍콩 편도·싱가포르 2바퀴·서울 2바퀴 완주 시간 개인전·고스트) + 대전모드(방 코드 1대1 실시간 레이스·충돌·관전) (WASD·방향키)">
 <meta property="og:url" content="https://cornsilktea.github.io/24.turbo-lap.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -383,7 +383,7 @@
 </div>
 <div id="hud">
   <div class="hudLeft">
-    <div class="lapBlock"><span class="lab">LAP · 바퀴</span><span id="hudLap">1 / 3</span><div class="lapBar"><i id="lapFill"></i></div></div>
+    <div class="lapBlock"><span class="lab">LAP · 바퀴</span><span id="hudLap">1 / 2</span><div class="lapBar"><i id="lapFill"></i></div></div>
     <div class="timeBlock"><span class="lab">TIME · 기록</span><div id="hudTime">0:00.00<span class="off" id="hudOff"></span></div><div class="room-code-tag in-flow" id="hudRoomCode" style="margin-left:0"></div></div>
   </div>
   <div class="hudRight">
@@ -447,7 +447,7 @@
     <div class="sect">🗺️ 코스</div>
     <div class="mapBtns" id="taCourseBtns">
       <button type="button" class="mapBtn" data-course="seoul" id="btnSeoul">서울<small>2바퀴</small></button>
-      <button type="button" class="mapBtn" data-course="singapore" id="btnSingapore">싱가포르<small>3바퀴</small></button>
+      <button type="button" class="mapBtn" data-course="singapore" id="btnSingapore">싱가포르<small>2바퀴</small></button>
       <button type="button" class="mapBtn" data-course="hongkong" id="btnHongkong">홍콩<small>편도 코스</small></button>
     </div>
     <table class="rtab">
@@ -553,6 +553,8 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222a"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -598,7 +600,7 @@ const CFG = {
   cornerDrag: 0.12,
   downhillMax: 1.1,
   shoulder: 4.5,
-  carScale: 0.8,
+  carScale: TurboCarFactory.SCALE,
   wheelSteerMax: 0.3, wheelSteerSpeedFalloff: 6, wheelSteerRate: 3, bodyRollRate: 4,
   camBack: 8.5, camUp: 3.9, camLerp: 7,
   fovBase: 66, fovBoost: 16, fovSurge: 14,
@@ -615,7 +617,7 @@ function descendFrom(pts, yTop, yEnd) {
 }
 const TRACKS = {
   hongkong: {
-    key: "hongkong", recKey: "hkpeak", name: "홍콩", width: 11, laps: 1, open: true, theme: "hongkong", samples: 1700,
+    key: "hongkong", recKey: "hongkongwide", name: "홍콩", width: 15, laps: 1, open: true, theme: "hongkong", samples: 1700,
     finish: [-470, 182], route: "",
     points: descendFrom([
       [-200, 0, -905], [-60, 0, -900], [80, 0, -890], [165, 0, -868], [188, 0, -842], [160, 0, -820], [20, 0, -805], [-140, 0, -790],
@@ -630,15 +632,14 @@ const TRACKS = {
     ])
   },
   singapore: {
-    key: "singapore", recKey: "hard", name: "싱가포르", width: 11, trees: 110, laps: 3, theme: "singapore",
+    key: "singapore", recKey: "singaporewide", name: "싱가포르", width: 16, trees: 110, laps: 2, theme: "singapore", samples: 1000,
     points: [
-      [-90, 0, 95], [20, 0, 95], [80, 0, 80], [110, 0, 40], [85, 0, 10], [45, 0, 25], [20, 0, -5],
-      [50, 4, -40], [100, 9, -70], [120, 3, -115], [60, 0, -135], [0, 4, -110], [-50, 10, -130],
-      [-105, 5, -100], [-140, 0, -70], [-135, 0, -40], [-95, 0, -20], [-100, 0, 5], [-135, 0, 35], [-125, 0, 80]
+      [-310, 0, 249], [-161, 0, 254], [0, 0, 254], [149, 0, 250], [267, 0, 223], [325, 0, 148], [298, 0, 62], [205, 0, 25], [99, 1, 42], [12, 4, 72],
+      [-77, 7, 62], [-130, 7, 10], [-159, 4, -50], [-236, 1, -84], [-335, 0, -72], [-422, 0, -30], [-466, 0, 45], [-464, 0, 138], [-412, 0, 214]
     ]
   },
   seoul: {
-    key: "seoul", recKey: "seoulcity", name: "서울", width: 12, laps: 2, theme: "seoul", samples: 1000,
+    key: "seoul", recKey: "seoulwide", name: "서울", width: 16, laps: 2, theme: "seoul", samples: 1000,
     points: [
       [-230, 0, -30], [-120, 0, -30], [-30, 0, -32], [0, 0, -8], [40, 0, 8], [80, 0, -8], [110, 0, -32],
       [170, 0, -40], [240, 0, -42], [300, 0, -28], [340, 0, 10], [356, 2, 55], [360, 9, 95], [361, 12, 150],
@@ -651,26 +652,12 @@ const TRACKS = {
 const COURSES = ["seoul", "singapore", "hongkong"];
 function capKey(k) { return k[0].toUpperCase() + k.slice(1); }
 let LAPS = CFG.laps;
-const CAR_MODELS = {
-  porsche:  { name: TurboLapCarNames.MODELS.porsche, file: "porsche911gt3.glb" },
-  valkyrie: { name: TurboLapCarNames.MODELS.valkyrie, file: "astonvalkyrie.glb" },
-  chiron:   { name: TurboLapCarNames.MODELS.chiron, file: "bugattichiron.glb" }
-};
-const CAR_MODEL_KEYS = Object.keys(CAR_MODELS);
-CAR_MODEL_KEYS.forEach(k => Object.assign(CAR_MODELS[k], { tpl: null, state: "idle", paintBase: null, paint: {}, lamps: {}, wheelR: 0.4 }));
-const CAR_COLORS = {
-  black:  { name: TurboLapCarNames.COLORS.black, hex: 0x2A2E35 },
-  white:  { name: TurboLapCarNames.COLORS.white, hex: 0xE6E9EC },
-  yellow: { name: TurboLapCarNames.COLORS.yellow, hex: 0xFFC23D },
-  green:  { name: TurboLapCarNames.COLORS.green, hex: 0x2E9B63 },
-  blue:   { name: TurboLapCarNames.COLORS.blue, hex: 0x3D8BFF },
-  red:    { name: TurboLapCarNames.COLORS.red, hex: 0xFF5A4E }
-};
-const CAR_COLOR_KEYS = Object.keys(CAR_COLORS);
+const CAR_MODEL_KEYS = Object.keys(TurboCarFactory.FILES);
+const CAR_COLOR_KEYS = Object.keys(TurboCarFactory.COLORS);
 function carId(model, color) { return model + color; }
 function parseCar(id) { return TurboLapCarNames.parse(id); }
 function carLabel(id) { return TurboLapCarNames.label(id); }
-function carReady(id) { return !!CAR_MODELS[parseCar(id).model].tpl; }
+function carReady(id) { return carFactory.model(id).ready; }
 class CarGarage {
   static STORAGE_KEY = "turbolap_car_v1";
   static DEFAULT = { model: "porsche", color: "blue" };
@@ -752,7 +739,7 @@ function renderGhostButtons() {
   });
 }
 function makeGhostCar(ck) {
-  const g = makeCar(ck || garage.key);
+  const g = carFactory.make(ck || garage.key);
   g.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material.clone();
@@ -787,6 +774,7 @@ function placeGhost(t) {
   const f = (q[0] > p[0]) ? Math.max(0, Math.min(1, (t - p[0]) / (q[0] - p[0]))) : 0;
   let dh = q[4] - p[4]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   ghostCar.position.set(p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f);
+  carFactory.showRival(ghostCar, camera);
   ghostCar.rotation.y = p[4] + dh * f; ghostCar.rotation.x = p[5] + (q[5] - p[5]) * f;
 }
 function recordSample(t) {
@@ -893,7 +881,7 @@ class TurboLapLoading {
     else if (!HQ_LOAD.ready) gauge.count("files", { done: HQ_LOAD.loaded, total: HQ_LOAD.total });
     else if (myModel.state === "failed") gauge.fail("자동차 모델을 불러오지 못했어요. 다시 불러오기를 눌러 주세요.", () => LoadRetry.retryAll());
     else if (!warm) gauge.phase("course");
-    else if (!myModel.tpl) gauge.phase("car");
+    else if (!myModel.ready) gauge.phase("car");
     else if (LoadRetry.gaveUp.length) gauge.fail("일부 그래픽 자료를 불러오지 못했어요(" + LoadRetry.names().join(", ") + "). 그대로 탈 수 있고, 다시 불러오기를 눌러 볼 수 있어요.", () => LoadRetry.retryAll());
     else gauge.finish();
   }
@@ -955,8 +943,12 @@ class LoadRetry {
     renderLoadGate();
   }
 }
+const carFactory = new TurboCarFactory(THREE, manager => new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder), {
+  retry: (name, attempt, giveUp) => LoadRetry.run(name, HQ_MANAGER, attempt, giveUp),
+  changed: ready => { if (ready) refreshCars(); renderLoadGate(); battleLoadSync.refresh(); }
+});
 function renderLoadGate() {
-  const myModel = CAR_MODELS[parseCar(garage.key).model], ok = HQ_LOAD.everReady && !!myModel.tpl, warm = courseWarmup.isWarm(course);
+  const myModel = carFactory.model(garage.key), ok = HQ_LOAD.everReady && myModel.ready, warm = courseWarmup.isWarm(course);
   ["btnModeTA", "btnCreate", "btnRandom", "btnJoin", "btnHongkong", "btnSingapore", "btnSeoul"].forEach(id => { $(id).disabled = !ok; });
   $("btnGo").disabled = !ok || !warm;
   carPicker.mark();
@@ -965,7 +957,6 @@ function renderLoadGate() {
 setTimeout(() => { HQ_LOAD.slow = true; renderLoadGate(); }, 15000);
 const HQ_EXPOSURE = 0.95;
 const SHARED_TEX = new Set();
-const TREE_CELL = 120, TREE_DRAW_DIST = 900, TREE_CELL_MESHES = [];
 const SHADOW_CELL = 160, SHADOW_ONLY = [];
 function makeRenderer(opts) {
   const r = new THREE.WebGLRenderer(opts);
@@ -994,7 +985,6 @@ const ATMOSPHERE = {
   singapore: { near: 330, far: 2700, camFar: 3600, paved: false }
 };
 const NIGHT = { on: false, sky: null, fog: new THREE.Color(0x1A2238), composer: null, bloom: null, headlight: null, carLight: null };
-const CAR_NIGHT = { paintGlow: 0.16, brake: 9, head: 2 };
 function nightSkyTexture() {
   const t = canvasTex(2048, 1024, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#02040C"); g.addColorStop(0.36, "#08112A"); g.addColorStop(0.49, "#2A2F52"); g.addColorStop(0.53, "#4A3A4E"); g.addColorStop(0.6, "#10131E"); g.addColorStop(1, "#05060A");
@@ -1032,7 +1022,7 @@ function setNight(on) {
   renderer.toneMappingExposure = on ? 0.9 : HQ_EXPOSURE;
   if (NIGHT.headlight) NIGHT.headlight.visible = on;
   if (NIGHT.carLight) NIGHT.carLight.visible = on && !IS_TOUCH;
-  applyCarNightLook();
+  carFactory.light.setNight(on);
 }
 function applyAtmosphere(def) {
   const a = ATMOSPHERE[def.theme] || { near: 280, far: 1600, camFar: 1700, paved: false };
@@ -1180,7 +1170,7 @@ const SUN_BOX = 36, SUN_TEXEL = SUN_BOX * 2 / SHADOW_MAP_SIZE;
 const SUN_RIGHT = new THREE.Vector3(), SUN_UP = new THREE.Vector3(), SUN_AT = new THREE.Vector3(), WORLD_UP = new THREE.Vector3(0, 1, 0);
 function followSun() {
   SUN_RIGHT.crossVectors(WORLD_UP, SUN_DIR).normalize(); SUN_UP.crossVectors(SUN_DIR, SUN_RIGHT);
-  SUN_AT.set(P.x, P.y, P.z);
+  const V = viewTarget(); SUN_AT.set(V.x, V.y, V.z);
   const a = Math.round(SUN_AT.dot(SUN_RIGHT) / SUN_TEXEL) * SUN_TEXEL, b = Math.round(SUN_AT.dot(SUN_UP) / SUN_TEXEL) * SUN_TEXEL, c = SUN_AT.dot(SUN_DIR);
   SUN_AT.copy(SUN_RIGHT).multiplyScalar(a).addScaledVector(SUN_UP, b).addScaledVector(SUN_DIR, c);
   sun.target.position.copy(SUN_AT);
@@ -1227,20 +1217,19 @@ class CourseShelf {
   capture() {
     return {
       group: trackGroup, S, N, W, SEG, TRACK_LEN, LAPS, OPEN, START_I, FINISH_I, MM,
-      cityWater: CITY_WATER, cityAnim: CITY_ANIM, treeCells: TREE_CELL_MESHES.slice(), shadowOnly: SHADOW_ONLY.slice(), neighborhood: TrackNeighborhood.grid
+      cityWater: CITY_WATER, cityAnim: CITY_ANIM, shadowOnly: SHADOW_ONLY.slice(), neighborhood: TrackNeighborhood.grid
     };
   }
   restore(c) {
     trackGroup = c.group; S = c.S; N = c.N; W = c.W; SEG = c.SEG; TRACK_LEN = c.TRACK_LEN; LAPS = c.LAPS; OPEN = c.OPEN; START_I = c.START_I; FINISH_I = c.FINISH_I; MM = c.MM;
     CITY_WATER = c.cityWater; CITY_ANIM = c.cityAnim; TrackNeighborhood.grid = c.neighborhood;
-    TREE_CELL_MESHES.splice(0, TREE_CELL_MESHES.length, ...c.treeCells);
     SHADOW_ONLY.splice(0, SHADOW_ONLY.length, ...c.shadowOnly);
   }
 }
 const courseShelf = new CourseShelf();
 function buildTrack(def) {
-  const G = trackGroup = new THREE.Group(); scene.add(G);
-  CITY_WATER = []; CITY_ANIM = []; TREE_CELL_MESHES.length = 0; SHADOW_ONLY.length = 0;
+  const G = trackGroup = new THREE.Group(); scene.add(G); G.add(shadowPassSwitch());
+  CITY_WATER = []; CITY_ANIM = []; SHADOW_ONLY.length = 0;
   W = def.width; OPEN = !!def.open;
   const curve = new THREE.CatmullRomCurve3(def.points.map(p => new THREE.Vector3(p[0], p[1], p[2])), !OPEN, "catmullrom", 0.5);
   N = def.samples || CFG.samples; TRACK_LEN = curve.getLength(); SEG = TRACK_LEN / (OPEN ? N - 1 : N); LAPS = def.laps || CFG.laps;
@@ -1258,6 +1247,7 @@ function buildTrack(def) {
   const B = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   S.forEach(s => { B.minX = Math.min(B.minX, s.p.x); B.maxX = Math.max(B.maxX, s.p.x); B.minZ = Math.min(B.minZ, s.p.z); B.maxZ = Math.max(B.maxZ, s.p.z); });
   buildSceneryHQ(G, def, B);
+  new TurboStaticMerger(THREE, mergeGeometries).merge(G, CITY_ANIM, new Set(SHADOW_ONLY.concat(G.children[0])));
   {
     const pad = 22, sc = Math.min((300 - pad * 2) / (B.maxX - B.minX), (300 - pad * 2) / (B.maxZ - B.minZ));
     const ox = 150 - (B.minX + B.maxX) / 2 * sc, oz = 150 - (B.minZ + B.maxZ) / 2 * sc;
@@ -1320,8 +1310,8 @@ function lumpy(geo, amount, radialNormals) {
   if (!radialNormals) geo.computeVertexNormals();
   return geo.index ? geo.toNonIndexed() : geo;
 }
-function branchyCone(r, h, teeth) {
-  const g = new THREE.ConeGeometry(r, h, teeth * 2, 6), p = g.attributes.position;
+function branchyCone(r, h, teeth, rows) {
+  const g = new THREE.ConeGeometry(r, h, teeth * 2, rows), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rad = Math.hypot(x, z);
     if (rad < 1e-4) continue;
@@ -1331,71 +1321,70 @@ function branchyCone(r, h, teeth) {
   }
   return g;
 }
-function makeTreeKindsHQ() {
-  const pineLayers = [[3.1, 4.6, 3.6], [2.45, 4.0, 5.6], [1.75, 3.3, 7.4], [1.0, 2.4, 8.9]].map(([r, h, y], k) => lumpy(branchyCone(r, h, 11 - k * 2), 0.16).translate(0, y, 0));
-  const leafBlobs = [[0, 5.6, 0, 2.5], [1.5, 4.9, 0.6, 1.9], [-1.4, 5.0, -0.5, 2.0], [0.3, 6.9, -0.4, 1.8], [-0.4, 4.6, 1.5, 1.7], [0.6, 4.7, -1.5, 1.7]]
-    .map(([x, y, z, r]) => lumpy(new THREE.IcosahedronGeometry(r, 2), 0.28, true).translate(x, y, z));
-  const rainCanopy = [[0, 6.9, 0, 3.3]].concat([0, 1, 2, 3, 4, 5, 6].map(k => { const a = k / 7 * Math.PI * 2; return [Math.cos(a) * 4.3, 6.2 + (k % 2) * 0.4, Math.sin(a) * 4.3, 2.7]; }))
-    .map(([x, y, z, r]) => lumpy(new THREE.IcosahedronGeometry(r, 2), 0.3, true).scale(1, 0.48, 1).translate(x, y, z));
-  const rainTrunk = mergeGeometries([new THREE.CylinderGeometry(0.42, 0.66, 3.6, 10).translate(0, 1.8, 0)]
-    .concat([0, 2.1, 4.2].map(a => new THREE.CylinderGeometry(0.2, 0.36, 4.4, 8).translate(0, 2.2, 0).rotateZ(0.8).rotateY(a).translate(0, 3.2, 0))));
-  const palm = palmGeometries();
-  return [
-    { trunk: new THREE.CylinderGeometry(0.2, 0.38, 4.4, 10).translate(0, 2.2, 0), foliage: mergeGeometries(pineLayers), tints: [0x5E8F4E, 0x4F7F45, 0x6A9A55, 0x46743F], share: 0.62 },
-    { trunk: new THREE.CylinderGeometry(0.26, 0.44, 5.0, 10).translate(0, 2.5, 0), foliage: mergeGeometries(leafBlobs), tints: [0x4F9238, 0x5A9C40, 0x468632, 0x62A044], share: 0.38 },
-    { trunk: rainTrunk, foliage: mergeGeometries(rainCanopy), tints: [0x5E8F3A, 0x6C9E42, 0x557F32] },
-    { trunk: palm.trunk, foliage: palm.foliage, tints: [0x5E9A3A, 0x6BA843, 0x528A33], leafMat: HQM.palmLeaves }
-  ];
+class TreeKindMaker {
+  static FULL = { pineTeeth: 11, pineRows: 6, blob: 2, trunk: 10, frond: 10 };
+  static DISTANT = { pineTeeth: 4, pineRows: 2, blob: 0, trunk: 4, frond: 3 };
+  constructor() { this.kinds = null; }
+  get() { return this.kinds || (this.kinds = this.make()); }
+  make() {
+    const full = this.shapes(TreeKindMaker.FULL), plain = this.shapes(TreeKindMaker.DISTANT);
+    const leafMats = [HQM.leaves, HQM.leaves, HQM.leaves, HQM.palmLeaves], distantMats = new Map();
+    const distantMat = leaf => { if (!distantMats.has(leaf)) { const m = leaf.clone(); m.normalMap = null; m.vertexColors = true; distantMats.set(leaf, m); } return distantMats.get(leaf); };
+    return full.map((shape, k) => ({ trunk: shape.trunk, foliage: shape.foliage, distant: this.joined(plain[k]), tints: shape.tints, share: shape.share, barkMaterial: HQM.bark, leafMaterial: leafMats[k], distantMaterial: distantMat(leafMats[k]) }));
+  }
+  joined({ trunk, foliage }) {
+    return mergeGeometries([[trunk, [0.42, 0.3, 0.24]], [foliage, [1, 1, 1]]].map(([source, rgb]) => {
+      const g = source.index ? source.toNonIndexed() : source.clone(), count = g.attributes.position.count, colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) colors.set(rgb, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      return g;
+    }));
+  }
+  shapes(d) {
+    const pineLayers = [[3.1, 4.6, 3.6], [2.45, 4.0, 5.6], [1.75, 3.3, 7.4], [1.0, 2.4, 8.9]].map(([r, h, y], k) => lumpy(branchyCone(r, h, Math.max(3, d.pineTeeth - k * 2), d.pineRows), 0.16).translate(0, y, 0));
+    const leafBlobs = [[0, 5.6, 0, 2.5], [1.5, 4.9, 0.6, 1.9], [-1.4, 5.0, -0.5, 2.0], [0.3, 6.9, -0.4, 1.8], [-0.4, 4.6, 1.5, 1.7], [0.6, 4.7, -1.5, 1.7]]
+      .map(([x, y, z, r]) => lumpy(new THREE.IcosahedronGeometry(r, d.blob), 0.28, true).translate(x, y, z));
+    const rainCanopy = [[0, 6.9, 0, 3.3]].concat([0, 1, 2, 3, 4, 5, 6].map(k => { const a = k / 7 * Math.PI * 2; return [Math.cos(a) * 4.3, 6.2 + (k % 2) * 0.4, Math.sin(a) * 4.3, 2.7]; }))
+      .map(([x, y, z, r]) => lumpy(new THREE.IcosahedronGeometry(r, d.blob), 0.3, true).scale(1, 0.48, 1).translate(x, y, z));
+    const rainTrunk = mergeGeometries([new THREE.CylinderGeometry(0.42, 0.66, 3.6, d.trunk).translate(0, 1.8, 0)]
+      .concat([0, 2.1, 4.2].map(a => new THREE.CylinderGeometry(0.2, 0.36, 4.4, Math.max(3, d.trunk - 2)).translate(0, 2.2, 0).rotateZ(0.8).rotateY(a).translate(0, 3.2, 0))));
+    const palm = palmGeometries(d.frond);
+    return [
+      { trunk: new THREE.CylinderGeometry(0.2, 0.38, 4.4, d.trunk).translate(0, 2.2, 0), foliage: mergeGeometries(pineLayers), tints: [0x5E8F4E, 0x4F7F45, 0x6A9A55, 0x46743F], share: 0.62 },
+      { trunk: new THREE.CylinderGeometry(0.26, 0.44, 5.0, d.trunk).translate(0, 2.5, 0), foliage: mergeGeometries(leafBlobs), tints: [0x4F9238, 0x5A9C40, 0x468632, 0x62A044], share: 0.38 },
+      { trunk: rainTrunk, foliage: mergeGeometries(rainCanopy), tints: [0x5E8F3A, 0x6C9E42, 0x557F32] },
+      { trunk: palm.trunk, foliage: palm.foliage, tints: [0x5E9A3A, 0x6BA843, 0x528A33] }
+    ];
+  }
 }
-function palmGeometries() {
+const treeKindMaker = new TreeKindMaker();
+function palmGeometries(steps) {
   const bend = [[0, 0, 0], [0.25, 3, 0], [0.8, 6, 0], [1.5, 8.6, 0]].map(p => new THREE.Vector3(p[0], p[1], p[2]));
   const top = bend[3], fronds = [];
   for (let k = 0; k < 11; k++) {
     const ang = k / 11 * Math.PI * 2 + (k % 2) * 0.2, dx = Math.cos(ang), dz = Math.sin(ang), len = 3.9 + (k % 3) * 0.45, lift = 0.7 + (k % 4) * 0.25, pos = [], uv = [], idx = [];
-    for (let s = 0; s <= 10; s++) {
-      const u = s / 10, w = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.95 + 0.05)), 0.7) + 0.04;
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps, w = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.95 + 0.05)), 0.7) + 0.04;
       const cx = top.x + dx * len * u, cy = top.y + 0.3 + lift * u - 3.1 * u * u, cz = top.z + dz * len * u;
       pos.push(cx - dz * w, cy - 0.25 * w, cz + dx * w, cx, cy + 0.12, cz, cx + dz * w, cy - 0.25 * w, cz - dx * w);
       uv.push(0, u, 0.5, u, 1, u);
-      if (s < 10) { const a = s * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+      if (s < steps) { const a = s * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals(); fronds.push(g);
   }
-  return { trunk: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bend), 16, 0.24, 8), foliage: mergeGeometries(fronds) };
+  return { trunk: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bend), steps + 2, 0.24, steps > 4 ? 8 : 4), foliage: mergeGeometries(fronds) };
 }
-let TREE_KINDS_HQ = null;
 function buildTreesHQ(G, spots) {
-  if (!TREE_KINDS_HQ) TREE_KINDS_HQ = makeTreeKindsHQ();
-  const groups = TREE_KINDS_HQ.map(() => []);
-  spots.forEach(s => groups[s.kind !== undefined ? s.kind : (Math.random() < TREE_KINDS_HQ[0].share ? 0 : 1)].push(s));
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
-  TREE_KINDS_HQ.forEach((kind, k) => {
-    const cells = new Map();
-    groups[k].forEach((s, i) => {
-      const key = Math.floor(s.x / TREE_CELL) + "," + Math.floor(s.z / TREE_CELL);
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push([s, i]);
-    });
-    cells.forEach(list => {
-      const trunks = new THREE.InstancedMesh(kind.trunk, HQM.bark, list.length), leaves = new THREE.InstancedMesh(kind.foliage, kind.leafMat || HQM.leaves, list.length);
-      list.forEach(([s, kindIndex], i) => {
-        q.setFromAxisAngle(up, s.rot);
-        mtx.compose(new THREE.Vector3(s.x, s.y || 0, s.z), q, new THREE.Vector3(s.sc, s.sc * rnd(0.9, 1.15), s.sc));
-        trunks.setMatrixAt(i, mtx); leaves.setMatrixAt(i, mtx);
-        leaves.setColorAt(i, tint.setHex(s.tint || kind.tints[kindIndex % kind.tints.length]));
-      });
-      [trunks, leaves].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); G.add(m); TREE_CELL_MESHES.push(m); });
-    });
+  const kinds = treeKindMaker.get(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), seen = kinds.map(() => 0);
+  const trees = spots.map(s => {
+    const kind = s.kind !== undefined ? s.kind : (Math.random() < kinds[0].share ? 0 : 1), tints = kinds[kind].tints, y = s.y || 0;
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(up, s.rot), new THREE.Vector3(s.sc, s.sc * rnd(0.9, 1.15), s.sc));
+    return { kind, matrix, tint: new THREE.Color(s.tint || tints[seen[kind]++ % tints.length]), x: s.x, y, z: s.z };
   });
-}
-function cullFarTrees() {
-  const cam = camera.position;
-  TREE_CELL_MESHES.forEach(m => {
-    const c = m.boundingSphere.center;
-    m.visible = Math.hypot(c.x - cam.x, c.z - cam.z) - m.boundingSphere.radius < TREE_DRAW_DIST;
-  });
+  G.userData.forest = new TurboForest(THREE, G, kinds, trees);
+  SHADOW_ONLY.push(...G.userData.forest.shadowCasters);
 }
 function gridLat() { return W / 4; }
 function startGridBox(G, i, lat) {
@@ -2304,7 +2293,7 @@ function buildFerrisWheel(G, M, o) {
   }
   rodsMesh(rim, M.wheel, rods, o.tube * 0.3, 4);
   seoulMesh(rim, new THREE.CylinderGeometry(o.hubR, o.hubR, o.hubW * 2 + 1, 24).rotateX(Math.PI / 2), M.wheel, 0, 0, 0);
-  const cab = new THREE.CapsuleGeometry(o.cabR, o.cabL, 6, 16).rotateX(Math.PI / 2), cabs = new THREE.InstancedMesh(cab, M.capsule, o.cabins), mtx = new THREE.Matrix4();
+  const cab = new THREE.CapsuleGeometry(o.cabR, o.cabL, 3, 8).rotateX(Math.PI / 2), cabs = new THREE.InstancedMesh(cab, M.capsule, o.cabins), mtx = new THREE.Matrix4();
   for (let k = 0; k < o.cabins; k++) { const a = k / o.cabins * Math.PI * 2, rr = R + o.cabR + o.tube; cabs.setMatrixAt(k, mtx.makeTranslation(Math.cos(a) * rr, Math.sin(a) * rr, 0)); }
   cabs.frustumCulled = false; rim.add(cabs);
   [-1, 1].forEach(sz => [-1, 1].forEach(sx => legs.push([new THREE.Vector3(sx * o.legX, 0, sz * (o.depth + o.legZ)), new THREE.Vector3(0, o.hub, sz * o.hubW)])));
@@ -2940,7 +2929,7 @@ function escalatorLandingTexture() {
 function setupEscalatorLanes() {
   const zone = sampleRanges(i => inEscalator(S[i].p.z) && Math.abs(S[i].t.z) > 0.7)[0];
   if (!zone) return null;
-  const [a, b] = zone, ramp = Math.round(26 / SEG), wide = W / 2 + SH - 1, narrow = 4.3;
+  const [a, b] = zone, ramp = Math.round(26 / SEG), wide = W / 2 + SH - 1, narrow = 6;
   for (let i = a; i <= b; i++) S[i].lim = THREE.MathUtils.lerp(wide, narrow, THREE.MathUtils.smoothstep(Math.min(i - a, b - i) / ramp, 0, 1));
   return [a, b, ramp];
 }
@@ -3156,7 +3145,6 @@ function shadowPassSwitch() {
   return sw;
 }
 function buildShadowCasterCells(G, boxes, geo, mat) {
-  G.add(shadowPassSwitch());
   const cells = new Map(), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
   boxes.forEach(b => {
     const key = Math.floor(b[0] / SHADOW_CELL) + "," + Math.floor(b[2] / SHADOW_CELL);
@@ -3173,7 +3161,7 @@ function hkTreeSpots() {
   const R = HK.harbour, spots = [], green = [0x4F9238, 0x5A9C40, 0x468632];
   [R.z0 - 11, R.z1 + 11].forEach(z => {
     for (let x = -1500; x <= 1500; x += rnd(12, 20)) {
-      if (nearTrackXZ(x, z, 22) || !nearTrackXZ(x, z, TREE_DRAW_DIST) || HK.reserve.some(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) < rr + 4)) continue;
+      if (nearTrackXZ(x, z, 22) || !nearTrackXZ(x, z, TurboForest.FAR_M) || HK.reserve.some(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) < rr + 4)) continue;
       spots.push({ x, z, sc: rnd(0.6, 0.85), rot: rnd(0, 6.28), kind: 1, tint: green[spots.length % 3] });
     }
   });
@@ -3449,7 +3437,7 @@ function buildHelixBridge(G, M) {
     seoulMesh(G, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, r, 8), M.helix, 0, 0, 0);
   });
   for (let z = z1 + 4; z < z0; z += 9) rings.push(z);
-  const ringGeo = new THREE.TorusGeometry(5.4, 0.12, 6, 32), inst = new THREE.InstancedMesh(ringGeo, M.helix, rings.length), mtx = new THREE.Matrix4();
+  const ringGeo = new THREE.TorusGeometry(5.4, 0.12, 4, 20), inst = new THREE.InstancedMesh(ringGeo, M.helix, rings.length), mtx = new THREE.Matrix4();
   rings.forEach((z, k) => inst.setMatrixAt(k, mtx.makeTranslation(x, y + 2.4, z))); inst.frustumCulled = false; G.add(inst);
   for (let k = 1; k < 4; k++) seoulMesh(G, new THREE.CylinderGeometry(0.9, 0.9, y, 12), M.concrete, x, y / 2, z1 + len * k / 4);
 }
@@ -3603,139 +3591,8 @@ function buildSingapore(G) {
   buildTreesHQ(G, sgTreeSpots());
 }
 
-const SUPERCAR_LENGTH = 4.8;
-const SUPERCAR_WHEELS = ["FrontL", "FrontR", "RearL", "RearR"];
-function paintMaterial(model, color) {
-  if (!model.paint[color]) {
-    const m = model.paintBase.clone();
-    m.color.setHex(color);
-    model.paint[color] = m;
-    applyCarNightLook();
-  }
-  return model.paint[color];
-}
-function applyCarNightLook() {
-  const on = NIGHT.on;
-  CAR_MODEL_KEYS.forEach(k => {
-    const model = CAR_MODELS[k], L = model.lamps;
-    Object.keys(model.paint).forEach(c => {
-      const m = model.paint[c];
-      m.emissive.setHex(Number(c)); m.emissiveIntensity = on ? CAR_NIGHT.paintGlow : 0;
-    });
-    if (L.brake) { if (L.brakeDay == null) L.brakeDay = L.brake.emissiveIntensity; L.brake.emissiveIntensity = on ? CAR_NIGHT.brake : L.brakeDay; }
-    if (L.head) { if (L.headDay == null) L.headDay = L.head.emissiveIntensity; L.head.emissiveIntensity = on ? CAR_NIGHT.head : L.headDay; }
-  });
-}
-function makeBlobShadowTex() {
-  return canvasTex(128, 256, (c, w, h) => {
-    c.save(); c.scale(1, h / w);
-    const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-    g.addColorStop(0, "rgba(8,10,8,0.78)"); g.addColorStop(0.45, "rgba(8,10,8,0.55)"); g.addColorStop(0.75, "rgba(8,10,8,0.22)"); g.addColorStop(1, "rgba(8,10,8,0)");
-    c.fillStyle = g; c.fillRect(0, 0, w, w);
-    c.restore();
-  });
-}
-function tireAxis(spin, pivot) {
-  const toPivot = pivot.matrixWorld.clone().invert(), v = new THREE.Vector3(), pts = [];
-  spin.traverse(o => {
-    if (!o.isMesh || !/Tire/.test([].concat(o.material)[0].name)) return;
-    const p = o.geometry.attributes.position;
-    for (let i = 0; i < p.count; i += 2) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(toPivot).clone());
-  });
-  if (pts.length < 10) return new THREE.Vector3(1, 0, 0);
-  const c = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / pts.length);
-  const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  pts.forEach(q => { const d = [q.x - c.x, q.y - c.y, q.z - c.z]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += d[i] * d[j]; });
-  const tr = C[0][0] + C[1][1] + C[2][2];
-  let a = [1, 0, 0];
-  for (let k = 0; k < 300; k++) {
-    const b = [0, 1, 2].map(i => tr * a[i] - (C[i][0] * a[0] + C[i][1] * a[1] + C[i][2] * a[2]));
-    const len = Math.hypot(b[0], b[1], b[2]); a = b.map(t => t / len);
-  }
-  const axis = new THREE.Vector3(a[0], a[1], a[2]);
-  return axis.x < 0 ? axis.negate() : axis;
-}
-function prepareSupercar(root, carModel) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const fit = SUPERCAR_LENGTH / (box.max.z - box.min.z);
-  const wheelNodes = {}, wheelPos = {};
-  SUPERCAR_WHEELS.forEach(k => {
-    const n = root.getObjectByName("Wheel" + k);
-    if (!n) throw new Error("바퀴 노드 없음: Wheel" + k);
-    wheelNodes[k] = n; wheelPos[k] = n.getWorldPosition(new THREE.Vector3());
-  });
-  const axleMid = (wheelPos.FrontL.z + wheelPos.RearL.z) / 2;
-  const tireBox = new THREE.Box3().setFromObject(wheelNodes.FrontL);
-  carModel.wheelR = (tireBox.max.y - tireBox.min.y) / 2 * fit;
-
-  const model = new THREE.Group();
-  const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.scale.setScalar(fit); model.add(holder);
-  root.position.set(0, -box.min.y, -axleMid); holder.add(root);
-  model.updateMatrixWorld(true);
-  SUPERCAR_WHEELS.forEach(k => {
-    const n = wheelNodes[k];
-    const pivot = new THREE.Group(); pivot.name = "pivot" + k;
-    pivot.position.copy(n.getWorldPosition(new THREE.Vector3()));
-    const spin = new THREE.Group(); spin.name = "spin" + k; pivot.add(spin);
-    model.add(pivot); model.updateMatrixWorld(true);
-    n.children.slice().forEach(part => { if (/BrakePad/.test(part.name)) pivot.attach(part); else spin.attach(part); });
-    model.updateMatrixWorld(true);
-    const straighten = new THREE.Quaternion().setFromUnitVectors(tireAxis(spin, pivot), new THREE.Vector3(1, 0, 0));
-    pivot.children.concat(spin.children).forEach(part => { if (part === spin) return; part.position.applyQuaternion(straighten); part.quaternion.premultiply(straighten); });
-  });
-
-  model.traverse(o => {
-    if (!o.isMesh) return;
-    let m = o.material;
-    if (m.transmission > 0) {
-      m = m.clone(); m.transmission = 0; m.transparent = true; m.opacity = 0.32; m.depthWrite = false; m.roughness = 0.05; m.color.setRGB(0.05, 0.07, 0.09);
-      o.material = m;
-    } else o.castShadow = true;
-    if (m.name === "Body Paint") carModel.paintBase = m;
-    if (m.name === "Brakelight") carModel.lamps.brake = m;
-    if (m.name === "Headlight") carModel.lamps.head = m;
-  });
-  if (!carModel.paintBase) throw new Error("차체 도색 재질 없음");
-
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshBasicMaterial({ map: makeBlobShadowTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.14; shadow.renderOrder = -1; model.add(shadow);
-  return model;
-}
-function makeSupercar(carModel, color) {
-  const g = new THREE.Group();
-  const m = carModel.tpl.clone(true);
-  m.traverse(o => { if (o.isMesh && o.material === carModel.paintBase) o.material = paintMaterial(carModel, color); });
-  g.add(m);
-  const wheels = SUPERCAR_WHEELS.map(k => { const p = m.getObjectByName("pivot" + k); return { g: p, spin: p.getObjectByName("spin" + k), front: k.startsWith("Front") }; });
-  g.rotation.order = "YXZ";
-  g.scale.setScalar(CFG.carScale);
-  g.userData.wheels = wheels; g.userData.wheelR = carModel.wheelR;
-  return g;
-}
-function makeCar(id) {
-  const c = parseCar(id), carModel = CAR_MODELS[c.model];
-  if (carModel.tpl) return makeSupercar(carModel, CAR_COLORS[c.color].hex);
-  loadCarModel(c.model);
-  const g = new THREE.Group(); g.rotation.order = "YXZ"; g.userData.wheels = []; g.userData.wheelR = 1; g.userData.waitingModel = true;
-  return g;
-}
-function loadCarModel(key, manager) {
-  const carModel = CAR_MODELS[key];
-  if (carModel.state !== "idle") return;
-  carModel.state = "loading";
-  LoadRetry.run(carModel.file, manager, fail => {
-    carModel.state = "loading";
-    new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).load("img/turbo/" + carModel.file, gltf => {
-      try { carModel.tpl = prepareSupercar(gltf.scene, carModel); carModel.state = "ready"; refreshCars(); }
-      catch (e) { carModel.tpl = null; carModel.state = "failed"; console.warn("[turbolap] 자동차 모델 준비 실패:", key, e); }
-      renderLoadGate(); battleLoadSync.refresh();
-    }, undefined, err => { console.warn("[turbolap] 자동차 모델을 못 불러옴:", key, err); fail(); });
-  }, () => { carModel.state = "failed"; renderLoadGate(); battleLoadSync.refresh(); });
-}
-
-loadCarModel(parseCar(garage.key).model, HQ_MANAGER);
-let car = makeCar(garage.key); scene.add(car);
+carFactory.load(garage.key, HQ_MANAGER);
+let car = carFactory.make(garage.key); scene.add(car);
 const PREVIEW_W = 440, PREVIEW_H = 200;
 class CarPicker {
   constructor(garage) {
@@ -3748,8 +3605,8 @@ class CarPicker {
     garage.onChange(() => this.mark());
   }
   static markup() {
-    return '<div class="carModels">' + CAR_MODEL_KEYS.map(k => '<button type="button" class="carbtn" data-model="' + k + '">' + CAR_MODELS[k].name + "</button>").join("") + "</div>" +
-      '<div class="carColors">' + CAR_COLOR_KEYS.map(k => '<button type="button" class="colorbtn" data-color="' + k + '" style="--car-color:#' + CAR_COLORS[k].hex.toString(16).padStart(6, "0") + '"><i></i>' + CAR_COLORS[k].name + "</button>").join("") + "</div>" +
+    return '<div class="carModels">' + CAR_MODEL_KEYS.map(k => '<button type="button" class="carbtn" data-model="' + k + '">' + TurboLapCarNames.MODELS[k] + "</button>").join("") + "</div>" +
+      '<div class="carColors">' + CAR_COLOR_KEYS.map(k => '<button type="button" class="colorbtn" data-color="' + k + '" style="--car-color:#' + TurboCarFactory.COLORS[k].toString(16).padStart(6, "0") + '"><i></i>' + TurboLapCarNames.COLORS[k] + "</button>").join("") + "</div>" +
       '<canvas class="carStage" width="' + PREVIEW_W + '" height="' + PREVIEW_H + '"></canvas>' +
       '<div class="carName"></div>';
   }
@@ -3813,7 +3670,7 @@ class CarPreview {
     const stage = this.stages.find(s => s.cv.offsetParent);
     if (!stage) { this.close(); return; }
     if (!this.open()) return;
-    if (this.spinKey !== garage.key || !this.spinModel) { this.spinKey = garage.key; this.spinModel = makeCar(garage.key); }
+    if (this.spinKey !== garage.key || !this.spinModel) { this.spinKey = garage.key; this.spinModel = carFactory.make(garage.key); }
     this.spinAngle += dt * 0.9; this.spinModel.rotation.y = this.spinAngle;
     this.scene.add(this.spinModel); this.renderer.render(this.scene, this.camera); this.scene.remove(this.spinModel);
     stage.ctx.clearRect(0, 0, PREVIEW_W, PREVIEW_H); stage.ctx.drawImage(this.renderer.domElement, 0, 0);
@@ -3821,7 +3678,7 @@ class CarPreview {
 }
 const carPreview = new CarPreview();
 function swapCar(old, id) {
-  const next = id === ghostCarKey && old === ghostCar ? makeGhostCar(id) : makeCar(id);
+  const next = id === ghostCarKey && old === ghostCar ? makeGhostCar(id) : carFactory.make(id);
   next.position.copy(old.position); next.rotation.copy(old.rotation); next.visible = old.visible;
   scene.remove(old); scene.add(next);
   return next;
@@ -3985,7 +3842,7 @@ function startRace(which) {
   audioInit();
   playMode = "ta"; setBattleHud(false);
   if (which && which !== course) { course = which; courseShelf.show(TRACKS[course]); }
-  scene.remove(car); car = makeCar(garage.key); scene.add(car);
+  scene.remove(car); car = carFactory.make(garage.key); scene.add(car);
   resetCar(); P.lap = 0; P.expected = 0; lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
   recData = []; recLast = -Infinity; setupGhost();
   $("hudGhost").style.display = ghostLabel ? "block" : "none"; $("hudGhost").textContent = "👻 " + ghostLabel;
@@ -4272,9 +4129,8 @@ const GFX = { on: true, rear: null, skidMax: 1600, puffMax: 260, skidWidth: 0.26
 const GFX_TINT = { rubber: new THREE.Color(0x141414), dirt: new THREE.Color(0x5A4630), smoke: new THREE.Color(0xD8D8D2), dust: new THREE.Color(0xB39A70), spark: new THREE.Color(0xFFC46A) };
 function rearWheelSpots() {
   if (GFX.rear) return GFX.rear;
-  const tpl = CAR_MODELS[parseCar(garage.key).model].tpl, l = tpl && tpl.getObjectByName("pivotRearL"), r = tpl && tpl.getObjectByName("pivotRearR");
-  if (!l || !r) return [[-0.62, 1.1], [0.62, 1.1]];
-  return (GFX.rear = [l, r].map(o => [o.position.x * CFG.carScale, o.position.z * CFG.carScale]));
+  const spots = carFactory.model(garage.key).rearWheelSpots(CFG.carScale);
+  return spots ? (GFX.rear = spots) : [[-0.62, 1.1], [0.62, 1.1]];
 }
 function dynamicAttr(n, size) { const a = new THREE.BufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); return a; }
 const SKID = (() => {
@@ -4463,7 +4319,7 @@ function tick(now) {
     drawSpeedLines(Math.abs(P.v) / CFG.maxSpeed, P.surgeVis, P.surgeFlash);
   }
   followSun();
-  cullFarTrees();
+  if (trackGroup.userData.forest) trackGroup.userData.forest.update(camera, V.x, V.z);
   CITY_WATER.forEach(m => { m.normalMap.offset.x += dt * 0.012; m.normalMap.offset.y += dt * 0.005; });
   CITY_ANIM.forEach(f => f(now / 1000));
   if (NIGHT.on) {
@@ -4607,9 +4463,8 @@ class BattleLoadSync {
   constructor() { this.waitKey = ""; this.waitSince = 0; this.capTimer = 0; }
   carsReady() {
     return racerIds().every(id => {
-      const key = parseCar(BT.players[id].car).model, model = CAR_MODELS[key];
-      if (model.state === "idle") loadCarModel(key);
-      return !!model.tpl || model.state === "failed";
+      carFactory.load(BT.players[id].car);
+      return carFactory.model(BT.players[id].car).settled;
     });
   }
   myLoadedCourse() { return course === BT.course && courseWarmup.isWarm(BT.course) && this.carsReady() ? BT.course : ""; }
@@ -4843,7 +4698,7 @@ function closeRoomLocal(msg) {
   BT.ref = null; BT.players = {}; BT.raw = {}; BT.result = null;
   resetMatchLocal();
   playMode = "ta"; setBattleHud(false);
-  scene.remove(car); car = makeCar(garage.key); scene.add(car); resetCar(); updateCar(0);
+  scene.remove(car); car = carFactory.make(garage.key); scene.add(car); resetCar(); updateCar(0);
   refreshNick(); turboRandom.roomClosed(msg);
 }
 window.addEventListener("pagehide", () => { if (BT.ref) { BT.resume.save(BT.code, BT.myId, BT.players[BT.myId] || null); try { BT.ref.child("players/" + BT.myId).remove(); BT.ref.child("st/" + BT.myId).remove(); } catch (e) {} } });
@@ -4877,7 +4732,7 @@ function fixSeat() {
 function showLobbyCar() {
   const me = BT.players[BT.myId];
   BT.lobbyCarSig = garage.key + ":" + myTeam() + ":" + course;
-  scene.remove(car); car = makeCar(garage.key); scene.add(car);
+  scene.remove(car); car = carFactory.make(garage.key); scene.add(car);
   car.visible = !!me && me.team !== "spec";
   resetCar(); updateCar(0);
 }
@@ -4962,7 +4817,7 @@ function startMatchLocal() {
   if (BT.course !== course) showCourse(BT.course);
   releaseGhostCar();
   ghostPlay = null; ghostLabel = "";
-  scene.remove(car); car = makeCar(garage.key); scene.add(car); car.visible = !BT.spec;
+  scene.remove(car); car = carFactory.make(garage.key); scene.add(car); car.visible = !BT.spec;
   resetCar(); P.lap = 0; P.expected = 0; lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
   BT.match = { startAt: BT.startAt, firstFinAt: 0, humansAtStart: { left: humansOnSide("left"), right: humansOnSide("right") } };
   raceRoster.reset();
@@ -5130,7 +4985,7 @@ function ensureEnt(id) {
   const p = BT.players[id]; if (!p) return null;
   const e = { id, x: 0, y: 0, z: 0, h: 0, v: 0, rx: 0, rz: 0, rh: 0, rv: 0, rt: 0, st: 0, rw: 0, rkx: 0, rkz: 0, ex: 0, ez: 0, eh: 0, fresh: false, hitAt: 0, hitSentAt: 0, gfxT: newGroundTrack(),
     prog: -1, fin: 0, steer: 0, steerVis: 0, ci: 0, seen: false, snaps: [], lagHi: 0, playDelay: 0,
-    car: makeCar(p.car) };
+    car: carFactory.make(p.car) };
   e.car.visible = false;
   scene.add(e.car);
   BT.ents[id] = e;
@@ -5237,6 +5092,7 @@ function drawEnt(e, dt, k) {
   e.car.position.set(e.x, e.y, e.z);
   e.car.rotation.y = e.h;
   e.car.rotation.x = Math.atan2(S[i1].p.y - S[i0].p.y, SEG * 10) * (fx * s.t.x + fz * s.t.z);
+  if (BT.spec && e.id === BT.viewId) carFactory.showOwn(e.car); else carFactory.showRival(e.car, camera);
   e.steerVis += (e.steer - e.steerVis) * k;
   e.car.userData.wheels.forEach(w => { w.spin.rotation.x -= e.v * dt / e.car.userData.wheelR; if (w.front) w.g.rotation.y = e.steerVis; });
 }
@@ -5858,7 +5714,7 @@ $("viewBtns").onclick = e => {
   b.blur(); BT.viewId = b.getAttribute("data-id"); BT.viewKey = ""; specDirector.pickManually(standings()); renderViewBtns(); snapCamera();
 };
 
-window.TL = { keys, P, CFG, camera, scene, renderer, tick, makeCar, CAR_MODELS, BT, get S() { return S; }, setTrack: k => { course = k; courseShelf.show(TRACKS[k]); resetCar(); } };
+window.TL = { keys, P, CFG, camera, scene, renderer, tick, carFactory, courseShelf, BT, get S() { return S; }, setTrack: k => { course = k; courseShelf.show(TRACKS[k]); resetCar(); } };
 COURSES.forEach(k => { if (WRS[k]) WRS[k].onChange(renderRecords); });
 courseShelf.show(TRACKS[course]); resetCar(); updateCar(0); showMenu();
 class TurboResumeStarter {

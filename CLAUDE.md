@@ -122,6 +122,7 @@
 - 개인전 게임의 기기 최고 기록은 **계정에도 저장**한다(2026-10-26 선생님 결정): 최고 기록을 localStorage 에 저장하는 곳 다음에 `WorldRecord.syncBest(게임, {storageKey, merge: WorldRecord.betterOf(원문→점수, lower), onApply: 다시 읽고 다시 그리기})` 한 줄(신기록일 때만 `WR.prompt` 를 부르는 게임은 저장 직후 `WorldRecord.pushBest(게임)` 도). 설명은 `docs/common/계정로그인.md`.
 - 개인전 게임은 **우리 반 신기록**(`WR.cls`)도 함께 둔다. 사용법·저장 경로·화면 처리는 `common/world-record.js` 머리 주석. 패턴은 6·20·25번 참고.
 
+- **24번(터보 랩) 작업은 시작 전에 `docs/24.turbo-lap/24.turbo-lap-notes.md` 를 읽는다.** 4인 개인전·2대2 팀전 확정 규칙, 진행 단계, 코스·삼각형 수치, 자동차 모델 굽는 방법이 거기 있다.
 - **30번(팀 배틀) 작업은 시작 전에 반드시 `docs/30.team-battle/30.team-battle-notes.md` 를 읽는다.** 구조·규칙·캐릭터 추가 순서(`admin.html` 통계표·`데이터베이스규칙.json` 포함)·클래스 구조(9·10절)·검사 방법이 모두 거기 있고, 30번 규칙을 새로 정하거나 바꾸면 이 파일이 아니라 그 노트에 적는다.
   끝나면 `&test`·`&sim` 해시로 확인한다.
 - **33번(성 안의 스파이) 작업은 시작 전에 `docs/33.castle-spy/33.castle-spy-notes.md` 를 읽는다.** 규칙·클래스 지도·Firebase 구조·검사 방법이 거기 있다.
