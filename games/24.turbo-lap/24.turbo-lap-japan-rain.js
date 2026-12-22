@@ -59,4 +59,4 @@ class TurboDrizzle {
 }
 TurboDrizzle.COUNT = 1100;
 TurboDrizzle.BOX = { x: 44, y: 20, z: 44 };
-TurboDrizzle.SHY_OF_TUNNEL_M = 150;
+TurboDrizzle.SHY_OF_TUNNEL_M = 400;

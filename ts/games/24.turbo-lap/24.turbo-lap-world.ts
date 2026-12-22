@@ -1,6 +1,6 @@
 interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean; day?: TurboDayPlan; nightAir?: { near: number; far: number } }
 
-interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> }
+interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> | null }
 
 interface TurboWorldParts {
   manager: Three<"LoadingManager">;

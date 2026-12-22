@@ -8,7 +8,8 @@ TurboJapanPlan.GROUND = 3.3;
 TurboJapanPlan.PLAIN = 2.7;
 TurboJapanPlan.FUJI = { x: -2375, z: -1315 };
 TurboJapanPlan.LAKE = { x: -190, z: -212, rx: 150, rz: 84, level: 2.9 };
-TurboJapanPlan.CANAL = { x0: -1428, x1: -1168, z0: 416, z1: 445, level: 1.3 };
+TurboJapanPlan.CANAL = { x0: -1428, x1: -1012, z0: 416, z1: 445, level: 1.3 };
+TurboJapanPlan.RUNNER = { x: -1085, z: 377, wide: 28, tall: 37.3 };
 TurboJapanPlan.CASTLE = { x: -700, z: 128, radius: 52, turn: 2.42, size: 1.56 };
 class TurboLandNoise {
     constructor(shapes) {

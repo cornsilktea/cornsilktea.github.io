@@ -105,7 +105,7 @@ class TurboOsakaLandmarks {
 
 class TurboOsakaTown extends TurboJapaneseTown {
   static readonly STREET = { from: 0.648, to: 1.012 };
-  static readonly PLACES: Record<string, TurboKeptPlace> = { castle: { x: TurboJapanPlan.CASTLE.x, z: TurboJapanPlan.CASTLE.z, radius: 50 }, viewA: { x: -632, z: 30, radius: 24 }, viewB: { x: -650, z: 60, radius: 26 }, tower: { x: -962, z: 158, radius: 24 }, viewE: { x: -938, z: 204, radius: 22 }, sky: { x: -836, z: 34, radius: 36 } };
+  static readonly PLACES: Record<string, TurboKeptPlace> = { castle: { x: TurboJapanPlan.CASTLE.x, z: TurboJapanPlan.CASTLE.z, radius: 50 }, viewA: { x: -632, z: 30, radius: 24 }, viewB: { x: -650, z: 60, radius: 26 }, tower: { x: -962, z: 158, radius: 24 }, viewE: { x: -938, z: 204, radius: 22 }, sky: { x: -836, z: 34, radius: 36 }, runner: { x: TurboJapanPlan.RUNNER.x, z: TurboJapanPlan.RUNNER.z - 8, radius: 27 } };
   static readonly NEON_ROW = 456;
   static readonly LAMP_EVERY = 12;
   private readonly glow: TurboGlowModel;
@@ -129,7 +129,7 @@ class TurboOsakaTown extends TurboJapaneseTown {
   }
 
   private neonQuarter(): void {
-    for (let x = -1424; x < -1160;) { const w = TurboRandom.between(12, 20); this.front.stand(x + w / 2, TurboOsakaTown.NEON_ROW + 8, w, TurboRandom.between(20, 38), 15, Math.PI); x += w + 0.6; }
+    for (let x = -1424; x < -1016;) { const w = TurboRandom.between(12, 20); this.front.stand(x + w / 2, TurboOsakaTown.NEON_ROW + 8, w, TurboRandom.between(20, 38), 15, Math.PI); x += w + 0.6; }
     for (let z = 336; z < 470;) { const w = TurboRandom.between(16, 24); this.front.stand(-1452, z + w / 2, w, TurboRandom.between(26, 44), 16, Math.PI / 2); z += w + 0.6; }
   }
 
@@ -152,8 +152,17 @@ class TurboOsakaTown extends TurboJapaneseTown {
     const { CASTLE } = TurboJapanPlan, { CELL } = TurboCastlePictures, roofs = new TurboRoofModel(this.kit.three, 4, 4, { roof: CELL.roof, face: CELL.gable, edge: CELL.trim, under: CELL.rafters, gold: CELL.gold });
     this.show(new TurboOsakaCastle(roofs).raise(this.standing(castle.x, 2.8, castle.z, CASTLE.turn).scale(new this.kit.three.Vector3(CASTLE.size, CASTLE.size, CASTLE.size))), this.shelf.castle, false); this.show(new TurboTwinTower(roofs).raise(this.standing(sky.x, 2.8, sky.z, 0)), this.shelf.castle, false);
     set(() => this.marks.newWorldTower(), tower.x, 3, tower.z, 0.6, 1.3);
-    set(() => this.marks.crab(), -1441.5, 24, 401, Math.PI / 2, 1.5); set(() => this.marks.octopus(), -1300, 17, 452, Math.PI, 1.25); set(() => this.marks.puffer(), -1216, 19, 451, Math.PI, 1.3); set(() => this.marks.crab(), -1380, 19, 452.5, Math.PI, 0.95);
+    this.raiseRunner(); set(() => this.marks.crab(), -1441.5, 43, 401, Math.PI / 2, 2.7); set(() => this.marks.octopus(), -1300, 17, 452, Math.PI, 1.25); set(() => this.marks.puffer(), -1216, 19, 451, Math.PI, 1.3); set(() => this.marks.crab(), -1380, 19, 452.5, Math.PI, 0.95);
     this.neon.add(new this.kit.three.PlaneGeometry(34, 17).translate(0, 8.5, 0), 0, 1, this.standing(-1441, 6, 401, Math.PI / 2)); this.show(this.neon.take(), this.shelf.neon, false);
+  }
+
+  private raiseRunner(): void {
+    const { three } = this.kit, { x, z, wide, tall } = TurboJapanPlan.RUNNER, stand = this.standing(x, 3, z, 0), m = this.glow, low = 9.5;
+    m.box(wide + 22, tall + low + 5, 14, 0, 0, -7.6, 0x20232F); for (let floor = 0; floor < 10; floor++) [-1, 1].forEach(side => { for (let k = 0; k < 2; k++) m.box(2.8, 2.4, 0.3, side * (wide / 2 + 4 + k * 3.8), 6 + floor * 4.3, -0.5, (floor * 3 + k * 5 + side) % 4 ? 0xFFD594 : 0x2B3348); });
+    m.box(wide + 1.6, tall + 1.6, 1, 0, low - 0.8, -0.1, 0xFFD76A); [-1, 1].forEach(side => m.box(0.5, tall + 3, 0.6, side * (wide / 2 + 1.5), low - 1.5, 0.3, 0x4FD8FF)); this.keepGlow(stand);
+    this.show(new three.PlaneGeometry(wide, tall).translate(0, low + tall / 2, 0.55).applyMatrix4(stand), this.shelf.runner, false);
+    [-1, 1].forEach(side => { this.hang(stand, side * 9, 2.4, 0.6, 12, side > 0 ? 1 : 14); });
+    const bridge = new TurboCanalBridge(three, this.line, this.glow); this.show(bridge.dress(), this.shelf.glow, false);
   }
 
   private lightStreet(): void {
@@ -170,8 +179,8 @@ class TurboOsakaTown extends TurboJapaneseTown {
 
   private lineCanal(): void {
     const m = this.glow, { x0, x1, z0, z1 } = TurboJapanPlan.CANAL, long = x1 - x0, middle = (x0 + x1) / 2; m.box(long + 12, 5.4, 1, middle, -2, 414.9, 0x6B6A72); m.box(long + 12, 5.2, 12, middle, -2, z1 + 5, 0x8C7F78); m.box(12, 6.2, z1 - z0 + 6, x1 + 4, -2, (z0 + z1) / 2, 0x6B6A72); m.box(12, 6.2, z1 - z0 + 6, x0 - 4, -2, (z0 + z1) / 2, 0x6B6A72);
-    m.box(long, 0.16, 0.16, middle, 4.2, z1 - 0.6, 0xA8B4C8); for (let x = x0 + 2; x < x1; x += 3) m.box(0.12, 1.1, 0.12, x, 3.2, z1 - 0.6, 0xA8B4C8);
-    for (let x = x0 + 3; x < x1; x += 2.6) { const y = 5.5 - 0.35 * Math.sin((x - x0) / 10.4 * Math.PI) ** 2, red = Math.round(x / 2.6) % 2 === 0; m.pillar(0.34, 0.34, 0.8, x, y, z1 - 0.6, red ? 0xFF3B26 : 0xFFE7B8, 8); m.box(0.4, 0.12, 0.4, x, y + 0.8, z1 - 0.6, 0x201818); }
+    const gap = TurboJapanPlan.RUNNER.x + 3, clear = this.line.width / 2 + TurboCourseLine.SHOULDER + 2.4, onBridge = (x: number) => Math.abs(x - gap) < clear; [[x0, gap - clear], [gap + clear, x1]].forEach(([a, b]) => m.box(b - a, 0.16, 0.16, (a + b) / 2, 4.2, z1 - 0.6, 0xA8B4C8)); for (let x = x0 + 2; x < x1; x += 3) if (!onBridge(x)) m.box(0.12, 1.1, 0.12, x, 3.2, z1 - 0.6, 0xA8B4C8);
+    for (let x = x0 + 3; x < x1; x += 2.6) { if (onBridge(x)) continue; const y = 5.5 - 0.35 * Math.sin((x - x0) / 10.4 * Math.PI) ** 2, red = Math.round(x / 2.6) % 2 === 0; m.pillar(0.34, 0.34, 0.8, x, y, z1 - 0.6, red ? 0xFF3B26 : 0xFFE7B8, 8); m.box(0.4, 0.12, 0.4, x, y + 0.8, z1 - 0.6, 0x201818); }
     this.show(m.shine(new this.kit.three.Matrix4(), 0.6, 0.3), this.shelf.glow, false);
   }
 }
