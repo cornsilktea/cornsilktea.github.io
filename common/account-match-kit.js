@@ -193,8 +193,12 @@ AccountClassRank.NONE = "none";
 AccountClassRank.CLASS_PATTERN = /^[1-3]-[1-5]$/;
 AccountClassRank.NAME_MAX = 40;
 class AccountGameProfile {
+    /* 누적 통계와 반 별 요약이 쌓이는 칸 이름. 규칙이 바뀌어 처음부터 다시 세는 게임만 gameKey 와 다르게 둔다(24번 4명 개인전, 2026-12-22) */
+    get statsKey() {
+        return this.gameKey;
+    }
     get statsPath() {
-        return "stats/" + this.gameKey;
+        return "stats/" + this.statsKey;
     }
     get recentPath() {
         return "recent/" + this.gameKey;
@@ -211,7 +215,7 @@ class AccountGameProfile {
     }
     extraPatch(user, extraRaw, node) {
         const fields = this.rankFields(node);
-        return fields ? AccountClassRank.patch(this.gameKey, user, extraRaw, fields) : {};
+        return fields ? AccountClassRank.patch(this.statsKey, user, extraRaw, fields) : {};
     }
     /* 기록 PATCH 가 성공한 뒤 하나씩 따로 보내는 쓰기(루트 기준 경로 → 값). 실패해도 통계는 이미 남았으므로 조용히 넘어간다.
        30번 경기 보관소처럼 "새로만 쓰기" 규칙이라 다른 기기가 먼저 쓰면 거부되는 곳을 계정 PATCH 와 섞지 않으려고 둔다(2026-12-11).

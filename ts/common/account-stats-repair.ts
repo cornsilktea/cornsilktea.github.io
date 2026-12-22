@@ -195,7 +195,7 @@ class AccountRepairFix<R, P extends AccountMatchPlanBase, N, E extends AccountRe
   private readonly values: Record<string, unknown> = {};
 
   constructor(readonly uid: string, private readonly user: AccountRepairUserRaw, private readonly game: AccountRepairGame<R, P, N, E>) {
-    this.nodeRaw = user.stats ? user.stats[game.gameKey] : null;
+    this.nodeRaw = user.stats ? user.stats[game.profile.statsKey] : null;
     this.slots = Object.assign({}, AccountShape.slots(user.recent ? user.recent[game.gameKey] : null));
   }
 

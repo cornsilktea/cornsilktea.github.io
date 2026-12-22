@@ -254,8 +254,13 @@ class AccountClassRank {
 abstract class AccountGameProfile<R, P extends AccountMatchPlanBase, N, E extends AccountRecentHeadEntry, C> {
   abstract readonly gameKey: string;
 
+  /* 누적 통계와 반 별 요약이 쌓이는 칸 이름. 규칙이 바뀌어 처음부터 다시 세는 게임만 gameKey 와 다르게 둔다(24번 4명 개인전, 2026-12-22) */
+  get statsKey(): string {
+    return this.gameKey;
+  }
+
   get statsPath(): string {
-    return "stats/" + this.gameKey;
+    return "stats/" + this.statsKey;
   }
 
   get recentPath(): string {
@@ -284,7 +289,7 @@ abstract class AccountGameProfile<R, P extends AccountMatchPlanBase, N, E extend
 
   extraPatch(user: PortalUser, extraRaw: unknown, node: N): Record<string, unknown> {
     const fields = this.rankFields(node);
-    return fields ? AccountClassRank.patch(this.gameKey, user, extraRaw, fields) : {};
+    return fields ? AccountClassRank.patch(this.statsKey, user, extraRaw, fields) : {};
   }
 
   /* 기록 PATCH 가 성공한 뒤 하나씩 따로 보내는 쓰기(루트 기준 경로 → 값). 실패해도 통계는 이미 남았으므로 조용히 넘어간다.

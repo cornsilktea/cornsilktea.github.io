@@ -588,8 +588,8 @@
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
-<script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222f"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261222g"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222g"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222d"></script>
@@ -2131,7 +2131,7 @@ class TurboRandomMatch {
   }
   forfeitReport(ticket) {
     if (!this.forfeits()) return null;
-    return this.accountReport(ticket, rosterLines(standings()), "lose");
+    return Object.assign(this.accountReport(ticket, TurboReferee.rank(raceRoster.report(racerIds())), "lose"), { left: true });
   }
   decorateResult(rows, winner) {
     const ticket = this.ticket();

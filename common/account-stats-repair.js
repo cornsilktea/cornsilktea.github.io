@@ -120,7 +120,7 @@ class AccountRepairFix {
         this.game = game;
         this.additions = [];
         this.values = {};
-        this.nodeRaw = user.stats ? user.stats[game.gameKey] : null;
+        this.nodeRaw = user.stats ? user.stats[game.profile.statsKey] : null;
         this.slots = Object.assign({}, AccountShape.slots(user.recent ? user.recent[game.gameKey] : null));
     }
     get name() {
