@@ -589,9 +589,9 @@
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/character-maker.js?v=20261116a"></script>
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
-<script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
+<script charset="utf-8" src="common/match-kit.js?v=20261222loose"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261222g"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222o"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222m"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222n"></script>
@@ -2027,6 +2027,7 @@ class TurboRandomMatch {
   static AI_FALLBACK_MS = 120000;
   static QUEUE = "turbolap_solo";
   static WAIT_MS_BY_COUNT = { 2: 20000, 3: 10000 };
+  static REPEAT_WAIT_MS = 15000;
   static MATCHER_TIMING = Object.assign({}, MkMatcher.TIMING, { rematchWaitMs: TurboRandomMatch.AI_FALLBACK_MS + 30000, busyMs: 300000 });
   static FOUND_HINT = "곧 출발해요. 잠시만 기다려 주세요.";
   constructor(account) { this.flow = null; this.quiet = false; this.botAsked = {}; this.wantStart = false; this.settleFor = ""; this.settledFor = ""; this.versusUntil = 0; this.versusTimer = 0; this.account = account; this.rates = new TurboLapRates(account); this.versus = new TurboLapVersusView($("foundVersus"), carLabel); }
@@ -2034,7 +2035,7 @@ class TurboRandomMatch {
     if (this.flow) return this.flow;
     const db = await connectDb();
     if (this.flow) return this.flow;
-    const options = { gameRoot: "turbolap", queue: TurboRandomMatch.QUEUE, partyLimit: 1, matcher: new MkFillRoomMatcher(1, TurboRoomRules.SEATS, TurboRoomRules.MIN_SOLO, TurboRandomMatch.WAIT_MS_BY_COUNT, TurboRandomMatch.MATCHER_TIMING), solo: true, allowBots: false, aiFallbackMs: TurboRandomMatch.AI_FALLBACK_MS, stats: new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(ticket => this.forfeitReport(ticket))),
+    const options = { gameRoot: "turbolap", queue: TurboRandomMatch.QUEUE, partyLimit: 1, matcher: new MkLooseRoomMatcher(1, TurboRoomRules.SEATS, TurboRoomRules.MIN_SOLO, TurboRandomMatch.WAIT_MS_BY_COUNT, TurboRandomMatch.REPEAT_WAIT_MS, TurboRandomMatch.MATCHER_TIMING), solo: true, allowBots: false, aiFallbackMs: TurboRandomMatch.AI_FALLBACK_MS, stats: new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(ticket => this.forfeitReport(ticket))),
       intro: "매칭 시작을 누르면 네 명이 개인전으로 달려요. 사람이 모자라면 AI가 들어와요. 코스와 출발 자리는 무작위예요." };
     const panel = new MkPartyPanel($("overlay"), $("partyMount"), options);
     this.flow = new MkRandomFlow(db, { now: tnow }, BT.myId, options, this, panel);
@@ -2071,7 +2072,7 @@ class TurboRandomMatch {
     try { return await (await this.ready()).codeTaken(code); } catch (e) { return false; }
   }
   updateMe() { if (this.flow) this.flow.updateMe(); }
-  member() { return { nick: PlayerProfile.storedNick() || "학생", joinedAt: tnow(), look: null, rate: this.rates.forMatching(), recentMaps: TurboRecentCourses.read() }; }
+  member() { return { nick: PlayerProfile.storedNick() || "학생", joinedAt: tnow(), look: null, rate: this.rates.forMatching(), place: this.rates.placeForMatching(), recentMaps: TurboRecentCourses.read() }; }
   async create(plan) {
     const course = MkRecentMaps.pick(COURSES, plan), assign = MkSeatAssign.bySide(plan, 1);
     await sweepRooms();

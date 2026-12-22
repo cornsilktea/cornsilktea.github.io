@@ -1,7 +1,7 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 
 class MatchKitLoader {
-  static NAMES = ["MkPaths", "MkMatcher", "MkRecentRivals", "MkLastCount", "MkVersusMatcher", "MkWinBandVersusMatcher", "MkWinBand", "MkRecentMaps", "MkFreeForAllMatcher", "MkRankBand", "MkRankBandRoomMatcher", "MkRecordBook", "MkPartyDirectory", "MkParty", "MkQueue", "MkBusySign", "MkStreakMath", "MkPersonalStreak"];
+  static NAMES = ["MkPaths", "MkMatcher", "MkRecentRivals", "MkLastCount", "MkVersusMatcher", "MkWinBandVersusMatcher", "MkWinBand", "MkRecentMaps", "MkFreeForAllMatcher", "MkRankBand", "MkRankBandRoomMatcher", "MkLooseRoomMatcher", "MkRecordBook", "MkPartyDirectory", "MkParty", "MkQueue", "MkBusySign", "MkStreakMath", "MkPersonalStreak"];
   static load() {
     const src = fs.readFileSync(path.join(__dirname, "..", "common/match-kit.js"), "utf8") + "\n;({" + MatchKitLoader.NAMES.join(",") + "})";
     return vm.runInNewContext(src, { console, Math, Date, JSON, Object, Array, String, Number, Set, Map, Promise, setTimeout, clearTimeout });
@@ -602,6 +602,45 @@ class Scenarios {
     Report.check("등수 값 다듬기", JSON.stringify(Mk.MkRankBand.clean({ g: "7", s: 3 })) === JSON.stringify({ g: 7, s: 7 }) && Mk.MkRankBand.clean(null) === null && Mk.MkRankBand.clean({ g: 0, s: 0 }) === null);
   }
 
+  static looseEntry(at, average, extra) {
+    return Object.assign({ leader: "x", people: { ["u" + at]: Object.assign({ nick: "u" + at, joinedAt: at }, average ? { place: { g: 10, s: average * 10 } } : {}) }, bots: 0, size: 1, at, claim: null }, extra || {});
+  }
+
+  static unitLoose() {
+    const m = new Mk.MkLooseRoomMatcher(1, 4, 2, { 2: 200, 3: 100 }, 150, SimWorld.TIMING), e = Scenarios.looseEntry, settle = SimWorld.TIMING.settleMs;
+    const codes = (entries, now) => { const plan = m.plan(entries, now, () => 0.5); return plan ? plan.groups.map((g) => g.code).sort().join() : null; };
+    const sign = { leader: "y", people: {}, bots: 0, size: 0, at: 0, claim: null, busyUntil: 99999 };
+    const four = (extra) => ({ a: e(0, 1), b: e(1, 4), c: e(2, 4, extra), d: e(3, 1) });
+    Report.check("느슨한 묶음: 네 명뿐이면 등수가 달라도 바로 시작", codes(four(), 3 + settle) === "a,b,c,d");
+    Report.check("느슨한 묶음: 다섯 명부터 등수가 비슷한 사람을 고름", codes({ a: e(0, 1.5), b: e(1, 3.8), c: e(2, 1.6), d: e(3, 1.8), f: e(4, 2) }, 100) === "a,c,d,f");
+    Report.check("느슨한 묶음: 가장 오래 기다린 사람은 반드시 들어감", codes({ a: e(0, 4), b: e(1, 1), c: e(2, 1), d: e(3, 1), f: e(4, 1) }, 100).indexOf("a") === 0);
+    Report.check("느슨한 묶음: 방금 만난 비슷한 사람보다 새 사람", codes({ a: e(0, 2, { avoid: ["b"] }), b: e(1, 2), c: e(2, 3), d: e(3, 3), f: e(4, 3) }, 100) === "a,c,d,f");
+    Report.check("느슨한 묶음: 두 판 전에 만난 사람도 조금 피함", codes({ a: e(0, 2, { recent: [["z"], ["b"]] }), b: e(1, 2), c: e(2, 2.1), d: e(3, 2.1), f: e(4, 2.1) }, 100) === "a,c,d,f");
+    Report.check("느슨한 묶음: 기록이 없으면 2.5등으로 봄, 같은 점수면 먼저 온 순서", codes({ a: e(0, 2.5), b: e(1), c: e(2), d: e(3), f: e(4) }, 100) === "a,b,c,d");
+    const met = four({ avoid: ["b", "a"] }), ready = 3 + settle;
+    Report.check("느슨한 묶음: 방금 만났고 다른 판이 없으면 바로 시작", codes(met, ready) === "a,b,c,d");
+    const busy = Object.assign({ s: sign }, met);
+    Report.check("느슨한 묶음: 방금 만났고 다른 판이 있으면 잠깐만 기다림", codes(busy, ready + 149) === null && codes(busy, ready + 151) === "a,b,c,d");
+    Report.check("느슨한 묶음: 한 명만 다시 만나면 기다리지 않음", codes(Object.assign({ s: sign }, four({ avoid: ["b"] })), ready) === "a,b,c,d");
+    Report.check("느슨한 묶음: 만난 적 없으면 다른 판이 있어도 바로 시작", codes(Object.assign({ s: sign }, four()), ready) === "a,b,c,d");
+    Report.check("느슨한 묶음: 기다리는 사이 새 사람이 오면 섞어서 바로 시작", codes(Object.assign({ f: e(60, 4) }, busy), 60 + settle).split(",").length === 4 && !/b,c/.test(codes(Object.assign({ f: e(60, 4) }, busy), 60 + settle)));
+    Report.check("느슨한 묶음: 새 사람이 계속 와도 기다림이 늘어나지 않음", codes(Object.assign({ f: e(ready + 140, 4) }, busy), ready + 151) === "a,b,c,d");
+    Report.check("느슨한 묶음: 세 명은 원래 기다림 + 추가 대기", codes({ s: sign, a: busy.a, b: busy.b, c: busy.c }, 2 + settle + 249) === null && codes({ s: sign, a: busy.a, b: busy.b, c: busy.c }, 2 + settle + 251) === "a,b,c");
+    Report.check("느슨한 묶음: 다음 확인 시각에 추가 대기 끝이 들어감", m.nextCheck({ s: sign, a: e(0) }, settle + 101) === settle + 151, m.nextCheck({ s: sign, a: e(0) }, settle + 101));
+  }
+
+  static async scenarioLoose() {
+    const world = new SimWorld(new Mk.MkLooseRoomMatcher(1, 4, 2, { 2: 150, 3: 150 }, 150, SimWorld.TIMING), 3);
+    const averages = [1.2, 3.8, 1.4, 1.6, 3.6, 1.5], teams = [];
+    for (let i = 0; i < averages.length; i++) teams.push(await world.team(1, 1));
+    await Promise.all(teams.map((t, i) => t.queue.enter(t.leader, { nick: "n" + i, joinedAt: 0, place: { g: 10, s: averages[i] * 10 } })));
+    await Util.wait(900);
+    Report.check("느슨한 묶음(대기열): 여섯 명이 모두 한 번씩 방을 받음", teams.every((t) => t.leader.tickets.length === 1), teams.map((t) => t.leader.tickets.length));
+    const rooms = new Map(); teams.forEach((t) => t.leader.tickets.forEach((ticket) => rooms.set(ticket.room, (rooms.get(ticket.room) || 0) + 1)));
+    Report.check("느슨한 묶음(대기열): 네 명 방과 두 명 방", [...rooms.values()].sort().join() === "2,4", [...rooms.values()]);
+    teams.forEach((t) => { t.queue.stop(); t.leader.silentClose(); });
+  }
+
   static async scenarioRankBand() {
     const world = new SimWorld(new Mk.MkRankBandRoomMatcher(1, 4, 2, { 2: 150, 3: 150 }, SimWorld.TIMING), 3);
     const top = await world.team(1, 1), low = await world.team(1, 1), mid = await world.team(1, 1);
@@ -733,6 +772,8 @@ class SimRunner {
     Scenarios.unitWinBand();
     Scenarios.unitRecentMaps();
     Scenarios.unitRankBand();
+    Scenarios.unitLoose();
+    await Scenarios.scenarioLoose();
     await Scenarios.scenarioWinBand();
     await Scenarios.scenarioRankBand();
     await Scenarios.scenarioJoinRules();

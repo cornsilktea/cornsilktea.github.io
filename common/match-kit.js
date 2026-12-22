@@ -589,6 +589,75 @@ class MkRankBandRoomMatcher extends MkFillRoomMatcher {
         return super.pick(together, context);
     }
 }
+// 한 방 매칭에 "어울리는 사람부터" 고르기를 더한 것(24번, 2026-12-22 선생님 요청). MkRankBand 와 달리 누구도 막지 않는다:
+// 가장 오래 기다린 항목은 반드시 넣고, 정원보다 많이 기다릴 때만 나머지 자리를 점수(평균 등수 차이 + 최근에 만난 정도)가 낮은 순서로 채운다.
+// 바로 전 상대를 REPEATS_WORTH_WAITING 명 이상 다시 만나는 사람이 있고 곧 올 팀(경기 중 표지판·준비 중)이 있으면 repeatWaitMs 까지만 더 기다렸다가 그대로 시작한다.
+// 한 명만 겹쳐도 기다리면 25명 기준 평균 대기가 11초에서 24초로 늘어 두 명으로 정했다(tools/turbo-check/queue-sim.js).
+class MkLooseRoomMatcher extends MkFillRoomMatcher {
+    constructor(partyLimit, capacity, minPeople, waitMsByCount, repeatWaitMs, timing = MkMatcher.TIMING) {
+        super(partyLimit, capacity, minPeople, waitMsByCount, timing);
+        this.repeatWaitMs = repeatWaitMs;
+    }
+    static cost(a, b) {
+        const placeGap = Math.abs(MkLooseRoomMatcher.placeOf(a[1]) - MkLooseRoomMatcher.placeOf(b[1]));
+        if (MkMatcher.metRecently(a, b))
+            return placeGap + MkLooseRoomMatcher.LAST_MATCH_COST;
+        return placeGap + (MkMatcher.metRecentTwo(a, b) ? MkLooseRoomMatcher.BEFORE_LAST_COST : 0);
+    }
+    static placeOf(entry) {
+        return MkRankBand.averageOf(entry) ?? MkLooseRoomMatcher.NEW_PLAYER_PLACE;
+    }
+    pick(ready, context) {
+        const picked = super.pick(this.closest(ready), context);
+        return picked && this.worthWaiting(picked, ready, context) ? null : picked;
+    }
+    // 같은 점수면 ready 순서(먼저 온 사람)가 이긴다.
+    closest(ready) {
+        const room = [ready[0]], rest = ready.slice(1);
+        let people = ready[0][1].size;
+        while (rest.length) {
+            const costs = rest.map((item) => people + item[1].size <= this.capacity ? room.reduce((sum, member) => sum + MkLooseRoomMatcher.cost(member, item), 0) : Infinity);
+            const best = costs.indexOf(Math.min(...costs));
+            if (costs[best] === Infinity)
+                break;
+            people += rest[best][1].size;
+            room.push(rest.splice(best, 1)[0]);
+        }
+        return room;
+    }
+    worthWaiting(picked, ready, context) {
+        const repeats = Math.max(...picked.map((a) => picked.filter((b) => b !== a && MkMatcher.metRecently(a, b)).length));
+        if (!context.othersComing || repeats < MkLooseRoomMatcher.REPEATS_WORTH_WAITING)
+            return false;
+        return context.now - this.startableAt(ready, context) < this.repeatWaitMs;
+    }
+    // 만난 사람이 없었다면 시작했을 시각. 정원이 찬 뒤에는 새로 온 사람 때문에 늦춰지지 않는다.
+    startableAt(ready, context) {
+        const byArrival = ready.map(([, entry]) => entry).sort((a, b) => a.at - b.at);
+        let people = 0;
+        const filler = byArrival.find((entry) => { people += entry.size; return people >= this.capacity; });
+        return filler ? filler.at + this.timing.settleMs : context.lastArrivalAt + this.timing.settleMs + this.waitFor(people);
+    }
+    nextCheck(entries, now) {
+        let next = super.nextCheck(entries, now);
+        const waits = [0].concat(Object.keys(this.waitMsByCount).map((count) => this.waitMsByCount[Number(count)]));
+        Object.keys(entries || {}).forEach((code) => {
+            const entry = entries[code];
+            if (!entry || MkMatcher.isSign(entry))
+                return;
+            waits.forEach((wait) => {
+                const moment = entry.at + this.timing.settleMs + wait + this.repeatWaitMs + 1;
+                if (moment > now && (next === null || moment < next))
+                    next = moment;
+            });
+        });
+        return next;
+    }
+}
+MkLooseRoomMatcher.LAST_MATCH_COST = 1.5;
+MkLooseRoomMatcher.BEFORE_LAST_COST = 0.7;
+MkLooseRoomMatcher.NEW_PLAYER_PLACE = 2.5;
+MkLooseRoomMatcher.REPEATS_WORTH_WAITING = 2;
 // 전적에서 합계·연승을 계산한다. 연승은 따로 저장하지 않고 전적 끝에서부터 센다(진실은 한 곳).
 class MkRecordBook {
     constructor(history) {

@@ -236,6 +236,9 @@ class TurboLapRates {
     forMatching() {
         return this.node && this.node.g > 0 ? { g: this.node.g, w: this.node.w } : null;
     }
+    placeForMatching() {
+        return this.node && this.node.rs >= this.node.g ? MkRankBand.clean({ g: this.node.g, s: this.node.rs }) : null;
+    }
     forRoom() {
         if (!this.node)
             return null;

@@ -373,7 +373,7 @@
 
 ## 2026-12-22 추가: 24번을 4명 개인전으로
 
-- 24번은 1대1(`MkWinBandVersusMatcher`) 대신 `MkFillRoomMatcher(1, 4, 2, { 2: 20000, 3: 10000 })` 를 쓴다. 승률 구간 매칭은 24번에서도 없어졌다.
+- 24번은 1대1(`MkWinBandVersusMatcher`) 대신 `MkFillRoomMatcher(1, 4, 2, { 2: 20000, 3: 10000 })` 를 쓴다. 승률 구간 매칭은 24번에서도 없어졌다. 2026-12-22 오후부터는 이를 이어받은 `MkLooseRoomMatcher`(평균 등수 차이와 최근 상대를 점수로만 보고 아무도 막지 않음, 수치는 24번 노트 "랜덤 매칭")를 쓴다.
 - 대기열 키는 `turbolap_solo` 다. 방의 `assign/<id>` 는 자리 번호 0~3 이다.
 - 방장은 네 자리가 모두 찬 뒤에만 시작한다. 빈자리는 AI 로 채운다. 대결 화면은 네 칸이다.
 - 나간 사람 판정은 `TurboLeaveWatch` 가 한다(`QuitGrace` 는 없앴다). 자세한 규칙은 `docs/24.turbo-lap/24.turbo-lap-notes.md` 3절.

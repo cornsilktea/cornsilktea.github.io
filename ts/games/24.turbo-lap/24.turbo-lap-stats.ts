@@ -303,6 +303,10 @@ class TurboLapRates {
     return this.node && this.node.g > 0 ? { g: this.node.g, w: this.node.w } : null;
   }
 
+  placeForMatching(): MkPlaceRecord | null {
+    return this.node && this.node.rs >= this.node.g ? MkRankBand.clean({ g: this.node.g, s: this.node.rs }) : null;
+  }
+
   forRoom(): TurboLapRateCard | null {
     if (!this.node) return null;
     const node = this.node, courses: Record<string, TurboLapWinPair> = {};
