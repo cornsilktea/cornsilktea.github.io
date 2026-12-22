@@ -91,6 +91,7 @@ class TurboSunsetDome {
           float halo = pow(toSun, 40.0) * 0.34 + pow(toSun, 420.0) * 0.4;
           color += vec3(1.0, 0.5, 0.18) * halo * ownSun;
           color = mix(color, mix(vec3(1.0, 0.93, 0.74), vec3(1.0, 0.72, 0.34), dusk), smoothstep(0.99925, 0.99945, toSun) * ownSun);
+          color = mix(hazeAt(dir), color, smoothstep(0.0, 0.028, dir.y));
           gl_FragColor = vec4(min(color, vec3(1.0)), 1.0);
           #include <colorspace_fragment>
         }`

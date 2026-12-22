@@ -292,7 +292,7 @@ class TurboWorld {
     }
 }
 TurboWorld.ATMOSPHERE = {
-    hawaii: { near: 320, far: 3000, camFar: 4200, paved: true, sunset: true },
+    hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, sunset: true },
     seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
     hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },
     singapore: { near: 330, far: 2700, camFar: 3600, paved: false }

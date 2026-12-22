@@ -259,8 +259,10 @@ abstract class TurboScenery {
       }
     });
     const off = this.line.width / 2 + TurboCourseLine.SHOULDER;
-    [1, -1].forEach(sg => { const rp = this.line.railPoints(off, sg, 3); this.group.add(this.wallStrip(rp.idx.map(i => this.line.edgeAt(i, off * sg, 0)), 0, 1.05, this.materials.barrier)); });
+    [1, -1].forEach(sg => { const rp = this.line.railPoints(off, sg, 3); this.buildGuard(rp.idx.map(i => this.line.edgeAt(i, off * sg, 0))); });
   }
+
+  protected buildGuard(edge: TurboPoint[]): void { this.group.add(this.wallStrip(edge, 0, 1.05, this.materials.barrier)); }
 
   protected buildStreetDetails(centerLine: boolean) {
     if (centerLine) [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
