@@ -68,7 +68,7 @@ class TurboRoadTunnel {
 
   rings(): TurboGeometry[] {
     const outline = this.outline(0.14), color = new this.three.Color(), rings: TurboGeometry[] = [];
-    for (let i = this.from + 3; i < this.to - 1; i += TurboRoadTunnel.RING_EVERY) { const positions: number[] = [], colors: number[] = []; this.ringColor(i, color); [0, 0.32].forEach(step => outline.forEach(([side, up]) => { const a = this.line.edgeAt(i, side, up), b = this.line.edgeAt(i + 1, side, up).lerp(a, 1 - step); positions.push(b.x, b.y, b.z); colors.push(color.r * 1.3, color.g * 1.3, color.b * 1.3); })); rings.push(this.strips(positions, outline.length, { color: colors })); }
+    for (let i = this.from + 3; i < this.to - 1; i += TurboRoadTunnel.RING_EVERY) { const positions: number[] = [], colors: number[] = []; this.ringColor(i, color); [0, 0.32].forEach(step => outline.forEach(([side, up]) => { const a = this.line.edgeAt(i, side, up), b = this.line.edgeAt(i + 1, side, up).lerp(a, 1 - step); positions.push(b.x, b.y, b.z); colors.push(color.r, color.g, color.b); })); rings.push(this.strips(positions, outline.length, { color: colors })); }
     return rings;
   }
 

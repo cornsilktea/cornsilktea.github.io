@@ -21,7 +21,7 @@ class TurboWetMirror {
             const from = this.near(k), to = this.near(k + 1), mesh = new this.three.Mesh(this.strip(from, to, [half, half / 2, 0, -half / 2, -half]), this.material(k, k + 1, false));
             this.addSurface(group, mesh);
         }
-        const { x0, x1, z0, z1, level } = TurboJapanPlan.CANAL, last = this.spots.length - 1, water = new this.three.Mesh(this.canal(x0, x1, z0 - 1, z1, level), this.material(last - 1, last, true));
+        const { x0, x1, z0, z1, level } = TurboJapanPlan.CANAL, last = this.spots.length - 1, water = new this.three.Mesh(this.canal([x0, Math.max(x0 + 1, this.spots[last - 1].center.x), x1], z0 - 1, z1, level), this.material(last - 1, last, true));
         this.addSurface(group, water);
         group.add(this.shutter());
     }
@@ -43,7 +43,7 @@ class TurboWetMirror {
             }
         return this.surface(spots, blends, index);
     }
-    canal(x0, x1, z0, z1, y) { return this.surface([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1], [1, 0, 1, 0], [0, 2, 1, 1, 2, 3]); }
+    canal(columns, z0, z1, y) { return this.surface(columns.flatMap(x => [x, y, z0, x, y, z1]), [1, 1, 0, 0, 0, 0], [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]); }
     surface(spots, blends, index) {
         const geometry = new this.three.BufferGeometry();
         geometry.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3));

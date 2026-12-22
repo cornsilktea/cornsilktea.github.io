@@ -6,7 +6,8 @@ class TurboJapanPlan {
   static readonly PLAIN = 2.7;
   static readonly FUJI = { x: -2375, z: -1315 };
   static readonly LAKE = { x: -190, z: -212, rx: 150, rz: 84, level: 2.9 };
-  static readonly CANAL = { x0: -1428, x1: -1168, z0: 416, z1: 445, level: 1.3 };
+  static readonly CANAL = { x0: -1428, x1: -1012, z0: 416, z1: 445, level: 1.3 };
+  static readonly RUNNER = { x: -1085, z: 377, wide: 28, tall: 37.3 };
   static readonly CASTLE = { x: -700, z: 128, radius: 52, turn: 2.42, size: 1.56 };
 }
 

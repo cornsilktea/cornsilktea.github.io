@@ -1,7 +1,7 @@
 class TurboDrizzle {
   static readonly COUNT = 1100;
   static readonly BOX = { x: 44, y: 20, z: 44 };
-  static readonly SHY_OF_TUNNEL_M = 150;
+  static readonly SHY_OF_TUNNEL_M = 400;
   readonly mesh: Three<"Mesh">;
   private readonly clock = { value: 0 };
   private readonly rush: { value: Three<"Vector3"> };

@@ -25,7 +25,7 @@ class TurboWetMirror {
   addTo(group: TurboObject): void {
     const half = this.line.width / 2 - 0.05;
     for (let k = 0; k < this.spots.length - 1; k++) { const from = this.near(k), to = this.near(k + 1), mesh = new this.three.Mesh(this.strip(from, to, [half, half / 2, 0, -half / 2, -half]), this.material(k, k + 1, false)); this.addSurface(group, mesh); }
-    const { x0, x1, z0, z1, level } = TurboJapanPlan.CANAL, last = this.spots.length - 1, water = new this.three.Mesh(this.canal(x0, x1, z0 - 1, z1, level), this.material(last - 1, last, true)); this.addSurface(group, water);
+    const { x0, x1, z0, z1, level } = TurboJapanPlan.CANAL, last = this.spots.length - 1, water = new this.three.Mesh(this.canal([x0, Math.max(x0 + 1, this.spots[last - 1].center.x), x1], z0 - 1, z1, level), this.material(last - 1, last, true)); this.addSurface(group, water);
     group.add(this.shutter());
   }
 
@@ -50,7 +50,7 @@ class TurboWetMirror {
     return this.surface(spots, blends, index);
   }
 
-  private canal(x0: number, x1: number, z0: number, z1: number, y: number): TurboGeometry { return this.surface([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1], [1, 0, 1, 0], [0, 2, 1, 1, 2, 3]); }
+  private canal(columns: number[], z0: number, z1: number, y: number): TurboGeometry { return this.surface(columns.flatMap(x => [x, y, z0, x, y, z1]), [1, 1, 0, 0, 0, 0], [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]); }
 
   private surface(spots: number[], blends: number[], index: number[]): TurboGeometry {
     const geometry = new this.three.BufferGeometry(); geometry.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3)); geometry.setAttribute("blend", new this.three.Float32BufferAttribute(blends, 1));

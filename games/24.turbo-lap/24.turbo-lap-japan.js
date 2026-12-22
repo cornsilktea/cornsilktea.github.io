@@ -51,9 +51,10 @@ class TurboJapanMaterials {
             glow: glowing({ vertexColors: true, side: both, color: new this.three.Color(0.85, 0.85, 0.85) }),
             lampPool: new this.three.MeshBasicMaterial({ map: this.lampPicture(), transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, side: both }),
             nightBlossom: this.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
+            runner: glowing({ map: new TurboRunnerPicture(this.tex).picture(), color: new this.three.Color(0.92, 0.92, 0.92) }),
             castle: glowing({ map: new TurboCastlePictures(this.tex).picture(), vertexColors: true, side: both }),
             farm: std({ map: new TurboFarmPictures(this.tex).picture(), vertexColors: true, side: both, roughness: 0.95 }),
-            tube: glowing({ map: tunnelPictures.lining(), vertexColors: true, side: both, fog: false }),
+            tube: glowing({ map: tunnelPictures.lining(), color: new this.three.Color(0.72, 0.72, 0.74), vertexColors: true, side: both, fog: false }),
             tubeShine: glowing({ vertexColors: true, side: both, transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, fog: false }),
             tubeRing: glowing({ vertexColors: true, side: both, fog: false }),
             tubeLamp: glowing({ color: 0xFFF1D6, side: both, fog: false }),
@@ -190,6 +191,8 @@ class TurboJapanScenery extends TurboScenery {
     }
     buildOsaka() {
         new TurboOsakaTown(this.kit, this.line, this.materials, this.byNight, (x, z) => this.land.heightAt(x, z)).build();
+        const [from, to] = new TurboCanalBridge(this.three, this.line, new TurboGlowModel(this.three, this.mergeGeometries)).stretch, outer = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5;
+        this.ribbon(this.group, this.line.band(-outer, outer, -TurboJapanScenery.DECK_M, -TurboJapanScenery.DECK_M), 1, this.materials.deck, from, to + 1);
         const mirror = this.mirror = new TurboWetMirror(this.three, this.tex, this.line), drizzle = this.drizzle = new TurboDrizzle(this.three, this.line.points[this.line.indexAt(TurboJapanPlan.TUNNEL.to)]);
         mirror.addTo(this.byNight);
         mirror.keepOut(drizzle.mesh);
