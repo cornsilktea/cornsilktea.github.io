@@ -149,6 +149,17 @@ class TurboCarView {
   }
 }
 
+class TurboCarPose {
+  static apply(car: Three<"Object3D">, at: { x: number; y: number; z: number; h: number; v: number }, pitch: number, roll: number, steer: number, dt: number): void {
+    car.position.set(at.x, at.y, at.z);
+    car.rotation.set(pitch, at.h, roll);
+    (car.userData.wheels as TurboCarWheel[]).forEach(wheel => {
+      wheel.spin.rotation.x -= at.v * dt / (car.userData.wheelR as number);
+      if (wheel.front) wheel.g.rotation.y = steer;
+    });
+  }
+}
+
 class TurboCarFactory {
   static readonly DIRECTORY = "img/turbo/";
   static readonly VERSION = "20261222";

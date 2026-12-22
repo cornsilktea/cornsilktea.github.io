@@ -139,6 +139,17 @@ class TurboCarView {
 }
 TurboCarView.FAR_FROM_M = 48;
 TurboCarView.MID_FROM_M = 42;
+class TurboCarPose {
+    static apply(car, at, pitch, roll, steer, dt) {
+        car.position.set(at.x, at.y, at.z);
+        car.rotation.set(pitch, at.h, roll);
+        car.userData.wheels.forEach(wheel => {
+            wheel.spin.rotation.x -= at.v * dt / car.userData.wheelR;
+            if (wheel.front)
+                wheel.g.rotation.y = steer;
+        });
+    }
+}
 class TurboCarFactory {
     constructor(three, loaderFor, hooks) {
         this.three = three;
