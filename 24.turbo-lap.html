@@ -596,7 +596,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222h"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
@@ -1211,6 +1211,7 @@ function setText(el, text) {
 }
 
 const COUNTDOWN_SEC = 3;
+const frameClock = new TurboFrameClock();
 let last = performance.now();
 function updateGroundFx(dt) {
   if (state !== "menu") {
@@ -1233,6 +1234,7 @@ const QG = QualityGovernor({
 function frame(now) { requestAnimationFrame(frame); drivePad.showWhile((state === "race" || state === "countdown") && !(playMode === "battle" && BT.spec)); QG.update((now - last) / 1000); tick(now); }
 function tick(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  frameClock.startFrame(now, tnow());
 
   const battle = playMode === "battle";
   if (state === "countdown") {
@@ -1782,7 +1784,7 @@ function onRemoteState(id, str) {
 }
 function updateEnts(dt) {
   Object.values(BT.ents).filter(e => e.seen).forEach(e => {
-    if (e.update(dt, tnow(), BT.spec)) groundFx.restart(e.id);
+    if (e.update(dt, frameClock.wallNow(), BT.spec)) groundFx.restart(e.id);
     TurboCarPose.apply(e.car, e, e.road.pitchAt(e.ci, e.h), 0, e.steerVis, dt);
     if (BT.spec && e.id === BT.viewId) carFactory.showOwn(e.car); else carFactory.showRival(e.car, camera);
   });
@@ -1846,7 +1848,7 @@ function botsTick(dt) {
     const nowMs = Date.now();
     if (nowMs - b.sentAt < TurboLapNetPace.sendMs() && b.sentFin === b.fin) return;
     b.sentAt = nowMs; b.sentFin = b.fin;
-    BT.ref.child("st/" + id).set(TurboStateLine.ofBot(b, tnow()));
+    BT.ref.child("st/" + id).set(TurboStateLine.ofBot(b, frameClock.wallNow()));
   });
 }
 function onBotHit(id, str) {
@@ -1861,7 +1863,7 @@ function netTick() {
   const { body: s, slide } = TurboStateLine.ofDriver(P);
   if (s + "|" + slide === BT.sent) return;
   BT.sent = s + "|" + slide;
-  BT.ref.child("st/" + BT.myId).set(s + "," + Math.round(tnow()) + "," + slide);
+  BT.ref.child("st/" + BT.myId).set(s + "," + Math.round(frameClock.wallNow()) + "," + slide);
 }
 function hostTick() {
   if (!isHost() || !BT.match) return;

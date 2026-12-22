@@ -31,7 +31,36 @@ class TurboStateLine {
   }
 }
 
+class TurboFrameClock {
+  static readonly RESET_MS = 50;
+  static readonly EASE = 0.02;
+  private offset: number | null = null;
+  private frameMs = 0;
+
+  startFrame(frameMs: number, wallMs: number): void {
+    const gap = wallMs - frameMs;
+    this.frameMs = frameMs;
+    if (this.offset === null || Math.abs(gap - this.offset) > TurboFrameClock.RESET_MS) this.offset = gap;
+    else this.offset += (gap - this.offset) * TurboFrameClock.EASE;
+  }
+
+  wallNow(): number { return this.frameMs + (this.offset || 0); }
+}
+
+class TurboMotionGuess {
+  static readonly MAX_AGE_SEC = 0.8;
+
+  constructor(private readonly x: number, private readonly z: number, private readonly h: number, private readonly v: number, private readonly kx: number, private readonly kz: number, private readonly turning: number, private readonly at: number) {}
+
+  poseAt(now: number): TurboPose {
+    const age = Math.max(0, Math.min(TurboMotionGuess.MAX_AGE_SEC, (now - this.at) / 1000)), midway = this.h + this.turning * age * 0.5;
+    const slid = (1 - Math.exp(-TurboContactRules.SLIDE_FRICTION * age)) / TurboContactRules.SLIDE_FRICTION;
+    return { x: this.x - Math.sin(midway) * this.v * age + this.kx * slid, z: this.z - Math.cos(midway) * this.v * age + this.kz * slid, h: this.h + this.turning * age, v: this.v };
+  }
+}
+
 class TurboRemoteCar {
+  static readonly CATCH_UP_RATE = 5;
   static readonly MAX_DELAY_MS = 1500;
   static readonly LAG_EASE = 0.05;
   static readonly DELAY_RATE = 0.15;
@@ -44,7 +73,8 @@ class TurboRemoteCar {
   hitAt = 0; hitSentAt = 0; hitSeq = -1;
   steerVis = 0;
   private rx = 0; private rz = 0; private rh = 0; private rv = 0; private rw = 0;
-  private receivedAt = 0; private sentAt = 0; private steer = 0; private fresh = false;
+  private sentAt = 0; private steer = 0;
+  private guess: TurboMotionGuess | null = null; private nextGuess: TurboMotionGuess | null = null;
   private ex = 0; private ez = 0; private eh = 0;
   private readonly snaps: TurboSnapshot[] = [];
   private lagHigh = 0; private playDelay = 0;
@@ -60,12 +90,12 @@ class TurboRemoteCar {
     if (a.length < TurboStateLine.FIELDS) return false;
     const sentAt = +a[7] || 0, previousHeading = this.rh, previousAt = this.sentAt;
     this.rx = +a[0]; this.rz = +a[1]; this.rh = +a[2]; this.rv = +a[3]; this.prog = +a[4]; this.fin = +a[5]; this.steer = +a[6];
-    this.receivedAt = performance.now(); this.sentAt = sentAt; this.rkx = +a[8] || 0; this.rkz = +a[9] || 0;
+    this.sentAt = sentAt; this.rkx = +a[8] || 0; this.rkz = +a[9] || 0;
     this.rw = this.seen && sentAt > previousAt && previousAt ? Math.max(-3, Math.min(3, TurboDriveRules.wrapAngle(this.rh - previousHeading) / ((sentAt - previousAt) / 1000))) : 0;
-    this.fresh = true;
+    this.nextGuess = new TurboMotionGuess(this.rx, this.rz, this.rh, this.rv, this.rkx, this.rkz, this.rw, sentAt || now);
     if (keepSnapshots && sentAt) this.pushSnapshot(sentAt, now);
     if (this.seen) return false;
-    this.seen = true; this.v = this.rv; this.ex = this.ez = this.eh = 0;
+    this.seen = true; this.v = this.rv; this.ex = this.ez = this.eh = 0; this.guess = null;
     this.jumpTo(this.rx, this.rz, this.rh);
     this.car.visible = true;
     return true;
@@ -82,16 +112,23 @@ class TurboRemoteCar {
   private jumpTo(x: number, z: number, h: number): void { this.x = x; this.z = z; this.h = h; this.ci = this.road.nearestAnywhere(x, z); }
 
   private predict(dt: number, now: number, ease: number): boolean {
-    const age = Math.max(0, Math.min(0.5, (this.sentAt ? now - this.sentAt : performance.now() - this.receivedAt) / 1000)), keep = Math.exp(-8 * dt);
-    const midway = this.rh + this.rw * age * 0.5, slid = (1 - Math.exp(-TurboContactRules.SLIDE_FRICTION * age)) / TurboContactRules.SLIDE_FRICTION;
-    const tx = this.rx - Math.sin(midway) * this.rv * age + this.rkx * slid, tz = this.rz - Math.cos(midway) * this.rv * age + this.rkz * slid, th = this.rh + this.rw * age;
-    if (this.fresh) { this.fresh = false; this.ex = this.x - tx; this.ez = this.z - tz; this.eh = TurboDriveRules.wrapAngle(this.h - th); }
-    const jumped = Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
-    if (jumped) { this.ex = this.ez = this.eh = 0; this.jumpTo(tx, tz, th); }
+    const keep = Math.exp(-TurboRemoteCar.CATCH_UP_RATE * dt);
     this.ex *= keep; this.ez *= keep; this.eh *= keep;
-    this.x = tx + this.ex; this.z = tz + this.ez; this.h = th + this.eh;
+    if (this.nextGuess) this.takeNextGuess(this.nextGuess, now);
+    const target = this.guess!.poseAt(now), jumped = Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
+    if (jumped) { this.ex = this.ez = this.eh = 0; this.jumpTo(target.x, target.z, target.h); }
+    this.x = target.x + this.ex; this.z = target.z + this.ez; this.h = target.h + this.eh;
     this.v += (this.rv - this.v) * ease;
     return jumped;
+  }
+
+  private takeNextGuess(next: TurboMotionGuess, now: number): void {
+    const after = next.poseAt(now);
+    if (this.guess) {
+      const before = this.guess.poseAt(now);
+      this.ex += before.x - after.x; this.ez += before.z - after.z; this.eh = TurboDriveRules.wrapAngle(this.eh + before.h - after.h);
+    } else { this.ex = this.x - after.x; this.ez = this.z - after.z; this.eh = TurboDriveRules.wrapAngle(this.h - after.h); }
+    this.guess = next; this.nextGuess = null;
   }
 
   private replay(dt: number, now: number): boolean {
