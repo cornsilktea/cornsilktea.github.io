@@ -46,7 +46,7 @@ class TurboTreeKindMaker {
         ];
     }
 }
-TurboTreeKindMaker.FULL = { pineTeeth: 11, pineRows: 6, blob: 2, trunk: 10, frond: 10 };
+TurboTreeKindMaker.FULL = { pineTeeth: 11, pineRows: 6, blob: 2, trunk: 10, frond: 15 };
 TurboTreeKindMaker.DISTANT = { pineTeeth: 4, pineRows: 2, blob: 0, trunk: 4, frond: 3 };
 class TurboScenery {
     constructor(kit, line) {
@@ -145,7 +145,7 @@ class TurboScenery {
         const kinds = this.kit.trees.get(), up = new this.three.Vector3(0, 1, 0), q = new this.three.Quaternion(), seen = kinds.map(() => 0);
         const trees = spots.map(s => {
             const kind = s.kind !== undefined ? s.kind : (Math.random() < kinds[0].share ? 0 : 1), tints = kinds[kind].tints, y = s.y || 0;
-            const matrix = new this.three.Matrix4().compose(new this.three.Vector3(s.x, y, s.z), q.setFromAxisAngle(up, s.rot), new this.three.Vector3(s.sc, s.sc * TurboRandom.between(0.9, 1.15), s.sc));
+            const matrix = new this.three.Matrix4().compose(new this.three.Vector3(s.x, y, s.z), q.setFromAxisAngle(up, s.rot), new this.three.Vector3(s.sc, s.sc * (s.tall || 1) * TurboRandom.between(0.9, 1.15), s.sc));
             return { kind, matrix, tint: new this.three.Color(s.tint || tints[seen[kind]++ % tints.length]), x: s.x, y, z: s.z };
         });
         this.forest = this.group.userData.forest = new TurboForest(this.three, this.group, kinds, trees);

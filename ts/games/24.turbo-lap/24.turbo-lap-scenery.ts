@@ -178,15 +178,16 @@ class TurboStaticMerger {
   }
 }
 
-class TurboNightMatte {
+abstract class TurboMatte {
   static readonly SHINY_FROM = 0.35;
   static readonly GLOSSY_BELOW = 0.2;
-  static readonly SKY_LIGHT = [0.3, 0.33, 0.38];
-  static readonly GROUND_LIGHT = [0.1, 0.1, 0.09];
-  static readonly MOON_SHEEN = [0.013, 0.013, 0.018];
   private readonly swapped = new Map<Three<"Material">, Three<"Material">>();
 
-  constructor(private readonly three: ThreeModule) {}
+  constructor(private readonly three: ThreeModule, private readonly keep: ReadonlySet<Three<"Material">> = new Set()) {}
+
+  protected abstract readonly name: string;
+
+  protected abstract light(shader: { fragmentShader: string; uniforms: Record<string, unknown> }): void;
 
   apply(group: Three<"Object3D">): void {
     group.traverse(object => {
@@ -197,7 +198,7 @@ class TurboNightMatte {
 
   private matteOf(material: Three<"Material">): Three<"Material"> {
     const source = material as Three<"MeshStandardMaterial">;
-    if (!source.isMeshStandardMaterial || source.metalness > TurboNightMatte.SHINY_FROM || source.roughness < TurboNightMatte.GLOSSY_BELOW) return material;
+    if (this.keep.has(material) || !source.isMeshStandardMaterial || source.metalness > TurboMatte.SHINY_FROM || source.roughness < TurboMatte.GLOSSY_BELOW) return material;
     let matte = this.swapped.get(material);
     if (!matte) this.swapped.set(material, matte = this.convert(source));
     return matte;
@@ -209,13 +210,24 @@ class TurboNightMatte {
       emissive: source.emissive, emissiveMap: source.emissiveMap, emissiveIntensity: source.emissiveIntensity,
       side: source.side, vertexColors: source.vertexColors, transparent: source.transparent, opacity: source.opacity, alphaTest: source.alphaTest, depthWrite: source.depthWrite
     });
-    matte.alphaMap = source.alphaMap; matte.normalMap = source.normalMap; matte.normalScale.copy(source.normalScale);
+    matte.alphaMap = source.alphaMap; matte.normalMap = source.normalMap; matte.normalScale.copy(source.normalScale); matte.normalMapType = source.normalMapType;
     matte.onBeforeCompile = (shader, renderer) => {
       source.onBeforeCompile(shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>",
-        "#include <lights_fragment_begin>\n\tirradiance += mix(vec3(" + TurboNightMatte.GROUND_LIGHT + "), vec3(" + TurboNightMatte.SKY_LIGHT + "), 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz));\n\tfloat moonGrazing = 1.0 - abs(dot(normal, geometryViewDir));\n\ttotalEmissiveRadiance += vec3(" + TurboNightMatte.MOON_SHEEN + ") * moonGrazing * moonGrazing;");
+      this.light(shader);
     };
-    matte.customProgramCacheKey = () => source.customProgramCacheKey() + "night";
+    matte.customProgramCacheKey = () => source.customProgramCacheKey() + this.name;
     return matte;
+  }
+}
+
+class TurboNightMatte extends TurboMatte {
+  static readonly SKY_LIGHT = [0.3, 0.33, 0.38];
+  static readonly GROUND_LIGHT = [0.1, 0.1, 0.09];
+  static readonly MOON_SHEEN = [0.013, 0.013, 0.018];
+  protected readonly name = "night";
+
+  protected light(shader: { fragmentShader: string }): void {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>",
+      "#include <lights_fragment_begin>\n\tirradiance += mix(vec3(" + TurboNightMatte.GROUND_LIGHT + "), vec3(" + TurboNightMatte.SKY_LIGHT + "), 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz));\n\tfloat moonGrazing = 1.0 - abs(dot(normal, geometryViewDir));\n\ttotalEmissiveRadiance += vec3(" + TurboNightMatte.MOON_SHEEN + ") * moonGrazing * moonGrazing;");
   }
 }

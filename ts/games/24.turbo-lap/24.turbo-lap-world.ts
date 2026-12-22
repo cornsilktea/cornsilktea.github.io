@@ -21,10 +21,15 @@ class TurboStage {
   readonly renderer: Three<"WebGLRenderer">;
   readonly scene: Three<"Scene">;
   readonly camera: Three<"PerspectiveCamera">;
+  static readonly MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
+  static readonly MODEST_PIXELS = 2100000;
+  readonly modest: boolean;
 
   constructor(private readonly three: ThreeModule, readonly touch: boolean) {
     this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? TurboStage.TOUCH_PIXEL_RATIO : 2));
+    this.modest = touch || this.sharesMemoryGpu();
+    if (this.modest && !touch) this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), Math.max(TurboStage.MIN_PIXEL_RATIO, Math.sqrt(TurboStage.MODEST_PIXELS / Math.max(1, window.innerWidth * window.innerHeight)))));
     this.renderer.domElement.id = "gl";
     document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
     this.scene = new three.Scene();
@@ -35,6 +40,11 @@ class TurboStage {
     const renderer = new this.three.WebGLRenderer(options);
     renderer.outputColorSpace = this.three.SRGBColorSpace; renderer.toneMapping = this.three.ACESFilmicToneMapping; renderer.toneMappingExposure = TurboStage.EXPOSURE;
     return renderer;
+  }
+
+  private sharesMemoryGpu(): boolean {
+    const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
+    return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
   }
 
   lowerResolution(): boolean {
@@ -135,12 +145,12 @@ class TurboWorld {
   constructor(private readonly three: ThreeModule, private readonly stage: TurboStage, private readonly parts: TurboWorldParts) {
     const { scene, renderer } = stage;
     this.bloom = !parts.touch;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = parts.touch ? three.PCFShadowMap : three.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = stage.modest ? three.PCFShadowMap : three.PCFSoftShadowMap;
     scene.background = new three.Color(0xA9C6E2);
     scene.fog = this.fog = new three.Fog(0xC9D9E8, 280, 1600);
     this.nightFog = new three.Color(0x1A2238);
     this.hemisphere = new three.HemisphereLight(0xD8E8FF, 0x55703F, 0.45); scene.add(this.hemisphere);
-    this.sun = new TurboSun(three, scene, parts.touch ? 1024 : 2048);
+    this.sun = new TurboSun(three, scene, stage.modest ? 1024 : 2048);
     this.ground = new three.Mesh(new three.PlaneGeometry(9000, 9000), parts.grass);
     this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = -0.05; this.ground.receiveShadow = true; scene.add(this.ground);
     this.dome = new TurboSunsetDome(three, parts.sunset); scene.add(this.dome.mesh);
