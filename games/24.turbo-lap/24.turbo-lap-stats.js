@@ -43,7 +43,7 @@ class TurboLapCourses {
         return TurboLapCourses.NAMES[key] || key;
     }
 }
-TurboLapCourses.KEYS = ["seoul", "singapore", "hongkong", "hawaii"];
+TurboLapCourses.KEYS = ["seoul", "singapore", "hongkong", "hawaii", "japan"];
 TurboLapCourses.NAMES = { seoul: "서울", singapore: "싱가포르", hongkong: "홍콩", hawaii: "하와이" };
 class TurboLapPlan {
     constructor(report) {

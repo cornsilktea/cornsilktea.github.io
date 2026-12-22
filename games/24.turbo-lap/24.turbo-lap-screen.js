@@ -157,10 +157,11 @@ class TurboChaseCamera {
         this.camera.position.set(car.x + Math.sin(car.h) * TurboChaseCamera.BACK, car.y + TurboChaseCamera.UP, car.z + Math.cos(car.h) * TurboChaseCamera.BACK);
         this.setFov(TurboChaseCamera.FOV);
     }
-    circle(car, dt) {
+    circle(car, dt, street) {
+        const { away, up, look } = street ? TurboChaseCamera.MENU_STREET : TurboChaseCamera.MENU;
         this.menuAngle += dt * 0.2;
-        this.camera.position.set(car.x + Math.cos(this.menuAngle) * 26, car.y + 9, car.z + Math.sin(this.menuAngle) * 26);
-        this.camera.lookAt(car.x, car.y + 4, car.z);
+        this.camera.position.set(car.x + Math.cos(this.menuAngle) * away, car.y + up, car.z + Math.sin(this.menuAngle) * away);
+        this.camera.lookAt(car.x, car.y + look, car.z);
     }
     follow(car, surge, dt) {
         const fx = -Math.sin(car.h), fz = -Math.cos(car.h), ratio = Math.min(1, Math.abs(car.v) / TurboDriveRules.MAX_SPEED), position = this.camera.position;
@@ -192,3 +193,5 @@ TurboChaseCamera.FOV = 66;
 TurboChaseCamera.FOV_SPEED = 16;
 TurboChaseCamera.FOV_SURGE = 14;
 TurboChaseCamera.CUT_M = 60;
+TurboChaseCamera.MENU = { away: 26, up: 9, look: 4 };
+TurboChaseCamera.MENU_STREET = { away: 6.5, up: 3.2, look: 1.6 };

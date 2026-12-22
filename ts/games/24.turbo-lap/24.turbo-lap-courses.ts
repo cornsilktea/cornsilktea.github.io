@@ -1,7 +1,7 @@
 class TurboCourseCatalog {
   static readonly ALL: Record<string, TurboCourseDefinition> = {
     japan: {
-      key: "japan", recKey: "japan", name: "도쿄–오사카", width: 15, laps: 1, open: true, samples: 1950, roundM: 5, detail: 3,
+      key: "japan", recKey: "japan", name: "도쿄–오사카", width: 15, laps: 1, open: true, samples: 1950, botPace: 1.1, menuOnStreet: true, roundM: 5, detail: 3,
       finish: [-1279, 401],
       points: [
         [966, 4, -634], [966, 4, -575], [966, 4, -515], [966, 4, -457], [959, 4, -438], [939, 4, -431], [902, 4, -430], [876, 4, -420], [858, 4, -400], [832, 4, -391],
@@ -65,9 +65,9 @@ class TurboCourseCatalog {
     }
   };
 
-  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii"];
+  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii", "japan"];
 
-  static readonly TRIAL_KEYS: readonly string[] = ["japan"];
+  static readonly TRIAL_KEYS: readonly string[] = [];
   static readonly TRIAL_MARK = "newcourse";
 
   static keysFor(search: string): string[] { return TurboCourseCatalog.KEYS.concat(new URLSearchParams(search).has(TurboCourseCatalog.TRIAL_MARK) ? TurboCourseCatalog.TRIAL_KEYS : []); }
