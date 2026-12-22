@@ -3,20 +3,20 @@
    24번 터보 랩 계정 통계 · 최근 20매치 (공용 뼈대 ts/common/account-match-kit.ts 의 자식, 게임 키 turbolap)
 
    집계 규칙(2026-10-26, 선생님 요청 · 승 정의는 코드 기준으로 정함)
-     - 대상: 랜덤 매칭 1대1 경기만. 방 코드로 만든 대전·타임어택은 기록하지 않는다.
-     - 승: 상대보다 먼저 완주했거나 상대가 나가서 이긴 판(화면의 "승리"와 같다). 아무도 완주 못 한 무승부는 기록하지 않는다.
-     - 누적 통계: 상대가 사람이었던 판만. 최근 매치: AI 와 한 판도 기록.
+     - 대상: 랜덤 매칭 경기만(2026-12-22 부터 4명 개인전, 그 전은 1대1). 방 코드로 만든 대전·타임어택은 기록하지 않는다.
+     - 승: 1등(화면의 "승리"와 같다). 2~4등은 모두 패.
+     - 누적 통계: 나 말고 사람이 한 명이라도 있었던 판만. 최근 매치: AI 와만 한 판도 기록.
      - 경기 절반 뒤에 나가면 패배(누적·최근 매치), 절반 전에 나가면 기록 없음(호출하지 않는다).
      - 개인 최고 기록(PersonalBest·turbolap_best_v1)과 겹치지 않게 코스별 판 수·승·완주 횟수·완주 시간 합계만 둔다.
 
    저장:
      users/<uid>/stats/turbolap   { g, w, l, f 완주 수, c/<코스> = { g, w, f, tm 완주 시간 합계(ms) }, ids/<경기열쇠> }
-     users/<uid>/recent/turbolap/<0~19>  { v, id, at, r, ai, co 코스 번호, me 내 줄, p [[닉네임, 쪽 0왼/1오, 기록ms(0=미완주), 진행‰, 차량, AI 0/1]] }
+     users/<uid>/recent/turbolap/<0~19>  { v, id, at, r, ai, co 코스 번호, me 내 줄, p [[닉네임, 출발 자리 0~3, 기록ms(0=미완주), 진행‰, 차량, AI 0/1]] }
 
    승률 표시·승률 구간 매칭(2026-10-27 선생님 요청)
      - 랜덤 매칭 대기실에 들어갈 때 내 누적 통계를 한 번 읽어(TurboLapRates) 대기열 항목(MkMember.rate)과 경기장 내 자리(players/<id>/rate)에 싣는다.
        판이 끝나면 다시 읽지 않고 기록한 결과를 기기 안에서 더한다(요청을 늘리지 않음).
-     - 상대를 찾았을 때 대결 화면(TurboLapVersusView): 왼쪽 자리는 왼쪽, 오른쪽 자리는 오른쪽에 이름·차·전체 승률·그 코스 승률.
+     - 상대를 찾았을 때 대결 화면(TurboLapVersusView): 자리마다 이름·차·전체 승률·그 코스 승률.
    ===================================================================== */
 /* 차량 이름(게임 차고·결과표·교사 화면이 같이 쓰는 한 곳). 차 아이디는 모델 키 + 색 키(예: porscheblue) */
 class TurboLapCarNames {
@@ -46,18 +46,19 @@ class TurboLapPlan {
     constructor(report) {
         this.withAi = report.rows.some((row) => row.bot);
         this.recordsRecent = report.result !== "draw" && report.rows.length >= 2 && !!report.rows[report.myIndex] && TurboLapCourses.KEYS.indexOf(report.course) >= 0;
-        this.countsStats = this.recordsRecent && !this.withAi;
+        this.countsStats = this.recordsRecent && report.rows.some((row, index) => index !== report.myIndex && !row.bot);
         this.win = report.result === "win";
     }
 }
 class TurboLapCodec {
+    static seat(value) { return Math.min(TurboLapCodec.LAST_SEAT, AccountNumbers.count(value)); }
     static encode(report, key, win) {
         return Object.assign(AccountRecentHeadCodec.encode(TurboLapCodec.VERSION, key, win), {
             ai: report.rows.some((row) => row.bot) ? 1 : 0,
             co: TurboLapCourses.KEYS.indexOf(report.course),
             me: report.myIndex,
             p: report.rows.map((row) => [
-                String(row.nick || "").slice(0, TurboLapCodec.NAME_MAX), row.side === 1 ? 1 : 0,
+                String(row.nick || "").slice(0, TurboLapCodec.NAME_MAX), TurboLapCodec.seat(row.side),
                 AccountNumbers.count(row.fin), Math.min(1000, Math.round(Math.max(0, row.prog) * 1000)), String(row.car || "").slice(0, TurboLapCodec.CAR_MAX), row.bot ? 1 : 0
             ])
         });
@@ -72,7 +73,7 @@ class TurboLapCodec {
             const cells = AccountShape.list(item);
             if (cells.length < 5 || typeof cells[0] !== "string")
                 return null;
-            rows.push({ nick: String(cells[0]), side: Number(cells[1]) === 1 ? 1 : 0, fin: AccountNumbers.count(cells[2]), prog: AccountNumbers.count(cells[3]) / 1000, car: String(cells[4]), bot: Number(cells[5]) === 1 });
+            rows.push({ nick: String(cells[0]), side: TurboLapCodec.seat(cells[1]), fin: AccountNumbers.count(cells[2]), prog: AccountNumbers.count(cells[3]) / 1000, car: String(cells[4]), bot: Number(cells[5]) === 1 });
         }
         const myIndex = AccountNumbers.count(stored.me);
         const course = TurboLapCourses.KEYS[AccountNumbers.count(stored.co)];
@@ -84,6 +85,7 @@ class TurboLapCodec {
 TurboLapCodec.VERSION = 1;
 TurboLapCodec.NAME_MAX = 20;
 TurboLapCodec.CAR_MAX = 30;
+TurboLapCodec.LAST_SEAT = 3;
 class TurboLapStatsMath {
     static empty() {
         return { g: 0, w: 0, l: 0, f: 0, c: {}, ids: {} };
@@ -159,7 +161,7 @@ class TurboLapStatsView {
         return AccountHtml.record(stats.g, stats.w, stats.l)
             + AccountHtml.grid([["완주 횟수", String(stats.f)], ["완주율", AccountHtml.percent(stats.f, stats.g)]])
             + '<div class="asd-sec">코스별</div>' + AccountHtml.table(["코스", "판", "승", "승률", "평균 완주"], rows)
-            + '<div class="asd-sec">사람과 한 랜덤 매칭만 세요. 최고 기록은 시작 화면의 개인 기록을 보세요.</div>';
+            + '<div class="asd-sec">사람이 함께한 랜덤 매칭만 세요. 1등이 승리예요. 최고 기록은 시작 화면의 개인 기록을 보세요.</div>';
     }
     blockBodyHtml(entry) {
         const me = entry.rows[entry.myIndex];
@@ -290,30 +292,6 @@ class TurboLapVersusView {
     }
 }
 TurboLapVersusView.TEAM_NAMES = ["파랑 팀", "빨강 팀"];
-/* 결과표 정리와 승자 판정(2026-10-29, 랜덤 매칭 승자 기록이 사라진 문제).
-   상대가 경기 중에 사라졌는데 방장이 '나간 편'(quitSide)으로 판정하지 못하면 결과표에 승자 한 줄만 남았다.
-   그러면 승자의 보고는 "2명 이상인 판만 기록"에 걸려 저장되지 않고 미리 적은 칸까지 지워졌다(나간 학생은 미리 적은 패배로 남음).
-   경기 중에 본 선수가 결과표에 없으면 나간 줄로 붙이고, 완주한 사람이 없어도 상대 편이 모두 나갔으면 남은 편이 이긴 것으로 본다 */
-class TurboLapOutcome {
-    static withLeavers(rows, seen) {
-        const listed = {};
-        rows.forEach((row) => { listed[row.id] = true; });
-        const leavers = Object.keys(seen).filter((id) => !listed[id] && TurboLapOutcome.RACING_TEAMS.indexOf(seen[id].team) >= 0)
-            .map((id) => ({ id, nick: seen[id].nick, team: seen[id].team, car: seen[id].car, fin: 0, prog: seen[id].prog, quit: 1 }));
-        return rows.concat(leavers);
-    }
-    static winner(rows, quitWinner) {
-        if (quitWinner)
-            return quitWinner;
-        if (rows.length && rows[0].fin && !rows[0].quit)
-            return rows[0];
-        if (!rows.some((row) => row.quit))
-            return null;
-        const staying = rows.filter((row) => !row.quit && TurboLapOutcome.RACING_TEAMS.indexOf(row.team) >= 0);
-        return staying.length && staying.every((row) => row.team === staying[0].team) ? staying[0] : null;
-    }
-}
-TurboLapOutcome.RACING_TEAMS = ["left", "right"];
 /* 결과표의 완주 시간: 보통은 0.01초까지, 0.01초까지 같은 완주 기록이 둘 이상이면 그 기록들만 0.001초까지(2026-10-29 선생님 요청).
    순위는 원래 0.001초 단위로 정해지는데 화면이 같은 시간으로 보여 왜 졌는지 알 수 없었다. 게임 결과 화면과 최근 매치 결과 창이 함께 쓴다 */
 class TurboLapClock {
