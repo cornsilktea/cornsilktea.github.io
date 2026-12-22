@@ -69,6 +69,43 @@ class TurboPointGrid {
             add(p, d); return false; });
     }
 }
+class TurboRoundedPath {
+    constructor(three, curve, reachM) {
+        this.three = three;
+        this.reached = [0];
+        const count = Math.ceil(curve.getLength() / TurboRoundedPath.FINE_M), reach = Math.round(reachM / TurboRoundedPath.FINE_M);
+        this.spots = Array.from({ length: count + 1 }, (_, i) => curve.getPointAt(i / count));
+        for (let pass = 0; pass < TurboRoundedPath.PASSES; pass++)
+            this.spots = this.rounded(this.spots, reach);
+        for (let i = 1; i < this.spots.length; i++)
+            this.reached.push(this.reached[i - 1] + this.spots[i].distanceTo(this.spots[i - 1]));
+        this.length = this.reached[this.reached.length - 1];
+    }
+    getLength() { return this.length; }
+    getPointAt(u) {
+        const want = u * this.length, last = this.spots.length - 1;
+        let low = 0, high = last;
+        while (high - low > 1) {
+            const middle = (low + high) >> 1;
+            if (this.reached[middle] <= want)
+                low = middle;
+            else
+                high = middle;
+        }
+        return this.spots[low].clone().lerp(this.spots[high], (want - this.reached[low]) / Math.max(1e-6, this.reached[high] - this.reached[low]));
+    }
+    getTangentAt(u) {
+        const reach = 1 / this.length;
+        return this.getPointAt(Math.min(1, u + reach)).sub(this.getPointAt(Math.max(0, u - reach))).normalize();
+    }
+    rounded(spots, reach) {
+        const sums = [new this.three.Vector3()];
+        spots.forEach((spot, i) => sums.push(sums[i].clone().add(spot)));
+        return spots.map((_, i) => { const span = Math.min(reach, i, spots.length - 1 - i); return sums[i + span + 1].clone().sub(sums[i - span]).multiplyScalar(1 / (span * 2 + 1)); });
+    }
+}
+TurboRoundedPath.FINE_M = 0.5;
+TurboRoundedPath.PASSES = 3;
 class TurboCourseLine {
     constructor(three, def) {
         this.three = three;
@@ -77,7 +114,7 @@ class TurboCourseLine {
         this.width = def.width;
         this.open = !!def.open;
         this.count = def.samples;
-        const curve = new three.CatmullRomCurve3(def.points.map(p => new three.Vector3(p[0], p[1], p[2])), !this.open, "catmullrom", 0.5);
+        const drawn = new three.CatmullRomCurve3(def.points.map(p => new three.Vector3(p[0], p[1], p[2])), !this.open, "catmullrom", 0.5), curve = def.roundM ? new TurboRoundedPath(three, drawn, def.roundM) : drawn;
         this.length = curve.getLength();
         this.step = this.length / (this.open ? this.count - 1 : this.count);
         for (let i = 0; i < this.count; i++) {
