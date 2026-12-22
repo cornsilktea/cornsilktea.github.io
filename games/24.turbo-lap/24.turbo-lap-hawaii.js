@@ -44,13 +44,20 @@ class TurboIslandLand {
         return (inside ? nearest : -nearest) + (this.noise(x / 60, z / 60) - 0.5) * 16;
     }
     shape(x, z) {
-        const inland = this.inlandOf(x, z), beach = Math.max(TurboIslandLand.SEA_BED, Math.min(4, inland * 0.13)), near = this.line.grid.nearestWithin(x, z, 230), away = near ? Math.sqrt(near.d2) : 230;
-        const upland = Math.max(3.6, this.spacious.sample(x, z) * 0.86) + this.mountains(x, z, away) + this.craterRim(x, z, away);
+        const inland = this.inlandOf(x, z), beach = inland > 0 ? Math.min(4, inland * 0.13) : this.reefFloor(-inland), near = this.line.grid.nearestWithin(x, z, 230), away = near ? Math.sqrt(near.d2) : 230;
+        const upland = Math.max(3.6, this.spacious.sample(x, z) * 0.86) + this.mountains(x, z, away);
         const natural = beach + (upland - beach) * TurboIslandLand.smooth(inland, 14, 74);
-        const reach = inland < 0 ? 38 : 62, onRoad = 1 - TurboIslandLand.smooth(away, 19, reach);
+        const reach = inland < 0 || this.dryness(x, z) > 0.5 ? 38 : 62, onRoad = 1 - TurboIslandLand.smooth(away, 16, reach);
         if (onRoad <= 0)
             return natural;
         return natural + (this.roadHeight(x, z, 90, 6, 2) - TurboIslandLand.ROAD_SINK - natural) * onRoad;
+    }
+    dryness(x, z) { const slope = TurboIslandLand.DRY_SLOPE; return 1 - TurboIslandLand.smooth(Math.hypot(x - slope.x, z - slope.z), slope.from, slope.to); }
+    reefFloor(out) {
+        const { edge, edgeDepth, end } = TurboIslandLand.REEF;
+        if (out < edge)
+            return -edgeDepth * out / edge;
+        return -edgeDepth + (TurboIslandLand.SEA_BED + edgeDepth) * Math.min(1, (out - edge) / (end - edge));
     }
     roadHeight(x, z, reach, power, soften) {
         let sum = 0, total = 0;
@@ -63,13 +70,9 @@ class TurboIslandLand {
         return total ? sum / total : 0;
     }
     mountains(x, z, away) {
-        const { height, clearOfRoad, fullAt } = TurboIslandLand.MOUNTAINS;
+        const { height, clearOfRoad, fullAt, southEdge, northFull, westEdge, eastFull } = TurboIslandLand.MOUNTAINS;
         const ridges = this.ridge(x / 150 + 3.1, z / 210) * 0.62 + this.ridge(x / 62, z / 80 + 9.4) * 0.27 + this.ridge(x / 27, z / 31) * 0.11;
-        return height * TurboIslandLand.smooth(away, clearOfRoad, fullAt) * (0.32 + ridges);
-    }
-    craterRim(x, z, away) {
-        const o = TurboIslandLand.CRATER, dx = x - o.x, dz = z - o.z, off = (Math.hypot(dx, dz) - o.radius) / o.spread, angle = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - o.openTo), Math.cos(Math.atan2(dz, dx) - o.openTo)));
-        return o.rise * Math.exp(-off * off) * TurboIslandLand.smooth(angle, o.openWidth * 0.5, o.openWidth) * TurboIslandLand.smooth(away, 24, 70) * (0.8 + 0.4 * this.ridge(x / 34, z / 34));
+        return height * TurboIslandLand.smooth(away, clearOfRoad, fullAt) * (0.1 + 0.9 * TurboIslandLand.smooth(-z, -southEdge, -northFull)) * (1 - this.dryness(x, z)) * (0.12 + 0.88 * TurboIslandLand.smooth(x, westEdge, eastFull)) * (0.32 + ridges);
     }
     ridge(x, z) { const k = 1 - Math.abs(this.noise(x, z) * 2 - 1); return k * k; }
     noise(x, z) {
@@ -85,14 +88,15 @@ TurboIslandLand.CELL = 9;
 TurboIslandLand.SPACIOUS_CELL = 45;
 TurboIslandLand.SEA_LEVEL = 0;
 TurboIslandLand.SEA_BED = -9;
-TurboIslandLand.ROAD_SINK = 0.6;
+TurboIslandLand.ROAD_SINK = 0.8;
 TurboIslandLand.COAST = [
     [-730, 210], [-745, 400], [-660, 545], [-575, 590], [-510, 632], [-300, 640], [-105, 636], [-20, 606], [60, 612], [135, 628], [225, 566], [330, 580], [430, 522], [545, 478],
     [596, 420], [604, 330], [580, 262], [592, 178], [558, 118], [540, 30], [532, -66], [450, -112], [352, -88], [262, -48], [150, -62], [60, -104], [-20, -140], [-52, -196],
     [-46, -286], [-120, -314], [-300, -318], [-480, -314], [-556, -290], [-552, -236], [-505, -130], [-610, 10], [-700, 100]
 ];
-TurboIslandLand.CRATER = { x: -452, z: 372, radius: 205, rise: 78, spread: 42, openTo: Math.PI * 0.42, openWidth: 0.85 };
-TurboIslandLand.MOUNTAINS = { height: 175, clearOfRoad: 34, fullAt: 185 };
+TurboIslandLand.DRY_SLOPE = { x: -430, z: 330, from: 210, to: 380 };
+TurboIslandLand.REEF = { edge: 18, edgeDepth: 1.6, end: 155 };
+TurboIslandLand.MOUNTAINS = { height: 175, clearOfRoad: 34, fullAt: 185, southEdge: 190, northFull: 40, westEdge: -430, eastFull: -130 };
 class TurboHawaiiMaterials {
     constructor(three, tex, common) {
         this.three = three;
@@ -119,6 +123,11 @@ class TurboHawaiiMaterials {
             concrete: std({ color: 0x5A5048, roughness: 0.95, side: both }),
             deck: std({ color: 0x5A5048, roughness: 0.95, side: both }),
             barrier: std({ map: this.common.real.get("stone_block"), normalMap: this.common.real.get("stone_blockN"), color: 0xD8CFC4, roughness: 0.9, side: both }),
+            farHill: std({ vertexColors: true, color: 0xF0C49A, roughness: 1 }),
+            rail: std({ color: 0xE9E4D8, roughness: 0.7, side: both }),
+            railPost: std({ color: 0x6B5644, roughness: 0.9 }),
+            homeWall: std({ color: 0xE9E3D6, roughness: 0.9 }),
+            homeRoof: std({ color: 0xFFFFFF, roughness: 0.85 }),
             yellow: std({ color: 0xE8B21E, roughness: 0.7 }),
             lamp: this.common.pole,
             glass: this.common.pole
@@ -156,17 +165,20 @@ class TurboIslandSea {
           vec2 at = (vSpot.xz - chartFrame.xy) * chartFrame.zw;
           float inChart = step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
           float deep = mix(1.0, texture2D(chart, clamp(at, 0.0, 1.0)).r, inChart);
-          vec3 body = mix(vec3(0.10, 0.56, 0.55), vec3(0.012, 0.17, 0.33), smoothstep(0.05, 0.85, deep));
+          vec3 body = mix(vec3(0.10, 0.56, 0.55), vec3(0.008, 0.085, 0.25), smoothstep(0.08, 0.95, deep));
           body = mix(body, body * vec3(0.55, 0.36, 0.42), dusk);
-          float glance = 0.03 + 0.8 * pow(1.0 - max(dot(-look, up), 0.0), 5.0);
+          float glance = 0.03 + mix(0.5, 0.8, dusk) * pow(1.0 - max(dot(-look, up), 0.0), 5.0);
           vec3 above = mix(mix(dayHaze, vec3(0.13, 0.27, 0.62), smoothstep(0.0, 0.5, mirrored.y)), duskSky(mirrored), dusk);
           vec3 color = mix(body, above, glance);
           float toSun = max(dot(mirrored, sunDirection), 0.0);
           color += mix(vec3(0.9), vec3(1.0, 0.52, 0.2), dusk) * (pow(toSun, 260.0) * 0.9 + pow(toSun, 34.0) * 0.3 * dusk);
           float wash = 0.10 + 0.045 * sin(clock * 0.9 + (wide.x + wide.y) * 9.0);
           float foam = smoothstep(wash, wash - 0.05, deep) * smoothstep(0.25, 0.75, fine.x + wide.y * 0.6);
+          float swell = fract(deep * 4.2 + clock * 0.045 + (wide.x - 0.5) * 0.5);
+          float crest = smoothstep(0.0, 0.03, swell) * smoothstep(0.2, 0.05, swell) * smoothstep(0.17, 0.28, deep) * smoothstep(0.92, 0.6, deep);
+          foam = max(foam, crest * smoothstep(0.46, 0.62, wide.y * 0.75 + fine.y * 0.25 + 0.04));
           color = mix(color, mix(vec3(0.93, 0.97, 0.98), vec3(0.95, 0.66, 0.52), dusk), foam * 0.8);
-          color = mix(color, hazeAt(look), smoothstep(700.0, 3600.0, far));
+          color = mix(color, hazeAt(look), smoothstep(2200.0, 9000.0, far) * mix(0.6, 1.0, dusk));
           gl_FragColor = vec4(min(color, vec3(1.0)), 1.0);
           #include <colorspace_fragment>
         }`
@@ -199,7 +211,7 @@ class TurboIslandSea {
         return chart;
     }
 }
-TurboIslandSea.SPAN = 9000;
+TurboIslandSea.SPAN = 22000;
 TurboIslandSea.CHART = 256;
 TurboIslandSea.DEEP_AT = 9;
 class TurboHawaiiScenery extends TurboScenery {
@@ -217,15 +229,46 @@ class TurboHawaiiScenery extends TurboScenery {
         this.buildRiverRoadside({ z0: Infinity, z1: -Infinity, water: 0 }, true, () => 2.4);
         [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
         this.buildLand();
+        this.buildFarHills();
+        this.buildVillage();
         this.group.add(this.sea.mesh);
         this.animations.push(seconds => this.sea.flow(seconds));
-        this.plantTrees(this.roadsidePalms().concat(this.scatteredTrees()));
+        this.plantTrees(this.roadsidePalms().concat(this.scatteredTrees(), this.drySlopeBushes()));
     }
     buildLand() {
         const field = this.land.field, size = TurboHawaiiScenery.CHUNK_CELLS;
         for (let row = 0; row < field.rows - 1; row += size)
             for (let column = 0; column < field.columns - 1; column += size)
                 this.buildLandChunk(column, row, Math.min(field.columns - 1, column + size), Math.min(field.rows - 1, row + size));
+    }
+    buildGuard(edge) {
+        this.group.add(this.wallStrip(edge, 0.62, 0.98, this.materials.rail));
+        const posts = new this.three.InstancedMesh(new this.three.BoxGeometry(0.22, 1.2, 0.22).translate(0, 0.4, 0), this.materials.railPost, edge.length), matrix = new this.three.Matrix4();
+        edge.forEach((at, k) => posts.setMatrixAt(k, matrix.makeTranslation(at.x, at.y, at.z)));
+        posts.frustumCulled = false;
+        this.group.add(posts);
+    }
+    buildFarHills() {
+        TurboHawaiiScenery.FAR_HILLS.forEach(hill => { const far = this.mesh(this.group, this.shapes.hillGeometry(hill, false), this.materials.farHill, hill.x, -4, hill.z); far.castShadow = far.receiveShadow = false; });
+    }
+    buildVillage() {
+        const { x0, x1, z0, z1, count, tries, roofs } = TurboHawaiiScenery.VILLAGE, homes = [];
+        for (let n = 0; n < tries && homes.length < count; n++) {
+            const x = TurboRandom.between(x0, x1), z = TurboRandom.between(z0, z1);
+            if (this.line.near(x, z, 36) || this.land.slopeAt(x, z) > 0.4 || homes.some(home => Math.hypot(home.x - x, home.z - z) < 17))
+                continue;
+            homes.push(new this.three.Vector3(x, this.land.heightAt(x, z) - 1.2, z));
+        }
+        const walls = new this.three.InstancedMesh(new this.three.BoxGeometry(9, 5.4, 7).translate(0, 2.7, 0), this.materials.homeWall, homes.length);
+        const tops = new this.three.InstancedMesh(new this.three.ConeGeometry(7.4, 2.8, 4).rotateY(Math.PI / 4).scale(1, 1, 0.8).translate(0, 6.8, 0), this.materials.homeRoof, homes.length);
+        const matrix = new this.three.Matrix4(), turn = new this.three.Quaternion(), size = new this.three.Vector3(), color = new this.three.Color();
+        homes.forEach((home, k) => {
+            matrix.compose(home, turn.setFromAxisAngle(this.up, TurboRandom.between(0, 6.28)), size.setScalar(TurboRandom.between(0.85, 1.35)));
+            walls.setMatrixAt(k, matrix);
+            tops.setMatrixAt(k, matrix);
+            tops.setColorAt(k, color.setHex(roofs[k % roofs.length]));
+        });
+        [walls, tops].forEach(part => { part.computeBoundingSphere(); this.group.add(part); });
     }
     buildLandChunk(c0, r0, c1, r1) {
         const field = this.land.field, across = c1 - c0 + 1, positions = [], normals = [], colors = [], index = [], color = new this.three.Color(), normal = new this.three.Vector3();
@@ -258,9 +301,9 @@ class TurboHawaiiScenery extends TurboScenery {
         this.group.add(mesh);
     }
     paintGround(color, x, y, z, upright) {
-        const smooth = TurboIslandLand.smooth, crater = TurboIslandLand.CRATER, patch = this.shapes.hash3(Math.round(x / 9), 0, Math.round(z / 9));
-        const dry = 1 - smooth(Math.hypot(x - crater.x, z - crater.z), 190, 330);
-        color.setHex(0x40682F).lerp(this.shade(0x57803A), patch * 0.6).lerp(this.shade(0x857648), dry * 0.75);
+        const smooth = TurboIslandLand.smooth, patch = this.shapes.hash3(Math.round(x / 9), 0, Math.round(z / 9));
+        const dry = this.land.dryness(x, z);
+        color.setHex(0x40682F).lerp(this.shade(0x57803A), patch * 0.6).lerp(this.shade(patch > 0.6 ? 0x5F6334 : 0x8F7340), dry * 0.85);
         color.lerp(this.shade(dry > 0.4 ? 0x7D5C42 : 0x4B4139), 1 - smooth(upright, 0.62, 0.84));
         color.lerp(this.shade(0xD8C296), 1 - smooth(y, 3.7, 5.2));
         color.lerp(this.shade(0xA08860), 1 - smooth(y, 0.1, 1.1));
@@ -278,6 +321,8 @@ class TurboHawaiiScenery extends TurboScenery {
         const spots = [], off = this.line.width / 2 + TurboCourseLine.SHOULDER + 4;
         for (let i = 4; i < this.line.count; i += 7)
             [1, -1].forEach(side => {
+                if (this.line.points[i].p.y > 22 && this.line.points[i].p.x < -300)
+                    return;
                 const beach = this.onStraight(this.line.points[i].p.x, this.line.points[i].p.z);
                 if (!beach && TurboRandom.between(0, 1) < 0.62)
                     return;
@@ -291,8 +336,20 @@ class TurboHawaiiScenery extends TurboScenery {
             const at = new this.three.Vector3(x + Math.random() * width, 0, z + Math.random() * depth);
             if (!this.line.near(at.x, at.z, 95) && Math.random() < 0.6)
                 continue;
+            if (this.onDrySlope(at.x, at.z))
+                continue;
             const low = this.land.heightAt(at.x, at.z) < 9;
             this.addTree(spots, at, 17, low ? 3 : Math.random() < 0.3 ? 2 : 1, low ? TurboRandom.between(0.8, 1.25) : TurboRandom.between(0.9, 1.6));
+        }
+        return spots;
+    }
+    onDrySlope(x, z) { const slope = TurboIslandLand.DRY_SLOPE; return Math.hypot(x - slope.x, z - slope.z) < slope.from + 60 && this.land.heightAt(x, z) > 14; }
+    drySlopeBushes() {
+        const spots = [], { x0, x1, z0, z1, count } = TurboHawaiiScenery.BUSHES;
+        for (let n = 0; n < count; n++) {
+            const at = new this.three.Vector3(TurboRandom.between(x0, x1), 0, TurboRandom.between(z0, z1));
+            if (this.onDrySlope(at.x, at.z))
+                this.addTree(spots, at, 17, 2, TurboRandom.between(0.22, 0.5));
         }
         return spots;
     }
@@ -310,3 +367,11 @@ TurboHawaiiScenery.WAIKIKI = { x0: -480, x1: -80, z: 594 };
 TurboHawaiiScenery.TURTLE_BEACH = { x0: -520, x1: -90, z: -270 };
 TurboHawaiiScenery.SUNSET_VIEW = { x: -425, z: -270, half: 34 };
 TurboHawaiiScenery.SCATTER = { palms: 260, trees: 640, attempts: 9000 };
+TurboHawaiiScenery.BUSHES = { x0: -700, x1: -190, z0: 120, z1: 500, count: 330 };
+TurboHawaiiScenery.VILLAGE = { x0: -330, x1: 30, z0: 330, z1: 560, count: 130, tries: 1600, roofs: [0x9A4F38, 0x6E5A4C, 0x8A8C8E, 0xB5714A] };
+TurboHawaiiScenery.FAR_HILLS = [
+    { x: 1780, z: 130, r: 360, h: 290, pow: 0.95, seed: 2.2 },
+    { x: 1950, z: 640, r: 400, h: 150, pow: 0.42, seed: 4.1 },
+    { x: 1900, z: -420, r: 620, h: 150, pow: 0.9, seed: 6.4 },
+    { x: 1650, z: -1050, r: 700, h: 260, pow: 1, seed: 8.3 }
+];
