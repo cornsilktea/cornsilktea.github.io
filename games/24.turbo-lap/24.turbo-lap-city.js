@@ -65,11 +65,28 @@ class TurboScenery {
         this.group = new this.three.Group();
         this.group.add(this.shadowPassSwitch());
     }
+    finishLook() { }
+    coveringMaterials() { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+    coveredMaterials() { return [this.common.grass]; }
+    setDrawOrder() {
+        const first = new Set(this.coveringMaterials()), last = new Set(this.coveredMaterials());
+        this.group.traverse(object => {
+            const mesh = object;
+            if (!mesh.isMesh)
+                return;
+            if (first.has(mesh.material))
+                mesh.renderOrder = TurboScenery.DRAW_FIRST;
+            if (last.has(mesh.material))
+                mesh.renderOrder = TurboScenery.DRAW_LAST;
+        });
+    }
     baseHeight(_x, _z) { return 0; }
     construct() {
         const passSwitch = this.group.children[0];
         this.build();
         new TurboStaticMerger(this.three, this.mergeGeometries).merge(this.group, this.animations, new Set(this.shadowOnly.concat(passSwitch)));
+        this.setDrawOrder();
+        this.finishLook();
         return this;
     }
     animate(dt, seconds) {
@@ -135,12 +152,12 @@ class TurboScenery {
         this.shadowOnly.push(...this.forest.shadowCasters);
     }
     startGridBox(i, lat) {
-        const s = this.line.points[this.line.wrap(i)], ahead = this.line.points[this.line.wrap(i + 5)], behind = this.line.points[this.line.wrap(i - 5)];
+        const s = this.line.points[this.line.wrap(i)], front = this.line.wrap(i + 5), rear = this.line.wrap(i - 5), ahead = this.line.points[front], behind = this.line.points[rear], span = this.line.wrap(front - rear) || 10;
         const box = new this.three.Group();
         box.rotation.order = "YXZ";
         box.position.set(s.p.x + s.n.x * lat, s.p.y + 0.09, s.p.z + s.n.z * lat);
         box.rotation.y = Math.atan2(-s.t.x, -s.t.z);
-        box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * 10);
+        box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * span);
         [[0, -2.6, 2.7, 0.3], [-1.35, -0.45, 0.24, 4.6], [1.35, -0.45, 0.24, 4.6]].forEach(([x, z, w, d]) => {
             const bar = new this.three.Mesh(new this.three.PlaneGeometry(w, d).rotateX(-Math.PI / 2), this.common.line);
             bar.position.set(x, 0, z);
@@ -178,7 +195,10 @@ class TurboScenery {
             this.group.add(beam);
         };
         gantry(this.line.open ? this.line.start + 8 : 2);
-        [1, -1].forEach(sg => this.startGridBox(this.line.start, sg * this.line.gridLat()));
+        for (let order = 0; order < TurboCourseLine.GRID_SLOTS; order++) {
+            const slot = this.line.gridSlot(order);
+            this.startGridBox(slot.index, slot.lat);
+        }
         if (this.line.open) {
             gantry(this.line.finish);
             [this.line.count - 1].forEach(i => {
@@ -400,4 +420,6 @@ class TurboScenery {
         });
     }
 }
+TurboScenery.DRAW_FIRST = -2;
+TurboScenery.DRAW_LAST = 2;
 TurboScenery.SHADOW_CELL = 160;

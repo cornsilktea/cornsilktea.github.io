@@ -92,12 +92,30 @@ abstract class TurboScenery {
 
   protected abstract build(): void;
 
+  protected finishLook(): void {}
+
+  protected coveringMaterials(): TurboMaterial[] { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+
+  protected coveredMaterials(): TurboMaterial[] { return [this.common.grass]; }
+
+  private setDrawOrder(): void {
+    const first = new Set<TurboMaterialSlot>(this.coveringMaterials()), last = new Set<TurboMaterialSlot>(this.coveredMaterials());
+    this.group.traverse(object => {
+      const mesh = object as Three<"Mesh">;
+      if (!mesh.isMesh) return;
+      if (first.has(mesh.material)) mesh.renderOrder = TurboScenery.DRAW_FIRST;
+      if (last.has(mesh.material)) mesh.renderOrder = TurboScenery.DRAW_LAST;
+    });
+  }
+
   protected baseHeight(_x: number, _z: number): number { return 0; }
 
   construct(): this {
     const passSwitch = this.group.children[0];
     this.build();
     new TurboStaticMerger(this.three, this.mergeGeometries).merge(this.group, this.animations, new Set<TurboObject>(this.shadowOnly.concat(passSwitch)));
+    this.setDrawOrder();
+    this.finishLook();
     return this;
   }
 
@@ -108,6 +126,8 @@ abstract class TurboScenery {
 
   lookFrom(camera: Three<"PerspectiveCamera">, x: number, z: number): void { if (this.forest) this.forest.update(camera, x, z); }
 
+  static readonly DRAW_FIRST = -2;
+  static readonly DRAW_LAST = 2;
   static readonly SHADOW_CELL = 160;
 
   readonly shadowOnly: Three<"Object3D">[] = [];
@@ -158,11 +178,11 @@ abstract class TurboScenery {
   }
 
   protected startGridBox(i: number, lat: number) {
-    const s = this.line.points[this.line.wrap(i)], ahead = this.line.points[this.line.wrap(i + 5)], behind = this.line.points[this.line.wrap(i - 5)];
+    const s = this.line.points[this.line.wrap(i)], front = this.line.wrap(i + 5), rear = this.line.wrap(i - 5), ahead = this.line.points[front], behind = this.line.points[rear], span = this.line.wrap(front - rear) || 10;
     const box = new this.three.Group(); box.rotation.order = "YXZ";
     box.position.set(s.p.x + s.n.x * lat, s.p.y + 0.09, s.p.z + s.n.z * lat);
     box.rotation.y = Math.atan2(-s.t.x, -s.t.z);
-    box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * 10);
+    box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * span);
     [[0, -2.6, 2.7, 0.3], [-1.35, -0.45, 0.24, 4.6], [1.35, -0.45, 0.24, 4.6]].forEach(([x, z, w, d]) => {
       const bar = new this.three.Mesh(new this.three.PlaneGeometry(w, d).rotateX(-Math.PI / 2), this.common.line);
       bar.position.set(x, 0, z); bar.receiveShadow = true; box.add(bar);
@@ -195,7 +215,7 @@ abstract class TurboScenery {
       beam.position.set(s0.p.x, s0.p.y + hgt, s0.p.z); beam.rotation.y = this.yawAcross(s0); beam.castShadow = true; this.group.add(beam);
     };
     gantry(this.line.open ? this.line.start + 8 : 2);
-    [1, -1].forEach(sg => this.startGridBox(this.line.start, sg * this.line.gridLat()));
+    for (let order = 0; order < TurboCourseLine.GRID_SLOTS; order++) { const slot = this.line.gridSlot(order); this.startGridBox(slot.index, slot.lat); }
     if (this.line.open) {
       gantry(this.line.finish);
       [this.line.count - 1].forEach(i => {

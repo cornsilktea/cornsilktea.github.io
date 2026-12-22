@@ -40,9 +40,7 @@
   .chip .lab { grid-area: lab; letter-spacing: .02em !important; }
   .chip .chipIcon { grid-area: icon; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-style: normal; text-shadow: none; box-shadow: 0 1px 4px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.35); }
   .chipIcon.best { background: #D97B4F; }
-  .chipIcon.pos, .chipIcon.rival { background: #fff; }
-  #hudRival { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #hudBest, #hudPos, #hudRival { grid-area: val; font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  #hudBest { grid-area: val; font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
   #hud #hudGhost { display: none; font-size: 13px; font-weight: 700; color: #DCE6D6; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
   #hudBtns { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 12px; display: flex; gap: 6px; pointer-events: auto; }
   #hud.battle #hudBtns { right: 110px; }
@@ -264,7 +262,7 @@
     #hud .lab { font-size: 10.5px; letter-spacing: .1em; }
     .chip { grid-template-columns: auto 24px; column-gap: 6px; }
     .chip .chipIcon { width: 24px; height: 24px; font-size: 12px; }
-    #hudBest, #hudPos, #hudRival { font-size: 17px; }
+    #hudBest { font-size: 17px; }
     #hudBtns { right: 8px; }
     #hudBtns button { font-size: 13px; padding: 0 9px; }
     #hud.battle #hudBtns { right: 100px; }
@@ -331,24 +329,27 @@
 
   #battleNote { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 5; pointer-events: none; font-size: 16px; padding: 8px 16px; text-align: center; white-space: nowrap; border-left: 4px solid #D97B4F; }
   #btnMatchLeave { position: fixed; top: 8px; right: 8px; z-index: 8; }
-  #rankBox { position: fixed; top: 6px; left: 10px; z-index: 5; pointer-events: none; width: 260px; padding: 10px 10px 12px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-  #rankBox #rkTime { display: block; margin: 0 0 8px 2px; padding: 0; font-size: 26px; background: none; border: 0; box-shadow: none; }
-  #rkList { position: relative; }
-  .rkNum { position: absolute; left: 0; width: 50px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
-  .rkNum:first-child { color: #D97B4F; }
-  .rkRow { position: absolute; left: 54px; right: 0; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 10px; color: #fff; background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,255,255,.22); border-radius: 10px; text-shadow: 0 1px 3px rgba(0,0,0,.55); transition: top .55s cubic-bezier(.4, 1.3, .5, 1); }
-  .rkRow b { flex: 1 1 auto; min-width: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rkRow small { flex: 0 0 auto; font-size: 13px; font-weight: 800; color: #DCE6D6; font-variant-numeric: tabular-nums; }
-  .rkRow .sideDot { box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
+  #raceBoard { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 122px); left: 14px; z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #raceBoard.spectating { top: 8px; width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
+  .rbTime { margin: 0 0 8px 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rbList { position: relative; }
+  .rbRow { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding-right: 9px; border-radius: 7px; overflow: hidden; background: rgba(16,18,28,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .45s cubic-bezier(.3, 1, .4, 1); }
+  .rbRow.mine { background: rgba(217,123,79,.6); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
+  .rbPlace { flex: 0 0 30px; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; background: rgba(0,0,0,.34); font-variant-numeric: tabular-nums; }
+  .rbRow.first .rbPlace { color: #FFD479; }
+  .rbTeam { flex: 0 0 7px; height: 20px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.65); }
+  .rbName { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rbDetail { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: #E4EBDF; font-variant-numeric: tabular-nums; }
   #viewBtns { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 6; display: flex; gap: 8px; }
   #viewBtns button { font: inherit; font-weight: 800; font-size: 16px; padding: 10px 18px; border-radius: 10px; border: 2px solid rgba(255,255,255,.4); border-bottom-width: 4px; background: linear-gradient(135deg, rgba(16,18,28,.82), rgba(38,42,58,.72)); color: #fff; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   #viewBtns button.on { background: #D97B4F; box-shadow: 0 0 18px rgba(217,123,79,.6); }
   #viewBtns button small { display: block; font-size: 11px; font-weight: 700; opacity: .85; }
   @media (max-width: 520px) {
     .codeNum { font-size: 36px; }
-    #rankBox { width: 210px; }
-    #rankBox #rkTime { font-size: 22px; }
-    .rkRow b { font-size: 15px; }
+    #raceBoard { top: calc(env(safe-area-inset-top, 0px) + 150px); left: 8px; width: 186px; }
+    #raceBoard.spectating { width: 220px; }
+    .rbTime { font-size: 22px; }
+    .rbName { font-size: 14px; }
     #battleNote { bottom: 12px; font-size: 14px; }
     #viewBtns { bottom: 12px; }
     #viewBtns button { font-size: 15px; padding: 8px 12px; }
@@ -365,6 +366,7 @@
   #tcBrake.on { background: rgba(214,69,61,.78); }
   body.touch #speed { left: 50%; margin-left: -126px; }
   body.touch #minimap { left: 16px; right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); width: 130px; height: 130px; }
+  @media (max-height: 520px) { #raceBoard { width: 184px; } body.touch #minimap { left: 208px; } }
   @media (max-width: 640px) {
     body.touch #speed { margin-left: -66px; }
     .tc-arrow { width: 104px; height: 104px; }
@@ -387,9 +389,7 @@
     <div class="timeBlock"><span class="lab">TIME · 기록</span><div id="hudTime">0:00.00<span class="off" id="hudOff"></span></div><div class="room-code-tag in-flow" id="hudRoomCode" style="margin-left:0"></div></div>
   </div>
   <div class="hudRight">
-    <div class="chip" id="hudPosBox" hidden><span class="lab">순위</span><span id="hudPos">1 / 2</span><i class="chipIcon pos">🏁</i></div>
     <div class="chip"><span class="lab">이번 경기 최고 랩</span><span id="hudBest">—</span><i class="chipIcon best">⏱</i></div>
-    <div class="chip" id="hudRivalBox" hidden><span class="lab">상대</span><span id="hudRival">—</span><i class="chipIcon rival">🚗</i></div>
     <div id="hudGhost"></div>
   </div>
   <div id="hudBtns">
@@ -543,7 +543,7 @@
 
 <div class="hud-box" id="battleNote" hidden></div>
 <button type="button" class="mini danger" id="btnMatchLeave" hidden>방 나가기</button>
-<div id="rankBox" hidden><div class="hud-box" id="rkTime">0:00.00</div><div id="rkList"></div></div>
+<div id="raceBoard" hidden></div>
 <div id="viewBtns" hidden></div>
 
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
@@ -553,17 +553,18 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261029c"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city-materials.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-seoul.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222b"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city-materials.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-seoul.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222c"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -1059,6 +1060,7 @@ function wrapI(i) { return OPEN ? Math.max(0, Math.min(N - 1, i)) : ((i % N) + N
 class CourseStage {
   constructor(shelf) { this.shelf = shelf; }
   get built() { return !!this.shelf.current; }
+  get line() { return this.shelf.current.line; }
   show(key) {
     const city = this.shelf.show(key);
     if (!city) return;
@@ -1203,8 +1205,8 @@ function placeAt(i, lat) {
   P.h = Math.atan2(-s.t.x, -s.t.z);
   P.kx = 0; P.kz = 0; P.spin = 0;
 }
-function startLat() { return (playMode === "battle" && myTeam() === "right" ? -1 : 1) * W / 4; }
-function resetCar() { placeAt(START_I, startLat()); clearGroundFx(); P.gfxT = newGroundTrack(); P.off = false; P.wallT = 0; P.steerVis = 0; P.rollVis = 0; P.fin = 0; resetBoost(P); }
+function gridSlotOf(id) { return courseStage.line.gridSlot(Math.max(0, racerIds().indexOf(id))); }
+function resetCar() { const slot = playMode === "battle" ? gridSlotOf(BT.myId) : courseStage.line.gridSlot(0); placeAt(slot.index, slot.lat); clearGroundFx(); P.gfxT = newGroundTrack(); P.off = false; P.wallT = 0; P.steerVis = 0; P.rollVis = 0; P.fin = 0; resetBoost(P); }
 function resetBoost(r) { r.chase = 0; r.chaseKmh = 0; r.tailLostT = 0; r.surgeVis = 0; r.surgeFlash = 0; r.tailT = 0; r.offLine = false; r.boostOn = false; r.boostT = 0; r.boostCap = 0; r.boostGain = 0; r.boostCool = 0; }
 class MenuCornerButtons {
   static SELECTORS = ["[data-guard-home]"];
@@ -1776,6 +1778,7 @@ function tick(now) {
   if (!spectating) updateCar(dt);
   if (battle) battleFrame(dt);
   updateCamera(dt);
+  if (battle && BT.match && state !== "menu") nameTags.update(raceLabels.taggedCars(), camera);
   updateGroundFx(dt);
   carPreview.render(dt);
   const V = viewTarget();
@@ -1918,7 +1921,7 @@ const HIT_NOTICE = { minGapMs: 250, dedupeMs: 300, staleMs: 1000 };
 const CHASE = { gapSteps: [{ overM: 30, kmh: 25 }, { overM: 20, kmh: 15 }, { overM: 10, kmh: 10 }, { overM: 0, kmh: 5 }], tailM: 25, tailSideM: 2.5 * 2 * CAR_HIT.radius, tailSec: 3, boostKmh: 40, rampSec: 0.5, holdSec: 1, fadeSec: 1.5, cooldownSec: 6, startLockSec: 5, stickyM: 3, stickySideM: 0.4, tailGraceSec: 0.5, tagHoldSec: 0.6, surgeFromRatio: 0.85, surgeFullKmh: 20 };
 const TAG_HOLD = { chase: { text: "", t: 0 }, follow: { text: "", t: 0 } };
 const BATTLE = {
-  root: "turbolap/rooms", specMax: 1, countMs: 3600, dnfMs: 10000, rankRowH: 48,
+  root: "turbolap/rooms", specMax: 1, countMs: 3600, dnfMs: 10000,
   sdk: ["https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js", "https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"]
 };
 
@@ -1929,7 +1932,7 @@ const BT = {
   db: null, ref: null, code: "", resume: new RoomResumeStore("turbo"), myId: new RoomResumeStore("turbo").identity(),
   players: {}, status: "", host: null, hostLoaded: false, course: "seoul", startAt: 0, result: null,
   subs: [], leaving: false, spec: false, match: null, ents: {}, raw: {}, sent: "", lastNet: 0, forceNet: false, statusSent: "",
-  viewId: null, viewKey: "", serverOffset: 0, hitSeq: 0, rankRows: {}, rankNums: 0, lobbyCarSig: "", queued: false
+  viewId: null, viewKey: "", serverOffset: 0, hitSeq: 0, lobbyCarSig: "", queued: false
 };
 
 const classroomRoute = new TurboLapClassroomRoute({
@@ -2187,7 +2190,7 @@ window.addEventListener("pagehide", () => { if (BT.ref) { BT.resume.save(BT.code
 function playersChanged() {
   if (BT.queued) return;
   BT.queued = true;
-  setTimeout(() => { BT.queued = false; fixSeat(); battleLoadSync.refresh(); renderLobby(); rivalChip.render(); if (cardNow === "bdone") renderResult(); turboRandom.roomChanged(); }, 0);
+  setTimeout(() => { BT.queued = false; fixSeat(); battleLoadSync.refresh(); renderLobby(); if (cardNow === "bdone") renderResult(); turboRandom.roomChanged(); }, 0);
 }
 function capOf(team) { return team === "spec" ? BATTLE.specMax : 1; }
 function canMoveTo(team) {
@@ -2273,19 +2276,19 @@ function onStatus(st) {
 }
 function setBattleHud(on) {
   const spec = on && BT.spec;
-  $("hudPosBox").hidden = !on || spec; hud.classList.toggle("battle", on);
-  rivalChip.show(on && !spec);
+  hud.classList.toggle("battle", on);
   $("btnReset").style.display = on ? "none" : "";
   $("btnToMenu").style.display = on ? "none" : "";
   $("btnMatchLeave").hidden = !on;
-  $("rankBox").hidden = !spec; $("viewBtns").hidden = !spec;
+  raceBoard.show(on, spec); $("viewBtns").hidden = !spec;
+  hudBest.parentElement.style.display = on || OPEN ? "none" : "";
   $("battleNote").hidden = true;
 }
 function resetMatchLocal() {
   okeys(BT.ents).forEach(removeEnt);
   okeys(BOTS).forEach(id => { delete BOTS[id]; });
   BT.match = null; BT.spec = false; BT.sent = ""; BT.statusSent = ""; BT.viewKey = "";
-  $("rkList").innerHTML = ""; BT.rankRows = {}; BT.rankNums = 0;
+  raceBoard.clear(); nameTags.clear();
   if (playMode !== "battle") return;
   state = "menu"; setHud(false); setBattleHud(false);
   countBox.style.display = "none"; lapToast.className = ""; fctx.clearRect(0, 0, fx.width, fx.height);
@@ -2312,7 +2315,6 @@ function startMatchLocal() {
   $("hudGhost").style.display = "none";
   countBox.style.display = late ? "none" : "flex"; countNum.textContent = ""; countNum.className = ""; lapToast.className = "";
   hudLap.parentElement.style.display = OPEN ? "none" : "";
-  rivalChip.show(!BT.spec);
   quitGrace.reset();
   hudLap.textContent = "1 / " + LAPS; hudTime.firstChild.nodeValue = fmtTime(0); hudOff.textContent = "";
   engineStart();
@@ -2326,7 +2328,7 @@ function goDelayMs() {
 function msToGo() { return BT.match ? BT.match.goPerf - performance.now() : Infinity; }
 function endMatchLocal() {
   state = "menu";
-  setHud(false); $("battleNote").hidden = true; $("rankBox").hidden = true; $("viewBtns").hidden = true; $("btnMatchLeave").hidden = true;
+  setHud(false); $("battleNote").hidden = true; raceBoard.show(false, false); nameTags.clear(); $("viewBtns").hidden = true; $("btnMatchLeave").hidden = true;
   countBox.style.display = "none"; lapToast.className = ""; fctx.clearRect(0, 0, fx.width, fx.height);
   engineUpdate(0, false);
   showCard("bdone"); renderResult();
@@ -2702,8 +2704,8 @@ function botPose(b) {
 }
 function botLatLimit(ci) { const s = S[ci]; return Math.max(0, Math.min(W / 2, s.lim || Infinity) - BOT.edgeGap); }
 function newBot(id) {
-  const p = BT.players[id], lat0 = (p.team === "right" ? -1 : 1) * W / 4;
-  const b = { id, dist: 0, lat: lat0, lane: lat0 * BOT.laneRatio, v: 0, kLat: 0, fin: 0, h: 0, steer: 0, sentAt: 0, sentFin: -1, hitKey: "", x: 0, z: 0, ci: START_I };
+  const slot = gridSlotOf(id), lat0 = slot.lat;
+  const b = { id, dist: -slot.stepsBack, lat: lat0, lane: lat0 * BOT.laneRatio, v: 0, kLat: 0, fin: 0, h: 0, steer: 0, sentAt: 0, sentFin: -1, hitKey: "", x: 0, z: 0, ci: START_I };
   resetBoost(b);
   const a = String(BT.raw[id] || "").split(",");
   if (a.length >= 12 && +a[7] >= BT.startAt - 5000) { b.v = +a[3] || 0; b.fin = +a[5] || 0; b.dist = +a[10] || 0; b.lat = +a[11] || 0; b.h = +a[2] || 0; }
@@ -2836,32 +2838,18 @@ function sideAllQuit() {
   return null;
 }
 function setNote(text) { const el = $("battleNote"); el.hidden = !text; setText(el, text); }
-function renderRankBox(st) {
-  const list = $("rkList"), rowH = BATTLE.rankRowH;
-  list.style.height = (st.length * rowH) + "px";
-  while (BT.rankNums < st.length) {
-    const num = document.createElement("div"); num.className = "rkNum"; num.style.top = (BT.rankNums * rowH) + "px"; num.textContent = (BT.rankNums + 1) + "위";
-    list.appendChild(num); BT.rankNums++;
+class RaceLabels {
+  teamOf(id) { return null; }
+  card(id) { return { id, name: nickOf(id), team: this.teamOf(id) }; }
+  boardRows(st, highlightId) {
+    const leader = st[0];
+    return st.map((r, i) => Object.assign(this.card(r.id), { mine: r.id === highlightId, detail: r.fin ? "🏁 " + fmtTime(r.fin) : i === 0 || leader.fin ? progText(r.prog) : "+" + Math.max(0, Math.round((leader.prog - r.prog) * courseLen())) + "m" }));
   }
-  const live = {};
-  st.forEach((r, i) => {
-    live[r.id] = true;
-    let row = BT.rankRows[r.id];
-    if (!row) {
-      row = document.createElement("div"); row.className = "rkRow";
-      row.innerHTML = '<span class="sideDot"></span><b></b><small></small>';
-      row.style.top = (i * rowH) + "px";
-      list.appendChild(row); BT.rankRows[r.id] = row;
-    }
-    const p = BT.players[r.id] || {};
-    row.children[0].style.background = SIDE_COLOR[p.team] || "#8A978C";
-    setText(row.children[1], p.nickname || "?");
-    setText(row.children[2], r.fin ? "🏁 " + fmtTime(r.fin) : progText(r.prog));
-    const top = (i * rowH) + "px";
-    if (row.style.top !== top) row.style.top = top;
-  });
-  okeys(BT.rankRows).forEach(id => { if (!live[id]) { BT.rankRows[id].remove(); delete BT.rankRows[id]; } });
+  taggedCars() {
+    return racerIds().filter(id => BT.ents[id] && BT.ents[id].seen && id !== (BT.spec ? BT.viewId : BT.myId)).map(id => { const e = BT.ents[id]; return Object.assign(this.card(id), { x: e.x, y: e.y, z: e.z }); });
+  }
 }
+const raceLabels = new RaceLabels(), raceBoard = new TurboRaceBoard($("raceBoard")), nameTags = new TurboNameTags(THREE, scene);
 class SpectatorViewDirector {
   static OPENING_LEFT_SEC = 3;
   static HOLD_MS = 2000;
@@ -2883,15 +2871,16 @@ class SpectatorViewDirector {
   }
 }
 const specDirector = new SpectatorViewDirector();
-function renderViewBtns() {
+function renderViewBtns(st) {
   const ids = racerIds();
   if (ids.indexOf(BT.viewId) < 0) BT.viewId = ids[0] || null;
-  const key = ids.map(id => id + ":" + nickOf(id) + (id === BT.viewId ? "*" : "")).join("|");
+  const placeOf = id => st.findIndex(r => r.id === id) + 1;
+  const key = ids.map(id => id + ":" + placeOf(id) + nickOf(id) + (id === BT.viewId ? "*" : "")).join("|");
   if (BT.viewKey === key) return;
   BT.viewKey = key;
   $("viewBtns").innerHTML = ids.map(id => {
-    const p = BT.players[id];
-    return '<button type="button" data-id="' + id + '" class="' + (id === BT.viewId ? "on" : "") + '" style="border-color:' + SIDE_COLOR[p.team] + '"><small>' + SIDE_NAME[p.team] + " 자리</small>" + escHtml(p.nickname) + "</button>";
+    const card = raceLabels.card(id);
+    return '<button type="button" data-id="' + id + '" class="' + (id === BT.viewId ? "on" : "") + '"' + (card.team ? ' style="border-color:' + TurboTeamPalette.of(card.team) + '"' : "") + "><small>" + placeOf(id) + "위</small>" + escHtml(card.name) + "</button>";
   }).join("");
 }
 function renderBattleHud() {
@@ -2899,12 +2888,11 @@ function renderBattleHud() {
   if (st.some(r => r.fin) && !BT.match.firstFinAt) BT.match.firstFinAt = t;
   if (BT.spec) {
     specDirector.update(st, state === "race" || state === "done" ? elapsed : 0, performance.now());
-    renderRankBox(st); renderViewBtns();
-    setText($("rkTime"), "⏱ " + fmtTime(state === "race" ? elapsed : 0));
+    raceBoard.render(raceLabels.boardRows(st, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0)); renderViewBtns(st);
     return;
   }
   const idx = st.findIndex(r => r.id === BT.myId);
-  setText($("hudPos"), idx < 0 ? "—" : (idx + 1) + " / " + st.length);
+  raceBoard.render(raceLabels.boardRows(st, BT.myId), "");
   let note = "";
   if (P.fin) note = "🏁 완주! " + fmtTime(P.fin) + " · " + (idx + 1) + "위" + (st.every(r => r.fin) ? "" : " — 상대를 기다리는 중…");
   else if (BT.match.firstFinAt) note = "⏱ 상대가 완주했어요! " + Math.max(0, Math.ceil((BATTLE.dnfMs - (t - BT.match.firstFinAt)) / 1000)) + "초 안에 들어오세요";
@@ -2951,22 +2939,6 @@ class QuitGrace {
   }
 }
 const quitGrace = new QuitGrace();
-
-class RivalChip {
-  constructor() { this.box = $("hudRivalBox"); this.name = $("hudRival"); this.on = false; }
-  show(on) {
-    this.on = on;
-    this.box.hidden = !on;
-    hudBest.parentElement.style.display = on || OPEN ? "none" : "";
-    this.render();
-  }
-  render() {
-    if (!this.on) return;
-    const rival = racerOf(myTeam() === "left" ? "right" : "left");
-    setText(this.name, rival ? nickOf(rival) : "—");
-  }
-}
-const rivalChip = new RivalChip();
 
 class TurboRecentCourses {
   static KEY = "turbolap_recent_courses_v1";
@@ -3192,7 +3164,7 @@ $("mapBtns").onclick = e => {
 $("viewBtns").onclick = e => {
   const b = e.target.closest ? e.target.closest("button") : null;
   if (!b) return;
-  b.blur(); BT.viewId = b.getAttribute("data-id"); BT.viewKey = ""; specDirector.pickManually(standings()); renderViewBtns(); snapCamera();
+  b.blur(); BT.viewId = b.getAttribute("data-id"); BT.viewKey = ""; { const st = standings(); specDirector.pickManually(st); renderViewBtns(st); } snapCamera();
 };
 
 window.TL = { keys, P, CFG, camera, scene, renderer, tick, carFactory, courseStage, BT, get S() { return S; }, setTrack: k => { course = k; courseStage.show(k); resetCar(); } };

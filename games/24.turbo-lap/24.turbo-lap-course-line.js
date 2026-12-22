@@ -122,7 +122,10 @@ class TurboCourseLine {
     band(a, b, ya, yb) {
         return (i) => a >= b ? [this.edgeAt(i, a, ya), this.edgeAt(i, b, yb)] : [this.edgeAt(i, b, yb), this.edgeAt(i, a, ya)];
     }
-    gridLat() { return this.width / 4; }
+    gridSlot(order) {
+        const stepsBack = Math.floor(order / 2) * Math.round(TurboCourseLine.GRID_ROW_M / this.step);
+        return { index: this.wrap(this.start - stepsBack), lat: (order % 2 ? -1 : 1) * this.width / 4, stepsBack };
+    }
     near(x, z, dist) { return this.grid.anyWithin(x, z, dist); }
     ranges(pred) {
         const out = [];
@@ -165,5 +168,7 @@ class TurboCourseLine {
         return bi;
     }
 }
+TurboCourseLine.GRID_SLOTS = 4;
+TurboCourseLine.GRID_ROW_M = 9;
 TurboCourseLine.SHOULDER = 4.5;
 TurboCourseLine.GRID_CELL_M = 40;
