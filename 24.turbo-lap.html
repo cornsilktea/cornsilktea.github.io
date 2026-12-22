@@ -343,6 +343,7 @@
   #viewBtns { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 6; display: flex; gap: 8px; }
   #viewBtns button { font: inherit; font-weight: 800; font-size: 16px; padding: 10px 18px; border-radius: 10px; border: 2px solid rgba(255,255,255,.4); border-bottom-width: 4px; background: linear-gradient(135deg, rgba(16,18,28,.82), rgba(38,42,58,.72)); color: #fff; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   #viewBtns button.on { background: #D97B4F; box-shadow: 0 0 18px rgba(217,123,79,.6); }
+  #viewBtns button.seen { box-shadow: 0 0 0 3px rgba(217,123,79,.85); }
   #viewBtns button small { display: block; font-size: 11px; font-weight: 700; opacity: .85; }
   @media (max-width: 520px) {
     .codeNum { font-size: 36px; }
@@ -556,6 +557,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222c"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city-materials.js?v=20261222c"></script>
@@ -1932,7 +1934,7 @@ const BT = {
   db: null, ref: null, code: "", resume: new RoomResumeStore("turbo"), myId: new RoomResumeStore("turbo").identity(),
   players: {}, status: "", host: null, hostLoaded: false, course: "seoul", startAt: 0, result: null,
   subs: [], leaving: false, spec: false, match: null, ents: {}, raw: {}, sent: "", lastNet: 0, forceNet: false, statusSent: "",
-  viewId: null, viewKey: "", serverOffset: 0, hitSeq: 0, lobbyCarSig: "", queued: false
+  viewId: null, serverOffset: 0, hitSeq: 0, lobbyCarSig: "", queued: false
 };
 
 const classroomRoute = new TurboLapClassroomRoute({
@@ -2287,7 +2289,7 @@ function setBattleHud(on) {
 function resetMatchLocal() {
   okeys(BT.ents).forEach(removeEnt);
   okeys(BOTS).forEach(id => { delete BOTS[id]; });
-  BT.match = null; BT.spec = false; BT.sent = ""; BT.statusSent = ""; BT.viewKey = "";
+  BT.match = null; BT.spec = false; BT.sent = ""; BT.statusSent = "";
   raceBoard.clear(); nameTags.clear();
   if (playMode !== "battle") return;
   state = "menu"; setHud(false); setBattleHud(false);
@@ -2307,7 +2309,7 @@ function startMatchLocal() {
   raceRoster.reset();
   BT.statusSent = ""; BT.sent = ""; BT.lastNet = 0; BT.forceNet = true;
   BT.viewId = racerOf("left") || racerOf("right");
-  specDirector.reset();
+  spectatorScreen.reset();
   BT.match.goPerf = performance.now() + goDelayMs();
   const late = msToGo() < -1000;
   state = late ? "race" : "countdown"; cdTime = 0; cdShown = -1; goTimer = 0; elapsed = 0; finalMs = 0; shake = 0;
@@ -2850,45 +2852,40 @@ class RaceLabels {
   }
 }
 const raceLabels = new RaceLabels(), raceBoard = new TurboRaceBoard($("raceBoard")), nameTags = new TurboNameTags(THREE, scene);
-class SpectatorViewDirector {
-  static OPENING_LEFT_SEC = 3;
-  static HOLD_MS = 2000;
-  constructor() { this.reset(); }
-  reset() { this.lastSwitchMs = -Infinity; this.manualOrderKey = null; }
-  pickManually(standingsList) { this.manualOrderKey = this.orderKeyOf(standingsList); }
-  orderKeyOf(standingsList) { return standingsList.map(r => r.id).join(","); }
-  update(standingsList, raceSec, nowMs) {
-    if (this.manualOrderKey !== null) {
-      if (raceSec < SpectatorViewDirector.OPENING_LEFT_SEC || this.orderKeyOf(standingsList) === this.manualOrderKey) return;
-      this.manualOrderKey = null;
-    }
-    const wanted = raceSec < SpectatorViewDirector.OPENING_LEFT_SEC ? racerOf("left") : (standingsList[1] || standingsList[0] || {}).id;
-    if (!wanted || wanted === BT.viewId) return;
-    if (nowMs - this.lastSwitchMs < SpectatorViewDirector.HOLD_MS) return;
-    this.lastSwitchMs = nowMs;
-    BT.viewId = wanted; BT.viewKey = "";
-    snapCamera();
+class SpectatorScreen {
+  static AUTO = "auto";
+  constructor() { this.director = new TurboSpectatorDirector(); this.drawnKey = ""; }
+  reset() { this.director.reset(); this.drawnKey = ""; }
+  update(st) {
+    const metres = courseLen(), rows = st.map(r => ({ id: r.id, metres: r.prog * metres, finished: !!r.fin }));
+    const ids = racerIds(), raceSec = state === "race" || state === "done" ? elapsed : 0;
+    BT.viewId = this.director.update(rows, ids[ids.length - 1] || null, metres * (OPEN ? 1 : LAPS), raceSec, performance.now());
+    this.renderButtons(st);
+  }
+  choose(choice) {
+    if (choice === SpectatorScreen.AUTO) this.director.resumeAutomatic(); else this.director.pin(choice);
+    this.update(standings());
+  }
+  renderButtons(st) {
+    const automatic = this.director.automatic, places = new Map(st.map((r, i) => [r.id, i + 1]));
+    const key = automatic + "|" + racerIds().map(id => id + ":" + places.get(id) + nickOf(id) + (id === BT.viewId ? "*" : "")).join("|");
+    if (this.drawnKey === key) return;
+    this.drawnKey = key;
+    $("viewBtns").innerHTML = '<button type="button" data-view="' + SpectatorScreen.AUTO + '" class="' + (automatic ? "on" : "") + '"><small>접전 따라가기</small>🎥 자동</button>'
+      + racerIds().map(id => this.racerButton(id, places.get(id), automatic)).join("");
+  }
+  racerButton(id, place, automatic) {
+    const card = raceLabels.card(id), look = id !== BT.viewId ? "" : automatic ? "seen" : "on";
+    return '<button type="button" data-view="' + id + '" class="' + look + '"' + (card.team ? ' style="border-color:' + TurboTeamPalette.of(card.team) + '"' : "") + "><small>" + place + "위</small>" + escHtml(card.name) + "</button>";
   }
 }
-const specDirector = new SpectatorViewDirector();
-function renderViewBtns(st) {
-  const ids = racerIds();
-  if (ids.indexOf(BT.viewId) < 0) BT.viewId = ids[0] || null;
-  const placeOf = id => st.findIndex(r => r.id === id) + 1;
-  const key = ids.map(id => id + ":" + placeOf(id) + nickOf(id) + (id === BT.viewId ? "*" : "")).join("|");
-  if (BT.viewKey === key) return;
-  BT.viewKey = key;
-  $("viewBtns").innerHTML = ids.map(id => {
-    const card = raceLabels.card(id);
-    return '<button type="button" data-id="' + id + '" class="' + (id === BT.viewId ? "on" : "") + '"' + (card.team ? ' style="border-color:' + TurboTeamPalette.of(card.team) + '"' : "") + "><small>" + placeOf(id) + "위</small>" + escHtml(card.name) + "</button>";
-  }).join("");
-}
+const spectatorScreen = new SpectatorScreen();
 function renderBattleHud() {
   const st = frameStandings.get(), t = tnow();
   if (st.some(r => r.fin) && !BT.match.firstFinAt) BT.match.firstFinAt = t;
   if (BT.spec) {
-    specDirector.update(st, state === "race" || state === "done" ? elapsed : 0, performance.now());
-    raceBoard.render(raceLabels.boardRows(st, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0)); renderViewBtns(st);
+    spectatorScreen.update(st);
+    raceBoard.render(raceLabels.boardRows(st, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0));
     return;
   }
   const idx = st.findIndex(r => r.id === BT.myId);
@@ -3164,7 +3161,7 @@ $("mapBtns").onclick = e => {
 $("viewBtns").onclick = e => {
   const b = e.target.closest ? e.target.closest("button") : null;
   if (!b) return;
-  b.blur(); BT.viewId = b.getAttribute("data-id"); BT.viewKey = ""; { const st = standings(); specDirector.pickManually(st); renderViewBtns(st); } snapCamera();
+  b.blur(); spectatorScreen.choose(b.getAttribute("data-view"));
 };
 
 window.TL = { keys, P, CFG, camera, scene, renderer, tick, carFactory, courseStage, BT, get S() { return S; }, setTrack: k => { course = k; courseStage.show(k); resetCar(); } };
