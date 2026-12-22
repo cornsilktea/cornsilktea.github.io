@@ -130,7 +130,7 @@ class TurboRemoteCar {
         this.steerVis += (this.steer - this.steerVis) * ease;
         return jumped;
     }
-    jumpTo(x, z, h) { this.x = x; this.z = z; this.h = h; this.ci = this.road.nearestAnywhere(x, z); }
+    jumpTo(x, z, h) { this.x = x; this.z = z; this.h = h; this.ci = this.road.locate(x, z, this.prog); }
     predict(dt, now, ease) {
         const keep = Math.exp(-TurboRemoteCar.CATCH_UP_RATE * dt);
         this.ex *= keep;
@@ -225,7 +225,7 @@ class TurboCarContact {
     constructor(notify) {
         this.notify = notify;
     }
-    resolve(me, rivals) { rivals.forEach(rival => { if (rival.seen && !rival.fin)
+    resolve(me, rivals) { rivals.forEach(rival => { if (rival.seen && !rival.fin && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M)
         this.touch(me, rival); }); }
     receive(me, rival, notice, now) {
         const nowMs = performance.now();

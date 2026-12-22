@@ -484,6 +484,7 @@
       <button type="button" class="mapBtn" data-course="singapore" id="btnSingapore">싱가포르<small>2바퀴</small></button>
       <button type="button" class="mapBtn" data-course="hongkong" id="btnHongkong">홍콩<small>편도 코스</small></button>
       <button type="button" class="mapBtn" data-course="hawaii" id="btnHawaii">하와이<small>편도 코스</small></button>
+      <button type="button" class="mapBtn" data-course="japan" id="btnJapan" hidden>도쿄–오사카<small>시험 코스</small></button>
     </div>
     <table class="rtab">
       <thead><tr><th>코스</th><th>나의 최고 기록</th><th>🏆 세계신기록</th><th class="clsCol" hidden>🏫 우리 반</th></tr></thead>
@@ -492,6 +493,7 @@
         <tr data-course="singapore"><td>싱가포르</td><td><em id="bestSingapore">—</em></td><td><em id="wrSingapore">—</em><small id="wrWhoSingapore"></small></td><td class="clsCol" hidden><em id="crSingapore">—</em><small id="crWhoSingapore"></small></td></tr>
         <tr data-course="hongkong"><td>홍콩</td><td><em id="bestHongkong">—</em></td><td><em id="wrHongkong">—</em><small id="wrWhoHongkong"></small></td><td class="clsCol" hidden><em id="crHongkong">—</em><small id="crWhoHongkong"></small></td></tr>
         <tr data-course="hawaii"><td>하와이</td><td><em id="bestHawaii">—</em></td><td><em id="wrHawaii">—</em><small id="wrWhoHawaii"></small></td><td class="clsCol" hidden><em id="crHawaii">—</em><small id="crWhoHawaii"></small></td></tr>
+        <tr data-course="japan" hidden><td>도쿄–오사카</td><td><em id="bestJapan">—</em></td><td><em id="wrJapan">—</em><small id="wrWhoJapan"></small></td><td class="clsCol" hidden><em id="crJapan">—</em><small id="crWhoJapan"></small></td></tr>
       </tbody>
     </table>
     <div class="sect">🚗 차량 선택 <span style="font-weight:700">— 대전모드와 같은 차가 저장됩니다</span></div>
@@ -594,33 +596,36 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222o"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222m"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222p"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261222p"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222m"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city-materials.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261222m"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-seoul.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sunset.js?v=20261222m"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sunset.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-plan.js?v=20261222n"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-heights.js?v=20261222n"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-land.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-land.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-models.js?v=20261222n"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-sights.js?v=20261222n"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii.js?v=20261222n"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222n"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-land.js?v=20261222p"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan.js?v=20261222p"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222g"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
@@ -649,7 +654,7 @@ const CREDITS_HTML = "저작권 · 자동차 모델 (Sketchfab, 게임용으로 
 document.querySelectorAll(".creditText").forEach(el => { el.innerHTML = CREDITS_HTML; });
 
 const TRACKS = TurboCourseCatalog.ALL;
-const COURSES = TurboCourseCatalog.KEYS;
+const COURSES = TurboCourseCatalog.KEYS, SHOWN_COURSES = TurboCourseCatalog.keysFor(location.search);
 function capKey(k) { return k[0].toUpperCase() + k.slice(1); }
 const CAR_MODEL_KEYS = Object.keys(TurboCarFactory.FILES);
 const CAR_COLOR_KEYS = Object.keys(TurboCarFactory.COLORS);
@@ -686,7 +691,7 @@ class CarGarage {
   onChange(listener) { this.listeners.push(listener); }
 }
 const garage = new CarGarage();
-let pendingCourse = "seoul"; try { if (COURSES.includes(localStorage.getItem("turbolap_course_v1"))) pendingCourse = localStorage.getItem("turbolap_course_v1"); } catch (e) {}
+let pendingCourse = "seoul"; try { if (SHOWN_COURSES.includes(localStorage.getItem("turbolap_course_v1"))) pendingCourse = localStorage.getItem("turbolap_course_v1"); } catch (e) {}
 
 const $ = id => document.getElementById(id);
 
@@ -711,8 +716,8 @@ function fmtTime(ms) {
   return m + ":" + String(s).padStart(2, "0") + "." + String(c).padStart(2, "0");
 }
 const WRS = {};
-COURSES.forEach(k => { WRS[k] = window.WorldRecord ? WorldRecord("turbolap", { key: TurboCourseRecords.recordKey(k), lower: true, format: fmtTime }) : null; });
-const courseRecords = new TurboCourseRecords(COURSES, () => renderRecords());
+SHOWN_COURSES.forEach(k => { WRS[k] = window.WorldRecord && COURSES.includes(k) ? WorldRecord("turbolap", { key: TurboCourseRecords.recordKey(k), lower: true, format: fmtTime }) : null; });
+const courseRecords = new TurboCourseRecords(SHOWN_COURSES, () => renderRecords());
 const ghosts = new TurboGhostShelf(k => WRS[k] && WRS[k].rec ? WRS[k].rec.score : null, () => renderGhostButtons());
 const wrTried = {};
 function wrInfo(k) {
@@ -731,7 +736,7 @@ function crInfo(k) {
 }
 function setVal(el, text, none, cls) { el.textContent = text; el.className = cls + (none ? " none" : ""); }
 function renderRecords() {
-  COURSES.forEach(k => {
+  SHOWN_COURSES.forEach(k => {
     const cap = capKey(k), w = wrInfo(k);
     setVal($("best" + cap), courseRecords.bestOf(k) ? fmtTime(courseRecords.bestOf(k)) : "아직 없음", !courseRecords.bestOf(k), "");
     setVal($("wr" + cap), w.val, w.none, ""); $("wrWho" + cap).textContent = w.who;
@@ -778,9 +783,12 @@ class CourseWarmup {
   async kick() {
     if (!HQ_LOAD.ready || !courseStage.built || !this.builtKey) return;
     const seq = ++this.seq, key = this.builtKey;
-    await Promise.all(this.compileAllTargets()).catch(e => console.warn("[turbolap] 셰이더 미리 준비 실패:", e));
+    const jobs = this.compileAllTargets();
+    world.underOtherSky(() => jobs.push(...this.compileAllTargets()));
+    await Promise.all(jobs).catch(e => console.warn("[turbolap] 셰이더 미리 준비 실패:", e));
     if (seq !== this.seq) return;
     this.uploadTextures();
+    world.underOtherSky(() => world.render(0));
     this.warmKey = key;
     renderLoadGate(); battleLoadSync.refresh();
   }
@@ -829,7 +837,7 @@ const carFactory = new TurboCarFactory(THREE, manager => new GLTFLoader(manager)
 });
 function renderLoadGate() {
   const myModel = carFactory.model(garage.key), ok = HQ_LOAD.everReady && myModel.ready, warm = courseWarmup.isWarm(course);
-  ["btnModeTA", "btnCreate", "btnRandom", "btnJoin", "btnHawaii", "btnHongkong", "btnSingapore", "btnSeoul"].forEach(id => { $(id).disabled = !ok; });
+  ["btnModeTA", "btnCreate", "btnRandom", "btnJoin", "btnJapan", "btnHawaii", "btnHongkong", "btnSingapore", "btnSeoul"].forEach(id => { $(id).disabled = !ok; });
   $("btnGo").disabled = !ok || !warm;
   carPicker.mark();
   TurboLapLoading.paint(myModel, warm);
@@ -859,7 +867,7 @@ const world = new TurboWorld(THREE, stage, {
   loadHdr: (url, done, failed) => new RGBELoader(HQ_MANAGER).load(url, done, undefined, failed),
   nightScreen: size => new NightScreen(size),
   retry: (name, attempt) => LoadRetry.run(name, HQ_MANAGER, attempt),
-  nightChanged: on => carFactory.setNight(on)
+  nightChanged: on => { carFactory.setNight(on); courseStage.showNight(on); }
 });
 const chaseCamera = new TurboChaseCamera(THREE, camera);
 const groundFx = new TurboGroundFx(THREE, scene, camera, () => carFactory.model(garage.key).rearWheelSpots(TurboCarFactory.SCALE) || [[-0.62, 1.1], [0.62, 1.1]]);
@@ -889,6 +897,7 @@ class CourseStage {
   }
   botGuide() { return this.guide || (this.guide = new TurboBotGuide(this.road)); }
   lookFrom(eye, x, z) { if (this.shelf.current) this.shelf.current.lookFrom(eye, x, z); }
+  showNight(on) { if (this.shelf.current) this.shelf.current.showNight(on); }
   animate(dt, seconds) { if (this.shelf.current) this.shelf.current.animate(dt, seconds); }
 }
 const courseStage = new CourseStage(new TurboCourseShelf(scene, new TurboCityFactory(THREE, mergeGeometries, textureKit, commonMaterials, sunset)));
@@ -1162,7 +1171,7 @@ function recover() {
   P.recover(); chaseCamera.shakeExactly(0);
 }
 function loadRecords() {
-  COURSES.forEach(k => { const WR = WRS[k]; if (WR) WR.load().then(() => { wrTried[k] = true; renderRecords(); }); });
+  SHOWN_COURSES.forEach(k => { const WR = WRS[k]; if (WR) WR.load().then(() => { wrTried[k] = true; renderRecords(); }); });
 }
 function showMenu() {
   playMode = "ta"; setBattleHud(false);
@@ -1643,7 +1652,7 @@ function renderLobby() {
   if (!BT.ref || cardNow !== "lobby") return;
   const me = BT.players[BT.myId]; if (!me) return;
   const host = isHost();
-  setHtml($("mapBtns"), COURSES.map(k => '<button type="button" class="mapBtn' + (k === BT.course ? " on" : "") + '" data-course="' + k + '"' + (host ? "" : " disabled") + ">" +
+  setHtml($("mapBtns"), SHOWN_COURSES.map(k => '<button type="button" class="mapBtn' + (k === BT.course ? " on" : "") + '" data-course="' + k + '"' + (host ? "" : " disabled") + ">" +
     TRACKS[k].name + "<small>" + (TRACKS[k].open ? "편도 코스" : TRACKS[k].laps + "바퀴") + "</small></button>").join(""));
   $("mapHint").textContent = host ? "" : "— 방장이 고릅니다";
   const view = { mode: BT.mode, players: BT.players, seats: seatsNow(), myId: BT.myId, hostId: BT.host, carLabel };
@@ -2239,7 +2248,8 @@ $("viewBtns").onclick = e => {
 };
 
 window.TL = { keys: drivePad.keys, P, camera, scene, renderer, tick, carFactory, courseStage, BT, get S() { return courseStage.line.points; }, setTrack: k => { course = k; courseStage.show(k); resetCar(); } };
-COURSES.forEach(k => { if (WRS[k]) WRS[k].onChange(renderRecords); });
+SHOWN_COURSES.forEach(k => document.querySelectorAll('#cardCourse [data-course="' + k + '"]').forEach(el => { el.hidden = false; }));
+SHOWN_COURSES.forEach(k => { if (WRS[k]) WRS[k].onChange(renderRecords); });
 courseStage.show(course); resetCar(); updateCar(0); showMenu();
 class TurboResumeStarter {
   static run() {

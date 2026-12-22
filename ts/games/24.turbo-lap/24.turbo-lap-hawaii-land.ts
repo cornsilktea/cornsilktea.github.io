@@ -1,4 +1,13 @@
-class TurboHeightField {
+interface TurboLandGrid {
+  readonly frame: TurboLandFrame; readonly cell: number; readonly columns: number; readonly rows: number;
+  valueAt(column: number, row: number): number;
+  paintAt?(x: number, z: number, height: number): number[];
+  openAt?(x: number, z: number): boolean;
+}
+
+interface TurboSeaBed { readonly frame: TurboLandFrame; heightAt(x: number, z: number): number }
+
+class TurboHeightField implements TurboLandGrid {
   readonly columns: number;
   readonly rows: number;
   readonly cell: number;
@@ -22,7 +31,8 @@ class TurboHeightField {
   }
 }
 
-class TurboIslandLand {
+class TurboIslandLand implements TurboSeaBed {
+  readonly frame = TurboHawaiiPlan.ISLAND;
   readonly field = new TurboHeightField(TurboHawaiiPlan.ISLAND, TurboHawaiiHeights.ISLAND);
   readonly far = new TurboHeightField(TurboHawaiiPlan.FAR, TurboHawaiiHeights.FAR);
 
@@ -53,7 +63,7 @@ class TurboLandMesh {
   static readonly CHUNK_CELLS = 24;
   static readonly HIDDEN_BELOW = -3;
 
-  constructor(private readonly three: ThreeModule, private readonly field: TurboHeightField, private readonly material: TurboMaterialSlot) {}
+  constructor(private readonly three: ThreeModule, private readonly field: TurboLandGrid, private readonly material: TurboMaterialSlot) {}
 
   build(group: TurboObject, shaded: boolean): void {
     const size = TurboLandMesh.CHUNK_CELLS;
@@ -65,21 +75,24 @@ class TurboLandMesh {
   }
 
   private chunk(c0: number, r0: number, c1: number, r1: number): TurboGeometry | null {
-    const field = this.field, frame = field.frame, across = c1 - c0 + 1, positions: number[] = [], normals: number[] = [], uvs: number[] = [], index: number[] = [], normal = new this.three.Vector3();
+    const field = this.field, frame = field.frame, across = c1 - c0 + 1, positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], index: number[] = [], normal = new this.three.Vector3();
     for (let row = r0; row <= r1; row++) for (let column = c0; column <= c1; column++) {
       const x = column * field.cell, z = row * field.cell;
       normal.set(field.valueAt(column - 1, row) - field.valueAt(column + 1, row), field.cell * 2, field.valueAt(column, row - 1) - field.valueAt(column, row + 1)).normalize();
       positions.push(frame.x + x, field.valueAt(column, row), frame.z + z); normals.push(normal.x, normal.y, normal.z); uvs.push(x / frame.width, 1 - z / frame.depth);
+      if (field.paintAt) colors.push(...field.paintAt(frame.x + x, frame.z + z, field.valueAt(column, row)));
     }
     for (let row = r0; row < r1; row++) for (let column = c0; column < c1; column++) {
       const A = field.valueAt(column, row), B = field.valueAt(column + 1, row), C = field.valueAt(column, row + 1), D = field.valueAt(column + 1, row + 1);
       if (Math.max(A, B, C, D) < TurboLandMesh.HIDDEN_BELOW) continue;
+      if (field.openAt && field.openAt(frame.x + (column + 0.5) * field.cell, frame.z + (row + 0.5) * field.cell)) continue;
       const a = (row - r0) * across + column - c0, b = a + 1, c = a + across, d = c + 1;
       if (Math.abs(A - D) < Math.abs(B - C)) index.push(a, c, d, a, d, b); else index.push(a, c, b, b, c, d);
     }
     if (!index.length) return null;
     const geometry = new this.three.BufferGeometry();
     geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3)); geometry.setAttribute("normal", new this.three.Float32BufferAttribute(normals, 3)); geometry.setAttribute("uv", new this.three.Float32BufferAttribute(uvs, 2));
+    if (colors.length) geometry.setAttribute("color", new this.three.Float32BufferAttribute(colors, 3));
     return geometry.setIndex(index);
   }
 }
@@ -91,8 +104,8 @@ class TurboIslandSea {
   readonly mesh: Three<"Mesh">;
   private readonly clock = { value: 0 };
 
-  constructor(three: ThreeModule, tex: TurboTextureKit, land: TurboIslandLand, sunset: TurboSunset) {
-    const { x, z, width, depth } = TurboHawaiiPlan.ISLAND, ripples = TurboIslandSea.choppyNormal(tex);
+  constructor(three: ThreeModule, tex: TurboTextureKit, land: TurboSeaBed, sunset: TurboSunset) {
+    const { x, z, width, depth } = land.frame, ripples = TurboIslandSea.choppyNormal(tex);
     const material = new three.ShaderMaterial({
       toneMapped: false,
       uniforms: Object.assign({
@@ -154,8 +167,8 @@ class TurboIslandSea {
     return tex.heightNormal(size, size, (x, y) => layer(x, y, 9) * 2.6 + layer(x, y, 21) * 1.2 + layer(x, y, 47) * 0.5, 3);
   }
 
-  private static depthChart(three: ThreeModule, land: TurboIslandLand): Three<"DataTexture"> {
-    const size = TurboIslandSea.CHART, { x, z, width, depth } = TurboHawaiiPlan.ISLAND, data = new Uint8Array(size * size * 4);
+  private static depthChart(three: ThreeModule, land: TurboSeaBed): Three<"DataTexture"> {
+    const size = TurboIslandSea.CHART, { x, z, width, depth } = land.frame, data = new Uint8Array(size * size * 4);
     for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
       const below = TurboHawaiiPlan.SEA_LEVEL - land.heightAt(x + (column + 0.5) / size * width, z + (row + 0.5) / size * depth);
       data[(row * size + column) * 4] = Math.max(0, Math.min(1, below / TurboIslandSea.DEEP_AT)) * 255;

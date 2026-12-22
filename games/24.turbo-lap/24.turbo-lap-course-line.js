@@ -106,7 +106,7 @@ class TurboCourseLine {
             const e = this.edgeAt(i, off * sg, 0);
             for (let j = 0; j < this.count; j += 2) {
                 const dx = this.points[j].p.x - e.x, dz = this.points[j].p.z - e.z;
-                if (dx * dx + dz * dz < (off - 0.3) * (off - 0.3)) {
+                if (dx * dx + dz * dz < (off - 0.3) * (off - 0.3) && Math.abs(this.points[j].p.y - e.y) < TurboCourseLine.STACKED_M) {
                     folded++;
                     return false;
                 }
@@ -126,6 +126,7 @@ class TurboCourseLine {
         const stepsBack = Math.floor(order / 2) * Math.round(TurboCourseLine.GRID_ROW_M / this.step);
         return { index: this.wrap(this.start - stepsBack), lat: (order % 2 ? -1 : 1) * this.width / 4, stepsBack };
     }
+    indexAt(progress) { return this.wrap(Math.round(this.start + progress * (this.finish - this.start))); }
     near(x, z, dist) { return this.grid.anyWithin(x, z, dist); }
     ranges(pred) {
         const out = [];
@@ -172,3 +173,4 @@ TurboCourseLine.GRID_SLOTS = 4;
 TurboCourseLine.GRID_ROW_M = 9;
 TurboCourseLine.SHOULDER = 4.5;
 TurboCourseLine.GRID_CELL_M = 40;
+TurboCourseLine.STACKED_M = 5;

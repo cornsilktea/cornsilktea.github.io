@@ -70,6 +70,12 @@ class TurboRoad {
         } });
         return found;
     }
+    locate(x, z, progress) {
+        if (!this.line.open || progress < 0)
+            return this.nearestAnywhere(x, z);
+        const i = this.nearest(x, z, this.line.indexAt(progress)), p = this.line.points[i].p;
+        return Math.hypot(p.x - x, p.z - z) < this.line.width ? i : this.nearestAnywhere(x, z);
+    }
     lateral(i, x, z) { const s = this.line.points[i]; return (x - s.p.x) * s.n.x + (z - s.p.z) * s.n.z; }
     along(i, x, z) { const s = this.line.points[i]; return (x - s.p.x) * s.t.x + (z - s.p.z) * s.t.z; }
     heightAt(i, along) {

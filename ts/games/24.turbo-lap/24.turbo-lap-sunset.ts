@@ -1,16 +1,3 @@
-interface TurboDaylight {
-  at: number;
-  elevation: number;
-  dusk: number;
-  sunColor: number;
-  sunPower: number;
-  skyLight: number;
-  groundLight: number;
-  ambient: number;
-  reflection: number;
-  fog: number;
-}
-
 interface TurboSunsetUniforms {
   [name: string]: { value: unknown };
   sunDirection: { value: Three<"Vector3"> };
@@ -25,14 +12,6 @@ class TurboSunset {
   static readonly PICTURE_SUN_AZIMUTH = 34 * Math.PI / 180;
   static readonly LOWEST_SHADOW = 14 * Math.PI / 180;
   static readonly GLIDE_PER_SEC = 2.4;
-  static readonly HOURS: readonly TurboDaylight[] = [
-    { at: 0, elevation: 58, dusk: 0, sunColor: 0xFFF2DF, sunPower: 3.0, skyLight: 0xD8E8FF, groundLight: 0x6F7350, ambient: 0.45, reflection: 0.9, fog: 0xBCD0E4 },
-    { at: 0.46, elevation: 44, dusk: 0.04, sunColor: 0xFFEFD6, sunPower: 3.0, skyLight: 0xD8E8FF, groundLight: 0x6F7350, ambient: 0.45, reflection: 0.88, fog: 0xBCD0E4 },
-    { at: 0.62, elevation: 27, dusk: 0.3, sunColor: 0xFFD9A0, sunPower: 2.9, skyLight: 0xD6DCF2, groundLight: 0x756A4C, ambient: 0.6, reflection: 0.75, fog: 0xCFC9CC },
-    { at: 0.78, elevation: 14, dusk: 0.68, sunColor: 0xFFB56A, sunPower: 2.6, skyLight: 0xCDBFE0, groundLight: 0x7A5C48, ambient: 1.0, reflection: 0.52, fog: 0xD8AE9C },
-    { at: 0.9, elevation: 6.5, dusk: 0.9, sunColor: 0xFF9750, sunPower: 2.3, skyLight: 0xC4A8D6, groundLight: 0x7C5046, ambient: 1.3, reflection: 0.4, fog: 0xD6937C },
-    { at: 1, elevation: 2.3, dusk: 1, sunColor: 0xFF8440, sunPower: 2.1, skyLight: 0xBE9CCF, groundLight: 0x7A4844, ambient: 1.4, reflection: 0.34, fog: 0xCB8070 }
-  ];
   static readonly SKY_GLSL = `
     uniform vec3 sunDirection;
     uniform float dusk;
@@ -62,6 +41,7 @@ class TurboSunset {
   ambient = 0.45;
   reflection = 0.9;
   private phase = 0;
+  private hours = TurboDayPlans.HAWAII.hours;
   private readonly later: Three<"Color">;
 
   constructor(private readonly three: ThreeModule) {
@@ -71,10 +51,12 @@ class TurboSunset {
     this.settle(0);
   }
 
+  follow(plan: TurboDayPlan): void { this.hours = plan.hours; this.settle(this.phase); }
+
   glideTo(phase: number, dt: number): void { this.settle(this.phase + (phase - this.phase) * Math.min(1, dt * TurboSunset.GLIDE_PER_SEC)); }
 
   settle(phase: number): void {
-    const now = this.phase = Math.max(0, Math.min(1, phase)), hours = TurboSunset.HOURS;
+    const now = this.phase = Math.max(0, Math.min(1, phase)), hours = this.hours;
     const next = Math.max(1, hours.findIndex(hour => hour.at >= now)), a = hours[next - 1], b = hours[next], k = (now - a.at) / (b.at - a.at);
     const between = (from: number, to: number) => from + (to - from) * k;
     const elevation = between(a.elevation, b.elevation) * Math.PI / 180, azimuth = TurboSunset.NOON_AZIMUTH + (TurboSunset.FINISH_AZIMUTH - TurboSunset.NOON_AZIMUTH) * now;

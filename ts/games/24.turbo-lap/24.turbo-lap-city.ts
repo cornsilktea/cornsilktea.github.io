@@ -108,6 +108,8 @@ abstract class TurboScenery {
     });
   }
 
+  showNight(_on: boolean): void {}
+
   protected baseHeight(_x: number, _z: number): number { return 0; }
 
   construct(): this {

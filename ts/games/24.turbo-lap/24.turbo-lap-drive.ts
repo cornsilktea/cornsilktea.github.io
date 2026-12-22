@@ -93,6 +93,12 @@ class TurboRoad {
     return found;
   }
 
+  locate(x: number, z: number, progress: number): number {
+    if (!this.line.open || progress < 0) return this.nearestAnywhere(x, z);
+    const i = this.nearest(x, z, this.line.indexAt(progress)), p = this.line.points[i].p;
+    return Math.hypot(p.x - x, p.z - z) < this.line.width ? i : this.nearestAnywhere(x, z);
+  }
+
   lateral(i: number, x: number, z: number): number { const s = this.line.points[i]; return (x - s.p.x) * s.n.x + (z - s.p.z) * s.n.z; }
 
   along(i: number, x: number, z: number): number { const s = this.line.points[i]; return (x - s.p.x) * s.t.x + (z - s.p.z) * s.t.z; }

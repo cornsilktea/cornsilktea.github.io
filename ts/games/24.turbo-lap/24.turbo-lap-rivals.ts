@@ -109,7 +109,7 @@ class TurboRemoteCar {
     return jumped;
   }
 
-  private jumpTo(x: number, z: number, h: number): void { this.x = x; this.z = z; this.h = h; this.ci = this.road.nearestAnywhere(x, z); }
+  private jumpTo(x: number, z: number, h: number): void { this.x = x; this.z = z; this.h = h; this.ci = this.road.locate(x, z, this.prog); }
 
   private predict(dt: number, now: number, ease: number): boolean {
     const keep = Math.exp(-TurboRemoteCar.CATCH_UP_RATE * dt);
@@ -180,7 +180,7 @@ class TurboRemoteCar {
 class TurboCarContact {
   constructor(private readonly notify: (id: string, nx: number, nz: number, impulse: number) => void) {}
 
-  resolve(me: TurboDriver, rivals: TurboRemoteCar[]): void { rivals.forEach(rival => { if (rival.seen && !rival.fin) this.touch(me, rival); }); }
+  resolve(me: TurboDriver, rivals: TurboRemoteCar[]): void { rivals.forEach(rival => { if (rival.seen && !rival.fin && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M) this.touch(me, rival); }); }
 
   receive(me: TurboDriver, rival: TurboRemoteCar | undefined, notice: TurboHitNotice, now: number): void {
     const nowMs = performance.now();

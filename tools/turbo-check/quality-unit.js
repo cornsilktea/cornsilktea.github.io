@@ -5,7 +5,7 @@ class QualityCheck {
   constructor() {
     const read = name => fs.readFileSync(path.join(__dirname, "../../games/24.turbo-lap/24.turbo-lap-" + name + ".js"), "utf8");
     this.window = { devicePixelRatio: 1, innerWidth: 1920, innerHeight: 1080 };
-    [this.Quality, this.Stage] = vm.runInNewContext(read("world") + ";[TurboDesktopQuality, TurboStage]", { window: this.window });
+    [this.Quality, this.Stage] = vm.runInNewContext(read("daylight") + "\n" + read("world") + ";[TurboDesktopQuality, TurboStage]", { window: this.window });
     this.failed = 0; this.passed = 0;
   }
   expect(name, ok, detail) { if (ok) this.passed++; else { this.failed++; console.log("실패:", name, detail); } }
