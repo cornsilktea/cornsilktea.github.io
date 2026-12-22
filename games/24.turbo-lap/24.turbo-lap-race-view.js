@@ -68,7 +68,7 @@ TurboNameTag.WIDTH = 384;
 TurboNameTag.HEIGHT = 96;
 TurboNameTag.FONT_PX = 46;
 TurboNameTag.MIN_FONT_PX = 26;
-TurboNameTag.LIFT_M = 2.5;
+TurboNameTag.LIFT_M = 1.25;
 TurboNameTag.SIZE_PER_M = 0.046;
 TurboNameTag.MIN_HEIGHT_M = 0.62;
 TurboNameTag.MAX_HEIGHT_M = 5;
@@ -98,13 +98,68 @@ class TurboNameTags {
     }
     remove(id, tag) { this.scene.remove(tag.sprite); tag.dispose(); this.tags.delete(id); }
 }
+class TurboSettledPlaces {
+    constructor() {
+        this.order = [];
+        this.gaps = new Map();
+        this.gapsAt = -Infinity;
+        this.aheadSince = new Map();
+    }
+    clear() { this.order = []; this.gaps.clear(); this.gapsAt = -Infinity; this.aheadSince.clear(); }
+    update(ranking, nowMs) {
+        const place = new Map(ranking.map((racer, index) => [racer.id, index])), racers = new Map(ranking.map(racer => [racer.id, racer]));
+        const kept = this.order.filter(id => racers.has(id));
+        ranking.forEach((racer, index) => { if (!kept.includes(racer.id))
+            kept.splice(index, 0, racer.id); });
+        this.noteOvertakes(kept, place, nowMs);
+        const changed = this.settle(kept, racers, place, nowMs) || kept.length !== this.order.length;
+        this.order = kept;
+        if (changed || nowMs - this.gapsAt >= TurboSettledPlaces.GAP_REFRESH_MS)
+            this.measureGaps(racers, nowMs);
+        return kept;
+    }
+    gapOf(id) { return this.gaps.get(id) || 0; }
+    noteOvertakes(order, place, nowMs) {
+        order.forEach((front, index) => order.slice(index + 1).forEach(back => {
+            const key = back + ">" + front;
+            if (place.get(back) > place.get(front))
+                this.aheadSince.delete(key);
+            else if (!this.aheadSince.has(key))
+                this.aheadSince.set(key, nowMs);
+        }));
+    }
+    settle(order, racers, place, nowMs) {
+        let changed = false;
+        for (let pass = 1; pass < order.length; pass++)
+            for (let at = 1; at < order.length; at++) {
+                const front = racers.get(order[at - 1]), back = racers.get(order[at]);
+                if (place.get(back.id) > place.get(front.id) || !this.accepted(front, back, nowMs))
+                    continue;
+                order[at - 1] = back.id;
+                order[at] = front.id;
+                changed = true;
+                this.aheadSince.delete(back.id + ">" + front.id);
+            }
+        return changed;
+    }
+    accepted(front, back, nowMs) {
+        const since = this.aheadSince.get(back.id + ">" + front.id);
+        return back.finished || back.metres - front.metres >= TurboSettledPlaces.CLEAR_LEAD_M || (since !== undefined && nowMs - since >= TurboSettledPlaces.HOLD_MS);
+    }
+    measureGaps(racers, nowMs) {
+        const lead = racers.get(this.order[0]);
+        this.gapsAt = nowMs;
+        racers.forEach(racer => this.gaps.set(racer.id, lead ? Math.max(0, Math.round(lead.metres - racer.metres)) : 0));
+    }
+}
+TurboSettledPlaces.HOLD_MS = 1200;
+TurboSettledPlaces.CLEAR_LEAD_M = 15;
+TurboSettledPlaces.GAP_REFRESH_MS = 500;
 class TurboRaceBoard {
     constructor(box) {
         this.box = box;
         this.rows = new Map();
         this.time = this.append(box, "div", "rbTime");
-        this.score = this.append(box, "div", "rbScore");
-        this.score.hidden = true;
         this.list = this.append(box, "div", "rbList");
     }
     show(visible, spectating) {
@@ -113,15 +168,6 @@ class TurboRaceBoard {
         this.time.hidden = !spectating;
     }
     clear() { this.rows.forEach(row => row.remove()); this.rows.clear(); }
-    showScore(score) {
-        const text = score ? score.blue + ":" + score.red : "";
-        if (this.score.dataset.text === text)
-            return;
-        this.score.dataset.text = text;
-        this.score.hidden = !score;
-        if (score)
-            this.score.innerHTML = '<b class="blue">파랑 ' + score.blue + "</b><i>:</i><b class=\"red\">" + score.red + " 빨강</b>";
-    }
     render(rows, timeText) {
         const live = new Set(rows.map(row => row.id));
         this.rows.forEach((element, id) => { if (!live.has(id)) {

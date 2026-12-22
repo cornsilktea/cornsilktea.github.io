@@ -17,6 +17,12 @@ interface TurboTaggedCar extends TurboRacerCard {
   z: number;
 }
 
+interface TurboPlacedRacer {
+  id: string;
+  metres: number;
+  finished: boolean;
+}
+
 class TurboTeamPalette {
   static readonly SOLO = "#2A2F45";
   static readonly TEAMS: Record<TurboTeam, string> = { blue: "#1F6FE0", red: "#D93A2B" };
@@ -29,7 +35,7 @@ class TurboNameTag {
   static readonly HEIGHT = 96;
   static readonly FONT_PX = 46;
   static readonly MIN_FONT_PX = 26;
-  static readonly LIFT_M = 2.5;
+  static readonly LIFT_M = 1.25;
   static readonly SIZE_PER_M = 0.046;
   static readonly MIN_HEIGHT_M = 0.62;
   static readonly MAX_HEIGHT_M = 5;
@@ -111,17 +117,69 @@ class TurboNameTags {
   private remove(id: string, tag: TurboNameTag): void { this.scene.remove(tag.sprite); tag.dispose(); this.tags.delete(id); }
 }
 
+class TurboSettledPlaces {
+  static readonly HOLD_MS = 1200;
+  static readonly CLEAR_LEAD_M = 15;
+  static readonly GAP_REFRESH_MS = 500;
+  private order: string[] = [];
+  private gaps = new Map<string, number>();
+  private gapsAt = -Infinity;
+  private readonly aheadSince = new Map<string, number>();
+
+  clear(): void { this.order = []; this.gaps.clear(); this.gapsAt = -Infinity; this.aheadSince.clear(); }
+
+  update(ranking: TurboPlacedRacer[], nowMs: number): string[] {
+    const place = new Map(ranking.map((racer, index) => [racer.id, index])), racers = new Map(ranking.map(racer => [racer.id, racer]));
+    const kept = this.order.filter(id => racers.has(id));
+    ranking.forEach((racer, index) => { if (!kept.includes(racer.id)) kept.splice(index, 0, racer.id); });
+    this.noteOvertakes(kept, place, nowMs);
+    const changed = this.settle(kept, racers, place, nowMs) || kept.length !== this.order.length;
+    this.order = kept;
+    if (changed || nowMs - this.gapsAt >= TurboSettledPlaces.GAP_REFRESH_MS) this.measureGaps(racers, nowMs);
+    return kept;
+  }
+
+  gapOf(id: string): number { return this.gaps.get(id) || 0; }
+
+  private noteOvertakes(order: string[], place: Map<string, number>, nowMs: number): void {
+    order.forEach((front, index) => order.slice(index + 1).forEach(back => {
+      const key = back + ">" + front;
+      if (place.get(back)! > place.get(front)!) this.aheadSince.delete(key);
+      else if (!this.aheadSince.has(key)) this.aheadSince.set(key, nowMs);
+    }));
+  }
+
+  private settle(order: string[], racers: Map<string, TurboPlacedRacer>, place: Map<string, number>, nowMs: number): boolean {
+    let changed = false;
+    for (let pass = 1; pass < order.length; pass++) for (let at = 1; at < order.length; at++) {
+      const front = racers.get(order[at - 1])!, back = racers.get(order[at])!;
+      if (place.get(back.id)! > place.get(front.id)! || !this.accepted(front, back, nowMs)) continue;
+      order[at - 1] = back.id; order[at] = front.id; changed = true;
+      this.aheadSince.delete(back.id + ">" + front.id);
+    }
+    return changed;
+  }
+
+  private accepted(front: TurboPlacedRacer, back: TurboPlacedRacer, nowMs: number): boolean {
+    const since = this.aheadSince.get(back.id + ">" + front.id);
+    return back.finished || back.metres - front.metres >= TurboSettledPlaces.CLEAR_LEAD_M || (since !== undefined && nowMs - since >= TurboSettledPlaces.HOLD_MS);
+  }
+
+  private measureGaps(racers: Map<string, TurboPlacedRacer>, nowMs: number): void {
+    const lead = racers.get(this.order[0]);
+    this.gapsAt = nowMs;
+    racers.forEach(racer => this.gaps.set(racer.id, lead ? Math.max(0, Math.round(lead.metres - racer.metres)) : 0));
+  }
+}
+
 class TurboRaceBoard {
   static readonly ROW_PX = 34;
   private readonly rows = new Map<string, HTMLElement>();
   private readonly time: HTMLElement;
-  private readonly score: HTMLElement;
   private readonly list: HTMLElement;
 
   constructor(private readonly box: HTMLElement) {
     this.time = this.append(box, "div", "rbTime");
-    this.score = this.append(box, "div", "rbScore");
-    this.score.hidden = true;
     this.list = this.append(box, "div", "rbList");
   }
 
@@ -132,13 +190,6 @@ class TurboRaceBoard {
   }
 
   clear(): void { this.rows.forEach(row => row.remove()); this.rows.clear(); }
-
-  showScore(score: Record<TurboTeam, number> | null): void {
-    const text = score ? score.blue + ":" + score.red : "";
-    if (this.score.dataset.text === text) return;
-    this.score.dataset.text = text; this.score.hidden = !score;
-    if (score) this.score.innerHTML = '<b class="blue">파랑 ' + score.blue + "</b><i>:</i><b class=\"red\">" + score.red + " 빨강</b>";
-  }
 
   render(rows: TurboBoardRow[], timeText: string): void {
     const live = new Set(rows.map(row => row.id));

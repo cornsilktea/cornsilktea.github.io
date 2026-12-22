@@ -355,12 +355,6 @@
   #raceBoard { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 122px); left: 14px; z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
   #raceBoard.spectating { top: 8px; width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
   .rbTime { margin: 0 0 8px 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .rbScore { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 2px; font-size: 18px; font-variant-numeric: tabular-nums; }
-  .rbScore[hidden] { display: none; }
-  .rbScore b { padding: 2px 9px; border-radius: 6px; font-weight: 800; }
-  .rbScore b.blue { background: #1F6FE0; }
-  .rbScore b.red { background: #D93A2B; }
-  .rbScore i { font-style: normal; font-weight: 800; }
   .rbList { position: relative; }
   .rbRow { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding-right: 9px; border-radius: 7px; overflow: hidden; background: rgba(16,18,28,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .45s cubic-bezier(.3, 1, .4, 1); }
   .rbRow.mine { background: rgba(217,123,79,.6); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
@@ -618,7 +612,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222f"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -1680,7 +1674,7 @@ function resetMatchLocal() {
   okeys(BT.ents).forEach(removeEnt);
   okeys(BOTS).forEach(id => { delete BOTS[id]; });
   BT.match = null; BT.spec = false; BT.sent = ""; BT.statusSent = "";
-  raceBoard.clear(); nameTags.clear();
+  raceBoard.clear(); settledPlaces.clear(); nameTags.clear();
   if (playMode !== "battle") return;
   state = "menu"; setHud(false); setBattleHud(false);
   countBox.style.display = "none"; lapToast.className = ""; speedLines.clear();
@@ -1911,30 +1905,28 @@ function rosterLines(st) {
 function setNote(text) { const el = $("battleNote"); el.hidden = !text; setText(el, text); }
 class RaceLabels {
   teamOf(id) { return BT.mode === "team" ? TurboRoomRules.colorOf(TurboRoomRules.teamOf(seatsNow().seatOf(id))) : null; }
-  liveScore(st) {
-    if (BT.mode !== "team") return null;
-    const score = TurboReferee.score(rosterLines(st).map((line, i) => Object.assign(line, { points: TurboRoomRules.POINTS[i] || 0 })));
-    return { blue: score.left, red: score.right };
-  }
   card(id) { return { id, name: nickOf(id), team: this.teamOf(id) }; }
+  settled(st) {
+    const road = courseStage.road, byId = new Map(st.map(r => [r.id, r]));
+    return settledPlaces.update(st.map(r => ({ id: r.id, metres: Math.min(r.prog, road.raceLaps) * road.raceMetres, finished: !!r.fin })), performance.now()).map(id => byId.get(id));
+  }
   boardRows(st, highlightId) {
-    const leader = st[0];
-    return st.map((r, i) => Object.assign(this.card(r.id), { mine: r.id === highlightId, detail: r.fin ? "🏁 " + fmtTime(r.fin) : i === 0 || leader.fin ? progText(r.prog) : "+" + Math.max(0, Math.round((leader.prog - r.prog) * courseStage.road.raceMetres)) + "m" }));
+    return st.map((r, i) => Object.assign(this.card(r.id), { mine: r.id === highlightId, detail: r.fin ? "🏁 " + fmtTime(r.fin) : i === 0 ? "" : "+" + settledPlaces.gapOf(r.id) + "m" }));
   }
   taggedCars() {
     return racerIds().filter(id => BT.ents[id] && BT.ents[id].seen && id !== (BT.spec ? BT.viewId : BT.myId)).map(id => { const e = BT.ents[id]; return Object.assign(this.card(id), { x: e.x, y: e.y, z: e.z }); });
   }
 }
-const raceLabels = new RaceLabels(), raceBoard = new TurboRaceBoard($("raceBoard")), nameTags = new TurboNameTags(THREE, scene);
+const settledPlaces = new TurboSettledPlaces(), raceLabels = new RaceLabels(), raceBoard = new TurboRaceBoard($("raceBoard")), nameTags = new TurboNameTags(THREE, scene);
 class SpectatorScreen {
   static AUTO = "auto";
   constructor() { this.director = new TurboSpectatorDirector(); this.drawnKey = ""; }
   reset() { this.director.reset(); this.drawnKey = ""; }
-  update(st) {
+  update(st, shown = raceLabels.settled(st)) {
     const metres = courseStage.road.raceMetres, rows = st.map(r => ({ id: r.id, metres: r.prog * metres, finished: !!r.fin }));
     const ids = racerIds(), raceSec = state === "race" || state === "done" ? elapsed : 0;
     BT.viewId = this.director.update(rows, ids[ids.length - 1] || null, metres * courseStage.road.raceLaps, raceSec, performance.now());
-    this.renderButtons(st);
+    this.renderButtons(shown);
   }
   choose(choice) {
     if (choice === SpectatorScreen.AUTO) this.director.resumeAutomatic(); else this.director.pin(choice);
@@ -1957,14 +1949,14 @@ const spectatorScreen = new SpectatorScreen();
 function renderBattleHud() {
   const st = frameStandings.get(), t = tnow();
   if (st.some(r => r.fin) && !BT.match.firstFinAt) BT.match.firstFinAt = t;
-  raceBoard.showScore(raceLabels.liveScore(st));
+  const shown = raceLabels.settled(st);
   if (BT.spec) {
-    spectatorScreen.update(st);
-    raceBoard.render(raceLabels.boardRows(st, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0));
+    spectatorScreen.update(st, shown);
+    raceBoard.render(raceLabels.boardRows(shown, BT.viewId), "⏱ " + fmtTime(state === "race" ? elapsed : 0));
     return;
   }
   const idx = st.findIndex(r => r.id === BT.myId);
-  raceBoard.render(raceLabels.boardRows(st, BT.myId), "");
+  raceBoard.render(raceLabels.boardRows(shown, BT.myId), "");
   let note = "";
   if (P.fin) note = "🏁 완주! " + fmtTime(P.fin) + " · " + (idx + 1) + "위" + (st.every(r => r.fin) ? "" : " — 다른 선수를 기다리는 중…");
   else if (BT.match.firstFinAt) note = "⏱ 1등이 들어왔어요! " + Math.max(0, Math.ceil((TurboRoomRules.AFTER_FIRST_MS - (t - BT.match.firstFinAt)) / 1000)) + "초 안에 들어오세요";
