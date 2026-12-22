@@ -48,6 +48,7 @@ class FujiBake {
     const at = performance.now(), view = document.getElementById("view"), breathe = () => new Promise(r => setTimeout(r, 0)); view.textContent = "";
     const f = this.field = this.shape(), before = f.y.slice(); await breathe();
     const rain = new RainErosion(f, 31); rain.run(420000, 0.5, this.allowed); this.fillGorges(f, before); this.flow = rain.flow; await breathe();
+    /* 1536 으로 구운 뒤 색 그림만 1024 로 줄여 올렸다(그림 메모리 12.6 → 5.6MB). 다시 구울 때도 색 그림은 1024 로 줄인다. */
     const size = 1536, bump = (x, z, p) => { const e = f.at(x, z) / this.height; return (1 - BakeMath.smooth(e, 0.25, 0.33)) * p.canopy(x, z, 3.4).dome * 1.3 + BakeMath.fbm(x / 3, z / 3, 3) * 1.1; };
     this.made = new LandPainter(f).paint(size, size, { bump }, this.tint(f)); view.append(this.made.color, this.made.light);
     return Math.round(performance.now() - at);

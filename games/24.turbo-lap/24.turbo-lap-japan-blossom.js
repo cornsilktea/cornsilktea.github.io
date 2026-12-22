@@ -4,7 +4,7 @@ class TurboBlossomPictures {
         this.tex = tex;
     }
     clusters() {
-        return this.tex.cityCanvas(1024, 1024, (c, w) => {
+        return this.tex.scaledCanvas(1024, 1024, 0.75, (c, w) => {
             c.fillStyle = "rgba(246,190,212,0.02)";
             c.fillRect(0, 0, w, w);
             for (let k = 0; k < 4; k++) {
@@ -95,12 +95,12 @@ class TurboBlossomTree {
     }
     kind(blossom, bark, tints) {
         const trunk = this.wood();
-        this.tips.forEach(([x, y, z, r]) => { for (let k = 0; k < 3; k++)
+        this.tips.forEach(([x, y, z, r]) => { for (let k = 0; k < TurboBlossomTree.CARDS; k++)
             this.card(x + TurboRandom.between(-0.5, 0.5) * r, y + TurboRandom.between(-0.4, 0.4) * r, z + TurboRandom.between(-0.5, 0.5) * r, r * TurboRandom.between(2.1, 2.7)); });
-        const cards = this.take(), foliage = this.mergeGeometries([cards, this.core(1)]);
+        const cards = this.take(), foliage = this.mergeGeometries([this.core(1), cards]);
         this.tips.filter((_, k) => k % 2 === 0).forEach(([x, y, z, r]) => this.card(x, y, z, r * 3.5));
-        const distant = this.mergeGeometries([this.take(), this.core(0), this.solid(new this.three.CylinderGeometry(0.22, 0.42, 4.6, 5, 1, true).translate(0, 2.3, 0), TurboBlossomTree.BARK)]);
-        return { trunk, foliage, distant, barkMaterial: bark, leafMaterial: blossom, distantMaterial: blossom, tints };
+        const distant = this.mergeGeometries([this.core(0), this.take(), this.solid(new this.three.CylinderGeometry(0.22, 0.42, 4.6, 5, 1, true).translate(0, 2.3, 0), TurboBlossomTree.BARK)]);
+        return { trunk, foliage, distant, barkMaterial: bark, leafMaterial: blossom, distantMaterial: blossom, tints, nearM: TurboBlossomTree.NEAR_M, ownShade: true };
     }
     wood() {
         const parts = [], limb = (points, thick, thin, sides) => { for (let k = 1; k < points.length; k++)
@@ -152,6 +152,8 @@ class TurboBlossomTree {
 }
 TurboBlossomTree.CROWN = [2.4, 6.7, 0];
 TurboBlossomTree.BOUGHS = 7;
+TurboBlossomTree.CARDS = 3;
+TurboBlossomTree.NEAR_M = 55;
 TurboBlossomTree.BARK = 0x4B3A36;
 class TurboFallenPetals {
     constructor(three, line, noise) {
@@ -162,7 +164,7 @@ class TurboFallenPetals {
     static scattered(material) {
         material.onBeforeCompile = shader => {
             shader.vertexShader = "attribute float fall;\nvarying float vFall;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n\tvFall = fall;");
-            shader.fragmentShader = "varying float vFall;\n" + shader.fragmentShader.replace("#include <map_fragment>", "vec3 petal = texture2D(map, vMapUv).rgb;\n\tfloat rank = petal.g / max(petal.b, 0.01), shown = petal.b * smoothstep(1.0 - vFall - 0.05, 1.04 - vFall, rank) * smoothstep(0.0, 0.08, vFall);\n\tdiffuseColor = vec4(mix(vec3(0.42, 0.10, 0.18), vec3(0.70, 0.31, 0.42), petal.r / max(petal.b, 0.01)), min(1.0, shown + vFall * vFall * 0.16));\n\tif (diffuseColor.a < 0.01) discard;");
+            shader.fragmentShader = "varying float vFall;\n" + shader.fragmentShader.replace("#include <map_fragment>", "vec3 petal = texture2D(map, vMapUv).rgb;\n\tfloat rank = petal.g / max(petal.b, 0.01), shown = petal.b * smoothstep(1.0 - vFall - 0.05, 1.04 - vFall, rank) * smoothstep(0.0, 0.08, vFall);\n\tdiffuseColor = vec4(diffuse * mix(vec3(0.42, 0.10, 0.18), vec3(0.70, 0.31, 0.42), petal.r / max(petal.b, 0.01)), min(1.0, shown + vFall * vFall * 0.16));\n\tif (diffuseColor.a < 0.01) discard;");
         };
         material.customProgramCacheKey = () => "fallenPetals";
         return material;
@@ -186,7 +188,7 @@ class TurboFallenPetals {
                 for (let row = 0; row < to - from; row++)
                     for (let k = 0; k < across - 1; k++) {
                         const a = row * across + k, b = a + across;
-                        if (falls[a] + falls[a + 1] + falls[b] + falls[b + 1] < 0.02)
+                        if (falls[a] + falls[a + 1] + falls[b] + falls[b + 1] < 0.12)
                             continue;
                         index.push(a, b, a + 1, a + 1, b, b + 1);
                     }
@@ -253,7 +255,7 @@ class TurboBlossomAvenue {
         return m.take();
     }
 }
-TurboBlossomAvenue.TREE_EVERY = 4;
+TurboBlossomAvenue.TREE_EVERY = 5;
 TurboBlossomAvenue.TREE_OUT = 2.5;
 TurboBlossomAvenue.LANTERN_M = 2.7;
 TurboBlossomAvenue.TOWN_Z = -440;

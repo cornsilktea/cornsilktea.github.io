@@ -25,7 +25,7 @@ class TurboBulletTrain {
   }
 
   static picture(tex: TurboTextureKit): TurboTexture {
-    return tex.cityCanvas(1024, 512, (c, w, h) => {
+    return tex.scaledCanvas(1024, 512, 0.75, (c, w, h) => {
       const half = h / 2, shell = (top: number) => { const body = c.createLinearGradient(0, top, 0, top + half); [[0, "#30363C"], [0.055, "#30363C"], [0.06, "#C8CED4"], [0.3, "#F7F9FB"], [0.5, "#D5DADF"], [0.7, "#F7F9FB"], [0.94, "#C8CED4"], [0.945, "#30363C"], [1, "#30363C"]].forEach(([at, color]) => body.addColorStop(at as number, color as string)); c.fillStyle = body; c.fillRect(0, top, w, half); };
       const mirrored = (top: number, draw: () => void) => [0, 1].forEach(side => { c.save(); c.translate(0, side ? top + half : top); c.scale(1, side ? -1 : 1); draw(); c.restore(); });
       shell(0); shell(half);

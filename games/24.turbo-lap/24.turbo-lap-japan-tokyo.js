@@ -4,7 +4,7 @@ class TurboTokyoSigns {
         this.tex = tex;
     }
     shops() {
-        return this.tex.cityCanvas(2048, 512, (c, w, h) => TurboTokyoSigns.SHOPS.forEach((name, k) => {
+        return this.tex.scaledCanvas(2048, 512, 0.75, (c, w, h) => TurboTokyoSigns.SHOPS.forEach((name, k) => {
             c.save();
             c.translate((k % 8) * w / 8, Math.floor(k / 8) * h / 2);
             this.shopFront(c, name, k);
@@ -74,7 +74,7 @@ class TurboTokyoSigns {
         }
     }
     boards() {
-        return this.tex.cityCanvas(1536, 768, (c, w, h) => TurboTokyoSigns.BOARDS.forEach((name, k) => {
+        return this.tex.scaledCanvas(1536, 768, 0.67, (c, w, h) => TurboTokyoSigns.BOARDS.forEach((name, k) => {
             const cw = w / 8, ch = h / 2, x = (k % 8) * cw, y = Math.floor(k / 8) * ch, dark = k % 3 !== 1, letters = [...name], gap = Math.min(99, (ch - 36) / letters.length);
             c.fillStyle = dark ? TurboTokyoSigns.COLORS[(k * 3 + 1) % 8] : "#F7F3E8";
             c.fillRect(x, y, cw, ch);
@@ -89,7 +89,7 @@ class TurboTokyoSigns {
         }));
     }
     screens() {
-        return this.tex.cityCanvas(1024, 1024, (c, w, h) => {
+        return this.tex.scaledCanvas(1024, 1024, 0.75, (c, w, h) => {
             const cell = (column, row, from, to, draw) => { const x = column * w / 2, y = row * h / 2, sky = c.createLinearGradient(x, y, x, y + h / 2); sky.addColorStop(0, from); sky.addColorStop(1, to); c.fillStyle = sky; c.fillRect(x, y, w / 2, h / 2); c.save(); c.beginPath(); c.rect(x, y, w / 2, h / 2); c.clip(); draw(x, y); c.restore(); };
             const text = (words, x, y, size, color) => { c.fillStyle = color; c.font = "bold " + size + "px " + TurboTokyoSigns.FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(words, x, y); };
             const blossom = (x, y, r) => { c.fillStyle = "#FFD3E2"; for (let k = 0; k < 5; k++) {
@@ -114,7 +114,7 @@ class TurboTokyoSigns {
         });
     }
     lantern() {
-        return this.tex.cityCanvas(1024, 512, (c, w, h) => {
+        return this.tex.scaledCanvas(1024, 512, 0.5, (c, w, h) => {
             c.fillStyle = "#C4261C";
             c.fillRect(0, 0, w, h);
             for (let y = 40; y < h - 40; y += 14) {

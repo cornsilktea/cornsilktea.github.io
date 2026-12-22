@@ -25,40 +25,40 @@ class TurboJapanMaterials {
     }
     make() {
         const std = (params) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide;
-        const real = (name) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex), tunnelPictures = new TurboTunnelPictures(this.tex), shopPicture = signs.shops(), boardPicture = signs.boards(), screenPicture = signs.screens(), flowerPicture = flowers.clusters(), glowing = (params) => new this.three.MeshBasicMaterial(params);
+        const once = (make) => this.tex.uploadedOnce(make), real = (name) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex), tunnelPictures = new TurboTunnelPictures(this.tex), shopPicture = once(() => signs.shops()), boardPicture = once(() => signs.boards()), screenPicture = once(() => signs.screens()), flowerPicture = once(() => flowers.clusters()), glowing = (params) => new this.three.MeshBasicMaterial(params);
         return {
             painted: std({ vertexColors: true, roughness: 0.95 }),
             plain: std({ color: new this.three.Color(0.21, 0.24, 0.15), roughness: 1 }),
-            facades: std({ map: new TurboTokyoFacades(this.tex).picture(), vertexColors: true, roughness: 0.8 }),
+            facades: std({ map: once(() => new TurboTokyoFacades(this.tex).picture()), vertexColors: true, roughness: 0.8 }),
             shops: std({ map: shopPicture, roughness: 0.8 }),
             boards: std({ map: boardPicture, roughness: 0.7 }),
             screens: new this.three.MeshBasicMaterial({ map: screenPicture }),
-            lantern: std({ map: signs.lantern(), emissive: 0x5A0E08, emissiveIntensity: 0.5, roughness: 0.75, side: both }),
+            lantern: std({ map: once(() => signs.lantern()), emissive: 0x5A0E08, emissiveIntensity: 0.5, roughness: 0.75, side: both }),
             wire: new this.three.LineBasicMaterial({ color: 0x24262B }),
             blossom: this.evenlyLit(std({ map: flowerPicture, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
             cherryBark: std({ color: 0x54423D, roughness: 0.95 }),
-            fallen: TurboFallenPetals.scattered(std({ map: flowers.fallen(), transparent: true, depthWrite: false, side: both, roughness: 0.95 })),
-            tea: this.evenlyLit(std({ map: flowers.hedge(false), vertexColors: true, side: both, roughness: 0.95 })),
-            train: std({ map: TurboBulletTrain.picture(this.tex), roughness: 0.45 }),
+            fallen: TurboFallenPetals.scattered(std({ map: once(() => flowers.fallen()), color: 0xC4C4C4, transparent: true, depthWrite: false, roughness: 0.95 })),
+            tea: this.evenlyLit(std({ map: once(() => flowers.hedge(false)), vertexColors: true, side: both, roughness: 0.95 })),
+            train: std({ map: once(() => TurboBulletTrain.picture(this.tex)), roughness: 0.45 }),
             land: this.grainy(std({ map: this.common.grass.map, vertexColors: true, roughness: 0.95 })),
-            hedge: std({ map: flowers.hedge(), side: both, roughness: 0.95 }),
-            nightFacades: glowing({ map: new TurboNightFacades(this.tex).picture(), vertexColors: true }),
+            hedge: std({ map: once(() => flowers.hedge()), side: both, roughness: 0.95 }),
+            nightFacades: glowing({ map: once(() => new TurboNightFacades(this.tex, 1024).picture()), vertexColors: true }),
             nightDetails: glowing({ vertexColors: true, color: new this.three.Color(0.15, 0.14, 0.2) }),
             nightShops: glowing({ map: shopPicture }),
             nightBoards: glowing({ map: boardPicture, color: new this.three.Color(0.85, 0.82, 0.82) }),
             neonScreens: glowing({ map: screenPicture }),
-            neon: glowing({ map: new TurboNeonPictures(this.tex).picture(), color: new this.three.Color(0.95, 0.88, 0.95) }),
+            neon: glowing({ map: once(() => new TurboNeonPictures(this.tex).picture()), color: new this.three.Color(0.95, 0.88, 0.95) }),
             glow: glowing({ vertexColors: true, side: both, color: new this.three.Color(0.85, 0.85, 0.85) }),
             lampPool: new this.three.MeshBasicMaterial({ map: this.lampPicture(), transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, side: both }),
             nightBlossom: this.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
-            runner: glowing({ map: new TurboRunnerPicture(this.tex).picture(), color: new this.three.Color(0.92, 0.92, 0.92) }),
-            castle: glowing({ map: new TurboCastlePictures(this.tex).picture(), vertexColors: true, side: both }),
-            farm: std({ map: new TurboFarmPictures(this.tex).picture(), vertexColors: true, side: both, roughness: 0.95 }),
-            tube: glowing({ map: tunnelPictures.lining(), color: new this.three.Color(0.72, 0.72, 0.74), vertexColors: true, side: both, fog: false }),
+            runner: glowing({ map: once(() => new TurboRunnerPicture(this.tex).picture()), color: new this.three.Color(0.92, 0.92, 0.92) }),
+            castle: glowing({ map: once(() => new TurboCastlePictures(this.tex).picture()), vertexColors: true, side: both }),
+            farm: std({ map: once(() => new TurboFarmPictures(this.tex).picture()), vertexColors: true, side: both, roughness: 0.95 }),
+            tube: glowing({ map: once(() => tunnelPictures.lining()), color: new this.three.Color(0.72, 0.72, 0.74), vertexColors: true, side: both, fog: false }),
             tubeShine: glowing({ vertexColors: true, side: both, transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, fog: false }),
             tubeRing: glowing({ vertexColors: true, side: both, fog: false }),
             tubeLamp: glowing({ color: 0xFFF1D6, side: both, fog: false }),
-            plaque: std({ map: tunnelPictures.plaque(), roughness: 0.7 }),
+            plaque: std({ map: once(() => tunnelPictures.plaque()), roughness: 0.7 }),
             sidewalk: this.tex.worldUvMaterial({ map: real("paving"), color: 0xDAD6CE, roughness: 0.95 }, 3, false),
             concrete: std({ color: 0x9A9890, roughness: 0.95, side: both }),
             deck: std({ color: 0x77766F, roughness: 0.95, side: both }),
@@ -215,7 +215,7 @@ class TurboJapanScenery extends TurboScenery {
         return spots;
     }
     dropPetals(trees) {
-        new TurboFallenPetals(this.three, this.line, this.noise).build(this.line.indexAt(0.225), trees).forEach(geometry => { const petals = new this.three.Mesh(geometry, this.materials.fallen); petals.renderOrder = 2; petals.receiveShadow = true; this.byDay.add(petals); });
+        new TurboFallenPetals(this.three, this.line, this.noise).build(this.line.indexAt(0.225), trees).forEach(geometry => { const petals = new this.three.Mesh(geometry, this.materials.fallen); petals.renderOrder = 2; this.byDay.add(petals); });
     }
     buildAvenue(avenue) {
         const wall = this.line.width / 2 + TurboCourseLine.SHOULDER, { hedge, painted } = this.materials;

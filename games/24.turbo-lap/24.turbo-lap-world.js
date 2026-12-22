@@ -277,6 +277,8 @@ class TurboWorld {
         generator.dispose();
         return texture;
     }
+    relight() { if (this.hdr)
+        this.stage.scene.environment = this.environmentFor(this.stage.renderer, this.hdr); }
     setNight(on) {
         const { scene, renderer } = this.stage;
         this.night = on;
@@ -327,7 +329,7 @@ class TurboWorld {
         });
         return this.asSky(texture);
     }
-    asSky(texture) { texture.mapping = this.three.EquirectangularReflectionMapping; texture.colorSpace = this.three.SRGBColorSpace; return texture; }
+    asSky(texture) { texture.mapping = this.three.EquirectangularReflectionMapping; texture.colorSpace = this.three.SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = this.three.LinearFilter; return texture; }
     loadSkyLight() {
         this.parts.retry("sky_1k.hdr", fail => this.parts.loadHdr(TurboTextureKit.DIRECTORY + "sky_1k.hdr", hdr => {
             hdr.mapping = this.three.EquirectangularReflectionMapping;

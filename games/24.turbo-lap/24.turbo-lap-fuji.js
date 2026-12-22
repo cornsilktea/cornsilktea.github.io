@@ -64,7 +64,7 @@ class TurboFuji {
     }
 }
 TurboFuji.DIRECTORY = "img/turbo/japan/";
-TurboFuji.BAKE = 1;
+TurboFuji.BAKE = 2;
 TurboFuji.SHAPE = { radius: 2300, height: 930, rim: 118, curve: 1750, sideCrater: { angle: 1.02, at: 0.33, size: 165 } };
 TurboFuji.RINGS = 60;
 TurboFuji.SIDES = 180;

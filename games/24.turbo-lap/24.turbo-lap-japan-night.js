@@ -61,7 +61,7 @@ class TurboNeonPictures {
         this.tex = tex;
     }
     picture() {
-        return this.tex.cityCanvas(2048, 1024, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
+        return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
             c.save();
             c.translate((k % 4) * w / 4, Math.floor(k / 4) * h / 4);
             c.beginPath();

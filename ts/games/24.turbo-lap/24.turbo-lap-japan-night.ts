@@ -51,7 +51,7 @@ class TurboNeonPictures {
   constructor(private readonly tex: TurboTextureKit) {}
 
   picture(): TurboTexture {
-    return this.tex.cityCanvas(2048, 1024, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
+    return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
       c.save(); c.translate((k % 4) * w / 4, Math.floor(k / 4) * h / 4); c.beginPath(); c.rect(0, 0, w / 4, h / 4); c.clip(); this.board(c, board, k); c.restore();
     }));
   }

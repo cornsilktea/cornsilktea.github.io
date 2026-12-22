@@ -1,10 +1,11 @@
 "use strict";
 class TurboTokyoFacades {
-    constructor(tex) {
+    constructor(tex, size = TurboTokyoFacades.SIZE) {
         this.tex = tex;
+        this.size = size;
     }
     picture() {
-        const cell = TurboTokyoFacades.CELL, size = TurboTokyoFacades.SIZE;
+        const cell = TurboTokyoFacades.CELL, size = this.size;
         return this.tex.cityCanvas(size, size, (c, w) => {
             const s = w / 4, at = (index, draw) => { c.save(); c.translate((index % 4) * s, Math.floor(index / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); c.scale(s / 512, s / 512); draw(); c.restore(); };
             at(cell.office, () => this.floors(c, "#D9D8D2", (x, y) => { this.pane(c, x, y + 30, 128, 74, 0.5); this.mullions(c, x, y + 30, 128, 74, 2, "#8E9296"); this.shade(c, x, y + 104, 128, 5); }));
@@ -233,7 +234,7 @@ class TurboTokyoFacades {
     }
 }
 TurboTokyoFacades.CELL = { office: 0, stone: 1, blueGlass: 2, darkGlass: 3, mansion: 4, tileMansion: 5, bars: 6, bricks: 7, sideGray: 8, sideTile: 9, kawara: 10, lattice: 11, plaster: 12, terracotta: 13, fins: 14, rooftop: 15 };
-TurboTokyoFacades.SIZE = 2048;
+TurboTokyoFacades.SIZE = 1536;
 TurboTokyoFacades.CURTAINS = ["#F1EDE2", "#D9E0E4", "#E9D6BE", "#C9D3C4", "#E6C7C2"];
 class TurboFacadeModel {
     constructor(three) {
