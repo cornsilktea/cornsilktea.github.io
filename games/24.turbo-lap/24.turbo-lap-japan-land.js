@@ -7,6 +7,8 @@ TurboJapanPlan.TUNNEL = { from: 0.578, to: 0.638 };
 TurboJapanPlan.GROUND = 3.3;
 TurboJapanPlan.PLAIN = 2.7;
 TurboJapanPlan.FUJI = { x: -2375, z: -1315 };
+TurboJapanPlan.LAKE = { x: -190, z: -212, rx: 150, rz: 84, level: 2.9 };
+TurboJapanPlan.CANAL = { x0: -1428, x1: -1168, z0: 416, z1: 445, level: 1.3 };
 TurboJapanPlan.CASTLE = { x: -741, z: 246, radius: 58 };
 class TurboLandNoise {
     constructor(shapes) {
@@ -42,16 +44,24 @@ class TurboJapanLand {
         return (this.valueAt(column, row) * (1 - a) + this.valueAt(column + 1, row) * a) * (1 - b) + (this.valueAt(column, row + 1) * (1 - a) + this.valueAt(column + 1, row + 1) * a) * b;
     }
     paintAt(x, z, height) {
-        const { town, field, wood, sand } = TurboJapanLand.COLORS, smooth = TurboIslandLand.smooth, country = smooth(-x, 0, 120) * (1 - smooth(-x, 625, 695)), grain = 0.86 + 0.28 * this.noise.at(x * 0.021, 4, z * 0.021);
+        const { town, wood, sand } = TurboJapanLand.COLORS, field = this.farmAt(x, z), smooth = TurboIslandLand.smooth, country = smooth(-x, -110, -10) * (1 - smooth(-x, 625, 695)), grain = 0.86 + 0.28 * this.noise.at(x * 0.021, 4, z * 0.021);
         const wooded = smooth(height, 12, 26), shore = 1 - smooth(height, 0.4, 2.6);
         return town.map((value, k) => ((value * (1 - country) + field[k] * country) * (1 - wooded) + wood[k] * wooded) * (1 - shore) * grain + sand[k] * shore);
     }
+    farmAt(x, z) {
+        const { field, rape, young, soil } = TurboJapanLand.COLORS, a = x * 0.94 + z * 0.34, b = z * 0.94 - x * 0.34, kind = this.noise.at(Math.floor(a / 46) * 3.7 + 0.5, 12, Math.floor(b / 30) * 2.9 + 0.5);
+        return kind > 0.66 ? rape : kind > 0.52 ? young : kind < 0.34 ? soil : field;
+    }
+    lakeAt(x, z) { const { x: cx, z: cz, rx, rz } = TurboJapanPlan.LAKE; return Math.hypot((x - cx) / rx, (z - cz) / rz) * (0.86 + 0.28 * this.noise.at(x * 0.016, 3, z * 0.016)); }
+    inCanal(x, z) { const { x0, x1, z0, z1 } = TurboJapanPlan.CANAL; return x > x0 && x < x1 && z > z0 && z < z1; }
     openAt(x, z) { return this.mouths.some(mouth => Math.hypot(mouth.x - x, mouth.z - z) < TurboJapanLand.MOUTH_M + 3) && !this.outside(x, z); }
     outside(x, z) {
         const inner = this.bored.nearestWithin(x, z, 60), outer = this.grounded.nearestWithin(x, z, 60);
         return !!outer && (!inner || outer.d2 < inner.d2 - 60);
     }
     shaped(x, z) {
+        if (this.inCanal(x, z))
+            return -2;
         const natural = this.natural(x, z), inner = this.bored.nearestWithin(x, z, TurboJapanLand.BLEND_M), outer = this.grounded.nearestWithin(x, z, TurboJapanLand.BLEND_M);
         if (inner && (!outer || inner.d2 <= outer.d2))
             return Math.max(natural, inner.p.y + TurboJapanLand.OVER_TUNNEL_M * (1 - TurboIslandLand.smooth(Math.sqrt(inner.d2), 26, TurboJapanLand.BLEND_M)));
@@ -63,7 +73,10 @@ class TurboJapanLand {
     natural(x, z) {
         const smooth = TurboIslandLand.smooth, coast = 14 + 230 * Math.max(smooth(x, 370, 500), smooth(-x, -30, 90)) + 4000 * smooth(-x, 200, 540) + (this.noise.at(x * 0.012, 9, 2) - 0.5) * 34;
         const hills = TurboJapanLand.HILLS.reduce((sum, hill) => sum + hill.height * Math.pow(Math.max(0, 1 - ((x - hill.x) / hill.rx) ** 2 - ((z - hill.z) / hill.rz) ** 2), 1.4) * (0.75 + 0.5 * this.noise.at(x * 0.011, 1, z * 0.011)), 0);
-        return (TurboJapanPlan.GROUND + hills) * (1 - smooth(z - coast, -6, 44)) - 9 * smooth(z - coast, -6, 44);
+        const lake = this.lakeAt(x, z), shore = smooth(lake, 0.94, 1.1);
+        if (shore < 1)
+            return TurboJapanPlan.LAKE.level - 3 + (TurboJapanPlan.GROUND + 0.4 - TurboJapanPlan.LAKE.level + 3) * shore;
+        return (TurboJapanPlan.GROUND + hills * smooth(lake, 1.05, 1.7)) * (1 - smooth(z - coast, -6, 44)) - 9 * smooth(z - coast, -6, 44);
     }
 }
 TurboJapanLand.ROAD_SINK = 0.8;
@@ -71,8 +84,8 @@ TurboJapanLand.FLAT_M = 17;
 TurboJapanLand.BLEND_M = 80;
 TurboJapanLand.OVER_TUNNEL_M = 13;
 TurboJapanLand.MOUTH_M = 15;
-TurboJapanLand.HILLS = [{ x: -530, z: -115, rx: 190, rz: 190, height: 62 }, { x: -340, z: -360, rx: 260, rz: 170, height: 48 }, { x: 20, z: -480, rx: 380, rz: 200, height: 40 }, { x: -680, z: -330, rx: 260, rz: 200, height: 70 }];
-TurboJapanLand.COLORS = { town: [0.2, 0.195, 0.185], field: [0.24, 0.36, 0.12], wood: [0.12, 0.23, 0.09], sand: [0.6, 0.5, 0.34] };
+TurboJapanLand.HILLS = [{ x: -530, z: -115, rx: 190, rz: 190, height: 62 }, { x: -340, z: -360, rx: 260, rz: 170, height: 48 }, { x: 20, z: -480, rx: 380, rz: 200, height: 40 }, { x: -680, z: -330, rx: 260, rz: 200, height: 70 }, { x: -505, z: 112, rx: 100, rz: 82, height: 44 }];
+TurboJapanLand.COLORS = { town: [0.2, 0.195, 0.185], field: [0.2, 0.34, 0.1], wood: [0.1, 0.2, 0.075], rape: [0.72, 0.58, 0.06], young: [0.3, 0.44, 0.12], soil: [0.27, 0.2, 0.12], sand: [0.6, 0.5, 0.34] };
 class TurboRoadTunnel {
     constructor(three, line) {
         this.three = three;

@@ -23,9 +23,10 @@ class TurboStreetFront {
             for (let z = z0; z < z1; z += size)
                 this.place({ x: x + TurboRandom.between(-3, 3), y: 0, z: z + TurboRandom.between(-3, 3), w: TurboRandom.between(18, 27), h: 12 + 62 * Math.pow(Math.random(), 2.1), d: TurboRandom.between(18, 27), turn: 0, low: false, front: false, builder: this.builders.back });
     }
-    place(lot) {
+    stand(x, z, w, h, d, turn) { this.place({ x, y: 0, z, w, h, d, turn, low: false, front: true, builder: this.builders.onStreet(this.lots.length) }, true); }
+    place(lot, chosen = false) {
         const ground = this.groundAt(lot.x, lot.z), c = Math.cos(lot.turn), s = Math.sin(lot.turn), clear = this.line.width / 2 + TurboCourseLine.SHOULDER + (lot.low ? 3 : 5);
-        if (ground < 2.4 || ground > 9 || this.kept.some(place => Math.hypot(place.x - lot.x, place.z - lot.z) < place.radius + lot.w / 2))
+        if (!chosen && (ground < 2.4 || ground > 9) || !chosen && this.kept.some(place => Math.hypot(place.x - lot.x, place.z - lot.z) < place.radius + lot.w / 2))
             return false;
         for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [0, 0], [-1, 0], [1, 0]]) {
             const a = u * lot.w / 2, b = v * lot.d / 2;
@@ -34,7 +35,7 @@ class TurboStreetFront {
         }
         if (this.lots.some(other => this.touching(lot, other)))
             return false;
-        lot.y = ground - 0.6;
+        lot.y = chosen ? 3 : ground - 0.6;
         this.lots.push(lot);
         return true;
     }
@@ -67,30 +68,20 @@ class TurboAtlasBoards {
     }
     take() { return this.mergeGeometries(this.parts); }
 }
-class TurboTokyoTown {
-    constructor(kit, line, materials, group, groundAt) {
+class TurboJapaneseTown {
+    constructor(kit, line, look, group, groundAt, kept, facade) {
         this.kit = kit;
         this.line = line;
-        this.materials = materials;
+        this.look = look;
         this.group = group;
         this.groundAt = groundAt;
-        this.model = new TurboRodModel(kit.three, kit.mergeGeometries);
-        this.marks = new TurboTokyoLandmarks(kit.three, this.model);
-        this.facade = new TurboFacadeModel(kit.three);
-        this.signs = new TurboAtlasBoards(kit.three, kit.mergeGeometries, 8, 2);
-        this.screens = new TurboAtlasBoards(kit.three, kit.mergeGeometries, 2, 2);
-        this.front = new TurboStreetFront(line, groundAt, Object.values(TurboTokyoTown.PLACES), new TurboTokyoBuilders({ three: kit.three, facade: this.facade, model: this.model, signs: this.signs, screens: this.screens }));
+        this.facade = facade;
+        const { three, mergeGeometries } = kit;
+        this.model = new TurboRodModel(three, mergeGeometries);
+        this.signs = new TurboAtlasBoards(three, mergeGeometries, 8, 2);
+        this.screens = new TurboAtlasBoards(three, mergeGeometries, 2, 2);
+        this.front = new TurboStreetFront(line, groundAt, kept, new TurboTokyoBuilders({ three, facade, model: this.model, signs: this.signs, screens: this.screens }));
     }
-    build() {
-        this.front.lineStreet(4, this.line.indexAt(TurboTokyoTown.STREET_TO));
-        this.front.fill(430, 1230, -820, 190);
-        this.raiseBuildings();
-        this.openShops();
-        this.paveCrossing();
-        this.placeLandmarks();
-        this.stringWires();
-    }
-    blocks(x, z, pad) { return this.front.lots.some(lot => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.w, lot.d) / 2 + pad) || Object.values(TurboTokyoTown.PLACES).some(place => Math.hypot(place.x - x, place.z - z) < place.radius); }
     standing(x, y, z, turn) { return new this.kit.three.Matrix4().makeRotationY(turn).setPosition(x, y, z); }
     show(geometry, material, shaded = true) {
         const mesh = new this.kit.three.Mesh(geometry, material);
@@ -105,35 +96,55 @@ class TurboTokyoTown {
         else
             cells.set(key, [geometry]); };
         this.front.lots.forEach((lot, order) => {
-            const stand = this.standing(lot.x, lot.y, lot.z, lot.turn), key = Math.floor(lot.x / TurboTokyoTown.CELL_M) + "," + Math.floor(lot.z / TurboTokyoTown.CELL_M);
+            const stand = this.standing(lot.x, lot.y, lot.z, lot.turn), key = Math.floor(lot.x / TurboJapaneseTown.CELL_M) + "," + Math.floor(lot.z / TurboJapaneseTown.CELL_M);
             lot.builder.raise(lot, stand, order);
             keep(walls, key, this.facade.take(stand));
             if (!this.model.empty)
                 keep(details, key, this.model.take(stand));
         });
-        walls.forEach(list => this.show(this.kit.mergeGeometries(list), this.materials.facades));
+        walls.forEach(list => this.show(this.kit.mergeGeometries(list), this.look.walls));
         details.forEach(list => this.showUpClose(this.kit.mergeGeometries(list)));
     }
     showUpClose(geometry) {
-        const three = this.kit.three, near = new three.LOD(), mesh = new three.Mesh(geometry, this.materials.painted);
+        const three = this.kit.three, near = new three.LOD(), mesh = new three.Mesh(geometry, this.look.details);
         geometry.computeBoundingSphere();
         near.position.copy(geometry.boundingSphere.center);
         mesh.position.copy(near.position).negate();
         mesh.receiveShadow = true;
         near.addLevel(mesh, 0);
-        near.addLevel(new three.Object3D(), TurboTokyoTown.DETAIL_M);
+        near.addLevel(new three.Object3D(), TurboJapaneseTown.DETAIL_M);
         this.group.add(near);
     }
     openShops() {
         const three = this.kit.three, shops = new TurboAtlasBoards(three, this.kit.mergeGeometries, 8, 2);
         this.front.lots.filter(lot => lot.front).forEach((lot, k) => {
-            const count = Math.max(1, Math.min(4, Math.floor(lot.w / TurboTokyoTown.SHOP_M))), wide = (lot.w - 0.8) / count, stand = this.standing(lot.x, lot.y, lot.z, lot.turn);
+            const count = Math.max(1, Math.min(4, Math.floor(lot.w / TurboJapaneseTown.SHOP_M))), wide = (lot.w - 0.8) / count, stand = this.standing(lot.x, lot.y, lot.z, lot.turn);
             for (let n = 0; n < count; n++)
                 shops.add(new three.PlaneGeometry(wide - 0.15, 4).translate((n - (count - 1) / 2) * wide, 2.7, lot.d / 2 + 0.12), (k * 3 + n * 5) % 16, 1, stand);
         });
-        this.show(shops.take(), this.materials.shops, false);
-        this.show(this.signs.take(), this.materials.boards, false);
+        this.show(shops.take(), this.look.shops, false);
+        this.show(this.signs.take(), this.look.boards, false);
     }
+}
+TurboJapaneseTown.SHOP_M = 4.6;
+TurboJapaneseTown.CELL_M = 120;
+TurboJapaneseTown.DETAIL_M = 260;
+class TurboTokyoTown extends TurboJapaneseTown {
+    constructor(kit, line, materials, group, groundAt) {
+        super(kit, line, { walls: materials.facades, details: materials.painted, shops: materials.shops, boards: materials.boards, screens: materials.screens }, group, groundAt, Object.values(TurboTokyoTown.PLACES), new TurboFacadeModel(kit.three));
+        this.materials = materials;
+        this.marks = new TurboTokyoLandmarks(kit.three, this.model);
+    }
+    build() {
+        this.front.lineStreet(4, this.line.indexAt(TurboTokyoTown.STREET_TO));
+        this.front.fill(430, 1230, -820, 130);
+        this.raiseBuildings();
+        this.openShops();
+        this.paveCrossing();
+        this.placeLandmarks();
+        this.stringWires();
+    }
+    blocks(x, z, pad) { return this.front.lots.some(lot => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.w, lot.d) / 2 + pad) || Object.values(TurboTokyoTown.PLACES).some(place => Math.hypot(place.x - x, place.z - z) < place.radius); }
     paveCrossing() {
         const three = this.kit.three, stripes = [], { x, z, long } = TurboTokyoTown.CROSSING, half = this.line.width / 2 - 0.7;
         const stripe = (sx, sz, w, d, turn) => stripes.push(new three.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn).translate(sx, 4.066, sz));
@@ -197,6 +208,3 @@ TurboTokyoTown.GATE_AT = 0.028;
 TurboTokyoTown.CROSSING = { x: 806, z: -391, long: 34 };
 TurboTokyoTown.PLACES = { pagoda: { x: 1006, z: -500, radius: 15 }, sky: { x: 1130, z: -150, radius: 24 }, redTower: { x: 398, z: -112, radius: 30 }, towerView: { x: 500, z: -128, radius: 30 }, screens: { x: 721, z: -366, radius: 17 } };
 TurboTokyoTown.STREET_TO = 0.4;
-TurboTokyoTown.SHOP_M = 4.6;
-TurboTokyoTown.CELL_M = 120;
-TurboTokyoTown.DETAIL_M = 260;

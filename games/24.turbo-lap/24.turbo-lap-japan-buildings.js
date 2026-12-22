@@ -74,7 +74,9 @@ class TurboTokyoFacades {
         c.lineTo(x, y + h * 0.4);
         c.fill();
         this.shade(c, x, y, w, 6);
+        this.glazed(c, x, y, w, h);
     }
+    glazed(_c, _x, _y, _w, _h) { }
     shade(c, x, y, w, h) { c.fillStyle = "rgba(24,26,30,0.38)"; c.fillRect(x, y, w, h); }
     frame(c, x, y, w, h, color) { c.strokeStyle = color; c.lineWidth = 4; c.strokeRect(x, y, w, h); }
     mullions(c, x, y, w, h, count, color) { c.fillStyle = color; for (let k = 0; k <= count; k++)
@@ -112,6 +114,7 @@ class TurboTokyoFacades {
             c.fillStyle = bar;
             c.fillRect(x + half, y, 3, 128);
             c.fillRect(x + half, y + 96, 64, 3);
+            this.glazed(c, x + half + 4, y + 2, 58, 92);
         }));
     }
     balconyDoor(c, x, y, frame) {
@@ -252,12 +255,13 @@ class TurboFacadeModel {
                     for (let k = 0; k < 3; k++)
                         this.spots.push(from[k] + right[k] * (a + u) + up[k] * (b + v));
                     this.normals.push(...normal);
-                    this.colors.push(this.color.r, this.color.g, this.color.b);
+                    this.colors.push(...this.colorAt(from[1] + right[1] * (a + u) + up[1] * (b + v)));
                     this.uvs.push((column + INSET + u / wide * (1 - INSET * 2)) / 4, 1 - (row + 1 - INSET - v / tall * (1 - INSET * 2)) / 4);
                 });
                 this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
             }
     }
+    colorAt(_height) { return [this.color.r, this.color.g, this.color.b]; }
     block(w, h, d, x, y, z, front, side, tint) {
         const a = w / 2, b = d / 2, bays = (length) => { const count = Math.max(1, Math.round(length / 3.3)); return length / count * 4; }, tall = h / Math.max(1, Math.round(h / 3.3)) * 4;
         this.face([x - a, y, z + b], [1, 0, 0], [0, 1, 0], w, h, front, tint, bays(w), tall);
@@ -460,9 +464,9 @@ class TurboWoodShop extends TurboTokyoBuilding {
     shape({ w, h, d }, _stand, order) {
         const { facade, model: m, three } = this.kit, cell = TurboTokyoFacades.CELL, wood = 0x4A3121, tile = this.pick(TurboWoodShop.ROOFS), a = w / 2 - 0.25, b = d / 2, rise = 2.7, eave = 1.25, skin = order % 3 ? cell.lattice : cell.plaster, up = 4.5;
         m.slab(w - 0.5, up, d, 0, 0, 0, this.pick([0x6E4C34, 0x5B4130, 0x80624A]));
-        facade.face([-a, up, b], [1, 0, 0], [0, 1, 0], w - 0.5, h - up + 0.3, skin, 0xFFFFFF, 6.6, h - up + 0.3 > 3 ? 6.8 : 6);
-        facade.face([a, up, b], [0, 0, -1], [0, 1, 0], d, h - up + 0.3, skin, 0xE8E2DA, 6.6, 6.8);
-        facade.face([-a, up, -b], [0, 0, 1], [0, 1, 0], d, h - up + 0.3, skin, 0xE8E2DA, 6.6, 6.8);
+        facade.face([-a, up, b], [1, 0, 0], [0, 1, 0], w - 0.5, h - up - 0.05, skin, 0xFFFFFF, 6.6, h - up > 3 ? 6.8 : 6);
+        facade.face([a, up, b], [0, 0, -1], [0, 1, 0], d, h - up - 0.05, skin, 0xE8E2DA, 6.6, 6.8);
+        facade.face([-a, up, -b], [0, 0, 1], [0, 1, 0], d, h - up - 0.05, skin, 0xE8E2DA, 6.6, 6.8);
         facade.slope(w, 2, 0.85, 0, 5.35, b, 1, tile);
         m.slab(w, 0.2, 0.2, 0, 4.36, b + 1.95, wood);
         for (let x = -w / 2 + 0.4; x < w / 2; x += 0.9)
@@ -472,7 +476,7 @@ class TurboWoodShop extends TurboTokyoBuilding {
         [-1, 1].forEach(side => {
             m.slab(0.5, 0.95, 0.85, side * (w / 2 + 0.45), h + rise - 0.05, 0, 0x2E3238);
             const gable = new three.BufferGeometry(), x = side * a;
-            gable.setAttribute("position", new three.Float32BufferAttribute(side > 0 ? [x, h + 0.25, b, x, h + 0.25, -b, x, h + rise - 0.15, 0] : [x, h + 0.25, -b, x, h + 0.25, b, x, h + rise - 0.15, 0], 3));
+            gable.setAttribute("position", new three.Float32BufferAttribute(side > 0 ? [x, h - 0.12, b, x, h - 0.12, -b, x, h + rise - 0.15, 0] : [x, h - 0.12, -b, x, h - 0.12, b, x, h + rise - 0.15, 0], 3));
             gable.computeVertexNormals();
             m.add(gable, 0xEDE4D0);
             [1, -1].forEach(way => m.rod([side * (w / 2 + 0.42), h + rise - 0.1, 0], [side * (w / 2 + 0.42), h - rise * eave / b - 0.1, way * (b + eave)], 0.16, wood));

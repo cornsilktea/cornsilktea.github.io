@@ -157,7 +157,7 @@ class TurboIslandSea {
 
   flow(seconds: number): void { this.clock.value = seconds % 3600; }
 
-  private static choppyNormal(tex: TurboTextureKit): Three<"Texture"> {
+  static choppyNormal(tex: TurboTextureKit): Three<"Texture"> {
     const size = 256, lattice = Array.from({ length: 64 * 64 }, () => Math.random());
     const layer = (x: number, y: number, cells: number) => {
       const u = x / size * cells, v = y / size * cells, column = Math.floor(u), row = Math.floor(v), a = TurboIslandLand.smooth(u - column, 0, 1), b = TurboIslandLand.smooth(v - row, 0, 1);
