@@ -4415,7 +4415,7 @@ document.querySelectorAll(".ghostbtn").forEach(b => b.onclick = e => {
   try { localStorage.setItem("turbolap_ghostpick_v1", ghostPick); } catch (err) {}
   renderGhostButtons();
 });
-garage.onChange(key => { loadCarModel(parseCar(key).model); renderLoadGate(); });
+garage.onChange(key => { carFactory.load(key); renderLoadGate(); });
 garage.onChange(key => {
   if (playMode === "battle" && BT.ref && BT.status === "lobby") { BT.ref.child("players/" + BT.myId + "/car").set(key); showLobbyCar(); }
 });
