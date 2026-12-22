@@ -99,9 +99,10 @@ class TurboScenery {
     ribbon(group, edgeFn, vRepeat, mat, from, to) {
         from = from || 0;
         to = (to === undefined) ? (this.line.open ? this.line.count - 1 : this.line.count) : Math.min(to, this.line.open ? this.line.count - 1 : this.line.count);
-        const cnt = to - from + 1, across = edgeFn(this.line.wrap(from)).length, pos = new Float32Array(cnt * across * 3), uv = new Float32Array(cnt * across * 2), idx = [];
+        const first = from, edges = this.finerEdges(Array.from({ length: to - first + 1 }, (_, k) => edgeFn(this.line.wrap(first + k))), this.line.def.detail || 1);
+        const cnt = edges.length, across = edges[0].length, pos = new Float32Array(cnt * across * 3), uv = new Float32Array(cnt * across * 2), idx = [];
         for (let k = 0; k < cnt; k++) {
-            const e = edgeFn(this.line.wrap(from + k)), v = k / (cnt - 1) * vRepeat;
+            const e = edges[k], v = k / (cnt - 1) * vRepeat;
             e.forEach((at, column) => {
                 const a = k * across + column, b = a + 1, c = a + across, d = c + 1;
                 pos.set([at.x, at.y, at.z], a * 3);
@@ -118,6 +119,20 @@ class TurboScenery {
         const m = new this.three.Mesh(g, mat);
         group.add(m);
         return m;
+    }
+    finerEdges(edges, detail) {
+        if (detail === 1)
+            return edges;
+        const at = (k) => edges[Math.max(0, Math.min(edges.length - 1, k))], out = [];
+        const between = (k, column, t) => {
+            const a = at(k - 1)[column], b = at(k)[column], c = at(k + 1)[column], d = at(k + 2)[column], spot = new this.three.Vector3();
+            ["x", "y", "z"].forEach(axis => { const u = (c[axis] - a[axis]) / 2, v = (d[axis] - b[axis]) / 2, rise = c[axis] - b[axis]; spot[axis] = b[axis] + t * (u + t * (3 * rise - 2 * u - v + t * (u + v - 2 * rise))); });
+            return spot;
+        };
+        for (let k = 0; k < edges.length - 1; k++)
+            for (let part = 0; part < detail; part++)
+                out.push(part ? edges[k].map((_, column) => between(k, column, part / detail)) : edges[k]);
+        return out.concat([edges[edges.length - 1]]);
     }
     wallStrip(pts, yLo, yHi, mat) {
         const n = pts.length, last = this.line.open ? n - 1 : n, pos = new Float32Array((last + 1) * 6), uv = new Float32Array((last + 1) * 4), idx = [];
@@ -143,8 +158,9 @@ class TurboScenery {
         m.receiveShadow = true;
         return m;
     }
+    treeKinds() { return this.kit.trees.get(); }
     plantTrees(spots) {
-        const kinds = this.kit.trees.get(), up = new this.three.Vector3(0, 1, 0), q = new this.three.Quaternion(), seen = kinds.map(() => 0);
+        const kinds = this.treeKinds(), up = new this.three.Vector3(0, 1, 0), q = new this.three.Quaternion(), seen = kinds.map(() => 0);
         const trees = spots.map(s => {
             const kind = s.kind !== undefined ? s.kind : (Math.random() < kinds[0].share ? 0 : 1), tints = kinds[kind].tints, y = s.y || 0;
             const matrix = new this.three.Matrix4().compose(new this.three.Vector3(s.x, y, s.z), q.setFromAxisAngle(up, s.rot), new this.three.Vector3(s.sc, s.sc * (s.tall || 1) * TurboRandom.between(0.9, 1.15), s.sc));
