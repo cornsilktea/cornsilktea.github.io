@@ -1,4 +1,4 @@
-interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean; sunset?: boolean }
+interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean; day?: TurboDayPlan; nightAir?: { near: number; far: number } }
 
 interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> }
 
@@ -170,7 +170,8 @@ class TurboNightLights {
 
 class TurboWorld {
   static readonly ATMOSPHERE: Record<string, TurboAtmosphere> = {
-    hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, sunset: true },
+    hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.HAWAII },
+    japan: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.JAPAN, nightAir: { near: 220, far: 2300 } },
     seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
     hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },
     singapore: { near: 330, far: 2700, camFar: 3600, paved: false }
@@ -178,7 +179,7 @@ class TurboWorld {
   static readonly PLAIN: TurboAtmosphere = { near: 280, far: 1600, camFar: 1700, paved: false };
   readonly sun: TurboSun;
   night = false;
-  private evening = false;
+  private air: TurboAtmosphere = TurboWorld.PLAIN;
   private readonly dome: TurboSunsetDome;
   bloom: boolean;
   private readonly fog: Three<"Fog">;
@@ -212,24 +213,40 @@ class TurboWorld {
   get nightTarget(): Three<"WebGLRenderTarget"> | null { return this.night && this.nightScreen ? this.nightScreen.target() : null; }
 
   showCourse(key: string): void {
-    const air = TurboWorld.ATMOSPHERE[key] || TurboWorld.PLAIN;
-    this.fog.near = air.near; this.fog.far = air.far; this.stage.camera.far = air.camFar;
+    const air = this.air = TurboWorld.ATMOSPHERE[key] || TurboWorld.PLAIN;
+    this.stage.camera.far = air.camFar;
     this.ground.visible = !air.paved;
     this.stage.camera.updateProjectionMatrix();
-    this.evening = !!air.sunset;
-    this.setNight(!!air.night);
-    this.setEvening(this.evening);
+    if (air.day) this.parts.sunset.follow(air.day);
+    if (this.turnsNight) this.prepareNight();
+    this.turnSky(!!air.night);
   }
 
   passDay(progress: number, dt: number): void {
-    if (!this.evening) return;
+    const day = this.air.day;
+    if (!day) return;
     this.parts.sunset.glideTo(progress, dt);
-    this.wearSunset();
+    const night = progress >= day.nightFrom;
+    if (night !== this.night) this.turnSky(night);
+    if (!night) this.wearSunset();
   }
 
-  private setEvening(on: boolean): void {
-    this.dome.turn(on);
-    if (!on) return;
+  underOtherSky(work: () => void): void {
+    if (!this.turnsNight) return;
+    const night = this.night;
+    this.turnSky(!night); work(); this.turnSky(night);
+  }
+
+  private get turnsNight(): boolean { return !!this.air.day && this.air.day.nightFrom < 1; }
+
+  private get evening(): boolean { return !!this.air.day && !this.night; }
+
+  private turnSky(night: boolean): void {
+    const reach = night && this.air.nightAir || this.air;
+    this.fog.near = reach.near; this.fog.far = reach.far;
+    this.setNight(night);
+    this.dome.turn(this.evening);
+    if (!this.evening) return;
     this.stage.scene.background = null;
     this.wearSunset();
   }

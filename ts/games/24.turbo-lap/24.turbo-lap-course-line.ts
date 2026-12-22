@@ -59,6 +59,7 @@ class TurboCourseLine {
   static readonly GRID_ROW_M = 9;
   static readonly SHOULDER = 4.5;
   static readonly GRID_CELL_M = 40;
+  static readonly STACKED_M = 5;
   readonly points: TurboCoursePoint[] = [];
   readonly count: number;
   readonly width: number;
@@ -98,7 +99,7 @@ class TurboCourseLine {
     let folded = 0;
     const ok = (i: number) => {
       const e = this.edgeAt(i, off * sg, 0);
-      for (let j = 0; j < this.count; j += 2) { const dx = this.points[j].p.x - e.x, dz = this.points[j].p.z - e.z; if (dx * dx + dz * dz < (off - 0.3) * (off - 0.3)) { folded++; return false; } }
+      for (let j = 0; j < this.count; j += 2) { const dx = this.points[j].p.x - e.x, dz = this.points[j].p.z - e.z; if (dx * dx + dz * dz < (off - 0.3) * (off - 0.3) && Math.abs(this.points[j].p.y - e.y) < TurboCourseLine.STACKED_M) { folded++; return false; } }
       return true;
     };
     const idx: number[] = [];
@@ -114,6 +115,8 @@ class TurboCourseLine {
     const stepsBack = Math.floor(order / 2) * Math.round(TurboCourseLine.GRID_ROW_M / this.step);
     return { index: this.wrap(this.start - stepsBack), lat: (order % 2 ? -1 : 1) * this.width / 4, stepsBack };
   }
+
+  indexAt(progress: number): number { return this.wrap(Math.round(this.start + progress * (this.finish - this.start))); }
 
   near(x: number, z: number, dist: number) { return this.grid.anyWithin(x, z, dist); }
 

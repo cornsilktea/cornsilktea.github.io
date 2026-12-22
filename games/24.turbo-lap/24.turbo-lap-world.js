@@ -156,7 +156,7 @@ class TurboWorld {
         this.stage = stage;
         this.parts = parts;
         this.night = false;
-        this.evening = false;
+        this.air = TurboWorld.PLAIN;
         this.nightLights = null;
         this.nightScreen = null;
         this.nightSky = null;
@@ -186,25 +186,44 @@ class TurboWorld {
     }
     get nightTarget() { return this.night && this.nightScreen ? this.nightScreen.target() : null; }
     showCourse(key) {
-        const air = TurboWorld.ATMOSPHERE[key] || TurboWorld.PLAIN;
-        this.fog.near = air.near;
-        this.fog.far = air.far;
+        const air = this.air = TurboWorld.ATMOSPHERE[key] || TurboWorld.PLAIN;
         this.stage.camera.far = air.camFar;
         this.ground.visible = !air.paved;
         this.stage.camera.updateProjectionMatrix();
-        this.evening = !!air.sunset;
-        this.setNight(!!air.night);
-        this.setEvening(this.evening);
+        if (air.day)
+            this.parts.sunset.follow(air.day);
+        if (this.turnsNight)
+            this.prepareNight();
+        this.turnSky(!!air.night);
     }
     passDay(progress, dt) {
-        if (!this.evening)
+        const day = this.air.day;
+        if (!day)
             return;
         this.parts.sunset.glideTo(progress, dt);
-        this.wearSunset();
+        const night = progress >= day.nightFrom;
+        if (night !== this.night)
+            this.turnSky(night);
+        if (!night)
+            this.wearSunset();
     }
-    setEvening(on) {
-        this.dome.turn(on);
-        if (!on)
+    underOtherSky(work) {
+        if (!this.turnsNight)
+            return;
+        const night = this.night;
+        this.turnSky(!night);
+        work();
+        this.turnSky(night);
+    }
+    get turnsNight() { return !!this.air.day && this.air.day.nightFrom < 1; }
+    get evening() { return !!this.air.day && !this.night; }
+    turnSky(night) {
+        const reach = night && this.air.nightAir || this.air;
+        this.fog.near = reach.near;
+        this.fog.far = reach.far;
+        this.setNight(night);
+        this.dome.turn(this.evening);
+        if (!this.evening)
             return;
         this.stage.scene.background = null;
         this.wearSunset();
@@ -362,7 +381,8 @@ class TurboWorld {
     }
 }
 TurboWorld.ATMOSPHERE = {
-    hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, sunset: true },
+    hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.HAWAII },
+    japan: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.JAPAN, nightAir: { near: 220, far: 2300 } },
     seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
     hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },
     singapore: { near: 330, far: 2700, camFar: 3600, paved: false }

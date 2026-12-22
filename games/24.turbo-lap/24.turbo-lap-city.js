@@ -80,6 +80,7 @@ class TurboScenery {
                 mesh.renderOrder = TurboScenery.DRAW_LAST;
         });
     }
+    showNight(_on) { }
     baseHeight(_x, _z) { return 0; }
     construct() {
         const passSwitch = this.group.children[0];

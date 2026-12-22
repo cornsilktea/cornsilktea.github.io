@@ -1,5 +1,6 @@
 "use strict";
 class TurboCourseCatalog {
+    static keysFor(search) { return TurboCourseCatalog.KEYS.concat(new URLSearchParams(search).has(TurboCourseCatalog.TRIAL_MARK) ? TurboCourseCatalog.TRIAL_KEYS : []); }
     static descendFrom(pts, yTop, yEnd) {
         const d = [0];
         for (let i = 1; i < pts.length; i++)
@@ -9,6 +10,21 @@ class TurboCourseCatalog {
     }
 }
 TurboCourseCatalog.ALL = {
+    japan: {
+        key: "japan", recKey: "japan", name: "도쿄–오사카", width: 15, laps: 1, open: true, samples: 1960,
+        finish: [-1555, 442],
+        points: [
+            [966, 4, -699], [966, 4, -644], [966, 4, -561], [966, 4, -497], [966, 4, -457], [959, 4, -438], [939, 4, -431], [892, 4, -431], [855, 4, -431], [835, 4, -423],
+            [828, 4, -404], [828, 4, -354], [828, 4, -310], [821, 4, -291], [801, 4, -283], [764, 4, -283], [730, 4, -283], [711, 4, -276], [704, 4, -257], [703, 4.3, -212],
+            [704, 5.6, -175], [710, 8, -140], [729, 10.5, -112], [758, 13, -104], [784, 15, -121], [792, 17, -151], [780, 18.5, -180], [750, 19, -197], [708, 19, -201], [658, 19, -177],
+            [618, 19, -136], [578, 19, -96], [520, 19, -79], [466, 19, -55], [429, 19, -7], [388, 20, 44], [331, 22, 70], [267, 25, 74], [193, 26, 74], [115, 23, 70],
+            [46, 18, 52], [-14, 13, 24], [-78, 9, 11], [-156, 6, 9], [-267, 5, 9], [-377, 5, 9], [-488, 6, 7], [-557, 9, -7], [-605, 13, -44], [-638, 17, -92],
+            [-683, 21, -129], [-741, 22, -136], [-798, 21, -116], [-844, 19, -72], [-877, 16, -13], [-897, 12, 52], [-906, 8, 116], [-909, 5, 184], [-913, 4, 247], [-935, 4, 304],
+            [-988, 4, 335], [-1043, 4, 318], [-1080, 4, 270], [-1091, 4, 217], [-1092, 4, 166], [-1099, 4, 145], [-1119, 4, 138], [-1161, 4, 138], [-1199, 4, 138], [-1218, 4, 145],
+            [-1225, 4, 165], [-1225, 4, 208], [-1225, 4, 249], [-1233, 4, 269], [-1252, 4, 276], [-1281, 4, 276], [-1307, 4, 276], [-1327, 4, 283], [-1334, 4, 303], [-1334, 4, 361],
+            [-1334, 4, 415], [-1341, 4, 434], [-1361, 4, 442], [-1426, 4, 442], [-1500, 4, 442], [-1573, 4, 442], [-1642, 4, 442]
+        ]
+    },
     hawaii: {
         key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, botPace: 1.08,
         finish: [-430, -270],
@@ -57,6 +73,8 @@ TurboCourseCatalog.ALL = {
     }
 };
 TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii"];
+TurboCourseCatalog.TRIAL_KEYS = ["japan"];
+TurboCourseCatalog.TRIAL_MARK = "newcourse";
 class TurboMinimapFrame {
     constructor(line) {
         const xs = line.points.map(s => s.p.x), zs = line.points.map(s => s.p.z), room = TurboMinimapFrame.SIZE - TurboMinimapFrame.PADDING * 2;
@@ -74,8 +92,9 @@ class TurboCityFactory {
     constructor(three, mergeGeometries, tex, common, sunset) {
         const shapes = new TurboShapes(three, mergeGeometries), kit = this.kit = { three, mergeGeometries, tex, shapes, common, trees: new TurboTreeKindMaker(three, shapes, common, mergeGeometries) };
         const seoul = new TurboSeoulMaterials(three, tex, common), hongkong = new TurboHongKongMaterials(three, tex, common, seoul), singapore = new TurboSingaporeMaterials(three, tex, common, seoul);
-        const hawaii = new TurboHawaiiMaterials(three, tex, common);
+        const hawaii = new TurboHawaiiMaterials(three, tex, common), japan = new TurboJapanMaterials(three, tex, common);
         this.makers = {
+            japan: line => new TurboJapanScenery(kit, line, japan, sunset),
             hawaii: line => new TurboHawaiiScenery(kit, line, hawaii, sunset),
             seoul: line => new TurboSeoulScenery(kit, line, seoul),
             singapore: line => new TurboSingaporeScenery(kit, line, singapore),

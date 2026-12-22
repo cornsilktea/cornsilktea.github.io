@@ -4,10 +4,10 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 
 class RivalsCheck {
   static FRAME_MS = 1000 / 60;
-  static ROAD = { currentProgress: x => x, isOff: () => false, lateral: () => 0, nearest: () => 0, nearestAnywhere: () => 0, along: () => 0, heightAt: () => 0 };
+  static ROAD = { currentProgress: x => x, isOff: () => false, lateral: () => 0, nearest: () => 0, nearestAnywhere: () => 0, locate: () => 0, along: () => 0, heightAt: () => 0 };
   constructor() {
     const read = name => fs.readFileSync(path.join(__dirname, "../../games/24.turbo-lap/24.turbo-lap-" + name + ".js"), "utf8");
-    [this.RemoteCar, this.Clock] = vm.runInNewContext(["lan", "drive", "rivals"].map(read).join("\n") + ";[TurboRemoteCar, TurboFrameClock]", { performance });
+    [this.RemoteCar, this.Clock] = vm.runInNewContext(["lan", "course-line", "drive", "rivals"].map(read).join("\n") + ";[TurboRemoteCar, TurboFrameClock]", { performance });
     this.failed = 0; this.passed = 0; this.seed = 7;
   }
   random() { this.seed = this.seed * 16807 % 2147483647; return this.seed / 2147483647; }
