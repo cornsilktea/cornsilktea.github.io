@@ -11,14 +11,74 @@ interface TurboCarLoadHooks {
   changed(ready: boolean): void;
 }
 
+class TurboUnderLight {
+  static readonly WIDTH_M = 4.6;
+  static readonly LENGTH_M = 8;
+  static readonly HEIGHT_M = 0.17;
+  static readonly OPACITY = 0.6;
+  static readonly PLAIN = "#7391BC";
+  private readonly geometry: Three<"PlaneGeometry">;
+  private readonly texture: Three<"CanvasTexture">;
+  private readonly materials = new Map<string, Three<"MeshBasicMaterial">>();
+  private night = false;
+
+  constructor(private readonly three: ThreeModule) {
+    this.geometry = new three.PlaneGeometry(TurboUnderLight.WIDTH_M, TurboUnderLight.LENGTH_M);
+    this.texture = this.paintSpread();
+  }
+
+  setNight(on: boolean): void {
+    this.night = on;
+    this.materials.forEach(material => { material.visible = on; });
+  }
+
+  make(): Three<"Mesh"> {
+    const mesh = new this.three.Mesh(this.geometry, this.colored(TurboUnderLight.PLAIN));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.y = TurboUnderLight.HEIGHT_M; mesh.visible = false;
+    return mesh;
+  }
+
+  turnOn(mesh: Three<"Mesh">, color: string): void {
+    mesh.visible = true;
+    mesh.material = this.colored(color);
+  }
+
+  private colored(color: string): Three<"MeshBasicMaterial"> {
+    let material = this.materials.get(color);
+    if (!material) {
+      material = new this.three.MeshBasicMaterial({ map: this.texture, color, transparent: true, opacity: TurboUnderLight.OPACITY, depthWrite: false, fog: false, toneMapped: false, blending: this.three.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      material.visible = this.night;
+      this.materials.set(color, material);
+    }
+    return material;
+  }
+
+  private paintSpread(): Three<"CanvasTexture"> {
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d")!, spread = context.createRadialGradient(64, 64, 10, 64, 64, 64);
+    [[0, 0.9], [0.6, 0.45], [1, 0]].forEach(([at, alpha]) => spread.addColorStop(at, "rgba(255,255,255," + alpha + ")"));
+    context.fillStyle = spread; context.fillRect(0, 0, 128, 128);
+    return new this.three.CanvasTexture(canvas);
+  }
+}
+
 class TurboCarLight {
   static readonly NIGHT = { paintGlow: 0.16, brake: 9, head: 2 };
+  static readonly DARK_PAINT = { below: 0.25, glowColor: 0x7C8AA0, glow: 0.13 };
+  static readonly DARK_PARTS = { names: /^(Detail|Carbon|material$|body2$)|Carbon1|Coloured/, glow: 0.07 };
   private night = false;
-  private readonly paints: Array<{ material: Three<"MeshStandardMaterial">; color: number }> = [];
+  private readonly paints: Array<{ material: Three<"MeshStandardMaterial">; color: number; glow: number }> = [];
   private readonly lamps: Array<{ material: Three<"MeshStandardMaterial">; day: number; night: number }> = [];
 
   addPaint(material: Three<"MeshStandardMaterial">, color: number): void {
-    this.paints.push({ material, color });
+    const { below, glowColor, glow } = TurboCarLight.DARK_PAINT, dark = Math.max(color >> 16 & 255, color >> 8 & 255, color & 255) / 255 < below;
+    this.paints.push(dark ? { material, color: glowColor, glow } : { material, color, glow: TurboCarLight.NIGHT.paintGlow });
+    this.apply();
+  }
+
+  addDarkPart(material: Three<"MeshStandardMaterial">): void {
+    if (this.paints.some(paint => paint.material === material)) return;
+    this.paints.push({ material, color: TurboCarLight.DARK_PAINT.glowColor, glow: TurboCarLight.DARK_PARTS.glow });
     this.apply();
   }
 
@@ -34,9 +94,9 @@ class TurboCarLight {
   }
 
   private apply(): void {
-    this.paints.forEach(({ material, color }) => {
+    this.paints.forEach(({ material, color, glow }) => {
       material.emissive.setHex(color);
-      material.emissiveIntensity = this.night ? TurboCarLight.NIGHT.paintGlow : 0;
+      material.emissiveIntensity = this.night ? glow : 0;
     });
     this.lamps.forEach(lamp => { lamp.material.emissiveIntensity = this.night ? lamp.night : lamp.day; });
   }
@@ -116,6 +176,7 @@ class TurboCarModel {
       glass.color.setRGB(0.05, 0.07, 0.09);
       mesh.material = glass;
     } else if (material.transparent) material.forceSinglePass = true;
+    if (TurboCarLight.DARK_PARTS.names.test(material.name)) this.light.addDarkPart(material);
     if (material.name === "Brakelight") this.light.addLamp(material, TurboCarLight.NIGHT.brake);
     if (material.name === "Headlight") this.light.addLamp(material, TurboCarLight.NIGHT.head);
   }
@@ -132,7 +193,7 @@ class TurboCarView {
   private readonly levels = new Map<TurboCarDetail, Three<"Object3D">>();
   private shown: TurboCarDetail | null = null;
 
-  constructor(readonly object: Three<"Object3D">) {
+  constructor(readonly object: Three<"Object3D">, readonly underLight: Three<"Mesh">) {
     TurboCarModel.DETAILS.forEach(detail => { const level = object.getObjectByName(detail); if (level) this.levels.set(detail, level); });
     this.show("near");
   }
@@ -168,11 +229,13 @@ class TurboCarFactory {
   static readonly COLORS: Record<string, number> = { black: 0x2A2E35, white: 0xE6E9EC, yellow: 0xFFC23D, green: 0x2E9B63, blue: 0x3D8BFF, red: 0xFF5A4E };
 
   readonly light = new TurboCarLight();
+  private readonly underLight: TurboUnderLight;
   private readonly models = new Map<string, TurboCarModel>();
   private readonly views = new WeakMap<object, TurboCarView>();
 
   constructor(private readonly three: ThreeModule, private readonly loaderFor: (manager?: Three<"LoadingManager">) => InstanceType<GLTFLoaderClass>, private readonly hooks: TurboCarLoadHooks) {
     const shade = this.groundShade();
+    this.underLight = new TurboUnderLight(three);
     Object.keys(TurboCarFactory.FILES).forEach(key => this.models.set(key, new TurboCarModel(three, key, TurboCarFactory.FILES[key], this.light, shade)));
   }
 
@@ -187,11 +250,19 @@ class TurboCarFactory {
       return group;
     }
     const copy = model.copy(TurboCarFactory.COLORS[TurboLapCarNames.parse(id).color]);
-    group.add(copy);
+    const underLight = this.underLight.make();
+    group.add(copy, underLight);
     group.scale.setScalar(TurboCarFactory.SCALE);
     Object.assign(group.userData, { wheels: model.wheelsOf(copy), wheelR: model.wheelRadius });
-    this.views.set(group, new TurboCarView(copy));
+    this.views.set(group, new TurboCarView(copy, underLight));
     return group;
+  }
+
+  setNight(on: boolean): void { this.light.setNight(on); this.underLight.setNight(on); }
+
+  lightUnder(group: Three<"Object3D">, color: string = TurboUnderLight.PLAIN): void {
+    const view = this.views.get(group);
+    if (view) this.underLight.turnOn(view.underLight, color);
   }
 
   showOwn(group: Three<"Object3D">): void { this.views.get(group)?.show("near"); }
