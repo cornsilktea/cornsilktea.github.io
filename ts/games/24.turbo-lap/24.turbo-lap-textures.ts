@@ -17,6 +17,8 @@ class TurboRandom {
 class TurboTextureKit {
   static readonly DIRECTORY = "img/turbo/hq/";
 
+  private readonly redraws: Array<() => void> = [];
+
   constructor(private readonly three: ThreeModule, private readonly options: TurboTextureOptions) {}
 
   canvas(w: number, h: number, draw: TurboDraw, repeat?: number[]) {
@@ -68,6 +70,16 @@ class TurboTextureKit {
     t.anisotropy = this.options.anisotropy;
     return t;
   }
+
+  scaledCanvas(w: number, h: number, scale: number, draw: TurboDraw, linear?: boolean) { return this.cityCanvas(Math.round(w * scale), Math.round(h * scale), c => { c.scale(scale, scale); draw(c, w, h); }, linear); }
+
+  uploadedOnce(make: () => TurboTexture): TurboTexture {
+    const texture = make(), emptied = () => { const canvas = texture.image as HTMLCanvasElement; canvas.width = canvas.height = 1; };
+    texture.onUpdate = emptied; this.redraws.push(() => { texture.image = make().image; texture.needsUpdate = true; });
+    return texture;
+  }
+
+  drawAgain(): void { this.redraws.forEach(redraw => redraw()); }
 
   heightNormal(w: number, h: number, heightAt: (x: number, y: number) => number, strength: number) {
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h;

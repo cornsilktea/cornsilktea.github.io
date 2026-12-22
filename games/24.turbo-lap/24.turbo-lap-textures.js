@@ -6,6 +6,7 @@ class TurboTextureKit {
     constructor(three, options) {
         this.three = three;
         this.options = options;
+        this.redraws = [];
         this.FAR_FACADE = { start: 220, blend: 60, nightAmbient: new this.three.Color(0.052, 0.065, 0.116) };
     }
     canvas(w, h, draw, repeat) {
@@ -71,6 +72,14 @@ class TurboTextureKit {
         t.anisotropy = this.options.anisotropy;
         return t;
     }
+    scaledCanvas(w, h, scale, draw, linear) { return this.cityCanvas(Math.round(w * scale), Math.round(h * scale), c => { c.scale(scale, scale); draw(c, w, h); }, linear); }
+    uploadedOnce(make) {
+        const texture = make(), emptied = () => { const canvas = texture.image; canvas.width = canvas.height = 1; };
+        texture.onUpdate = emptied;
+        this.redraws.push(() => { texture.image = make().image; texture.needsUpdate = true; });
+        return texture;
+    }
+    drawAgain() { this.redraws.forEach(redraw => redraw()); }
     heightNormal(w, h, heightAt, strength) {
         const cv = document.createElement("canvas");
         cv.width = w;

@@ -1,6 +1,6 @@
 class TurboFuji {
   static readonly DIRECTORY = "img/turbo/japan/";
-  static readonly BAKE = 1;
+  static readonly BAKE = 2;
   static readonly SHAPE = { radius: 2300, height: 930, rim: 118, curve: 1750, sideCrater: { angle: 1.02, at: 0.33, size: 165 } };
   static readonly RINGS = 60;
   static readonly SIDES = 180;

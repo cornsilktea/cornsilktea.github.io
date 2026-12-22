@@ -126,7 +126,7 @@ class TurboWetMirror {
     }
 }
 TurboWetMirror.SHOTS = 9;
-TurboWetMirror.SIZE = 128;
+TurboWetMirror.SIZE = 96;
 TurboWetMirror.EYE_M = 2.6;
 TurboWetMirror.ROOM_M = 34;
 TurboWetMirror.RANGE = { from: 0.639, to: 1.02 };

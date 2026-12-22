@@ -95,7 +95,7 @@ class TurboFarmPictures {
     }
     picture() {
         const draws = [this.thatch, this.attic, this.shoji, this.tiles, this.store, this.stones, this.boards, this.plaster];
-        return this.tex.cityCanvas(1024, 512, c => draws.forEach((draw, k) => { c.save(); c.translate(k % 4 * 256, Math.floor(k / 4) * 256); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); draw.call(this, c); c.restore(); }));
+        return this.tex.scaledCanvas(1024, 512, 0.75, c => draws.forEach((draw, k) => { c.save(); c.translate(k % 4 * 256, Math.floor(k / 4) * 256); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); draw.call(this, c); c.restore(); }));
     }
     fill(c, color) { c.fillStyle = color; c.fillRect(0, 0, 256, 256); }
     thatch(c) {

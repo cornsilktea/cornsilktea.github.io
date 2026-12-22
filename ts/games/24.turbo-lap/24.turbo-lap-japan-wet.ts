@@ -2,7 +2,7 @@ interface TurboMirrorSpot { center: TurboPoint; shot: Three<"WebGLCubeRenderTarg
 
 class TurboWetMirror {
   static readonly SHOTS = 9;
-  static readonly SIZE = 128;
+  static readonly SIZE = 96;
   static readonly EYE_M = 2.6;
   static readonly ROOM_M = 34;
   static readonly RANGE = { from: 0.639, to: 1.02 };

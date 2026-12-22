@@ -1,7 +1,7 @@
 class TurboRunnerPicture {
   constructor(private readonly tex: TurboTextureKit) {}
 
-  picture(): TurboTexture { return this.tex.cityCanvas(768, 1024, (c, w, h) => { this.sky(c, w, h); this.track(c, w, h); this.driver(c); this.words(c, w, h); }); }
+  picture(): TurboTexture { return this.tex.scaledCanvas(768, 1024, 0.75, (c, w, h) => { this.sky(c, w, h); this.track(c, w, h); this.driver(c); this.words(c, w, h); }); }
 
   private sky(c: CanvasRenderingContext2D, w: number, h: number): void {
     const sky = c.createLinearGradient(0, 0, 0, h * 0.62); sky.addColorStop(0, "#123E9C"); sky.addColorStop(0.55, "#2C7BE0"); sky.addColorStop(1, "#8FD8FF"); c.fillStyle = sky; c.fillRect(0, 0, w, h);

@@ -293,6 +293,8 @@ class TurboWorld {
     return texture;
   }
 
+  relight(): void { if (this.hdr) this.stage.scene.environment = this.environmentFor(this.stage.renderer, this.hdr); }
+
   private setNight(on: boolean): void {
     const { scene, renderer } = this.stage;
     this.night = on;
@@ -331,7 +333,7 @@ class TurboWorld {
     return this.asSky(texture);
   }
 
-  private asSky<Sky extends Three<"Texture">>(texture: Sky): Sky { texture.mapping = this.three.EquirectangularReflectionMapping; texture.colorSpace = this.three.SRGBColorSpace; return texture; }
+  private asSky<Sky extends Three<"Texture">>(texture: Sky): Sky { texture.mapping = this.three.EquirectangularReflectionMapping; texture.colorSpace = this.three.SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = this.three.LinearFilter; return texture; }
 
   private loadSkyLight(): void {
     this.parts.retry("sky_1k.hdr", fail => this.parts.loadHdr(TurboTextureKit.DIRECTORY + "sky_1k.hdr", hdr => {

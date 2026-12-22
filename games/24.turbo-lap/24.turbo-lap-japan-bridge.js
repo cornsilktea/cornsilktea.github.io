@@ -3,7 +3,7 @@ class TurboRunnerPicture {
     constructor(tex) {
         this.tex = tex;
     }
-    picture() { return this.tex.cityCanvas(768, 1024, (c, w, h) => { this.sky(c, w, h); this.track(c, w, h); this.driver(c); this.words(c, w, h); }); }
+    picture() { return this.tex.scaledCanvas(768, 1024, 0.75, (c, w, h) => { this.sky(c, w, h); this.track(c, w, h); this.driver(c); this.words(c, w, h); }); }
     sky(c, w, h) {
         const sky = c.createLinearGradient(0, 0, 0, h * 0.62);
         sky.addColorStop(0, "#123E9C");

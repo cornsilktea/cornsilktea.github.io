@@ -7,6 +7,8 @@ interface TurboTreeKind {
   barkMaterial: Three<"Material">;
   leafMaterial: Three<"Material">;
   distantMaterial: Three<"Material">;
+  nearM?: number;
+  ownShade?: boolean;
 }
 
 interface TurboTreeSpot {
@@ -68,7 +70,7 @@ class TurboForest {
   private readonly heading: Three<"Vector3">;
   private wait = 0;
 
-  constructor(three: ThreeModule, group: Three<"Object3D">, kinds: TurboTreeKind[], private readonly trees: TurboTreeSpot[]) {
+  constructor(three: ThreeModule, group: Three<"Object3D">, private readonly kinds: TurboTreeKind[], private readonly trees: TurboTreeSpot[]) {
     this.heading = new three.Vector3();
     this.batches = kinds.map((kind, index) => {
       const count = trees.filter(tree => tree.kind === index).length;
@@ -79,7 +81,7 @@ class TurboForest {
         shadow: new TurboTreeBatch(three, kind.distant, kind.distantMaterial, count, false)
       };
       if (!count) return batch;
-      [batch.trunk, batch.foliage].forEach(part => { part.mesh.receiveShadow = true; });
+      batch.trunk.mesh.receiveShadow = true; batch.foliage.mesh.receiveShadow = !kind.ownShade;
       batch.shadow.mesh.castShadow = true;
       [batch.trunk, batch.foliage, batch.distant, batch.shadow].forEach(part => group.add(part.mesh));
       this.shadowCasters.push(batch.shadow.mesh);
@@ -100,7 +102,7 @@ class TurboForest {
       const batch = this.batches[tree.kind], dx = tree.x - eye.x, dz = tree.z - eye.z, distance = Math.hypot(dx, dz);
       if (Math.hypot(tree.x - focusX, tree.z - focusZ) < TurboForest.SHADOW_M) batch.shadow.add(tree);
       if (distance > TurboForest.FAR_M || !TurboForest.inView(dx, dz, distance, facing, halfView)) return;
-      if (distance > TurboForest.NEAR_M) { batch.distant.add(tree); return; }
+      if (distance > (this.kinds[tree.kind].nearM || TurboForest.NEAR_M)) { batch.distant.add(tree); return; }
       batch.trunk.add(tree); batch.foliage.add(tree);
     });
     this.batches.forEach(batch => Object.values(batch).forEach(part => part.finish()));

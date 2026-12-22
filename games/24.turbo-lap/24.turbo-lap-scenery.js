@@ -35,6 +35,7 @@ class TurboTreeBatch {
 }
 class TurboForest {
     constructor(three, group, kinds, trees) {
+        this.kinds = kinds;
         this.trees = trees;
         this.shadowCasters = [];
         this.wait = 0;
@@ -49,7 +50,8 @@ class TurboForest {
             };
             if (!count)
                 return batch;
-            [batch.trunk, batch.foliage].forEach(part => { part.mesh.receiveShadow = true; });
+            batch.trunk.mesh.receiveShadow = true;
+            batch.foliage.mesh.receiveShadow = !kind.ownShade;
             batch.shadow.mesh.castShadow = true;
             [batch.trunk, batch.foliage, batch.distant, batch.shadow].forEach(part => group.add(part.mesh));
             this.shadowCasters.push(batch.shadow.mesh);
@@ -71,7 +73,7 @@ class TurboForest {
                 batch.shadow.add(tree);
             if (distance > TurboForest.FAR_M || !TurboForest.inView(dx, dz, distance, facing, halfView))
                 return;
-            if (distance > TurboForest.NEAR_M) {
+            if (distance > (this.kinds[tree.kind].nearM || TurboForest.NEAR_M)) {
                 batch.distant.add(tree);
                 return;
             }
