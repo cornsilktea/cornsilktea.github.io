@@ -231,9 +231,10 @@ class TurboBotGuide {
   static readonly USE = 0.9;
   static readonly EDGE_GAP = 1.6;
   readonly cornerSpeed: number[];
+  readonly pace: number;
   private readonly lat: number[];
 
-  constructor(private readonly road: TurboRoad) { this.cornerSpeed = this.buildCorners(); this.lat = this.buildLine(); }
+  constructor(private readonly road: TurboRoad) { this.pace = road.line.def.botPace || 1; this.cornerSpeed = this.buildCorners(); this.lat = this.buildLine(); }
 
   lineAt(i: number): number { return this.lat[this.road.line.wrap(i)] || 0; }
 
@@ -244,7 +245,7 @@ class TurboBotGuide {
     return this.road.line.points.map((_, i) => {
       const a = this.road.point(i + span).t, b = this.road.point(i - span).t;
       const bend = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)) / (this.road.line.step * 2 * span);
-      return TurboBotGuide.GRIP * TurboDriveRules.STEER_RATE / (bend + turnLoss);
+      return TurboBotGuide.GRIP * this.pace * TurboDriveRules.STEER_RATE / (bend + turnLoss);
     });
   }
 
@@ -337,7 +338,7 @@ class TurboBotDriver extends TurboBooster {
 
   private wantedSpeed(rivals: TurboRivalSighting[]): number {
     const line = this.road.line, here = Math.floor(line.start + this.dist);
-    let want = TurboDriveRules.MAX_SPEED * TurboBotDriver.TOP_RATIO + this.chase + this.boostCap;
+    let want = TurboDriveRules.MAX_SPEED * TurboBotDriver.TOP_RATIO * this.guide.pace + this.chase + this.boostCap;
     for (let j = 0; j <= TurboBotDriver.LOOK_SAMPLES; j++) {
       const corner = this.guide.cornerSpeed[line.open ? Math.min(line.count - 1, here + j) : line.wrap(here + j)];
       want = Math.min(want, Math.sqrt(corner * corner + 2 * TurboBotDriver.BRAKE * j * line.step));

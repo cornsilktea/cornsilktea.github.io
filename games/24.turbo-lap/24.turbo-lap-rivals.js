@@ -273,6 +273,7 @@ class TurboCarContact {
 class TurboBotGuide {
     constructor(road) {
         this.road = road;
+        this.pace = road.line.def.botPace || 1;
         this.cornerSpeed = this.buildCorners();
         this.lat = this.buildLine();
     }
@@ -283,7 +284,7 @@ class TurboBotGuide {
         return this.road.line.points.map((_, i) => {
             const a = this.road.point(i + span).t, b = this.road.point(i - span).t;
             const bend = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)) / (this.road.line.step * 2 * span);
-            return TurboBotGuide.GRIP * TurboDriveRules.STEER_RATE / (bend + turnLoss);
+            return TurboBotGuide.GRIP * this.pace * TurboDriveRules.STEER_RATE / (bend + turnLoss);
         });
     }
     buildLine() {
@@ -380,7 +381,7 @@ class TurboBotDriver extends TurboBooster {
     }
     wantedSpeed(rivals) {
         const line = this.road.line, here = Math.floor(line.start + this.dist);
-        let want = TurboDriveRules.MAX_SPEED * TurboBotDriver.TOP_RATIO + this.chase + this.boostCap;
+        let want = TurboDriveRules.MAX_SPEED * TurboBotDriver.TOP_RATIO * this.guide.pace + this.chase + this.boostCap;
         for (let j = 0; j <= TurboBotDriver.LOOK_SAMPLES; j++) {
             const corner = this.guide.cornerSpeed[line.open ? Math.min(line.count - 1, here + j) : line.wrap(here + j)];
             want = Math.min(want, Math.sqrt(corner * corner + 2 * TurboBotDriver.BRAKE * j * line.step));

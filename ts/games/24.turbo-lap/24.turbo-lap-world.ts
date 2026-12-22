@@ -23,13 +23,16 @@ class TurboStage {
   readonly camera: Three<"PerspectiveCamera">;
   static readonly MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
   static readonly MODEST_PIXELS = 2100000;
+  static readonly DESKTOP_PIXELS = 3700000;
+  static readonly DESKTOP_PIXEL_RATIO = 2;
   readonly modest: boolean;
+  private sharpness = 1;
 
   constructor(private readonly three: ThreeModule, readonly touch: boolean) {
     this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? TurboStage.TOUCH_PIXEL_RATIO : 2));
     this.modest = touch || this.sharesMemoryGpu();
-    if (this.modest && !touch) this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), Math.max(TurboStage.MIN_PIXEL_RATIO, Math.sqrt(TurboStage.MODEST_PIXELS / Math.max(1, window.innerWidth * window.innerHeight)))));
+    if (touch) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
+    else this.fitPixels(window.innerWidth, window.innerHeight);
     this.renderer.domElement.id = "gl";
     document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
     this.scene = new three.Scene();
@@ -47,12 +50,60 @@ class TurboStage {
     return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
   }
 
+  fitPixels(width: number, height: number): void {
+    if (this.touch) return;
+    const budget = Math.sqrt((this.modest ? TurboStage.MODEST_PIXELS : TurboStage.DESKTOP_PIXELS) / Math.max(1, width * height));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.DESKTOP_PIXEL_RATIO, budget) * this.sharpness);
+  }
+
+  sharpen(sharpness: number): void { this.sharpness = sharpness; }
+
   lowerResolution(): boolean {
     const ratio = this.renderer.getPixelRatio();
     if (ratio <= TurboStage.MIN_PIXEL_RATIO) return false;
     this.renderer.setPixelRatio(Math.max(TurboStage.MIN_PIXEL_RATIO, ratio - 0.25));
     return true;
   }
+}
+
+class TurboDesktopQuality {
+  static readonly SLOW_SEC = 0.022;
+  static readonly SLOW_LIMIT = 30;
+  static readonly PAUSE_SEC = 0.25;
+  static readonly SHARPNESS_STEP = 0.1;
+  static readonly MIN_SHARPNESS = 0.7;
+  static readonly CAPPED_SEC = 1 / 30;
+  static readonly CAPPED_SLACK_SEC = 0.003;
+  static readonly CAPPED_SHARE = 0.85;
+  private sharpness = 1;
+  private slowFrames = 0;
+  private seenFrames = 0;
+  private cappedFrames = 0;
+  private settled = false;
+
+  constructor(private readonly stage: TurboStage, private readonly refit: () => void, private readonly isPlaying: () => boolean, private readonly effects: (() => boolean)[]) {}
+
+  restore(): void {}
+
+  update(frameSec: number): void {
+    if (this.settled || !this.isPlaying() || frameSec > TurboDesktopQuality.PAUSE_SEC) return;
+    this.seenFrames++;
+    if (Math.abs(frameSec - TurboDesktopQuality.CAPPED_SEC) < TurboDesktopQuality.CAPPED_SLACK_SEC) this.cappedFrames++;
+    if (frameSec > TurboDesktopQuality.SLOW_SEC) this.slowFrames++;
+    else if (this.slowFrames > 0) this.slowFrames--;
+    if (this.slowFrames <= TurboDesktopQuality.SLOW_LIMIT) return;
+    const capped = this.cappedFrames / this.seenFrames > TurboDesktopQuality.CAPPED_SHARE;
+    this.slowFrames = this.seenFrames = this.cappedFrames = 0;
+    this.lighten(capped);
+  }
+
+  private lighten(capped: boolean): void {
+    if (this.sharpness > TurboDesktopQuality.MIN_SHARPNESS + 0.001) this.show(this.sharpness - TurboDesktopQuality.SHARPNESS_STEP);
+    else if (capped) { this.settled = true; this.show(1); }
+    else this.settled = !this.effects.some(turnOff => turnOff());
+  }
+
+  private show(sharpness: number): void { this.sharpness = sharpness; this.stage.sharpen(sharpness); this.refit(); }
 }
 
 class TurboSun {
@@ -201,7 +252,7 @@ class TurboWorld {
   }
 
   resize(width: number, height: number): void {
-    this.stage.renderer.setSize(width, height); this.stage.camera.aspect = width / height; this.stage.camera.updateProjectionMatrix();
+    this.stage.fitPixels(width, height); this.stage.renderer.setSize(width, height); this.stage.camera.aspect = width / height; this.stage.camera.updateProjectionMatrix();
     if (this.nightScreen) this.nightScreen.resize(width, height, this.stage.renderer.getPixelRatio());
   }
 

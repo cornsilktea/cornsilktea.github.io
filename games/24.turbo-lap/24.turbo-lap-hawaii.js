@@ -188,7 +188,7 @@ class TurboHawaiiScenery extends TurboScenery {
         const model = this.paintedModel(), props = new TurboIslandProps(this.three, model, this.shapes), made = [];
         for (let k = 0; k < count; k++) {
             const at = spot(k);
-            if (!at)
+            if (!at || this.line.near(at.x, at.z, TurboHawaiiScenery.PROP_CLEAR))
                 continue;
             draw(props, k);
             made.push(model.take(this.standing(at.x, Math.max(0, this.land.heightAt(at.x, at.z)), at.z, at.turn, at.size)));
@@ -313,4 +313,5 @@ TurboHawaiiScenery.HOTELS = [
     { x: -270, z: 495, w: 26, d: 14, floors: 23, tint: 0xEFE5D2, rail: 0xD8CDB8, rot: -0.08 },
     { x: -180, z: 494, w: 36, d: 13, floors: 26, tint: 0xF3F0EA, rail: 0x9FB9C0, rot: 0.05, bow: -5 }
 ];
+TurboHawaiiScenery.PROP_CLEAR = 13;
 TurboHawaiiScenery.BUSHES = { x0: -700, x1: -190, z0: 120, z1: 500, count: 330 };

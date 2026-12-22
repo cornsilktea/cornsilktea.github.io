@@ -17,7 +17,7 @@ class TurboHash {
 }
 
 class TurboCheck {
-  static COURSES = ["seoul", "singapore", "hongkong"];
+  static COURSES = ["seoul", "singapore", "hongkong", "hawaii"];
   static DYNAMIC = 35048;
   static IMAGE_WAIT_MS = 2500;
   static WATCHED = ["type", "transparent", "opacity", "side", "metalness", "roughness", "envMapIntensity", "emissiveIntensity", "alphaTest", "depthWrite", "vertexColors", "blending"];
