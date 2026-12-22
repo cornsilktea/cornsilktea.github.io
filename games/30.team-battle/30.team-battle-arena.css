@@ -877,3 +877,44 @@
   .sdv-face { flex: none; display: block; overflow: hidden; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.28); }
   .sdv-face.blank { border: 2px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); }
   .sdv-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* 테스트서버 동시 밴(TrialDraftView): 팀 이름 사이 밴 목록 박스 + 밴 공개 화면. .sharedBan·.banHead·#banReveal 은 테스트서버에서만 만들어진다 */
+  .sharedBan .dfTeamCard .team h3 { display: none; }
+  .banHead { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .banTeam { flex: 0 0 auto; font-size: 21px; font-weight: 800; }
+  .banTeam.b { color: #6FA8FF; }
+  .banTeam.r { color: #FF7A70; }
+  .banBox { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 104px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.32); text-align: center; }
+  .banBox em { display: block; margin-bottom: 5px; font-style: normal; font-size: 13px; font-weight: 800; line-height: 16px; color: #F2D06B; }
+  .banNote { padding-top: 16px; font-size: 19px; font-weight: 800; color: #F4F1E8; }
+  .banChips { display: flex; justify-content: center; gap: 8px; }
+  .banChip { flex: 0 1 54px; min-width: 0; animation: banChipIn .35s ease-out both; }
+  .banChip .pface { display: block; position: relative; width: auto; max-width: 50px; height: auto; aspect-ratio: 1 / 1; margin: 0 auto 2px; }
+  .banChip b { display: block; font-size: 12px; font-weight: 800; line-height: 16px; letter-spacing: -.4px; white-space: nowrap; color: #F4F1E8; }
+  .banChip svg, .seatBan svg, .brPic svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: .88; }
+  .pface.seatBan { position: relative; }
+  @keyframes banChipIn { from { opacity: 0; transform: translateY(26px) scale(1.5); } to { opacity: 1; transform: none; } }
+  .specDraft .banHead { margin: 10px 0 0; padding: 8px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(14,22,17,.93); }
+  .specDraft .banTeam { width: clamp(90px, 10vw, 150px); font-size: clamp(20px, 2vw, 30px); }
+  .specDraft .banTeam.r { text-align: right; }
+  .specDraft .banChips { gap: clamp(8px, 1.3vw, 20px); }
+  .specDraft .banChip { flex-basis: clamp(54px, 5vw, 84px); }
+  .specDraft .banChip .pface { max-width: clamp(50px, 4.6vw, 76px); }
+  .specDraft .banChip b { font-size: clamp(12px, 1vw, 16px); line-height: 20px; }
+  .sdv-slot.banned .sdv-label { color: #8FE3A8; }
+  #banReveal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 26px); background: rgba(6,10,8,.84); color: #F4F1E8; animation: banRevealIn .25s ease-out both; }
+  #banReveal[hidden] { display: none; }
+  #banReveal h2 { margin: 0; padding-bottom: 8px; border-bottom: 4px solid #D97B4F; font-size: clamp(26px, 5.4vh, 48px); font-weight: 800; }
+  .brSides { display: flex; align-items: flex-end; gap: clamp(14px, 3vw, 48px); }
+  .brSide h3 { margin: 0 0 12px; text-align: center; font-size: clamp(18px, 3.2vh, 30px); font-weight: 800; }
+  .brSide.b h3 { color: #8DB8FF; }
+  .brSide.r h3 { color: #FF9A92; }
+  .brCards { display: flex; gap: clamp(6px, 1vw, 16px); }
+  .brNick { margin-bottom: 8px; text-align: center; font-size: clamp(14px, 2.4vh, 22px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brSeat { width: min(12.4vw, 27vh, 190px); }
+  .brCard { overflow: hidden; border-radius: 14px; border: 2px solid rgba(255,255,255,.28); background: #1B2A22; text-align: center; }
+  .brPic { position: relative; aspect-ratio: 1 / 1.12; }
+  .brPic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .brCard b { display: block; padding: 8px 2px 9px; background: rgba(0,0,0,.35); font-size: clamp(13px, min(1.8vw, 3vh), 24px); font-weight: 800; white-space: nowrap; }
+  .brCard.none b { color: #A3B0A6; }
+  @keyframes banRevealIn { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 760px) { .banHead { gap: 8px; } .banTeam { font-size: 15px; } .banChip b { font-size: 10px; letter-spacing: -.8px; } .banChips { gap: 4px; } }

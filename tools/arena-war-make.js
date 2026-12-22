@@ -258,8 +258,8 @@ class ArenaWarBuilder {
     this.rep("this.matchMs = 90000 * MatchRules.GAME_SPEED;", "this.matchMs = 150000 * MatchRules.GAME_SPEED;");
 
     this.rep('    static ROOT = "teambattle/rooms";', '    static ROOT = "arenawar/rooms";');
-    this.rep('    static RESUME_KEY = "tba_resume_v1";', '    static RESUME_KEY = "arw_resume_v1";');
-    this.rep('    static SEAT_KEY = "tba_seat_v1";', '    static SEAT_KEY = "arw_seat_v1";');
+    this.rep('    static RESUME_KEY = TrialServer.storageKey("tba_resume_v1");', '    static RESUME_KEY = "arw_resume_v1";');
+    this.rep('    static SEAT_KEY = TrialServer.storageKey("tba_seat_v1");', '    static SEAT_KEY = "arw_seat_v1";');
     this.rep('    static RELOAD_KEY = "tba_gl_reload_v1";', '    static RELOAD_KEY = "arw_gl_reload_v1";');
     this.rep('    static FILE = "games/30.team-battle/build.json";', '    static FILE = "games/45.arena-war/build.json";');
     this.rep('    static MEMO_KEY = "tba_build_v1";', '    static MEMO_KEY = "arw_build_v1";');
@@ -300,6 +300,8 @@ class ArenaWarBuilder {
 
   draftMode() {
     const nl = this.nl;
+    /* 30번 테스트서버의 시험 수치·동시 밴은 45번에서 쓰지 않는다 */
+    this.rep("static AVAILABLE = true;", "static AVAILABLE = false;");
     this.rep('<div class="dfTitle">🏆 대회모드<span class="dfTitleTail">', '<div class="dfTitle">🏆 드래프트 모드<span class="dfTitleTail">');
     this.rep("  class Draft {", [
       "  class DraftOrder {",

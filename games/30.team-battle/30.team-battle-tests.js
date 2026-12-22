@@ -30,8 +30,18 @@ class TestField {
 class ResultCollector {
   constructor(api) { this.api = api; }
 
+  static useLiveDraftRules(api) {
+    if (!api.TRIAL.active) return;
+    var names = { draft: "DRAFT", draftView: "DRAFT_VIEW", mockDraft: "MOCK_DRAFT", mockDraftView: "MOCK_DRAFT_VIEW" };
+    Object.keys(names).forEach(function (name) { api.TRIAL.use(name, api[names[name]] = api.TRIAL.make(api.TRIAL.live[name])); });
+    api.TRIAL.server.fitsHere = function () { return true; };
+    document.getElementById("scrDraft").classList.remove("sharedBan");
+    document.getElementById("scrMockDraft").classList.remove("sharedBan");
+  }
   collect() {
   var api = this.api;
+  var serverFits = api.TRIAL.server.fitsHere;
+  ResultCollector.useLiveDraftRules(api);
   var T0 = 1700000000000;
   var FRAME = 1000 / 60;
   var OPEN_Y = { testfield: 575, river: 575, dungeon: 525, windhill: 575 };
@@ -718,7 +728,7 @@ class ResultCollector {
     var kn = W.ent("kn");
     kn.hp = kn.maxHp = 1e9;
     kn.gauge = 0;
-    api.damage(kn, 10, "fr", true, null, { maxHpRate: 0.01 });
+    api.damage(kn, 10, "fr", true, null, { extraHit: api.maxHpHit(0.01) });
     var plain = W.ent("kn").gauge;
     kn.gauge = 0;
     api.damage(kn, 10, "fr", true, null, null);
@@ -1020,7 +1030,7 @@ class ResultCollector {
     for (var i = 0; i < 3; i++) { hpBefore.push(foe.hp); frostShot(W); got.push(api.stunned(foe, W.t()) ? "빙결" : Math.round(api.speedOf(foe) / base * 100) + "%"); }
     var freezeLeft = foe.stunUntil - W.t();
     var armor = api.CHARS.knight.armor, hit1 = hpBefore[0] - hpBefore[1], hit3 = hpBefore[2] - foe.hp;
-    var wantFreezeHit = hit1 + Math.max(0, Math.round(foe.maxHp * api.ULT.frFreezeMaxHpRate) - armor);
+    var wantFreezeHit = hit1 + Math.max(0, api.freezeHitOn(foe) - armor);
     W.step(api.ULT.frFreezeMs);
     frostShot(W);
     got.push("다시 " + foe.frostStacks + "스택");
@@ -1050,7 +1060,7 @@ class ResultCollector {
     var hp0 = foe.hp;
     W.step(3000);
     var lost = hp0 - foe.hp;
-    var freezeHit = Math.round(foe.maxHp * api.ULT.frFreezeMaxHpRate);
+    var freezeHit = api.freezeHitOn(foe);
     if (lost < api.ULT.frBzDmg * 3 || lost > api.ULT.frBzDmg * 4 + freezeHit) bad.push("3초간 피해 " + lost);
     fr.x += 150;
     W.frame(FRAME);
@@ -1330,7 +1340,7 @@ class ResultCollector {
     } finally { Math.random = realRandom; }
   }
   var PASSIVE2 = "주술사·투척병·기사·창술사·광전사 패시브";
-  run(PASSIVE2, "주술사: 적중한 적이 " + api.secs(api.CHARS.mage.burn.ms) + "간 불타며 1초당 최대 체력의 " + api.CHARS.mage.burn.maxHpRate * 100 + "%의 피해를 입고, 그동안 회복이 절반인가", function (done) {
+  run(PASSIVE2, "주술사: 적중한 적이 " + api.secs(api.CHARS.mage.burn.ms) + "간 불타며 1초당 " + api.hitTextOverTime(api.CHARS.mage.burn) + "의 피해를 입고, 그동안 회복이 절반인가", function (done) {
     var y = OPEN_Y.testfield, burn = api.CHARS.mage.burn;
     var W = world("testfield", [
       { id: "mg", team: "blue", char: "mage", x: 250, y: y },
@@ -1341,7 +1351,7 @@ class ResultCollector {
     if (!api.healCut(foe, W.t())) bad.push("불타는 중 회복 감소 없음");
     if (api.healAmount(foe, 10, W.t()) !== 5) bad.push("회복 10 → " + api.healAmount(foe, 10, W.t()));
     W.step(burn.ms + 500);
-    var want = api.CHARS.mage.dmg + Math.round(foe.maxHp * burn.maxHpRate) * Math.round(burn.ms / api.TIMESCALE.burnTickMs), lost = foe.maxHp - foe.hp;
+    var want = api.CHARS.mage.dmg + api.hitOverTime(burn, foe) * Math.round(burn.ms / api.TIMESCALE.burnTickMs), lost = foe.maxHp - foe.hp;
     if (lost !== want) bad.push("받은 피해 " + lost + " (기대 " + want + ")");
     if (api.healCut(foe, W.t())) bad.push("화상이 끝나도 회복 감소 남음");
     var mageDmg = W.log.filter(function (p) { return p.path === "hits/mg"; }).reduce(function (a, p) { return a + (p.v.d || 0); }, 0);
@@ -1349,7 +1359,7 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "기본 공격 " + api.CHARS.mage.dmg + " + 화상 " + (want - api.CHARS.mage.dmg) + " = " + want + ", 화상 중에만 회복 절반");
   });
 
-  run(PASSIVE2, "투척병: 적중한 적이 " + api.secs(api.CHARS.thrower.poison.ms) + "간 중독되어 1초당 최대 체력의 " + api.CHARS.thrower.poison.maxHpRate * 100 + "%의 피해를 입고, 그동안 회복이 절반이며 화상과 겹쳐도 절반 1회만 적용되는가", function (done) {
+  run(PASSIVE2, "투척병: 적중한 적이 " + api.secs(api.CHARS.thrower.poison.ms) + "간 중독되어 1초당 " + api.hitTextOverTime(api.CHARS.thrower.poison) + "의 피해를 입고, 그동안 회복이 절반이며 화상과 겹쳐도 절반 1회만 적용되는가", function (done) {
     var y = OPEN_Y.testfield, poison = api.CHARS.thrower.poison;
     var W = world("testfield", [
       { id: "th", team: "blue", char: "thrower", x: 250, y: y },
@@ -1363,8 +1373,8 @@ class ResultCollector {
     api.damage(foe, api.CHARS.mage.dmg, "mg", 2, null);
     if (api.healAmount(foe, 20, W.t()) !== 10) bad.push("중독+화상 회복 20 → " + api.healAmount(foe, 20, W.t()));
     W.step(Math.max(poison.ms, api.CHARS.mage.burn.ms) + 500);
-    var poisonLost = Math.round(foe.maxHp * poison.maxHpRate) * Math.round(poison.ms / api.TIMESCALE.burnTickMs);
-    var burnLost = Math.round(foe.maxHp * api.CHARS.mage.burn.maxHpRate) * Math.round(api.CHARS.mage.burn.ms / api.TIMESCALE.burnTickMs);
+    var poisonLost = api.hitOverTime(poison, foe) * Math.round(poison.ms / api.TIMESCALE.burnTickMs);
+    var burnLost = api.hitOverTime(api.CHARS.mage.burn, foe) * Math.round(api.CHARS.mage.burn.ms / api.TIMESCALE.burnTickMs);
     var want = api.CHARS.thrower.dmg + api.CHARS.mage.dmg + poisonLost + burnLost, lost = foe.maxHp - foe.hp;
     if (lost !== want) bad.push("받은 피해 " + lost + " (기대 " + want + ")");
     if (api.healCut(foe, W.t())) bad.push("중독·화상이 끝나도 회복 감소 남음");
@@ -1973,7 +1983,7 @@ class ResultCollector {
     if (at.nearBolt === null || Math.abs(at.nearBolt - at.nearStun - api.ULT.dmStunMs) > 40) bad.push("번개가 기절 " + at.nearStun + "ms 뒤 " + at.nearBolt + "ms");
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "가까운 적 " + Math.round(at.nearStun) + "ms·먼 적 " + Math.round(at.farStun) + "ms에 기절, 기절이 풀린 " + Math.round(at.nearBolt) + "ms에 " + api.ULT.dmBoltDmg + " 피해 한 번");
   });
-  run(SHAMAN, "영역전개: 주술사를 따라다니고, 다 커진 뒤 들어온 적은 기절하지 않지만 번개(최대 체력의 " + api.ULT.dmStrikeMaxHpRate * 100 + "%) 대상이 되는가", function (done) {
+  run(SHAMAN, "영역전개: 주술사를 따라다니고, 다 커진 뒤 들어온 적은 기절하지 않지만 번개(" + api.strikeHitText() + ") 대상이 되는가", function (done) {
     var y = OPEN_Y.testfield, W = shamanTeam(), sh = W.ent("sh"), near = W.ent("near"), far = W.ent("far"), bad = [];
     near.x = 300; near.y = y - 480; far.x = 300; far.y = y - 700;
     api.useUlt(sh, 0);
@@ -1985,12 +1995,12 @@ class ResultCollector {
     var n0 = near.hp, f0 = far.hp;
     sh.cdUntil = 0; api.fireBasic(sh, Math.PI);
     W.step(100);
-    if (n0 - near.hp !== Math.round(near.maxHp * api.ULT.dmStrikeMaxHpRate)) bad.push("따라온 영역 안 적 번개 피해(최대 체력 비례) " + (n0 - near.hp));
+    if (n0 - near.hp !== api.strikeHitOn(near)) bad.push("따라온 영역 안 적 번개 피해(최대 체력 비례) " + (n0 - near.hp));
     if (far.hp !== f0) bad.push("영역 밖 적이 맞음");
     if (near.curse !== 1) bad.push("영역 안 번개로 저주 1회여야 함: " + near.curse);
     var strikeStunLeft = near.stunUntil - W.t();
     if (!api.stunned(near, W.t()) || Math.abs(strikeStunLeft - (api.ULT.dmStrikeStunMs - 100)) > 40) bad.push("번개 기절 남은 시간 " + Math.round(strikeStunLeft) + "ms");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "주술사가 움직이면 영역도 따라감, 늦게 들어온 적은 커질 때 기절 없이 번개(최대 체력의 " + api.ULT.dmStrikeMaxHpRate * 100 + "%) 피해와 " + api.ULT.dmStrikeStunMs + "ms 기절");
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(", ") : "주술사가 움직이면 영역도 따라감, 늦게 들어온 적은 커질 때 기절 없이 번개(" + api.strikeHitText() + ") 피해와 " + api.ULT.dmStrikeStunMs + "ms 기절");
   });
   run(SHAMAN, "영역전개: 영역 안의 네크로 해골도 번개 대상(가장 가까운 적)이 되는가", function (done) {
     var y = OPEN_Y.testfield, W = shamanTeam([{ id: "nc", team: "red", char: "necro", x: 300, y: y + 340, gauge: api.GAUGE_MAX }]), sh = W.ent("sh"), nc = W.ent("nc"), near = W.ent("near");
@@ -2020,7 +2030,7 @@ class ResultCollector {
     var r0 = rg.hp, n0 = near.hp;
     sh.cdUntil = 0; api.fireBasic(sh, 0);
     W.step(100);
-    var want = Math.round(near.maxHp * api.ULT.dmStrikeMaxHpRate);
+    var want = api.strikeHitOn(near);
     var ok = rg.hp === r0 && n0 - near.hp === want;
     done(ok ? "pass" : "fail", "은신자 피해 " + (r0 - rg.hp) + ", 보이는 적 피해 " + (n0 - near.hp) + " (기대 0·" + want + ")");
   });
@@ -2133,6 +2143,155 @@ class ResultCollector {
     V.view.reset();
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "랜덤 방 맵 이름 '" + name + "', 승률·캐릭터 표시");
   });
+  var TRIALG = "테스트서버(초안 7 수치·동시 밴)";
+  function withTrialDraft(aiPositions, fn) {
+    var TR = api.TRIAL, services = DR.services, liveDraft = DR, liveView = services.draftView, draftScreen = document.getElementById("scrDraft"), nowBefore = services.screens.now;
+    DR = TR.make(TR.Draft);
+    TR.use("draft", DR);
+    var view = TR.make(TR.View);
+    TR.use("draftView", view);
+    try { return withDraft(aiPositions, function (S) { S.view = view; S.services = services; return fn(S); }); }
+    finally {
+      DR = liveDraft; TR.use("draft", liveDraft); TR.use("draftView", liveView); services.screens.now = nowBefore;
+      draftScreen.classList.remove("sharedBan"); draftScreen.classList.remove("specDraft"); view.banReveal.root.remove(); view.banList.root.remove();
+      document.getElementById("specDraftBody").hidden = true;
+    }
+  }
+  function banAs(S, seat, c) { S.as(seat); DR.draftPick(c); return S.room.draft.bans && S.room.draft.bans[seat]; }
+  run(TRIALG, "수치: 테스트서버에서만 초안 7 값이고, 일반 화면 수치 표에는 하나도 섞이지 않는가", function (done) {
+    var bad = [], rows = api.TRIAL.balance.changes(), same = 0, total = 0;
+    rows.forEach(function (row) { Object.keys(row[1]).forEach(function (k) { total++; if (row[0][k] === row[1][k]) same++; if (api.TRIAL.active && row[0][k] !== row[1][k]) bad.push((row[0].name || "스킬") + " " + k + " " + row[0][k]); }); });
+    var C = api.CHARS, live = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, api.ULT.lnDmg, api.ULT.cuBoomDmg, C.mage.burn.tickDmg, api.ULT.frFreezeDmg, api.ULT.dmStrikeDmg].join();
+    if (!api.TRIAL.active && live !== "100,20,400,150,75,40,,,") bad.push("일반 수치 " + live);
+    if (rows.length !== 45) bad.push("바꾸는 줄 수 " + rows.length);
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : (api.TRIAL.active ? "테스트서버: " : "일반 화면: ") + total + "개 값 중 초안 7 과 같은 값 " + same + "개");
+  });
+  run(TRIALG, "방 섞임 막기: 서로 다른 서버의 방에는 못 들어가고, 이어하기 기록도 따로 두는가", function (done) {
+    var bad = [], server = api.TRIAL.server, on = api.TRIAL.active, room = server.markRoom({});
+    if (serverFits.call(server, null) === on || serverFits.call(server, true) !== on) bad.push("방 표시 판정이 틀림");
+    if (!!room.trial !== on) bad.push("새 방 표시 " + room.trial);
+    if (/_trial$/.test(api.RESUME_KEY) !== on || /_trial$/.test(api.SEAT_KEY) !== on) bad.push("이어하기 이름 " + api.RESUME_KEY + "·" + api.SEAT_KEY);
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "표시 " + room.trial + ", " + api.SEAT_KEY);
+  });
+  run(TRIALG, "은신자 근접 2연 베기: 테스트서버에서는 두 번 다 맞아도 게이지가 한 번만 차고, 일반 화면은 지금처럼 두 번 차는가", function (done) {
+    var y = OPEN_Y.testfield, W = world("testfield", [{ id: "rg", team: "blue", char: "rogue", x: 300, y: y, gauge: 0 }, { id: "foe", team: "red", char: "warrior", x: 370, y: y }]);
+    var rg = W.ent("rg"), foe = W.ent("foe"), hp0 = foe.hp, c = api.CHARS.rogue;
+    rg.cdUntil = 0; api.fireBasic(rg, angleTo(rg, foe));
+    W.step(c.hitGap * c.hits + 400);
+    var lost = hp0 - foe.hp, want = api.roleGauge("rogue") * (api.TRIAL.active ? 1 : c.hits);
+    done(lost === c.dmg * c.hits && rg.gauge === want ? "pass" : "fail", "피해 " + lost + ", 게이지 " + rg.gauge + " (기대 " + want + ")");
+  });
+  run(TRIALG, "동시 밴: 6명이 순서 없이 밴하고, 같은 팀끼리는 겹칠 수 없지만 상대 팀과는 겹칠 수 있으며, 모두 끝나면 4초 공개 뒤 블루 1 픽으로 가는가", function (done) {
+    withTrialDraft([], function (S) {
+      var L = api.CHAR_LIST, bad = [], d = startDraft(S);
+      if (DR.draftWaiting(d, 0).length !== 6) bad.push("동시에 밴하는 사람 수 " + DR.draftWaiting(d, 0).length);
+      if (banAs(S, "r3", L[0]) !== L[0]) bad.push("레드 3이 먼저 밴 못 함");
+      if (banAs(S, "r1", L[0])) bad.push("같은 팀이 겹쳐 밴함");
+      if (banAs(S, "b2", L[0]) !== L[0]) bad.push("상대 팀과 겹치는 밴을 못 함");
+      banAs(S, "r3", L[9]);
+      if (S.room.draft.bans.r3 !== L[0]) bad.push("밴한 뒤 또 바꿈");
+      banAs(S, "b1", L[1]); banAs(S, "b3", L[2]); banAs(S, "r1", L[3]);
+      if (S.room.draft.step !== 0) bad.push("한 명 남았는데 넘어감");
+      banAs(S, "r2", L[1]);
+      if (S.room.draft.step !== 1) bad.push("모두 끝났는데 공개로 안 감 " + S.room.draft.step);
+      api.setClock(T0 + api.TRIAL.REVEAL_MS - 1); tick();
+      if (S.room.draft.step !== 1) bad.push("공개가 일찍 끝남");
+      S.as("b1"); DR.draftPick(L[5]);
+      if (S.room.draft.picks) bad.push("공개 중에 픽이 들어감");
+      api.setClock(T0 + api.TRIAL.REVEAL_MS); tick();
+      if (S.room.draft.step !== 2 || S.room.draft.stepAt !== T0 + api.TRIAL.REVEAL_MS) bad.push("공개 뒤 단계 " + S.room.draft.step);
+      if (DR.draftBanned(S.room.draft).join() !== [L[1], L[0], L[2], L[3]].join()) bad.push("합친 밴 목록 " + DR.draftBanned(S.room.draft));
+      DR.draftPick(L[0]); DR.draftPick(L[3]);
+      if (S.room.draft.picks) bad.push("밴된 캐릭터를 고름");
+      var order = playOut(S).join(" "), picks = POSITIONS.map(function (k) { return S.room.draft.picks["p" + k]; });
+      if (order !== "2:pb1 3:pr1+pr2 4:pb2+pb3 5:pr3") bad.push("픽 순서 " + order);
+      if (picks.concat(DR.draftBanned(S.room.draft)).some(function (c, i, all) { return !c || all.indexOf(c) !== i; })) bad.push("밴·픽이 겹침");
+      POSITIONS.forEach(function (k) { S.as(k); DR.draftReady(); }); S.as("b1"); finish(S);
+      var launched = launchUpdate(S);
+      if (!launched || launched.u.bans.length !== 4) bad.push("경기 시작 밴 목록 " + (launched && launched.u.bans));
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "2개 겹쳐 4개, 공개 4초, 픽 순서 " + order);
+    });
+  });
+  run(TRIALG, "동시 밴 시간 초과: 고민 중이던 캐릭터가 밴되고, 팀원과 겹치거나 고르지 않았으면 밴 없음이며, 나간 선수는 기다리지 않고 AI 는 2.5초 뒤 밴하는가", function (done) {
+    withTrialDraft(["b3"], function (S) {
+      var L = api.CHAR_LIST, bad = []; startDraft(S);
+      delete S.players.pr3; S.room.draft.gone = { pr3: true };
+      delete S.players.pr2;
+      S.as("b1"); DR.draftHover(L[4]); S.as("b2"); DR.draftHover(L[4]); S.as("r1"); DR.draftHover(L[4]);
+      S.as("b1"); api.setClock(T0 + api.DRAFT_AI_MS); withSeed(3, tick);
+      var bans = S.room.draft.bans || {};
+      if (!bans.b3 || Object.keys(bans).length !== 1) bad.push("AI 만 먼저 밴해야 함 " + JSON.stringify(bans));
+      api.setClock(T0 + api.DRAFT_STEP_MS); withSeed(4, tick);
+      bans = S.room.draft.bans;
+      if (bans.b1 !== L[4] && bans.b3 !== L[4]) bad.push("고민 중이던 밴 " + bans.b1);
+      if (bans.b2 !== api.NO_BAN) bad.push("팀원과 겹친 고민 " + bans.b2);
+      if (bans.r1 !== L[4]) bad.push("상대 팀 고민 " + bans.r1);
+      if (bans.r2 !== api.NO_BAN) bad.push("끊긴 선수 " + bans.r2);
+      if (bans.r3) bad.push("나간 선수의 밴 " + bans.r3);
+      if (S.room.draft.step !== 1) bad.push("공개로 안 넘어감 " + S.room.draft.step);
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : JSON.stringify(bans));
+    });
+  });
+  run(TRIALG, "동시 밴 비밀: 밴하는 동안 상대 팀 밴은 화면 어디에도 없고 팀원 밴은 보이며, 관전자에게는 끝난 수만 보이다가 공개 때 모두 보이는가", function (done) {
+    withTrialDraft([], function (S) {
+      var L = api.CHAR_LIST, bad = [], root = document.getElementById("scrDraft"); startDraft(S);
+      function name(c) { return api.CHARS[c].name; }
+      function draw(seat) { S.as(seat); S.services.screens.now = "draft"; S.view.renderDraft(); }
+      function seen(c) { var card = root.querySelector('#dfChars .dfCard[data-c="' + c + '"]'); return !!card && card.classList.contains("banned"); }
+      function seatText(id) { return document.getElementById(id).textContent; }
+      banAs(S, "b1", L[0]); banAs(S, "r1", L[1]);
+      S.as("r2"); DR.draftHover(L[2]);
+      draw("b2");
+      if (!seen(L[0]) || seatText("dfBlue").indexOf(name(L[0]) + " 밴") < 0) bad.push("팀원 밴이 안 보임");
+      if (seen(L[1]) || seatText("dfRed").indexOf(name(L[1])) >= 0 || seatText("dfRed").indexOf(name(L[2])) >= 0) bad.push("상대 밴이 보임");
+      if (seatText("dfRed").indexOf("밴 완료") < 0) bad.push("상대가 끝났는지 안 보임");
+      if (S.view.banList.root.textContent.indexOf("2 / 6") < 0) bad.push("끝난 수 " + S.view.banList.root.textContent);
+      draw("spectator");
+      var spec = seatText("specDraftBody") + S.view.banList.root.textContent;
+      if ([L[0], L[1], L[2]].some(function (c) { return spec.indexOf(name(c)) >= 0; }) || spec.indexOf("밴 완료") < 0) bad.push("관전 화면에 밴이 새거나 완료 표시가 없음");
+      if (!S.view.banReveal.root.hidden) bad.push("공개 화면이 미리 뜸");
+      banAs(S, "b2", L[3]); banAs(S, "b3", L[4]); banAs(S, "r2", L[0]); banAs(S, "r3", L[5]);
+      draw("spectator");
+      var reveal = S.view.banReveal.root;
+      if (reveal.hidden || reveal.querySelectorAll(".brCard").length !== 6 || reveal.textContent.indexOf("선수r1") < 0) bad.push("관전 공개 화면");
+      draw("b1");
+      if (reveal.hidden || reveal.textContent.indexOf(name(L[1])) < 0 || reveal.querySelector(".brNick")) bad.push("선수 공개 화면");
+      api.setClock(T0 + api.TRIAL.REVEAL_MS); tick(); draw("b1");
+      if (!reveal.hidden || S.view.banList.root.querySelectorAll(".banChip").length !== 5) bad.push("밴 목록 " + S.view.banList.root.textContent);
+      if (!seen(L[1]) || !seen(L[5])) bad.push("공개 뒤 캐릭터 칸 밴 표시");
+      if (root.querySelectorAll("#dfSteps span").length !== 5) bad.push("단계 표시 수");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "상대 밴 숨김, 공개 6장, 겹침 1개를 합쳐 목록 5개");
+    });
+  });
+  run(TRIALG, "AI 만 있는 동시 밴 50판: 끝까지 진행되고 밴 3~6개와 픽 6개가 겹치지 않으며 같은 팀 밴도 겹치지 않는가", function (done) {
+    var bad = [];
+    for (var seed = 1; seed <= 50 && bad.length < 3; seed++) withTrialDraft(POSITIONS, function (S) { withSeed(seed, function () {
+      startDraft(S);
+      var clock = T0, guard = 0;
+      while (!DR.draftDone(S.room.draft) && guard++ < 40) { clock += api.DRAFT_AI_MS; api.setClock(clock); tick(); }
+      var d = S.room.draft, banned = DR.draftBanned(d), all = POSITIONS.map(function (k) { return (d.picks || {})["p" + k]; }).concat(banned);
+      if (!DR.draftDone(d) || banned.length < 3 || banned.length > 6 || DR.teamBanned(d, "b").length !== 3 || DR.teamBanned(d, "r").length !== 3 || all.some(function (c, i) { return !c || all.indexOf(c) !== i; })) bad.push("시드 " + seed + ": " + all);
+    }); });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "50판 모두 정상");
+  });
+  run(TRIALG, "모의밴픽: 밴 6번(팀 안 겹침 금지, 상대 팀과 겹침 허용) 뒤 픽 6번으로 끝나고 되돌리기가 되는가", function (done) {
+    withTrialDraft([], function () {
+      var M = api.TRIAL.make(api.TRIAL.MockDraft), L = M.left(), bad = [];
+      M.choose(L[0]);
+      if (M.choose(L[0])) bad.push("같은 팀 겹침");
+      M.choose(L[1]); M.choose(L[2]);
+      if (M.waiting().join() !== "r1" || !M.choose(L[0])) bad.push("상대 팀 겹침 " + M.waiting());
+      M.choose(L[3]); M.choose(L[4]);
+      if (M.isBanStep() || M.waiting().join() !== "b1" || M.banned().length !== 5) bad.push("밴 뒤 " + M.waiting() + " " + M.banned().length);
+      M.undo();
+      if (M.waiting().join() !== "r3") bad.push("되돌리기 " + M.waiting());
+      M.choose(L[4]);
+      for (var i = 0; i < 6; i++) if (!M.choose(M.left()[0])) bad.push("픽 " + i);
+      if (!M.done()) bad.push("안 끝남");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "밴 6번(5종)·픽 6번");
+    });
+  });
+
   run(DRAFTG, "진행 순서: 밴 2단계 뒤 픽 4단계(블루 1 → 레드 1·2 → 블루 2·3 → 레드 3), 단계 이름이 맞는가", function (done) {
     var kinds = STEPS.map(function (s) { return s.ban ? "밴" : "픽"; }).join(","), sides = STEPS.map(function (s, i) { return DR.stepSide(i); }).join("");
     var labels = STEPS.map(function (s, i) { return api.DRAFT_VIEW.draftStepLabel(i); }).join(" / ");
@@ -4584,7 +4743,7 @@ class ResultCollector {
     seen("기본 공격", 10, 0, function () { api.damage(T, 10, "a", true, null, null); });
     seen("강화 기본 공격", 10, 10, function () { api.damage(T, 10, "a", true, "skill", null); });
     seen("스킬", 10, 10, function () { api.damage(T, 10, "a", false, "blizzard", null); });
-    seen("3중첩 최대 체력 피해", 1010, 1000, function () { api.damage(T, 10, "a", true, null, { maxHpRate: 0.01 }); });
+    seen("3중첩 최대 체력 피해", 1010, 1000, function () { api.damage(T, 10, "a", true, null, { extraHit: api.maxHpHit(0.01) }); });
     seen("평상시 튕기는 번개", 10, 10, function () { api.onZap({ pts: [[T.x, T.y]], tgt: ["b"], team: "blue", owner: "a", dmg: 10, over: 0, createdAt: api.now ? api.now() : Date.now() }); });
     seen("선봉장 추가 피해(bd)", 7, 7, function () { W.room.ref.child("hits/a").push({ d: 0, b: 0, t: W.room.startAt + 1000, bd: 7 }); });
     var shotDamage = function (buffed) {
@@ -5126,7 +5285,7 @@ class ResultCollector {
     if (api.CLOCK.scale !== 0.7) bad.push("시계 배율 " + api.CLOCK.scale);
     if (api.matchMs() !== 90000 * 0.7) bad.push("경기 시간 " + api.matchMs());
     if (T.matchMs !== 90000 * 0.7 || T.respawnMs !== 3000 * 0.7 || T.respawnProtectMs !== 2500 * 0.7 || T.burnTickMs !== 700 || T.regenTickMs !== 700) bad.push("시간 필드 " + JSON.stringify([T.matchMs, T.respawnMs, T.respawnProtectMs, T.burnTickMs, T.regenTickMs]));
-    if (K.cd !== Math.round(1.5 * 1000 * 0.7) || K.speed !== Math.round(150 / 0.7) || K.hp !== 400) bad.push("기사 수치 " + JSON.stringify([K.cd, K.speed, K.hp]));
+    if (K.cd !== Math.round(1.5 * 1000 * 0.7) || K.speed !== Math.round(150 / 0.7) || K.hp !== (api.TRIAL.active ? 430 : 400)) bad.push("기사 수치 " + JSON.stringify([K.cd, K.speed, K.hp]));
     if (api.ULT.rmDur !== Math.round(4 * 1000 * 0.7)) bad.push("스킬 수치 rmDur " + api.ULT.rmDur);
     if (api.secs(K.cd) !== "1.5초" || api.shownSpeed(K.speed) !== 150) bad.push("카드 표기 " + api.secs(K.cd) + " " + api.shownSpeed(K.speed));
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "배율 0.7·경기 63초·기사 공격 간격 1.5초 이동속도 150 표기");
@@ -6073,7 +6232,7 @@ class ShielderTests {
       var bad = [], text = api.ultDesc("shielder"), basic = api.basicDesc("shielder");
       [api.secs(U.sgDur) + "간", String(U.sgPush) + " 밀어", U.sgPushDmg + "의 피해", "가장 가까운 아군"].forEach(function (k) { if (text.indexOf(k) < 0) bad.push("스킬 설명에 " + k + " 없음"); });
       [String(C.range), String(C.width), String(C.dmg)].forEach(function (k) { if (basic.indexOf(k) < 0) bad.push("기본 공격 설명에 " + k + " 없음"); });
-      if (C.hp !== 450 || C.dmg !== 20 || C.range !== 150 || C.width !== 200 || Math.abs(api.secs(C.cd).replace("초", "") - 1.6) > 1e-9) bad.push("능력치 " + C.hp + "·" + C.dmg + "·" + C.range + "·" + api.secs(C.cd));
+      if (C.hp !== (api.TRIAL.active ? 460 : 450) || C.dmg !== (api.TRIAL.active ? 24 : 20) || C.range !== 150 || C.width !== 200 || Math.abs(api.secs(C.cd).replace("초", "") - 1.6) > 1e-9) bad.push("능력치 " + C.hp + "·" + C.dmg + "·" + C.range + "·" + api.secs(C.cd));
       var pas = api.passiveDesc("shielder");
       if (pas.indexOf(Math.round(C.takenCut * 100) + "% 감소") < 0) bad.push("패시브 설명 " + pas);
       if (/\.$/.test(text)) bad.push("설명 끝에 마침표");
@@ -7506,7 +7665,7 @@ class BannerBearerTests {
       foe.hp = foe.maxHp; api.damage(foe, 100, "far", false, "x");
       if (self.lost(foe) !== 100) bad.push("바깥 " + self.lost(foe));
       foe.hp = foe.maxHp; foe.burnUntil = W.t() + 2000; foe.burnNext = W.t() + 1; foe.burnOwner = "al"; W.frame(5);
-      var tick = Math.round(foe.maxHp * api.CHARS.mage.burn.maxHpRate);
+      var tick = api.hitOverTime(api.CHARS.mage.burn, foe);
       if (self.lost(foe) !== Math.round(tick * 1.2)) bad.push("화상 틱 " + self.lost(foe) + " 기대 " + Math.round(tick * 1.2));
       foe.burnUntil = 0;
       ne.gauge = api.GAUGE_MAX; api.useUlt(ne, 0); W.step(ULT.smRiseMs + 50);
@@ -7634,7 +7793,7 @@ class BannerBearerTests {
       if (p !== "반경 " + ULT.bnMarchR + " 안의 아군과 자신은 이동속도 40 증가") bad.push(p);
       if (b.indexOf(String(C.range)) < 0 || b.indexOf(String(C.width)) < 0 || b.indexOf(String(C.dmg)) < 0) bad.push(b);
       if (/undefined|NaN/.test(u + p + b)) bad.push("글자 오류");
-      if (C.hp !== 400 || C.blocks !== true || C.windup) bad.push("능력치");
+      if (C.hp !== (api.TRIAL.active ? 430 : 400) || C.blocks !== true || C.windup) bad.push("능력치");
       if (Math.round(C.speed * api.timeScale()) !== 140 || C.range !== 160) bad.push("이동·사거리");
       self.verdict(done, bad, u);
     });

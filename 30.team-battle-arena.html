@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122103">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122201">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -320,7 +320,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261212e"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261221a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261211a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261222a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
 <script charset="utf-8" src="common/arena-models.js?v=20261214weapons"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
@@ -569,6 +569,32 @@ SinglePassMaterials.enable(THREE);
   class GameTime {
     static gameMs(sec) { return Math.round(sec * 1000 * MatchRules.GAME_SPEED); }
     static gameSpeed(perSec) { return Math.round(perSec / MatchRules.GAME_SPEED); }
+  }
+  class TrialServer {
+    static AVAILABLE = true;
+    static ACTIVE = TrialServer.AVAILABLE && TrialServer.asked();
+    static asked() {
+      var klass = window.PORTAL_CLASS;
+      return !!(klass && klass.testserver) || (/[?&]trial(?:[=&]|$)/.test(location.search) && /[?&](?:test|sim)(?:[=&]|$)/.test(location.search));
+    }
+    static storageKey(key) { return TrialServer.ACTIVE ? key + "_trial" : key; }
+    static markRoom(room) { if (TrialServer.ACTIVE) room.trial = true; return room; }
+    static fitsHere(mark) { return !!mark === TrialServer.ACTIVE; }
+    static wrongRoomText() { return TrialServer.ACTIVE ? "테스트서버에서는 테스트서버에서 만든 방에만 들어갈 수 있어요." : "테스트서버 방이라 들어갈 수 없어요."; }
+  }
+  class MaxHpHit {
+    constructor(rate) { this.rate = rate; }
+    amountOn(services, T) { return Math.round(T.maxHp * this.rate); }
+    text(services) { return "최대 체력의 " + services.skilltext.pctOf(this.rate) + "%"; }
+  }
+  class FixedHit {
+    constructor(base, fighter) { this.base = base; this.fighter = fighter == null ? base : fighter; }
+    amountOn(services, T) { var stats = T.char ? services.charTypes.statsOf(T.char) : null; return stats && stats.role === "fighter" ? this.fighter : this.base; }
+    text() { return this.fighter === this.base ? String(this.base) : this.base + "(전사에게 " + this.fighter + ")"; }
+  }
+  class HitRule {
+    static overTime(dot) { return dot.tickDmg ? new FixedHit(dot.tickDmg) : new MaxHpHit(dot.maxHpRate); }
+    static byRole(rate, base, fighter) { return base ? new FixedHit(base, fighter) : new MaxHpHit(rate); }
   }
   class RoleKinds {
     static TABLE = {
@@ -1110,6 +1136,7 @@ SinglePassMaterials.enable(THREE);
         var me = services.session.newPlayer("blue", t);
         var obj = { mode: "cup", map: "random", arena: "snow", status: "lobby", hostPlayerId: services.session.myId, createdAt: t, winner: null, players: {} };
         obj.players[services.session.myId] = me;
+        TrialServer.markRoom(obj);
         services.backend.db.ref(RoomSession.ROOT + "/" + code).transaction(function (cur) {
           if (cur !== null) return;
           return obj;
@@ -1126,10 +1153,11 @@ SinglePassMaterials.enable(THREE);
       if (!services.backend.db) { services.lobby.startMsg("온라인 연결을 할 수 없어요."); return; }
       Dom.$("btnJoin").disabled = true; services.lobby.startMsg("");
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
-      Promise.all(["players", "status", "mode", "roster", "draft"].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
+      Promise.all(["players", "status", "mode", "roster", "draft", "trial"].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
         Dom.$("btnJoin").disabled = false;
         var r = { players: a[0].val(), status: a[1].val(), mode: a[2].val(), roster: a[3].val(), draft: a[4].val() };
         if (!r.players || !services.session.humans(r.players).length) { services.lobby.startMsg("그런 방이 없어요. 코드를 확인해 주세요."); return; }
+        if (!TrialServer.fitsHere(a[5].val())) { services.lobby.startMsg(TrialServer.wrongRoomText()); return; }
         if (r.mode === "practice") { services.lobby.startMsg("혼자 연습 중인 방이라 들어갈 수 없어요."); return; }
         if (services.seats.claimIfOpen(ref, code, r)) return;
         var cnt = function (tm) { return Object.keys(r.players || {}).filter(function (id) { return r.players[id] && r.players[id].team === tm; }).length; };
@@ -1159,6 +1187,13 @@ SinglePassMaterials.enable(THREE);
         if (st.val() === null) { services.session.exitToStart("방이 종료되었어요."); return; }
         return r.ref.child("players/" + services.session.myId).set(services.seats.returnRecord(Object.assign({}, r, { status: st.val() }), services.session.myId, last)).then(function () { services.session.armDisconnect(r.ref); });
       }).catch(function () { if (services.session.room === r && !services.session.leaving) setTimeout(function () { services.session.rejoinAfterDrop(last, tries + 1); }, 1000); });
+    }
+    leaveIfWrongServer(room) { var services = this.services;
+      room.ref.child("trial").once("value").then(function (s) {
+        if (services.session.room !== room || services.session.leaving || TrialServer.fitsHere(s.val())) return;
+        services.session.leaveRoom();
+        services.lobby.startMsg(TrialServer.wrongRoomText());
+      }).catch(function () { return undefined; });
     }
     enterRoom(code) { var services = this.services;
       Dom.setText(Dom.$("hudRoomCode"), "방 코드 " + code);
@@ -1238,6 +1273,7 @@ SinglePassMaterials.enable(THREE);
       Dom.setText(Dom.$("lobbyCode"), code);
       services.screens.showScreen("lobby");
       services.accountRecorder.settleLeftover();
+      services.session.leaveIfWrongServer(services.session.room);
     }
     nextHost(ps) { var services = this.services;
       var join = services.session.byJoin(ps);
@@ -1295,7 +1331,7 @@ SinglePassMaterials.enable(THREE);
   }
   class RoomResume {
     constructor(services) { this.services = services; }
-    static RESUME_KEY = "tba_resume_v1";
+    static RESUME_KEY = TrialServer.storageKey("tba_resume_v1");
     static RESUME_MS = 180000;
     static RESUME_SAVE_MS = 20000;
     saveResume() { var services = this.services;
@@ -1335,7 +1371,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class SeatReclaim {
-    static SEAT_KEY = "tba_seat_v1";
+    static SEAT_KEY = TrialServer.storageKey("tba_seat_v1");
     static SEAT_MS = 900000;
     static LIVE = { countdown: true, playing: true };
     static SEAT_MODES = { pvp: true, cup: true };
@@ -1896,7 +1932,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122103;
+    static NUMBER = 2026122201;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -2177,18 +2213,20 @@ SinglePassMaterials.enable(THREE);
     static NO_BAN = "-";
     static ABSENT_WAIT_MS = 20000;
     constructor(services) { this.services = services; this.view = null; this.busy = false; this.launched = 0; }
+    steps() { return Draft.STEPS; }
+    holding(d, t) { return false; }
     isAiSeat(id) { var p = this.services.session.players[id]; return !!p && !!p.isAI; }
     inSeat(d, id) { return !!this.services.session.players[id] || !(d.gone && d.gone[id]); }
     draftAbsent(d) { var services = this.services;
       return Object.keys(d.seq || {}).map(function (k) { return d.seq[k]; }).filter(function (id) { return !services.session.players[id] && !(d.gone && d.gone[id]); });
     }
     absentLeftMs(d, t) { return d.waitFrom ? Math.max(0, d.waitFrom + Draft.ABSENT_WAIT_MS - t) : Draft.ABSENT_WAIT_MS; }
-    stepSide(step) { return Draft.STEPS[step].keys[0].charAt(0); }
-    draftStepIds(d, step) {
-      return ((Draft.STEPS[step] || {}).keys || []).map(function (k) { return d.seq && d.seq[k]; }).filter(function (id) { return !!id; });
+    stepSide(step) { return this.steps()[step].keys[0].charAt(0); }
+    draftStepIds(d, step) { var services = this.services;
+      return ((services.draft.steps()[step] || {}).keys || []).map(function (k) { return d.seq && d.seq[k]; }).filter(function (id) { return !!id; });
     }
     draftWaiting(d, step) { var services = this.services;
-      var S = Draft.STEPS[step];
+      var S = this.steps()[step];
       if (!S) return [];
       if (S.ban) return d.bans && d.bans[services.draft.stepSide(step)] ? [] : services.draft.draftStepIds(d, step).filter(function (id) { return services.draft.inSeat(d, id); });
       var picks = d.picks || {};
@@ -2206,11 +2244,12 @@ SinglePassMaterials.enable(THREE);
       var picks = d.picks || {};
       return Object.keys(picks || {}).map(function (id) { return picks[id]; });
     }
-    draftLeft(d) { var services = this.services;
-      var gone = services.draft.draftTaken(d).concat(services.draft.draftBanned(d));
+    draftBlocked(d, id) { return this.draftBanned(d); }
+    draftLeft(d, id) { var services = this.services;
+      var gone = services.draft.draftTaken(d).concat(services.draft.draftBlocked(d, id));
       return services.charTypes.list.filter(function (c) { return gone.indexOf(c) < 0; });
     }
-    draftDone(d) { return d.step >= Draft.STEPS.length; }
+    draftDone(d) { return d.step >= this.steps().length; }
     draftSideOf(d, id) {
       var k = Object.keys(d.seq || {}).filter(function (s) { return d.seq[s] === id; })[0];
       return k ? k.charAt(0) : null;
@@ -2228,7 +2267,7 @@ SinglePassMaterials.enable(THREE);
         services.draft.draftSideOf(d, id) && services.draft.draftSideOf(d, id) === services.draft.draftSideOf(d, services.session.myId) && !!picks[id] && !!picks[services.session.myId];
     }
     draftSettle(d, t) { var services = this.services;
-      while (d.step < Draft.STEPS.length && !services.draft.draftWaiting(d, d.step).length) { d.step++; d.stepAt = t; }
+      while (d.step < this.steps().length && !services.draft.draftWaiting(d, d.step).length) { d.step++; d.stepAt = t; }
       return d;
     }
     startDraft() { var services = this.services;
@@ -2246,15 +2285,15 @@ SinglePassMaterials.enable(THREE);
                         shots: null, meleeHits: null, hits: null, effects: null, kills: null, projectiles: null });
     }
     applyDraftChoice(cur, id, c) { var services = this.services;
-      if (Draft.STEPS[cur.step].ban) { cur.bans = cur.bans || {}; cur.bans[services.draft.stepSide(cur.step)] = c; }
+      if (this.steps()[cur.step].ban) { cur.bans = cur.bans || {}; cur.bans[services.draft.stepSide(cur.step)] = c; }
       else { cur.picks = cur.picks || {}; cur.picks[id] = c; }
       if (cur.hover) delete cur.hover[id];
     }
     draftPick(c) { var services = this.services;
       var d = services.session.room && services.session.room.draft;
-      if (!d || services.session.room.status !== "draft" || services.draft.draftWaiting(d, d.step).indexOf(services.session.myId) < 0 || services.draft.draftLeft(d).indexOf(c) < 0) return;
+      if (!d || services.session.room.status !== "draft" || services.draft.draftWaiting(d, d.step).indexOf(services.session.myId) < 0 || services.draft.draftLeft(d, services.session.myId).indexOf(c) < 0) return;
       services.session.room.ref.child("draft").transaction(function (cur) {
-        if (!cur || services.draft.draftWaiting(cur, cur.step).indexOf(services.session.myId) < 0 || services.draft.draftLeft(cur).indexOf(c) < 0) return;
+        if (!cur || services.draft.draftWaiting(cur, cur.step).indexOf(services.session.myId) < 0 || services.draft.draftLeft(cur, services.session.myId).indexOf(c) < 0) return;
         services.draft.applyDraftChoice(cur, services.session.myId, c);
         return services.draft.draftSettle(cur, services.clock.now());
       }).then(function (res) { if (res.committed) services.sound.sfx("confirm"); });
@@ -2333,7 +2372,8 @@ SinglePassMaterials.enable(THREE);
       var d = services.session.room.draft, t = services.clock.now();
       if (!d || services.draft.busy) return;
       if (services.draft.draftDone(d)) { services.draft.hostDraftFinish(d, t); return; }
-      var step = d.step, banStep = Draft.STEPS[step].ban, timeUp = t >= d.stepAt + Draft.STEP_MS, aiDue = t >= d.stepAt + Draft.AI_MS;
+      if (services.draft.holding(d, t)) return;
+      var step = d.step, banStep = this.steps()[step].ban, timeUp = t >= d.stepAt + Draft.STEP_MS, aiDue = t >= d.stepAt + Draft.AI_MS;
       var waiting = services.draft.draftWaiting(d, step);
       var auto = waiting.filter(function (id) { return timeUp || (aiDue && services.draft.isAiSeat(id)); });
       if (waiting.length && !auto.length) return;
@@ -2342,7 +2382,7 @@ SinglePassMaterials.enable(THREE);
         if (!cur || cur.step !== step) return;
         auto.forEach(function (id) {
           if (services.draft.draftWaiting(cur, step).indexOf(id) < 0) return;
-          var left = services.draft.draftLeft(cur), hover = cur.hover && cur.hover[id], chosen = left.indexOf(hover) >= 0 ? hover : null;
+          var left = services.draft.draftLeft(cur, id), hover = cur.hover && cur.hover[id], chosen = left.indexOf(hover) >= 0 ? hover : null;
           if (banStep) services.draft.applyDraftChoice(cur, id, chosen || (services.draft.isAiSeat(id) ? services.draftBan.choose(left) : Draft.NO_BAN));
           else if (left.length) services.draft.applyDraftChoice(cur, id, chosen || (services.draft.isAiSeat(id) ? services.draftAi.choose(cur, id, left) : MathKit.pick(left)));
         });
@@ -2354,7 +2394,7 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; this.spectator = null; }
     draftTeamName(team) { return TeamNameSet.shared().of(team); }
     draftStepLabel(step) { var services = this.services;
-      var S = Draft.STEPS[step], side = TeamNameSet.shared().shortOf(services.draft.stepSide(step) === "b" ? "blue" : "red") + " ";
+      var S = services.draft.steps()[step], side = TeamNameSet.shared().shortOf(services.draft.stepSide(step) === "b" ? "blue" : "red") + " ";
       return side + (S.ban ? "밴" : S.keys.map(function (k) { return k.charAt(1); }).join("·"));
     }
     draftTradeBoxHtml(d) { var services = this.services;
@@ -2373,13 +2413,30 @@ SinglePassMaterials.enable(THREE);
     shownMapId() { var services = this.services;
       return MapCatalog.of(services.session.room.arena) ? services.session.room.arena : services.arenaMap.id;
     }
+    shownMs(d) { return Draft.SHOWN_MS; }
+    stepChipsHtml(now) { var services = this.services;
+      return services.draft.steps().map(function (S, i) {
+        return '<span class="' + (services.draft.stepSide(i) === "b" ? "b" : "r") + (S.ban ? " ban" : "") + (i === now ? " now" : (i < now ? " done" : "")) + '">' + (i + 1) + ". " + services.draftView.draftStepLabel(i) + "</span>";
+      }).join("");
+    }
+    renderTeamBan(team, d, banTurn) { var services = this.services;
+      var pre = team === "blue" ? "b" : "r", ban = (d.bans || {})[pre], banStepNow = banTurn && services.draft.stepSide(d.step) === pre;
+      var h = "";
+      if (ban && ban !== Draft.NO_BAN && services.charTypes.statsOf(ban)) h = '<span class="dfBan"><span class="banX"><svg viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#FF4A3D" stroke-width="1.6" stroke-linecap="round"/></svg></span>' +
+        '<span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(ban) + '\')"></span>' + services.charTypes.statsOf(ban).name + "</span>";
+      else h = '<span class="dfBan ' + (banStepNow ? "now" : "wait") + '">' + (ban === Draft.NO_BAN ? "밴 없음" : (banStepNow ? "밴 고르는 중…" : "밴 대기")) + "</span>";
+      Dom.setHtml(Dom.$(team === "blue" ? "dfBanB" : "dfBanR"), h);
+    }
+    banSeatHtml(d, id, sameTeam) { return null; }
+    bansShown(d) { return this.services.draft.draftBanned(d); }
+    renderBanList(d) { return undefined; }
     renderDraft() { var services = this.services;
       if (!services.session.room || services.screens.now !== "draft") return;
       var d = services.session.room.draft; if (!d) return;
-      var t = services.clock.now(), done = services.draft.draftDone(d), picks = d.picks || {}, hover = d.hover || {}, ready = d.ready || {}, bans = d.bans || {};
-      var waiting = done ? [] : services.draft.draftWaiting(d, d.step), myTurn = waiting.indexOf(services.session.myId) >= 0, banTurn = !done && Draft.STEPS[d.step].ban;
+      var t = services.clock.now(), done = services.draft.draftDone(d), picks = d.picks || {}, hover = d.hover || {}, ready = d.ready || {};
+      var waiting = done ? [] : services.draft.draftWaiting(d, d.step), myTurn = waiting.indexOf(services.session.myId) >= 0, banTurn = !done && services.draft.steps()[d.step].ban;
       var me = services.session.players[services.session.myId], myTeam = me ? me.team : null, mySide = services.draft.draftSideOf(d, services.session.myId);
-      var left = Math.max(0, d.stepAt + Draft.SHOWN_MS - t), humans = services.draft.draftHumans(d).length, readyN = services.draft.draftReadyCount(d);
+      var shownMs = services.draftView.shownMs(d), left = Math.max(0, d.stepAt + shownMs - t), humans = services.draft.draftHumans(d).length, readyN = services.draft.draftReadyCount(d);
       var arena = MapCatalog.of(services.session.room.arena) || MapCatalog.of(services.arenaMap.id);
       Dom.setHtml(Dom.$("dfMap"), arena ? '<span class="dfMapLabel">맵</span><span class="dfMapName">' + Dom.esc(arena.name) + "</span>" : "");
       var timer = Dom.$("dfTimer");
@@ -2390,29 +2447,24 @@ SinglePassMaterials.enable(THREE);
       } else {
         Dom.setHtml(timer, String(Math.ceil(left / 1000)) + "<small>남은 시간</small>");
         timer.className = "dfTimer" + (left < 5000 ? " low" : "");
-        Dom.$("dfBarFill").style.width = Math.round(left / Draft.SHOWN_MS * 100) + "%";
+        Dom.$("dfBarFill").style.width = Math.round(left / shownMs * 100) + "%";
       }
       var charCol = document.querySelector(".dfCharCol");
       charCol.classList.toggle("myTurn", myTurn && left >= 5000);
       charCol.classList.toggle("myTurnLow", myTurn && left < 5000);
-      Dom.setHtml(Dom.$("dfSteps"), Draft.STEPS.map(function (S, i) {
-        return '<span class="' + (services.draft.stepSide(i) === "b" ? "b" : "r") + (S.ban ? " ban" : "") + (i === d.step ? " now" : (i < d.step ? " done" : "")) + '">' + (i + 1) + ". " + services.draftView.draftStepLabel(i) + "</span>";
-      }).join(""));
+      Dom.setHtml(Dom.$("dfSteps"), services.draftView.stepChipsHtml(d.step));
 
       function slots(team) {
-        var pre = team === "blue" ? "b" : "r", ban = bans[pre], banStepNow = banTurn && services.draft.stepSide(d.step) === pre;
-        var h = "";
-        if (ban && ban !== Draft.NO_BAN && services.charTypes.statsOf(ban)) h = '<span class="dfBan"><span class="banX"><svg viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#FF4A3D" stroke-width="1.6" stroke-linecap="round"/></svg></span>' +
-          '<span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(ban) + '\')"></span>' + services.charTypes.statsOf(ban).name + "</span>";
-        else h = '<span class="dfBan ' + (banStepNow ? "now" : "wait") + '">' + (ban === Draft.NO_BAN ? "밴 없음" : (banStepNow ? "밴 고르는 중…" : "밴 대기")) + "</span>";
-        Dom.setHtml(Dom.$(team === "blue" ? "dfBanB" : "dfBanR"), h);
-        h = "";
+        var pre = team === "blue" ? "b" : "r", h = "";
+        services.draftView.renderTeamBan(team, d, banTurn);
         var blankFace = '<span class="pface blank"></span>';
         for (var i = 1; i <= 3; i++) {
           var id = d.seq && d.seq[pre + i], p = id && services.session.players[id];
           if (!p) { h += '<div class="slot empty"><span class="dfNick">' + (!id ? "빈 자리" : Dom.esc((d.names && d.names[id]) || "")) + '</span><span class="pk wait">' + (!id ? "" : services.draft.inSeat(d, id) ? "연결 끊김 · 대기 중" : "나감") + "</span>" + blankFace + "</div>"; continue; }
           var c = picks[id], isTurn = waiting.indexOf(id) >= 0, pk, tradable = services.draft.canTradeWith(d, id);
-          if (c) pk = '<span class="pk picked"><b>' + services.charTypes.statsOf(c).name + '</b><span class="pface' + (tradable ? " canTrade" : "") + '"' + (tradable ? ' data-trade="' + id + '" title="캐릭터 교환 신청"' : "") +
+          var banSeat = banTurn ? services.draftView.banSeatHtml(d, id, myTeam === team) : null;
+          if (banSeat) pk = banSeat;
+          else if (c) pk = '<span class="pk picked"><b>' + services.charTypes.statsOf(c).name + '</b><span class="pface' + (tradable ? " canTrade" : "") + '"' + (tradable ? ' data-trade="' + id + '" title="캐릭터 교환 신청"' : "") +
                       ' style="background-image:url(\'' + services.catalog.faceImgSrc(c) + '\')"></span></span>';
           else if (isTurn && hover[id] && myTeam === team && services.charTypes.statsOf(hover[id])) pk = '<span class="pk think">' + services.charTypes.statsOf(hover[id]).name + " 고민 중…</span>" + blankFace;
           else pk = '<span class="pk wait">' + (isTurn ? (banTurn ? "밴하는 중…" : "고르는 중…") : "대기") + "</span>" + blankFace;
@@ -2438,7 +2490,7 @@ SinglePassMaterials.enable(THREE);
       Dom.show(tradeBox, !!tradeHtml);
       if (tradeBox.getAttribute("data-html") !== tradeHtml) { tradeBox.setAttribute("data-html", tradeHtml); Dom.setHtml(tradeBox, tradeHtml); }
 
-      var owner = {}, banned = services.draft.draftBanned(d);
+      var owner = {}, banned = services.draftView.bansShown(d);
       Object.keys(picks || {}).forEach(function (id) { owner[picks[id]] = id; });
       var myHover = myTurn ? hover[services.session.myId] : null;
       if (!services.draft.view && myHover) services.draft.view = myHover;
@@ -2449,7 +2501,7 @@ SinglePassMaterials.enable(THREE);
                '<img alt="" src="' + services.catalog.charImgSrc(k) + '"><div class="nm">' + services.charTypes.statsOf(k).name + "</div></button>";
       }));
       services.cards.fitCharCol(document.querySelector(".dfCharCol"));
-      var v = services.draft.view && services.catalog.playable(services.draft.view) ? services.draft.view : null, canPick = v && myTurn && services.draft.draftLeft(d).indexOf(v) >= 0;
+      var v = services.draft.view && services.catalog.playable(services.draft.view) ? services.draft.view : null, canPick = v && myTurn && services.draft.draftLeft(d, services.session.myId).indexOf(v) >= 0;
       var pickBtn = !canPick ? "" : banTurn ? '<button type="button" class="big danger" data-pick="' + v + '">🚫 ' + services.charTypes.statsOf(v).name + " 밴</button>" :
         '<button type="button" class="big primary" data-pick="' + v + '">✔ ' + services.charTypes.statsOf(v).name + Korean.roParticle(services.charTypes.statsOf(v).name) + " 결정</button>";
       Dom.setHtml(Dom.$("dfDetail"), v ? '<div class="dfName">' + services.charTypes.statsOf(v).icon + " " + services.charTypes.statsOf(v).name + '<small>' + services.catalog.roleOf(v).icon + " " + services.catalog.roleOf(v).name + "</small></div>" +
@@ -2457,6 +2509,7 @@ SinglePassMaterials.enable(THREE);
       Dom.setHtml(Dom.$("dfPickBar"), pickBtn);
       Dom.show(Dom.$("dfPickBar"), !!pickBtn);
       services.draftView.renderSpectator(d, waiting, banTurn);
+      services.draftView.renderBanList(d);
     }
     renderSpectator(d, waiting, banTurn) { var services = this.services;
       var spectating = !services.draft.draftSideOf(d, services.session.myId), body = Dom.$("specDraftBody");
@@ -2523,27 +2576,30 @@ SinglePassMaterials.enable(THREE);
   class MockDraft {
     constructor(services) { this.services = services; this.reset(); }
     reset() { this.step = 0; this.bans = {}; this.picks = {}; this.history = []; this.view = null; this.swapFrom = null; this.mapId = MapCatalog.IDS[Math.floor(Math.random() * MapCatalog.IDS.length)]; }
-    done() { return this.step >= Draft.STEPS.length; }
-    side() { return Draft.STEPS[this.step].keys[0].charAt(0); }
+    steps() { return this.services.draft.steps(); }
+    done() { return this.step >= this.steps().length; }
+    side() { return this.steps()[this.step].keys[0].charAt(0); }
     waiting() {
       if (this.done()) return [];
-      var S = Draft.STEPS[this.step], picks = this.picks;
+      var S = this.steps()[this.step], picks = this.picks;
       if (S.ban) return this.bans[this.side()] ? [] : [S.keys[0]];
       return S.keys.filter(function (k) { return !picks[k]; });
     }
     settle() { while (!this.done() && !this.waiting().length) this.step++; }
     banned() { var bans = this.bans; return ["b", "r"].map(function (s) { return bans[s]; }).filter(function (c) { return c && c !== Draft.NO_BAN; }); }
     taken() { var picks = this.picks; return Object.keys(picks).map(function (k) { return picks[k]; }); }
-    left() { var services = this.services, gone = this.taken().concat(this.banned());
+    banKey() { return this.side(); }
+    blocked() { return this.banned(); }
+    left() { var services = this.services, gone = this.taken().concat(this.blocked());
       return services.charTypes.list.filter(function (c) { return services.catalog.pickable(c) && gone.indexOf(c) < 0; });
     }
-    isBanStep() { return !this.done() && !!Draft.STEPS[this.step].ban; }
+    isBanStep() { return !this.done() && !!this.steps()[this.step].ban; }
     canChoose(c) { return !this.done() && this.left().indexOf(c) >= 0; }
     snapshot() { return { step: this.step, bans: Object.assign({}, this.bans), picks: Object.assign({}, this.picks) }; }
     choose(c) {
       if (!this.canChoose(c)) return false;
       this.history.push(this.snapshot());
-      if (this.isBanStep()) this.bans[this.side()] = c; else this.picks[this.waiting()[0]] = c;
+      if (this.isBanStep()) this.bans[this.banKey()] = c; else this.picks[this.waiting()[0]] = c;
       this.settle();
       this.view = null;
       return true;
@@ -2568,22 +2624,28 @@ SinglePassMaterials.enable(THREE);
     open() { this.services.mockDraft.reset(); Dom.show(Dom.$("scrMockDraft"), true); this.render(); }
     close() { Dom.show(Dom.$("scrMockDraft"), false); }
     seatLabel(k) { return TeamNameSet.shared().shortOf(k.charAt(0) === "b" ? "blue" : "red") + " " + k.charAt(1) + "번"; }
+    renderBans() {
+      Dom.setHtml(Dom.$("mdBanB"), this.banBoxHtml("b"));
+      Dom.setHtml(Dom.$("mdBanR"), this.banBoxHtml("r"));
+    }
     banBoxHtml(side) { var services = this.services, m = services.mockDraft, ban = m.bans[side], nowStep = m.isBanStep() && m.side() === side;
       if (ban && ban !== Draft.NO_BAN && services.charTypes.statsOf(ban)) return '<span class="dfBan"><span class="banX"><svg viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#FF4A3D" stroke-width="1.6" stroke-linecap="round"/></svg></span>' +
         '<span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(ban) + '\')"></span>' + services.charTypes.statsOf(ban).name + "</span>";
       return '<span class="dfBan ' + (nowStep ? "now" : "wait") + '">' + (nowStep ? "밴 고르는 중…" : "밴 대기") + "</span>";
     }
+    banSeatText(k) { return ""; }
     slotsHtml(team) { var services = this.services, m = services.mockDraft, pre = team === "blue" ? "b" : "r", waiting = m.waiting(), h = "", blankFace = '<span class="pface blank"></span>';
       for (var i = 1; i <= 3; i++) {
         var k = pre + i, c = m.picks[k], isTurn = waiting.indexOf(k) >= 0, pk;
         if (c) pk = '<span class="pk picked"><b>' + services.charTypes.statsOf(c).name + '</b><span class="pface' + (m.done() ? " canTrade" : "") + '"' + (m.done() ? ' data-md-swap="' + k + '" title="같은 팀끼리 캐릭터 바꿔 보기"' : "") +
                     ' style="background-image:url(\'' + services.catalog.faceImgSrc(c) + '\')"></span></span>';
+        else if (this.banSeatText(k)) pk = '<span class="pk think">' + this.banSeatText(k) + "</span>" + blankFace;
         else pk = '<span class="pk wait">' + (isTurn ? (m.isBanStep() ? "밴하는 중…" : "고르는 중…") : "대기") + "</span>" + blankFace;
         h += '<div class="slot' + (m.swapFrom === k ? " mine" : "") + (isTurn ? " turn" : "") + '"><span class="dfNick">' + this.seatLabel(k) + "</span>" + pk + "</div>";
       }
       return h;
     }
-    charCardHtml(k) { var services = this.services, m = services.mockDraft, banned = m.banned().indexOf(k) >= 0, owner = null;
+    charCardHtml(k) { var services = this.services, m = services.mockDraft, banned = m.blocked().indexOf(k) >= 0, owner = null;
       Object.keys(m.picks).forEach(function (s) { if (m.picks[s] === k) owner = s; });
       var tag = banned ? '<span class="tag ban">밴</span>' : (owner ? '<span class="tag ' + owner.charAt(0) + '">' + this.seatLabel(owner) + "</span>" : ""), canPick = m.canChoose(k);
       return '<button type="button" class="dfCard' + (owner || banned ? " taken" : "") + (banned ? " banned" : "") + (m.view === k ? (canPick ? " on" : " view") : "") + '" data-c="' + k + '">' + tag +
@@ -2593,11 +2655,8 @@ SinglePassMaterials.enable(THREE);
       if (!this.isOpen()) return;
       var done = m.done(), banTurn = m.isBanStep();
       Dom.setHtml(Dom.$("mdMap"), '<span class="dfMapLabel">맵</span><span class="dfMapName">' + Dom.esc(MapCatalog.of(m.mapId).name) + "</span>");
-      Dom.setHtml(Dom.$("mdSteps"), Draft.STEPS.map(function (S, i) {
-        return '<span class="' + (S.keys[0].charAt(0) === "b" ? "b" : "r") + (S.ban ? " ban" : "") + (i === m.step ? " now" : (i < m.step ? " done" : "")) + '">' + (i + 1) + ". " + services.draftView.draftStepLabel(i) + "</span>";
-      }).join(""));
-      Dom.setHtml(Dom.$("mdBanB"), this.banBoxHtml("b"));
-      Dom.setHtml(Dom.$("mdBanR"), this.banBoxHtml("r"));
+      Dom.setHtml(Dom.$("mdSteps"), services.draftView.stepChipsHtml(m.step));
+      this.renderBans();
       Dom.setHtml(Dom.$("mdBlue"), this.slotsHtml("blue"));
       Dom.setHtml(Dom.$("mdRed"), this.slotsHtml("red"));
       Dom.$("mdUndo").disabled = !m.history.length;
@@ -2639,6 +2698,153 @@ SinglePassMaterials.enable(THREE);
     }
   }
 
+  class TrialDraft extends Draft {
+    static STEPS = [{ keys: ["b1", "b2", "b3", "r1", "r2", "r3"], ban: true }, { keys: [], reveal: true }, { keys: ["b1"] }, { keys: ["r1", "r2"] }, { keys: ["b2", "b3"] }, { keys: ["r3"] }];
+    static REVEAL_MS = 4000;
+    steps() { return TrialDraft.STEPS; }
+    stepSide(step) { var S = this.steps()[step]; return S.keys.length ? S.keys[0].charAt(0) : "b"; }
+    isBanStep(d) { return !!(this.steps()[d.step] || {}).ban; }
+    isRevealStep(d) { return !!(this.steps()[d.step] || {}).reveal; }
+    seatOf(d, id) { return Object.keys(d.seq || {}).filter(function (k) { return d.seq[k] === id; })[0] || null; }
+    banOf(d, seat) { return (d.bans || {})[seat] || null; }
+    realBansOf(d, seats) { var self = this, list = [];
+      seats.forEach(function (seat) { var c = self.banOf(d, seat); if (c && c !== Draft.NO_BAN && list.indexOf(c) < 0) list.push(c); });
+      return list;
+    }
+    draftWaiting(d, step) { var self = this, services = this.services, S = this.steps()[step];
+      if (!S || !S.ban) return super.draftWaiting(d, step);
+      return S.keys.filter(function (seat) { return d.seq && d.seq[seat] && services.draft.inSeat(d, d.seq[seat]) && !self.banOf(d, seat); }).map(function (seat) { return d.seq[seat]; });
+    }
+    draftBanned(d) { return this.realBansOf(d, this.steps()[0].keys); }
+    teamBanned(d, side) { return this.realBansOf(d, this.steps()[0].keys.filter(function (seat) { return seat.charAt(0) === side; })); }
+    draftBlocked(d, id) { return this.isBanStep(d) ? this.teamBanned(d, this.draftSideOf(d, id)) : this.draftBanned(d); }
+    applyDraftChoice(cur, id, c) {
+      if (!this.isBanStep(cur)) { super.applyDraftChoice(cur, id, c); return; }
+      cur.bans = cur.bans || {};
+      cur.bans[this.seatOf(cur, id)] = c;
+      if (cur.hover) delete cur.hover[id];
+    }
+    holding(d, t) { return this.isRevealStep(d) && t < d.stepAt + TrialDraft.REVEAL_MS; }
+    draftSettle(d, t) {
+      while (d.step < this.steps().length && !this.draftWaiting(d, d.step).length && !this.holding(d, t)) { d.step++; d.stepAt = t; }
+      return d;
+    }
+    banSeats(d) { return this.steps()[0].keys.filter(function (seat) { return d.seq && d.seq[seat]; }); }
+    banProgress(d) { var self = this, seats = this.banSeats(d);
+      return { done: seats.filter(function (seat) { return !!self.banOf(d, seat); }).length, all: seats.length };
+    }
+  }
+  class BanListView {
+    static CROSS = '<svg viewBox="0 0 10 10"><path d="M2 2L8 8M8 2L2 8" stroke="#FF4A3D" stroke-width=".8" stroke-linecap="round"/></svg>';
+    constructor(services, id) { this.services = services; this.root = document.createElement("div"); this.root.className = "banHead"; this.root.id = id; }
+    placeBefore(el) { if (this.root.nextElementSibling !== el) el.parentNode.insertBefore(this.root, el); }
+    chipHtml(c) { var services = this.services;
+      return '<span class="banChip"><span class="pface" style="background-image:url(\'' + services.catalog.faceImgSrc(c) + '\')">' + BanListView.CROSS + "</span><b>" + services.charTypes.statsOf(c).name + "</b></span>";
+    }
+    render(list, note) { var self = this, names = TeamNameSet.shared();
+      var body = note ? '<div class="banNote">' + note + "</div>" : '<div class="banChips">' + list.map(function (c) { return self.chipHtml(c); }).join("") + "</div>";
+      Dom.setHtml(this.root, '<b class="banTeam b">' + Dom.esc(names.of("blue")) + '</b><div class="banBox"><em>밴 목록</em>' + body + '</div><b class="banTeam r">' + Dom.esc(names.of("red")) + "</b>");
+    }
+  }
+  class BanRevealView {
+    constructor(services) { this.services = services; this.root = document.createElement("div"); this.root.id = "banReveal"; this.root.hidden = true; }
+    cardHtml(d, seat, withNick) { var services = this.services, id = d.seq[seat], c = services.draft.banOf(d, seat), stats = c && c !== Draft.NO_BAN ? services.charTypes.statsOf(c) : null;
+      var player = services.session.players[id], nick = player ? player.nickname : (d.names && d.names[id]) || "";
+      return '<div class="brSeat">' + (withNick ? '<div class="brNick">' + Dom.esc(nick) + "</div>" : "") + '<div class="brCard' + (stats ? "" : " none") + '"><div class="brPic">' +
+        (stats ? '<img alt="" src="' + services.catalog.charImgSrc(c) + '">' + BanListView.CROSS : "") + "</div><b>" + (stats ? stats.name : "밴 없음") + "</b></div></div>";
+    }
+    sideHtml(d, side, withNick) { var self = this;
+      var seats = this.services.draft.banSeats(d).filter(function (seat) { return seat.charAt(0) === side; });
+      return '<div class="brSide ' + side + '"><h3>' + Dom.esc(TeamNameSet.shared().of(side === "b" ? "blue" : "red")) + '</h3><div class="brCards">' + seats.map(function (seat) { return self.cardHtml(d, seat, withNick); }).join("") + "</div></div>";
+    }
+    render(d, shown, withNick) {
+      if (shown) Dom.setHtml(this.root, '<h2>밴 공개</h2><div class="brSides">' + this.sideHtml(d, "b", withNick) + this.sideHtml(d, "r", withNick) + "</div>");
+      Dom.show(this.root, shown);
+    }
+  }
+  class TrialDraftView extends DraftView {
+    constructor(services) { super(services);
+      this.banList = new BanListView(services, "dfBanList");
+      this.banReveal = new BanRevealView(services);
+      Dom.$("scrDraft").classList.add("sharedBan");
+      Dom.$("scrDraft").appendChild(this.banReveal.root);
+    }
+    draftStepLabel(step) { return this.services.draft.steps()[step].ban ? "동시 밴" : super.draftStepLabel(step); }
+    stepChipsHtml(now) { var self = this, services = this.services, order = 0;
+      return services.draft.steps().map(function (S, i) {
+        if (S.reveal) return "";
+        var isNow = i === now || (S.ban && now === i + 1);
+        return '<span class="' + (S.ban ? "ban" : services.draft.stepSide(i)) + (isNow ? " now" : (i < now ? " done" : "")) + '">' + (++order) + ". " + self.draftStepLabel(i) + "</span>";
+      }).join("");
+    }
+    shownMs(d) { return this.services.draft.isRevealStep(d) ? TrialDraft.REVEAL_MS : super.shownMs(d); }
+    renderTeamBan(team, d, banTurn) { return undefined; }
+    banSeatHtml(d, id, sameTeam) { var services = this.services;
+      var c = services.draft.banOf(d, services.draft.seatOf(d, id)), blankFace = '<span class="pface blank"></span>';
+      if (!c) return null;
+      if (!sameTeam || c === Draft.NO_BAN) return '<span class="pk think">' + (c === Draft.NO_BAN && sameTeam ? "밴 없음" : "밴 완료") + "</span>" + blankFace;
+      return '<span class="pk picked"><b>' + services.charTypes.statsOf(c).name + ' 밴</b><span class="pface seatBan" style="background-image:url(\'' + services.catalog.faceImgSrc(c) + '\')">' + BanListView.CROSS + "</span></span>";
+    }
+    bansShown(d) { var services = this.services;
+      if (!services.draft.isBanStep(d)) return services.draft.draftBanned(d);
+      var side = services.draft.draftSideOf(d, services.session.myId);
+      return side ? services.draft.teamBanned(d, side) : [];
+    }
+    banNote(d) { var services = this.services;
+      if (services.draft.isRevealStep(d)) return "&nbsp;";
+      if (services.draft.isBanStep(d)) { var p = services.draft.banProgress(d); return "밴 고르는 중… " + p.done + " / " + p.all; }
+      return services.draft.draftBanned(d).length ? "" : "밴 없음";
+    }
+    renderBanList(d) { var services = this.services;
+      var spectating = !services.draft.draftSideOf(d, services.session.myId);
+      this.banList.placeBefore(spectating ? Dom.$("specDraftBody") : document.querySelector("#scrDraft .dfTeamCard .teams"));
+      this.banList.render(services.draft.draftBanned(d), this.banNote(d));
+      this.banReveal.render(d, services.draft.isRevealStep(d), spectating);
+    }
+    renderSpectator(d, waiting, banTurn) {
+      this.publicBans = this.services.draft.isBanStep(d) || this.services.draft.isRevealStep(d) ? [] : this.services.draft.draftBanned(d);
+      super.renderSpectator(d, waiting, banTurn);
+    }
+    spectatorSide(d, pre, waiting, banTurn) {
+      var side = super.spectatorSide(d, pre, waiting, banTurn);
+      side.sharedBans = this.publicBans;
+      return side;
+    }
+    spectatorSeat(d, id, waiting, banTurn, picks, hover) {
+      var seat = super.spectatorSeat(d, id, waiting, banTurn, picks, banTurn ? {} : hover);
+      if (banTurn && seat.state === "waiting" && this.services.draft.banOf(d, this.services.draft.seatOf(d, id))) { seat.state = "banned"; seat.label = "밴 완료"; }
+      return seat;
+    }
+  }
+  class TrialMockDraft extends MockDraft {
+    waiting() {
+      if (!this.isBanStep()) return super.waiting();
+      var bans = this.bans;
+      return this.steps()[this.step].keys.filter(function (k) { return !bans[k]; }).slice(0, 1);
+    }
+    bansOf(keys) { var bans = this.bans, list = [];
+      keys.forEach(function (k) { if (bans[k] && list.indexOf(bans[k]) < 0) list.push(bans[k]); });
+      return list;
+    }
+    banned() { return this.bansOf(this.steps()[0].keys); }
+    banKey() { return this.waiting()[0]; }
+    blocked() {
+      if (!this.isBanStep()) return this.banned();
+      var side = this.banKey().charAt(0);
+      return this.bansOf(this.steps()[0].keys.filter(function (k) { return k.charAt(0) === side; }));
+    }
+  }
+  class TrialMockDraftView extends MockDraftView {
+    constructor(services) { super(services);
+      this.banList = new BanListView(services, "mdBanList");
+      Dom.$("scrMockDraft").classList.add("sharedBan");
+    }
+    renderBans() { var m = this.services.mockDraft, list = m.banned();
+      this.banList.placeBefore(document.querySelector("#scrMockDraft .dfTeamCard .teams"));
+      this.banList.render(list, list.length ? "" : "밴 고르는 중…");
+    }
+    banSeatText(k) { var m = this.services.mockDraft; return m.isBanStep() && m.bans[k] ? this.services.charTypes.statsOf(m.bans[k]).name + " 밴" : ""; }
+  }
   class NetPace {
     static FIREBASE = new NetPace(143, 180, 40, "");
     static CLASSROOM = new NetPace(50, 75, 25, "-lan50");
@@ -3266,7 +3472,7 @@ SinglePassMaterials.enable(THREE);
     }
     passiveDesc() { var services = this.services;
       var c = this.data;
-      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.burn.ms) + "간 불타며 1초당 최대 체력의 " + services.skilltext.pctOf(c.burn.maxHpRate) + "%의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
+      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.burn.ms) + "간 불타며 1초당 " + HitRule.overTime(c.burn).text(services) + "의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
     }
   }
   class RogueType extends CharacterType {
@@ -3435,7 +3641,7 @@ SinglePassMaterials.enable(THREE);
     }
     passiveDesc() { var services = this.services;
       var c = this.data;
-      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.poison.ms) + "간 중독되어 1초당 최대 체력의 " + services.skilltext.pctOf(c.poison.maxHpRate) + "%의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
+      return "기본 공격·스킬에 맞은 적은 " + services.skilltext.secs(c.poison.ms) + "간 중독되어 1초당 " + HitRule.overTime(c.poison).text(services) + "의 피해를 입고 회복 " + services.skilltext.healCutPct() + " 감소";
     }
     basicDesc() { var services = this.services;
       var c = this.data;
@@ -3575,6 +3781,7 @@ SinglePassMaterials.enable(THREE);
       dmStrikeStunMs: GameTime.gameMs(0.7), dmStunGraceMs: 40, cuStacks: 3, cuBoomDmg: 40, cuBoomMs: 500, cuExpireMs: GameTime.gameMs(4)
     };
     static STATS = { name: "주술사", role: "shooter", icon: "👊", hp: 115, speed: GameTime.gameSpeed(160), cd: GameTime.gameMs(1.3), dmg: 5, range: 400, width: 100, ultName: "영역전개" };
+    static strikeHit() { var u = ShamanType.ULT; return HitRule.byRole(u.dmStrikeMaxHpRate, u.dmStrikeDmg, u.dmStrikeFighterDmg); }
     static WAVE_SPEED = 500;
     static WAVE = { life: GameTime.gameMs(ShamanType.STATS.range / ShamanType.WAVE_SPEED) + 160, travel: GameTime.gameMs(ShamanType.STATS.range / ShamanType.WAVE_SPEED) };
     get hasDarkWave() { return true; }
@@ -3600,7 +3807,7 @@ SinglePassMaterials.enable(THREE);
     }
     ultDesc() { var services = this.services;
       return "자신을 중심으로 " + services.skilltext.secs(ShamanType.ULT.dmGrowMs) + "간 반경 " + ShamanType.ULT.dmR + "까지 커진 뒤 " + services.skilltext.secs(ShamanType.ULT.dmDur - ShamanType.ULT.dmGrowMs) + "간 유지되는 영역 생성. 커지는 동안 닿은 적은 " + services.skilltext.secs(ShamanType.ULT.dmStunMs) +
-      "간 기절 후 " + ShamanType.ULT.dmBoltDmg + "의 피해. 영역 안 기본 공격은 가장 가까운 적 1명에게 최대 체력의 " + services.skilltext.pctOf(ShamanType.ULT.dmStrikeMaxHpRate) + "%의 피해와 " + services.skilltext.secs(ShamanType.ULT.dmStrikeStunMs) + "간 기절";
+      "간 기절 후 " + ShamanType.ULT.dmBoltDmg + "의 피해. 영역 안 기본 공격은 가장 가까운 적 1명에게 " + ShamanType.strikeHit().text(services) + "의 피해와 " + services.skilltext.secs(ShamanType.ULT.dmStrikeStunMs) + "간 기절";
     }
     passiveDesc() { var services = this.services;
       return "공격이 적중할 때마다 대상에게 저주 1회 부여. 저주가 " + ShamanType.ULT.cuStacks + "회 중첩되면 폭발하여 " + ShamanType.ULT.cuBoomDmg + "의 피해. " + services.skilltext.secs(ShamanType.ULT.cuExpireMs) + " 이상 갱신되지 않으면 저주 소멸";
@@ -3762,6 +3969,7 @@ SinglePassMaterials.enable(THREE);
       frBzDur: GameTime.gameMs(9), frBzDmg: 5, frBzTick: GameTime.gameMs(1), frBzDelay: 400
     };
     static STATS = { name: "얼음술사", role: "caster", icon: "❄️", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 11, range: 350, pSpeed: 1000, pr: 8, ultName: "눈보라" };
+    static freezeHit() { var u = FrostType.ULT; return HitRule.byRole(u.frFreezeMaxHpRate, u.frFreezeDmg, u.frFreezeFighterDmg); }
     projectileEffect(d, T, immune, fx) { var services = this.services; return !d.isSkill && !immune && !T.minion ? services.status.frostStackFx(T) : fx; }
     hitColor(d) { return "#BFEFFF"; }
     get tintsHit() { return true; }
@@ -3787,7 +3995,7 @@ SinglePassMaterials.enable(THREE);
       FrostType.ULT.frBzDmg + "의 피해를 입고 패시브 1중첩";
     }
     passiveDesc() { var services = this.services;
-      return "기본 공격에 맞은 적은 " + services.skilltext.secs(FrostType.ULT.frSlowMs) + "간 " + services.skilltext.slowPct(FrostType.ULT.frSlowMul) + ". 다시 맞을 때마다 둔화가 " + Math.round(FrostType.ULT.frSlowStep * 100) + "%p씩 커지고 3중첩이 되면 " + services.skilltext.secs(FrostType.ULT.frFreezeMs) + "간 기절하며 최대 체력의 " + services.skilltext.pctOf(FrostType.ULT.frFreezeMaxHpRate) + "%의 피해(끝난 뒤 다시 중첩)";
+      return "기본 공격에 맞은 적은 " + services.skilltext.secs(FrostType.ULT.frSlowMs) + "간 " + services.skilltext.slowPct(FrostType.ULT.frSlowMul) + ". 다시 맞을 때마다 둔화가 " + Math.round(FrostType.ULT.frSlowStep * 100) + "%p씩 커지고 3중첩이 되면 " + services.skilltext.secs(FrostType.ULT.frFreezeMs) + "간 기절하며 " + FrostType.freezeHit().text(services) + "의 피해(끝난 뒤 다시 중첩)";
     }
   }
   class DancerType extends CharacterType {
@@ -7031,6 +7239,58 @@ SinglePassMaterials.enable(THREE);
     }
     dropAll() { var self = this; this.live.forEach(function (s) { self.shelf.give(s.g); }); this.live = []; }
   }
+  class TrialBalance {
+    static changes() {
+      return [
+        [RangerType.STATS, { hp: 150, dmg: 16 }],
+        [SniperType.STATS, { hp: 150, dmg: 33 }],
+        [VegaType.STATS, { hp: 150, dmg: 40 }],
+        [HunterType.STATS, { hp: 150, dmg: 30 }],
+        [StormbowType.STATS, { hp: 150, dmg: 13 }],
+        [EngineerType.STATS, { hp: 150, dmg: 12 }],
+        [ThrowerType.STATS, { hp: 150, dmg: 15 }],
+        [ShamanType.STATS, { hp: 150, dmg: 6 }],
+        [GerrardType.STATS, { hp: 220 }],
+        [GiantType.STATS, { dmg: 27 }],
+        [KnightType.STATS, { hp: 430, dmg: 33 }],
+        [BlacksmithType.STATS, { dmg: 31, hp: 430 }],
+        [ShielderType.STATS, { hp: 460, dmg: 24 }],
+        [VictorType.STATS, { dmg: 30 }],
+        [WraithType.STATS, { hp: 440, dmg: 33 }],
+        [BannerBearerType.STATS, { hp: 430, dmg: 33 }],
+        [GuardianType.STATS, { dmg: 30 }],
+        [AresType.STATS, { hp: 360, dmg: 35 }],
+        [LancerType.STATS, { hp: 460, dmg: 35 }],
+        [WarriorType.STATS, { hp: 320, dmg: 38 }],
+        [DuelistType.STATS, { hp: 170, dmg: 37 }],
+        [RogueType.STATS, { hp: 170, dmg: 37 }],
+        [HitmanType.STATS, { hp: 170, dmg: 40 }],
+        [DancerType.STATS, { hp: 170, dmg: 23 }],
+        [PhantomType.STATS, { hp: 170, dmg: 45, farDmg: 20 }],
+        [LancerType.ULT, { lnDmg: 60 }],
+        [BlacksmithType.ULT, { bsDmg: 40 }],
+        [WraithType.ULT, { hkDmg: 60 }],
+        [GuardianType.ULT, { gdDmg: 40 }],
+        [ShielderType.ULT, { sgPushDmg: 40 }],
+        [VictorType.ULT, { vtBoltDmg: 40 }],
+        [GiantType.ULT, { gjTickDmg: 25, gjMaceDmg: 27 }],
+        [NecroType.STATS, { hp: 115 }],
+        [DruidType.STATS, { hp: 115 }],
+        [MarinaType.STATS, { hp: 115 }],
+        [ArcaType.STATS, { hp: 115, dmg: 20 }],
+        [FrostType.STATS, { hp: 115 }],
+        [JupiterType.STATS, { hp: 115 }],
+        [AstrologerType.STATS, { hp: 115 }],
+        [ClericType.STATS, { hp: 115 }],
+        [MageType.STATS, { hp: 115 }],
+        [MageType.STATS.burn, { tickDmg: 3 }],
+        [ThrowerType.STATS.poison, { tickDmg: 3 }],
+        [FrostType.ULT, { frFreezeDmg: 40, frFreezeFighterDmg: 60 }],
+        [ShamanType.ULT, { dmStrikeDmg: 35, dmStrikeFighterDmg: 55, cuBoomDmg: 55 }]
+      ];
+    }
+    static apply() { TrialBalance.changes().forEach(function (row) { Object.assign(row[0], row[1]); }); }
+  }
   class CharacterRegistry {
     static TESTSERVER_ONLY = ["gerrard", "victor", "jupiter", "ares", "vega"];
     static HIDDEN_QUEUE = "teambattle_testserver";
@@ -8586,7 +8846,7 @@ SinglePassMaterials.enable(THREE);
       T.frostStackAt = t;
       if (T.frostStacks >= 3) {
         T.frostStacks = 0;
-        return { stunMs: FrostType.ULT.frFreezeMs, maxHpRate: FrostType.ULT.frFreezeMaxHpRate };
+        return { stunMs: FrostType.ULT.frFreezeMs, extraHit: FrostType.freezeHit() };
       }
       return { slowMs: FrostType.ULT.frSlowMs, slowMul: FrostType.ULT.frSlowMul - (T.frostStacks - 1) * FrostType.ULT.frSlowStep };
     }
@@ -8613,7 +8873,7 @@ SinglePassMaterials.enable(THREE);
       if (E.burnNext > E.burnUntil + 1) { E.burnNext = 0; return; }
       if (t < E.burnNext) return;
       E.burnNext += services.timescale.burnTickMs;
-      services.damage.damage(E, Math.round(E.maxHp * MageType.STATS.burn.maxHpRate), E.burnOwner, false, "burn");
+      services.damage.damage(E, HitRule.overTime(MageType.STATS.burn).amountOn(services, E), E.burnOwner, false, "burn");
     }
     infectPoison(T, owner, t) { var services = this.services;
       if (!(T.poisonUntil > t)) T.poisonNext = t + services.timescale.burnTickMs;
@@ -8625,7 +8885,7 @@ SinglePassMaterials.enable(THREE);
       if (E.poisonNext > E.poisonUntil + 1) { E.poisonNext = 0; return; }
       if (t < E.poisonNext) return;
       E.poisonNext += services.timescale.burnTickMs;
-      services.damage.damage(E, Math.round(E.maxHp * ThrowerType.STATS.poison.maxHpRate), E.poisonOwner, false, "poison");
+      services.damage.damage(E, HitRule.overTime(ThrowerType.STATS.poison).amountOn(services, E), E.poisonOwner, false, "poison");
     }
     stepRally(E, t) { var services = this.services;
       if (!E.regenNext || !E.alive) return;
@@ -9188,7 +9448,7 @@ SinglePassMaterials.enable(THREE);
       E.angle = Math.atan2(T.y - E.y, T.x - E.x);
       services.vision.revealBriefly(E.id, t);
       services.match.game.forceNet = true;
-      services.session.room.ref.child("effects").push({ type: "strike", team: E.team, owner: E.id, tgt: T.id, dmg: Math.round(T.maxHp * ShamanType.ULT.dmStrikeMaxHpRate), stun: ShamanType.ULT.dmStrikeStunMs, createdAt: t });
+      services.session.room.ref.child("effects").push({ type: "strike", team: E.team, owner: E.id, tgt: T.id, dmg: ShamanType.strikeHit().amountOn(services, T), stun: ShamanType.ULT.dmStrikeStunMs, createdAt: t });
     }
     onDomainStrike(e) { var services = this.services;
       var t = services.clock.now();
@@ -9715,7 +9975,7 @@ SinglePassMaterials.enable(THREE);
       else {
         if (T === services.match.me) services.sound.sfx("hit");
         services.status.afflict(T, fx, owner);
-        if (fx && fx.maxHpRate) services.damage.damage(T, Math.round(T.maxHp * fx.maxHpRate), owner, false, ultKey, undefined, undefined, true, undefined, !ultKey);
+        if (fx && fx.extraHit) services.damage.damage(T, fx.extraHit.amountOn(services, T), owner, false, ultKey, undefined, undefined, true, undefined, !ultKey);
         if (services.session.players[owner]) services.charTypes.of(services.session.players[owner].characterType).afterDealtDamage(T, owner, ultKey, t);
         if (C.rally && !T.rallyUsed && T.hp < T.maxHp * C.rally.hpRate) { T.rallyUsed = true; T.regenUntil = t + C.rally.ms; T.regenNext = t + services.timescale.regenTickMs; }
       }
@@ -11116,7 +11376,7 @@ SinglePassMaterials.enable(THREE);
       var stop = services.shieldWalls.strikeStop(T, d, services.clock.now());
       if (stop) { services.shieldWalls.credit(stop, StrikeZone.of(d).dmgFor(T, d) || 0); return; }
       if (d.slam && !d.dmg) services.status.afflict(T, d.fx, d.owner);
-      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && d.createdAt + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
+      else services.damage.damage(T, StrikeZone.of(d).dmgFor(T, d), d.owner, (d.m || !d.u) && (d.sw || d.createdAt) + (d.mi || 0) / 1000, d.hammer ? d.createdAt : (d.u || d.m || d.countsAsSkill ? "skill" : null), StrikeZone.of(d).fxFor(T, d), d.m ? NecroType.ULT.smGauge : null, !!d.m, StrikeZone.of(d).ownFor(T, d), undefined, d.m ? { x: d.x, y: d.y } : null);
       if (services.session.players[d.owner]) services.charTypes.of(services.session.players[d.owner].characterType).afterStrike(T, d);
       if (d.kb && T.alive) {
         var dd = MathKit.hyp(dx, dy) || 1, kbAt = services.clock.now(), shoveEnd = T.shove ? T.shove.at + GuardianType.ULT.gdKbMs : 0;
@@ -11175,11 +11435,12 @@ SinglePassMaterials.enable(THREE);
         return t < d.createdAt + travelMs;
       });
     }
-    swing(E, ang, rage, dmgOverride) { var services = this.services;
+    swing(E, ang, rage, dmgOverride, swingAt) { var services = this.services;
       var c = services.charTypes.statsOf(E.char);
       var d = { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(ang), dmg: dmgOverride || Math.round(c.dmg * (rage ? WarriorType.ULT.bzDmgMul : 1)), createdAt: services.clock.now() };
       if (c.width) { d.len = Math.round(services.melee.lineReach(E.x, E.y, ang, c.range)); d.width = c.width; }
       if (rage || dmgOverride) d.countsAsSkill = 1;
+      if (swingAt) d.sw = swingAt;
       if (rage && !dmgOverride) { d.ownBase = c.dmg; d.ownRate = WarriorType.ULT.bzDmgMul; }
       d.radius = c.range;
       if (c.arc) d.arc = c.arc;
@@ -11899,7 +12160,7 @@ SinglePassMaterials.enable(THREE);
       var ambushDmg = type.ambush(E, t);
       if (services.catalog.isMelee(E.char) && (!c.throwRange || services.melee.enemyInMelee(E))) {
         services.melee.swing(E, ang, rage, ambushDmg);
-        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg };
+        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg, sw: TrialServer.ACTIVE ? t : 0 };
         return;
       }
       services.projectiles.emitShots(E, ang, false, !!ambushDmg);
@@ -11946,7 +12207,7 @@ SinglePassMaterials.enable(THREE);
       if (E.volley && t >= E.volley.until) E.volley = null;
       if (E.slash && t >= E.slash.at) {
         var sl = E.slash;
-        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg);
+        services.melee.swing(E, sl.ang, E.isBerserk(t), sl.dmg, sl.sw);
         sl.left--; sl.at += services.charTypes.statsOf(E.char).hitGap;
         if (sl.left <= 0) E.slash = null;
       }
@@ -19480,7 +19741,7 @@ SinglePassMaterials.enable(THREE);
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
       MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, VegaType: VegaType, VegaBeamZone: VegaBeamZone, StrikeZone: StrikeZone, VEGA_TRACE: services.vegaTrace, VEGA_AIM: services.vegaAim, VEGA_SHOTS: services.vegaShots, VEGA_FLIGHT: services.vegaFlight, VEGA_DODGE: services.vegaDodge, VEGA_BOT: services.vegaBot, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView, DRAFT_SPACE_KEY: services.draftSpaceKey,
-      DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
+      DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, TRIAL: { active: TrialServer.ACTIVE, server: TrialServer, balance: TrialBalance, Draft: TrialDraft, View: TrialDraftView, MockDraft: TrialMockDraft, live: { draft: Draft, draftView: DraftView, mockDraft: MockDraft, mockDraftView: MockDraftView }, REVEAL_MS: TrialDraft.REVEAL_MS, make: function (Kind) { return new Kind(services); }, use: function (name, value) { var before = services[name]; services[name] = value; return before; } }, hitOverTime: function (dot, T) { return HitRule.overTime(dot).amountOn(services, T); }, hitTextOverTime: function (dot) { return HitRule.overTime(dot).text(services); }, freezeHitOn: function (T) { return FrostType.freezeHit().amountOn(services, T); }, strikeHitOn: function (T) { return ShamanType.strikeHit().amountOn(services, T); }, strikeHitText: function () { return ShamanType.strikeHit().text(services); }, maxHpHit: function (rate) { return new MaxHpHit(rate); }, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
       CLOCK: services.clock, PAUSE: services.matchPause, DAMAGE: services.damage, GameClock: GameClock, CLOCK_KEEP: GameClock.KEEP, CLOCK_PINGS: GameClock.PINGS,
       MATCH: services.match, FIELD: services.field, resetLocal: services.session.resetLocal.bind(services.session), backToLobby: services.flow.backToLobby.bind(services.flow), stKey: services.netstate.stKey.bind(services.netstate),
@@ -19616,6 +19877,7 @@ SinglePassMaterials.enable(THREE);
         }
       });
       var obj = { mode: "cup", map: arena, arena: arena, status: "lobby", hostPlayerId: myId, createdAt: t, winner: null, players: players, assign: assign, matchId: plan.matchId };
+      TrialServer.markRoom(obj);
       var self = this;
       return services.session.sweep().then(function () { return self.claimRoom(obj, 0); }).then(function (code) { return code ? { room: code, host: myId, map: MapCatalog.of(arena).name } : null; });
     }
@@ -19796,6 +20058,7 @@ SinglePassMaterials.enable(THREE);
   }
   class ServiceBuilder {
     build() { var services = new Services();
+      if (TrialServer.ACTIVE) TrialBalance.apply();
       services.catalog = new CharCatalog(services);
       services.arenaMap = new ArenaMap(services);
       services.sound = new SoundBox(services);
@@ -19817,11 +20080,11 @@ SinglePassMaterials.enable(THREE);
       services.launcher = new MatchLauncher(services);
       services.draftAi = new DraftAiPicker(services);
       services.draftBan = new DraftAiBanner(services);
-      services.draftView = new DraftView(services);
+      services.draftView = TrialServer.ACTIVE ? new TrialDraftView(services) : new DraftView(services);
       services.draftSpaceKey = new DraftSpaceKey(services);
-      services.draft = new Draft(services);
-      services.mockDraft = new MockDraft(services);
-      services.mockDraftView = new MockDraftView(services);
+      services.draft = TrialServer.ACTIVE ? new TrialDraft(services) : new Draft(services);
+      services.mockDraft = TrialServer.ACTIVE ? new TrialMockDraft(services) : new MockDraft(services);
+      services.mockDraftView = TrialServer.ACTIVE ? new TrialMockDraftView(services) : new MockDraftView(services);
       services.netstate = new NetState(services);
       services.field = new BattleField(services);
       services.charTypes = new CharacterRegistry(services);
@@ -20074,7 +20337,7 @@ SinglePassMaterials.enable(THREE);
       if (!b || !services.session.room || !services.session.room.draft) return;
       var c = b.getAttribute("data-c");
       services.draft.view = c;
-      if (services.draft.draftLeft(services.session.room.draft).indexOf(c) >= 0) services.draft.draftHover(c);
+      if (services.draft.draftLeft(services.session.room.draft, services.session.myId).indexOf(c) >= 0) services.draft.draftHover(c);
       services.draftView.renderDraft();
     };
     Dom.$("dfPickBar").onclick = function (e) {
