@@ -590,7 +590,7 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261103e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222f"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
@@ -612,7 +612,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222f"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222g"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
@@ -848,7 +848,7 @@ const world = new TurboWorld(THREE, stage, {
   loadHdr: (url, done, failed) => new RGBELoader(HQ_MANAGER).load(url, done, undefined, failed),
   nightScreen: size => new NightScreen(size),
   retry: (name, attempt) => LoadRetry.run(name, HQ_MANAGER, attempt),
-  nightChanged: on => carFactory.light.setNight(on)
+  nightChanged: on => carFactory.setNight(on)
 });
 const chaseCamera = new TurboChaseCamera(THREE, camera);
 const groundFx = new TurboGroundFx(THREE, scene, camera, () => carFactory.model(garage.key).rearWheelSpots(TurboCarFactory.SCALE) || [[-0.62, 1.1], [0.62, 1.1]]);
@@ -1254,6 +1254,7 @@ function tick(now) {
   if (!spectating) updateCar(dt);
   if (battle) battleFrame(dt);
   updateCamera(dt);
+  raceLabels.lightCars();
   if (battle && BT.match && state !== "menu") nameTags.update(raceLabels.taggedCars(), camera);
   updateGroundFx(dt);
   carPreview.render(dt);
@@ -1909,6 +1910,11 @@ class RaceLabels {
   settled(st) {
     const road = courseStage.road, byId = new Map(st.map(r => [r.id, r]));
     return settledPlaces.update(st.map(r => ({ id: r.id, metres: Math.min(r.prog, road.raceLaps) * road.raceMetres, finished: !!r.fin })), performance.now()).map(id => byId.get(id));
+  }
+  lightCars() {
+    const racing = playMode === "battle" && BT.match;
+    carFactory.lightUnder(car, racing ? TurboTeamPalette.underLight(this.teamOf(BT.myId)) : undefined);
+    if (racing) Object.values(BT.ents).forEach(e => carFactory.lightUnder(e.car, TurboTeamPalette.underLight(this.teamOf(e.id))));
   }
   boardRows(st, highlightId) {
     return st.map((r, i) => Object.assign(this.card(r.id), { mine: r.id === highlightId, detail: r.fin ? "🏁 " + fmtTime(r.fin) : i === 0 ? "" : "+" + settledPlaces.gapOf(r.id) + "m" }));

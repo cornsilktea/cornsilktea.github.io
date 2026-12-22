@@ -1,9 +1,11 @@
 "use strict";
 class TurboTeamPalette {
     static of(team) { return team ? TurboTeamPalette.TEAMS[team] : TurboTeamPalette.SOLO; }
+    static underLight(team) { return team ? TurboTeamPalette.UNDER_LIGHTS[team] : undefined; }
 }
 TurboTeamPalette.SOLO = "#2A2F45";
 TurboTeamPalette.TEAMS = { blue: "#1F6FE0", red: "#D93A2B" };
+TurboTeamPalette.UNDER_LIGHTS = { blue: "#3D8BFF", red: "#FF4A3A" };
 class TurboNameTag {
     constructor(three) {
         this.canvas = document.createElement("canvas");

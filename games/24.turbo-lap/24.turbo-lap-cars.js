@@ -1,4 +1,51 @@
 "use strict";
+class TurboUnderLight {
+    constructor(three) {
+        this.three = three;
+        this.materials = new Map();
+        this.night = false;
+        this.geometry = new three.PlaneGeometry(TurboUnderLight.WIDTH_M, TurboUnderLight.LENGTH_M);
+        this.texture = this.paintSpread();
+    }
+    setNight(on) {
+        this.night = on;
+        this.materials.forEach(material => { material.visible = on; });
+    }
+    make() {
+        const mesh = new this.three.Mesh(this.geometry, this.colored(TurboUnderLight.PLAIN));
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = TurboUnderLight.HEIGHT_M;
+        mesh.visible = false;
+        return mesh;
+    }
+    turnOn(mesh, color) {
+        mesh.visible = true;
+        mesh.material = this.colored(color);
+    }
+    colored(color) {
+        let material = this.materials.get(color);
+        if (!material) {
+            material = new this.three.MeshBasicMaterial({ map: this.texture, color, transparent: true, opacity: TurboUnderLight.OPACITY, depthWrite: false, fog: false, toneMapped: false, blending: this.three.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+            material.visible = this.night;
+            this.materials.set(color, material);
+        }
+        return material;
+    }
+    paintSpread() {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 128;
+        const context = canvas.getContext("2d"), spread = context.createRadialGradient(64, 64, 10, 64, 64, 64);
+        [[0, 0.9], [0.6, 0.45], [1, 0]].forEach(([at, alpha]) => spread.addColorStop(at, "rgba(255,255,255," + alpha + ")"));
+        context.fillStyle = spread;
+        context.fillRect(0, 0, 128, 128);
+        return new this.three.CanvasTexture(canvas);
+    }
+}
+TurboUnderLight.WIDTH_M = 4.6;
+TurboUnderLight.LENGTH_M = 8;
+TurboUnderLight.HEIGHT_M = 0.17;
+TurboUnderLight.OPACITY = 0.6;
+TurboUnderLight.PLAIN = "#7391BC";
 class TurboCarLight {
     constructor() {
         this.night = false;
@@ -6,7 +53,14 @@ class TurboCarLight {
         this.lamps = [];
     }
     addPaint(material, color) {
-        this.paints.push({ material, color });
+        const { below, glowColor, glow } = TurboCarLight.DARK_PAINT, dark = Math.max(color >> 16 & 255, color >> 8 & 255, color & 255) / 255 < below;
+        this.paints.push(dark ? { material, color: glowColor, glow } : { material, color, glow: TurboCarLight.NIGHT.paintGlow });
+        this.apply();
+    }
+    addDarkPart(material) {
+        if (this.paints.some(paint => paint.material === material))
+            return;
+        this.paints.push({ material, color: TurboCarLight.DARK_PAINT.glowColor, glow: TurboCarLight.DARK_PARTS.glow });
         this.apply();
     }
     addLamp(material, night) {
@@ -20,14 +74,16 @@ class TurboCarLight {
         this.apply();
     }
     apply() {
-        this.paints.forEach(({ material, color }) => {
+        this.paints.forEach(({ material, color, glow }) => {
             material.emissive.setHex(color);
-            material.emissiveIntensity = this.night ? TurboCarLight.NIGHT.paintGlow : 0;
+            material.emissiveIntensity = this.night ? glow : 0;
         });
         this.lamps.forEach(lamp => { lamp.material.emissiveIntensity = this.night ? lamp.night : lamp.day; });
     }
 }
 TurboCarLight.NIGHT = { paintGlow: 0.16, brake: 9, head: 2 };
+TurboCarLight.DARK_PAINT = { below: 0.25, glowColor: 0x7C8AA0, glow: 0.13 };
+TurboCarLight.DARK_PARTS = { names: /^(Detail|Carbon|material$|body2$)|Carbon1|Coloured/, glow: 0.07 };
 class TurboCarModel {
     constructor(three, key, file, light, groundShade) {
         this.three = three;
@@ -103,6 +159,8 @@ class TurboCarModel {
         }
         else if (material.transparent)
             material.forceSinglePass = true;
+        if (TurboCarLight.DARK_PARTS.names.test(material.name))
+            this.light.addDarkPart(material);
         if (material.name === "Brakelight")
             this.light.addLamp(material, TurboCarLight.NIGHT.brake);
         if (material.name === "Headlight")
@@ -118,8 +176,9 @@ TurboCarModel.DETAILS = ["near", "mid", "far"];
 TurboCarModel.SPINNING = ["near", "mid"];
 TurboCarModel.GLASS_OPACITY = 0.45;
 class TurboCarView {
-    constructor(object) {
+    constructor(object, underLight) {
         this.object = object;
+        this.underLight = underLight;
         this.levels = new Map();
         this.shown = null;
         TurboCarModel.DETAILS.forEach(detail => { const level = object.getObjectByName(detail); if (level)
@@ -159,6 +218,7 @@ class TurboCarFactory {
         this.models = new Map();
         this.views = new WeakMap();
         const shade = this.groundShade();
+        this.underLight = new TurboUnderLight(three);
         Object.keys(TurboCarFactory.FILES).forEach(key => this.models.set(key, new TurboCarModel(three, key, TurboCarFactory.FILES[key], this.light, shade)));
     }
     model(id) { return this.models.get(TurboLapCarNames.parse(id).model); }
@@ -171,11 +231,18 @@ class TurboCarFactory {
             return group;
         }
         const copy = model.copy(TurboCarFactory.COLORS[TurboLapCarNames.parse(id).color]);
-        group.add(copy);
+        const underLight = this.underLight.make();
+        group.add(copy, underLight);
         group.scale.setScalar(TurboCarFactory.SCALE);
         Object.assign(group.userData, { wheels: model.wheelsOf(copy), wheelR: model.wheelRadius });
-        this.views.set(group, new TurboCarView(copy));
+        this.views.set(group, new TurboCarView(copy, underLight));
         return group;
+    }
+    setNight(on) { this.light.setNight(on); this.underLight.setNight(on); }
+    lightUnder(group, color = TurboUnderLight.PLAIN) {
+        const view = this.views.get(group);
+        if (view)
+            this.underLight.turnOn(view.underLight, color);
     }
     showOwn(group) { this.views.get(group)?.show("near"); }
     showRival(group, camera) { this.views.get(group)?.showByDistance(group.position.distanceTo(camera.position)); }

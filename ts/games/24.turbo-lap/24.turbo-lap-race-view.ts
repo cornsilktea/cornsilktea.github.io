@@ -26,8 +26,11 @@ interface TurboPlacedRacer {
 class TurboTeamPalette {
   static readonly SOLO = "#2A2F45";
   static readonly TEAMS: Record<TurboTeam, string> = { blue: "#1F6FE0", red: "#D93A2B" };
+  static readonly UNDER_LIGHTS: Record<TurboTeam, string> = { blue: "#3D8BFF", red: "#FF4A3A" };
 
   static of(team: TurboTeam | null): string { return team ? TurboTeamPalette.TEAMS[team] : TurboTeamPalette.SOLO; }
+
+  static underLight(team: TurboTeam | null): string | undefined { return team ? TurboTeamPalette.UNDER_LIGHTS[team] : undefined; }
 }
 
 class TurboNameTag {
