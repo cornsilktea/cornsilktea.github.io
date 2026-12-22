@@ -1,11 +1,11 @@
 class TurboJapanPlan {
-  static readonly LAND: TurboLandFrame = { x: -1860, z: -840, width: 3120, depth: 1560, cell: 12 };
-  static readonly VIADUCT = { from: 0.178, to: 0.442 };
-  static readonly TUNNEL = { from: 0.61, to: 0.686 };
+  static readonly LAND: TurboLandFrame = { x: -1480, z: -840, width: 2740, depth: 1560, cell: 12 };
+  static readonly VIADUCT = { from: 0.204, to: 0.468 };
+  static readonly TUNNEL = { from: 0.62, to: 0.676 };
   static readonly GROUND = 3.3;
   static readonly PLAIN = 2.7;
-  static readonly FUJI = { x: -1900, z: -900, radius: 1200, height: 800 };
-  static readonly CASTLE = { x: -1000, z: 238, radius: 58 };
+  static readonly FUJI = { x: -1570, z: -900, radius: 1200, height: 800 };
+  static readonly CASTLE = { x: -605, z: 246, radius: 58 };
 }
 
 class TurboLandNoise {
@@ -26,7 +26,7 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
   static readonly BLEND_M = 80;
   static readonly OVER_TUNNEL_M = 13;
   static readonly MOUTH_M = 15;
-  static readonly HILLS = [{ x: -770, z: -110, rx: 210, rz: 190, height: 62 }, { x: -560, z: -330, rx: 260, rz: 170, height: 48 }, { x: -160, z: -480, rx: 380, rz: 200, height: 40 }, { x: -930, z: -330, rx: 260, rz: 200, height: 70 }];
+  static readonly HILLS = [{ x: -400, z: -120, rx: 180, rz: 190, height: 62 }, { x: -200, z: -360, rx: 260, rz: 170, height: 48 }, { x: 140, z: -480, rx: 380, rz: 200, height: 40 }, { x: -540, z: -330, rx: 260, rz: 200, height: 70 }];
   static readonly COLORS = { town: [0.2, 0.195, 0.185], field: [0.24, 0.36, 0.12], wood: [0.12, 0.23, 0.09], sand: [0.6, 0.5, 0.34] };
   readonly frame = TurboJapanPlan.LAND;
   readonly cell = TurboJapanPlan.LAND.cell;
@@ -55,7 +55,7 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
   }
 
   paintAt(x: number, z: number, height: number): number[] {
-    const { town, field, wood, sand } = TurboJapanLand.COLORS, smooth = TurboIslandLand.smooth, country = smooth(-x, 60, 200) * (1 - smooth(-x, 880, 960)), grain = 0.86 + 0.28 * this.noise.at(x * 0.021, 4, z * 0.021);
+    const { town, field, wood, sand } = TurboJapanLand.COLORS, smooth = TurboIslandLand.smooth, country = smooth(-x, -80, 40) * (1 - smooth(-x, 490, 560)), grain = 0.86 + 0.28 * this.noise.at(x * 0.021, 4, z * 0.021);
     const wooded = smooth(height, 12, 26), shore = 1 - smooth(height, 0.4, 2.6);
     return town.map((value, k) => ((value * (1 - country) + field[k] * country) * (1 - wooded) + wood[k] * wooded) * (1 - shore) * grain + sand[k] * shore);
   }
@@ -76,7 +76,7 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
   }
 
   private natural(x: number, z: number): number {
-    const smooth = TurboIslandLand.smooth, coast = 14 + 230 * Math.max(smooth(x, 370, 500), smooth(-x, -30, 100)) + 4000 * smooth(-x, 420, 760) + (this.noise.at(x * 0.012, 9, 2) - 0.5) * 34;
+    const smooth = TurboIslandLand.smooth, coast = 14 + 230 * Math.max(smooth(x, 370, 500), smooth(-x, -140, -40)) + 4000 * smooth(-x, 60, 400) + (this.noise.at(x * 0.012, 9, 2) - 0.5) * 34;
     const hills = TurboJapanLand.HILLS.reduce((sum, hill) => sum + hill.height * Math.pow(Math.max(0, 1 - ((x - hill.x) / hill.rx) ** 2 - ((z - hill.z) / hill.rz) ** 2), 1.4) * (0.75 + 0.5 * this.noise.at(x * 0.011, 1, z * 0.011)), 0);
     return (TurboJapanPlan.GROUND + hills) * (1 - smooth(z - coast, -6, 44)) - 9 * smooth(z - coast, -6, 44);
   }

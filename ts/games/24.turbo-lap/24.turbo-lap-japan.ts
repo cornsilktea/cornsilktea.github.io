@@ -43,7 +43,7 @@ class TurboJapanScenery extends TurboScenery {
   static readonly LOT_M = 36;
   static readonly TOWNS = {
     tokyo: { x0: 400, x1: 1230, z0: -820, z1: 190, low: 9, high: 62 },
-    osaka: { x0: -1800, x1: -905, z0: 60, z1: 690, low: 8, high: 40 }
+    osaka: { x0: -1420, x1: -515, z0: 60, z1: 640, low: 8, high: 40 }
   };
   protected readonly materials: TurboJapanMaterialSet;
   private readonly noise: TurboLandNoise;
@@ -85,7 +85,7 @@ class TurboJapanScenery extends TurboScenery {
 
   private buildPlains(): void {
     const { x, z, width, depth } = TurboJapanPlan.LAND, far = 7000, y = TurboJapanPlan.PLAIN;
-    [[-far, far, -far, z + 6], [x + width - 6, far, z, 240], [-far, x + 6, z, far], [x, -700, z + depth - 6, far]].forEach(([x0, x1, z0, z1]) => this.flatPlane(this.materials.plain, x0, x1, z0, z1, y));
+    [[-far, far, -far, z + 6], [x + width - 6, far, z, 240], [-far, x + 6, z, far], [x, -330, z + depth - 6, far]].forEach(([x0, x1, z0, z1]) => this.flatPlane(this.materials.plain, x0, x1, z0, z1, y));
   }
 
   private buildDayside(): void {
@@ -131,7 +131,7 @@ class TurboJapanScenery extends TurboScenery {
   private countryTrees(): TurboTreePlan[] {
     const spots: TurboTreePlan[] = [];
     for (let n = 0; n < 6000 && spots.length < 620; n++) {
-      const x = TurboRandom.between(-1000, 60), z = TurboRandom.between(-560, 170), y = this.land.heightAt(x, z);
+      const x = TurboRandom.between(-610, 150), z = TurboRandom.between(-560, 170), y = this.land.heightAt(x, z);
       if (y < 2.6 || this.line.near(x, z, 21) || (y < 14 && Math.random() < 0.8)) continue;
       spots.push({ x, y: y - 0.3, z, sc: TurboRandom.between(0.8, 1.5), rot: TurboRandom.between(0, 6.28), kind: Math.random() < 0.55 ? 0 : 1 });
     }

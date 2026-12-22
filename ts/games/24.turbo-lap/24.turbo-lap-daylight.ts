@@ -33,8 +33,8 @@ class TurboDayPlans {
       { at: 0.41, elevation: 25, dusk: 0.32, sunColor: 0xFFD9A0, sunPower: 2.9, skyLight: 0xD6DCF2, groundLight: 0x756A4C, ambient: 0.6, reflection: 0.75, fog: 0xCFC9CC },
       { at: 0.49, elevation: 13, dusk: 0.7, sunColor: 0xFFB56A, sunPower: 2.6, skyLight: 0xCDBFE0, groundLight: 0x7A5C48, ambient: 1.0, reflection: 0.52, fog: 0xD8AE9C },
       { at: 0.56, elevation: 6.5, dusk: 0.92, sunColor: 0xFF9750, sunPower: 2.3, skyLight: 0xC4A8D6, groundLight: 0x7C5046, ambient: 1.3, reflection: 0.4, fog: 0xD6937C },
-      { at: 0.612, elevation: 3, dusk: 1, sunColor: 0xFF8440, sunPower: 2.1, skyLight: 0xBE9CCF, groundLight: 0x7A4844, ambient: 1.4, reflection: 0.34, fog: 0xCB8070 },
-      { at: 0.638, elevation: 2, dusk: 1, sunColor: 0x9DB2FF, sunPower: 0.45, skyLight: 0x6479B0, groundLight: 0x2A2630, ambient: 0.9, reflection: 0.12, fog: 0x1A2238 },
+      { at: 0.62, elevation: 3, dusk: 1, sunColor: 0xFF8440, sunPower: 2.1, skyLight: 0xBE9CCF, groundLight: 0x7A4844, ambient: 1.4, reflection: 0.34, fog: 0xCB8070 },
+      { at: 0.642, elevation: 2, dusk: 1, sunColor: 0x9DB2FF, sunPower: 0.45, skyLight: 0x6479B0, groundLight: 0x2A2630, ambient: 0.9, reflection: 0.12, fog: 0x1A2238 },
       { at: 1, elevation: 2, dusk: 1, sunColor: 0x9DB2FF, sunPower: 0.45, skyLight: 0x6479B0, groundLight: 0x2A2630, ambient: 0.55, reflection: 0.12, fog: 0x1A2238 }
     ]
   };
