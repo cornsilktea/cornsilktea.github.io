@@ -46,7 +46,7 @@ class TurboSun {
         scene.add(this.light);
         scene.add(this.light.target);
     }
-    setNight(on) { this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; }
+    setNight(on) { this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.light.castShadow = !on; }
     follow(x, y, z) {
         this.right.crossVectors(this.skyward, this.direction).normalize();
         this.up.crossVectors(this.direction, this.right);
