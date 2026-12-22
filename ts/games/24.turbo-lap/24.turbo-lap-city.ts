@@ -110,6 +110,8 @@ abstract class TurboScenery {
 
   showNight(_on: boolean): void {}
 
+  easeWeather(_level: number): boolean { return false; }
+
   protected baseHeight(_x: number, _z: number): number { return 0; }
 
   construct(): this {

@@ -612,7 +612,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222m"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city-materials.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261222s"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-city.js?v=20261223b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-seoul.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
@@ -623,18 +623,22 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-models.js?v=20261222n"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii-sights.js?v=20261222n"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii.js?v=20261222n"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-land.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-buildings.js?v=20261223a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-land.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-buildings.js?v=20261223b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-fuji-heights.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-fuji.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-tokyo.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-town.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-blossom.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-country.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-train.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-night.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-wet.js?v=20261223a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan.js?v=20261223a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-fuji.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-tokyo.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-town.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-roofs.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-castle.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-tunnel.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-rain.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-blossom.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-country.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-train.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-night.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan-wet.js?v=20261223b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-japan.js?v=20261223b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222s"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222g"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
@@ -907,6 +911,7 @@ class CourseStage {
   }
   botGuide() { return this.guide || (this.guide = new TurboBotGuide(this.road)); }
   lookFrom(eye, x, z) { if (this.shelf.current) this.shelf.current.lookFrom(eye, x, z); }
+  easeWeather(level) { return !!this.shelf.current && this.shelf.current.easeWeather(level); }
   showNight(on) { if (this.shelf.current) this.shelf.current.showNight(on); }
   animate(dt, seconds) { if (this.shelf.current) this.shelf.current.animate(dt, seconds); }
 }
@@ -1258,14 +1263,16 @@ function updateGroundFx(dt) {
 }
 const dropGroundFx = () => { const had = groundFx.on; if (had) groundFx.turnOff(); return had; };
 const isRacing = () => state === "race";
-const QG = !IS_TOUCH ? new TurboDesktopQuality(stage, resize, isRacing, [dropGroundFx, () => world.dropShadows(), () => world.dropBloom()]) : QualityGovernor({
+const QG = !IS_TOUCH ? new TurboDesktopQuality(stage, resize, isRacing, [() => courseStage.easeWeather(1), dropGroundFx, () => world.dropShadows(), () => world.dropBloom(), () => courseStage.easeWeather(2)]) : QualityGovernor({
   storageKey: "turbolap_quality_v1",
   isPlaying: isRacing,
   slowSec: 0.022, slowLimit: 45, relaxOnRestore: 1,
   steps: [
+    () => courseStage.easeWeather(1),
     dropGroundFx,
     () => world.dropShadows(),
     () => { const lowered = stage.lowerResolution(); if (lowered) resize(); return lowered; },
+    () => courseStage.easeWeather(2),
     () => world.dropBloom()
   ]
 });

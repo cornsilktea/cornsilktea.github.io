@@ -81,6 +81,7 @@ class TurboScenery {
         });
     }
     showNight(_on) { }
+    easeWeather(_level) { return false; }
     baseHeight(_x, _z) { return 0; }
     construct() {
         const passSwitch = this.group.children[0];

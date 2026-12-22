@@ -5,6 +5,8 @@ class TurboWetMirror {
         this.line = line;
         this.surfaces = [];
         this.clock = { value: 0 };
+        this.calm = { value: 0 };
+        this.sheltered = [];
         this.taken = false;
         const { SHOTS, SIZE, RANGE } = TurboWetMirror;
         this.ripples = TurboIslandSea.choppyNormal(tex);
@@ -24,6 +26,9 @@ class TurboWetMirror {
         group.add(this.shutter());
     }
     flow(seconds) { this.clock.value = seconds % 3600; }
+    keepOut(object) { this.sheltered.push(object); }
+    simplify(on) { this.calm.value = on ? 1 : 0; }
+    hide() { this.surfaces.slice(0, -1).forEach(mesh => { mesh.visible = false; }); }
     addSurface(group, mesh) { mesh.renderOrder = 4; this.surfaces.push(mesh); group.add(mesh); }
     indexOf(progress) { return Math.min(this.line.count - 1, Math.round(this.line.start + progress * (this.line.finish - this.line.start))); }
     near(k) { const { from, to } = TurboWetMirror.RANGE; return this.indexOf(from + (to - from) * k / (TurboWetMirror.SHOTS - 1)); }
@@ -48,8 +53,8 @@ class TurboWetMirror {
     material(a, b, water) {
         const { three } = this;
         return new three.ShaderMaterial({
-            transparent: !water, depthWrite: water, side: three.DoubleSide, blending: water ? three.NormalBlending : three.AdditiveBlending, defines: water ? { CANAL: 1 } : {},
-            uniforms: { shotA: { value: this.spots[a].shot.texture }, shotB: { value: this.spots[b].shot.texture }, eyeA: { value: this.spots[a].center }, eyeB: { value: this.spots[b].center }, ripples: { value: this.ripples }, clock: this.clock },
+            transparent: !water, depthWrite: water, side: three.DoubleSide, blending: water ? three.NormalBlending : three.AdditiveBlending, defines: water ? { CANAL: 1 } : a ? {} : { FIRST: 1 },
+            uniforms: { shotA: { value: this.spots[a].shot.texture }, shotB: { value: this.spots[b].shot.texture }, eyeA: { value: this.spots[a].center }, eyeB: { value: this.spots[b].center }, ripples: { value: this.ripples }, clock: this.clock, calm: this.calm },
             vertexShader: `
         attribute float blend;
         varying float vBlend;
@@ -62,6 +67,7 @@ class TurboWetMirror {
         uniform vec3 eyeB;
         uniform sampler2D ripples;
         uniform float clock;
+        uniform float calm;
         varying float vBlend;
         varying vec3 vSpot;
         vec3 seen(samplerCube shot, vec3 eye, vec3 way, float blur) {
@@ -82,11 +88,16 @@ class TurboWetMirror {
           #endif
           vec3 way = reflect(look, normalize(vec3(tilt.x, 1.0, tilt.y))); way.y = max(0.015, way.y);
           float blur = mix(2.4, 0.6, pool);
-          vec3 color = mirror(way, blur) * 0.6 + mirror(normalize(way * vec3(1.0, 1.9, 1.0)), blur + 0.8) * 0.4;
+          vec3 color;
+          if (calm > 0.5) color = vBlend < 0.5 ? seen(shotA, eyeA, way, blur + 0.6) : seen(shotB, eyeB, way, blur + 0.6);
+          else color = mirror(way, blur) * 0.6 + mirror(normalize(way * vec3(1.0, 1.9, 1.0)), blur + 0.8) * 0.4;
           float glance = 0.12 + 0.88 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 4.0);
           color *= glance * mix(0.55, 1.0, pool) * exp(-far * 0.004);
           #ifdef CANAL
             color = color * 1.25 + vec3(0.006, 0.012, 0.024);
+          #endif
+          #ifdef FIRST
+            color *= smoothstep(0.0, 0.22, vBlend);
           #endif
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -107,9 +118,10 @@ class TurboWetMirror {
     shoot(renderer, scene) {
         const shadows = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false;
-        this.surfaces.forEach(mesh => { mesh.visible = false; });
+        const away = [...this.surfaces, ...this.sheltered].filter(object => object.visible);
+        away.forEach(object => { object.visible = false; });
         this.spots.forEach(({ center, shot }) => { const eye = new this.three.CubeCamera(0.5, 420, shot); eye.position.copy(center); eye.update(renderer, scene); });
-        this.surfaces.forEach(mesh => { mesh.visible = true; });
+        away.forEach(object => { object.visible = true; });
         renderer.shadowMap.autoUpdate = shadows;
     }
 }
@@ -117,4 +129,4 @@ TurboWetMirror.SHOTS = 9;
 TurboWetMirror.SIZE = 128;
 TurboWetMirror.EYE_M = 2.6;
 TurboWetMirror.ROOM_M = 34;
-TurboWetMirror.RANGE = { from: 0.64, to: 1.02 };
+TurboWetMirror.RANGE = { from: 0.639, to: 1.02 };

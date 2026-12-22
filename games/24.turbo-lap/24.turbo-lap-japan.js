@@ -25,7 +25,7 @@ class TurboJapanMaterials {
     }
     make() {
         const std = (params) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide;
-        const real = (name) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex), shopPicture = signs.shops(), boardPicture = signs.boards(), screenPicture = signs.screens(), flowerPicture = flowers.clusters(), glowing = (params) => new this.three.MeshBasicMaterial(params);
+        const real = (name) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex), tunnelPictures = new TurboTunnelPictures(this.tex), shopPicture = signs.shops(), boardPicture = signs.boards(), screenPicture = signs.screens(), flowerPicture = flowers.clusters(), glowing = (params) => new this.three.MeshBasicMaterial(params);
         return {
             painted: std({ vertexColors: true, roughness: 0.95 }),
             plain: std({ color: new this.three.Color(0.21, 0.24, 0.15), roughness: 1 }),
@@ -51,9 +51,13 @@ class TurboJapanMaterials {
             glow: glowing({ vertexColors: true, side: both, color: new this.three.Color(0.85, 0.85, 0.85) }),
             lampPool: new this.three.MeshBasicMaterial({ map: this.lampPicture(), transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, side: both }),
             nightBlossom: this.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
-            tube: std({ color: 0x8C8A84, emissive: 0x6B4A28, emissiveIntensity: 0.3, roughness: 0.85, side: both }),
-            portal: std({ color: 0xA7A49B, roughness: 0.9 }),
-            tubeLamp: new this.three.MeshBasicMaterial({ color: 0xFFC680, side: both }),
+            castle: glowing({ map: new TurboCastlePictures(this.tex).picture(), vertexColors: true, side: both }),
+            farm: std({ map: new TurboFarmPictures(this.tex).picture(), vertexColors: true, side: both, roughness: 0.95 }),
+            tube: glowing({ map: tunnelPictures.lining(), vertexColors: true, side: both, fog: false }),
+            tubeShine: glowing({ vertexColors: true, side: both, transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, fog: false }),
+            tubeRing: glowing({ vertexColors: true, side: both, fog: false }),
+            tubeLamp: glowing({ color: 0xFFF1D6, side: both, fog: false }),
+            plaque: std({ map: tunnelPictures.plaque(), roughness: 0.7 }),
             sidewalk: this.tex.worldUvMaterial({ map: real("paving"), color: 0xDAD6CE, roughness: 0.95 }, 3, false),
             concrete: std({ color: 0x9A9890, roughness: 0.95, side: both }),
             deck: std({ color: 0x77766F, roughness: 0.95, side: both }),
@@ -111,6 +115,9 @@ class TurboJapanScenery extends TurboScenery {
     constructor(kit, line, shelf, sunset) {
         super(kit, line);
         this.sunset = sunset;
+        this.mirror = null;
+        this.drizzle = null;
+        this.easedTo = 0;
         this.materials = shelf.get();
         this.land = new TurboJapanLand(line, this.noise = new TurboLandNoise(this.shapes));
         this.sea = new TurboIslandSea(this.three, this.tex, this.land, sunset);
@@ -119,6 +126,16 @@ class TurboJapanScenery extends TurboScenery {
         this.byNight.visible = false;
     }
     showNight(on) { this.byDay.visible = !on; this.byNight.visible = on; }
+    easeWeather(level) {
+        if (!this.byNight.visible || this.easedTo >= level)
+            return false;
+        this.easedTo = level;
+        this.mirror.simplify(true);
+        this.drizzle.thin(level > 1 ? 0 : 0.45);
+        if (level > 1)
+            this.mirror.hide();
+        return true;
+    }
     baseHeight(x, z) { return this.land.heightAt(x, z); }
     coveredMaterials() { return [this.materials.painted, this.materials.plain, this.materials.land]; }
     finishLook() {
@@ -173,10 +190,14 @@ class TurboJapanScenery extends TurboScenery {
     }
     buildOsaka() {
         new TurboOsakaTown(this.kit, this.line, this.materials, this.byNight, (x, z) => this.land.heightAt(x, z)).build();
-        const mirror = new TurboWetMirror(this.three, this.tex, this.line);
+        const mirror = this.mirror = new TurboWetMirror(this.three, this.tex, this.line), drizzle = this.drizzle = new TurboDrizzle(this.three, this.line.points[this.line.indexAt(TurboJapanPlan.TUNNEL.to)]);
         mirror.addTo(this.byNight);
-        this.animations.push(seconds => { if (this.byNight.visible)
-            mirror.flow(seconds); });
+        mirror.keepOut(drizzle.mesh);
+        this.byNight.add(drizzle.mesh);
+        this.animations.push(seconds => { if (this.byNight.visible) {
+            mirror.flow(seconds);
+            drizzle.fall(seconds);
+        } });
     }
     nightBlossoms() {
         const { x, z, radius } = TurboJapanPlan.CASTLE, kind = super.treeKinds().length + TurboJapanScenery.BLOSSOM_KINDS, spots = [], add = (px, pz, turn) => { if (!this.line.near(px, pz, 13.6))
@@ -202,7 +223,7 @@ class TurboJapanScenery extends TurboScenery {
         this.byDay.add(new this.three.Mesh(avenue.lanterns(), painted));
     }
     buildHarborBridge() {
-        const { fromX, toX, towersX, outM } = TurboJapanScenery.BRIDGE, at = (x) => this.indexAtX(x), bridge = new TurboHarborBridge(this.line, new TurboRodModel(this.three, this.mergeGeometries));
+        const { fromX, toX, towersX, outM } = TurboJapanScenery.BRIDGE, at = (x) => this.indexAtX(x), bridge = new TurboHarborBridge(this.three, this.line, new TurboRodModel(this.three, this.mergeGeometries));
         this.byDay.add(new this.three.Mesh(bridge.build([at(fromX), at(toX)], towersX.map(at), outM), this.materials.painted));
     }
     indexAtX(x) { const from = this.line.indexAt(0.35), to = this.line.indexAt(0.5); let found = from; for (let i = from; i < to; i++)
@@ -230,16 +251,21 @@ class TurboJapanScenery extends TurboScenery {
     }
     onLowerRoad(own, x, z) { return this.line.points.some((s, i) => Math.abs(i - own) > 40 && Math.hypot(s.p.x - x, s.p.z - z) < 17); }
     buildTunnel() {
-        const tunnel = new TurboRoadTunnel(this.three, this.line), from = this.line.indexAt(TurboJapanPlan.TUNNEL.from), to = this.line.indexAt(TurboJapanPlan.TUNNEL.to);
-        this.mesh(this.group, tunnel.tube(from, to), this.materials.tube, 0, 0, 0);
-        this.mesh(this.group, tunnel.lamps(from, to), this.materials.tubeLamp, 0, 0, 0).castShadow = false;
-        [from, to].forEach(i => this.mesh(this.group, tunnel.facade(i), this.materials.portal, 0, 0, 0));
+        const from = this.line.indexAt(TurboJapanPlan.TUNNEL.from), to = this.line.indexAt(TurboJapanPlan.TUNNEL.to), tunnel = new TurboRoadTunnel(this.three, this.line, from, to), stone = new TurboRodModel(this.three, this.mergeGeometries), plain = (geometry, material) => { const mesh = this.mesh(this.group, geometry, material, 0, 0, 0); mesh.castShadow = false; return mesh; };
+        this.mesh(this.group, tunnel.lining(), this.materials.tube, 0, 0, 0);
+        plain(tunnel.lamps(), this.materials.tubeLamp);
+        plain(this.mergeGeometries(tunnel.rings()), this.materials.tubeRing);
+        plain(this.mergeGeometries(tunnel.fittings(new TurboGlowModel(this.three, this.mergeGeometries))), this.materials.tubeRing);
+        plain(tunnel.roadShine(), this.materials.tubeShine).renderOrder = 3;
+        [[from, -1], [to, 1]].forEach(([i, facing]) => { this.mesh(this.group, tunnel.headwall(stone, i, facing), this.materials.painted, 0, 0, 0); plain(tunnel.plaque(i, facing), this.materials.plaque); });
+        plain(new TurboTunnelMouths(this.three, this.land).ground(), this.materials.land);
     }
     buildCountry() {
         const ground = (x, z) => this.land.heightAt(x, z), model = new TurboRodModel(this.three, this.mergeGeometries), show = (geometry, material) => { const mesh = new this.three.Mesh(geometry, material); mesh.receiveShadow = true; this.byDay.add(mesh); };
         const north = this.line.points[this.line.indexAt(0.5)].n.z < 0 ? 1 : -1, tea = new TurboTeaFields(this.three, this.line, ground, onNorth => onNorth ? north : -north), village = new TurboFarmVillage(this.three, model, ground), lake = new TurboFujiLake(this.three, this.tex, this.sunset), train = new TurboBulletTrain(this.three, model, this.materials.train, ground);
         tea.rows().forEach(rows => show(rows, this.materials.tea));
-        village.houses().concat([village.torii(), train.portal()]).forEach(house => show(house, this.materials.painted));
+        village.houses().forEach(house => show(house, this.materials.farm));
+        [village.torii(), train.portal()].forEach(mark => show(mark, this.materials.painted));
         this.byDay.add(lake.mesh);
         train.addTo(this.byDay, this.materials.painted);
         this.animations.push(seconds => { if (this.byDay.visible) {
