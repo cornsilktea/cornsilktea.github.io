@@ -44,7 +44,7 @@ class TurboLapCourses {
     }
 }
 TurboLapCourses.KEYS = ["seoul", "singapore", "hongkong"];
-TurboLapCourses.NAMES = { seoul: "서울", singapore: "싱가포르", hongkong: "홍콩" };
+TurboLapCourses.NAMES = { seoul: "서울", singapore: "싱가포르", hongkong: "홍콩", hawaii: "하와이" };
 class TurboLapPlan {
     constructor(report) {
         this.withAi = report.rows.some((row) => row.bot);

@@ -1,4 +1,4 @@
-interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean }
+interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean; sunset?: boolean }
 
 interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> }
 
@@ -7,6 +7,7 @@ interface TurboWorldParts {
   textures: TurboTextureKit;
   grass: Three<"Material">;
   touch: boolean;
+  sunset: TurboSunset;
   loadHdr(url: string, done: (texture: Three<"DataTexture">) => void, failed: (error: unknown) => void): void;
   nightScreen(size: Three<"Vector2">): TurboNightScreen;
   retry(name: string, attempt: (fail: () => void) => void): void;
@@ -49,6 +50,7 @@ class TurboSun {
   static readonly DISTANCE = 150;
   readonly light: Three<"DirectionalLight">;
   readonly direction: Three<"Vector3">;
+  readonly fixed: Three<"Vector3">;
   private readonly right: Three<"Vector3">;
   private readonly up: Three<"Vector3">;
   private readonly at: Three<"Vector3">;
@@ -58,6 +60,7 @@ class TurboSun {
   constructor(three: ThreeModule, scene: Three<"Scene">, mapSize: number) {
     const box = TurboSun.BOX;
     this.direction = new three.Vector3(0.45, 0.75, 0.35).normalize();
+    this.fixed = this.direction.clone();
     this.right = new three.Vector3(); this.up = new three.Vector3(); this.at = new three.Vector3(); this.skyward = new three.Vector3(0, 1, 0);
     this.texel = box * 2 / mapSize;
     this.light = new three.DirectionalLight(0xFFF2DF, 3.0);
@@ -67,7 +70,9 @@ class TurboSun {
     scene.add(this.light); scene.add(this.light.target);
   }
 
-  setNight(on: boolean): void { this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.light.castShadow = !on; }
+  setSunset(sunset: TurboSunset): void { this.direction.copy(sunset.shadowDirection); this.light.color.copy(sunset.sunColor); this.light.intensity = sunset.sunPower; }
+
+  setNight(on: boolean): void { this.direction.copy(this.fixed); this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.light.castShadow = !on; }
 
   follow(x: number, y: number, z: number): void {
     this.right.crossVectors(this.skyward, this.direction).normalize(); this.up.crossVectors(this.direction, this.right);
@@ -104,6 +109,7 @@ class TurboNightLights {
 
 class TurboWorld {
   static readonly ATMOSPHERE: Record<string, TurboAtmosphere> = {
+    hawaii: { near: 320, far: 3000, camFar: 4200, paved: true, sunset: true },
     seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
     hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },
     singapore: { near: 330, far: 2700, camFar: 3600, paved: false }
@@ -111,6 +117,8 @@ class TurboWorld {
   static readonly PLAIN: TurboAtmosphere = { near: 280, far: 1600, camFar: 1700, paved: false };
   readonly sun: TurboSun;
   night = false;
+  private evening = false;
+  private readonly dome: TurboSunsetDome;
   bloom: boolean;
   private readonly fog: Three<"Fog">;
   private readonly hemisphere: Three<"HemisphereLight">;
@@ -135,6 +143,7 @@ class TurboWorld {
     this.sun = new TurboSun(three, scene, parts.touch ? 1024 : 2048);
     this.ground = new three.Mesh(new three.PlaneGeometry(9000, 9000), parts.grass);
     this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = -0.05; this.ground.receiveShadow = true; scene.add(this.ground);
+    this.dome = new TurboSunsetDome(three, parts.sunset); scene.add(this.dome.mesh);
     this.loadSkyLight();
     this.loadSkyPicture();
   }
@@ -146,7 +155,29 @@ class TurboWorld {
     this.fog.near = air.near; this.fog.far = air.far; this.stage.camera.far = air.camFar;
     this.ground.visible = !air.paved;
     this.stage.camera.updateProjectionMatrix();
+    this.evening = !!air.sunset;
     this.setNight(!!air.night);
+    this.setEvening(this.evening);
+  }
+
+  passDay(progress: number, dt: number): void {
+    if (!this.evening) return;
+    this.parts.sunset.glideTo(progress, dt);
+    this.wearSunset();
+  }
+
+  private setEvening(on: boolean): void {
+    this.dome.turn(on);
+    if (!on) return;
+    this.stage.scene.background = null;
+    this.wearSunset();
+  }
+
+  private wearSunset(): void {
+    const sunset = this.parts.sunset;
+    this.sun.setSunset(sunset); this.fog.color.copy(sunset.fog);
+    this.hemisphere.color.copy(sunset.skyLight); this.hemisphere.groundColor.copy(sunset.groundLight); this.hemisphere.intensity = sunset.ambient;
+    this.stage.scene.environmentIntensity = sunset.reflection;
   }
 
   lightCar(x: number, y: number, z: number, h: number): void {
@@ -198,7 +229,7 @@ class TurboWorld {
     this.parts.nightChanged(on);
   }
 
-  private environmentStrength(): number { return this.night ? 0.12 : 0.9; }
+  private environmentStrength(): number { return this.evening ? this.parts.sunset.reflection : this.night ? 0.12 : 0.9; }
 
   private prepareNight(): void {
     if (this.nightScreen) return;
@@ -227,7 +258,8 @@ class TurboWorld {
   private loadSkyLight(): void {
     this.parts.retry("sky_1k.hdr", fail => this.parts.loadHdr(TurboTextureKit.DIRECTORY + "sky_1k.hdr", hdr => {
       hdr.mapping = this.three.EquirectangularReflectionMapping;
-      this.sun.direction.copy(this.brightestDirection(hdr));
+      this.sun.fixed.copy(this.brightestDirection(hdr));
+      if (!this.evening) this.sun.direction.copy(this.sun.fixed);
       this.hdr = hdr;
       this.stage.scene.environment = this.environmentFor(this.stage.renderer, hdr); this.stage.scene.environmentIntensity = this.environmentStrength();
       this.waitingForHdr.forEach(use => use(hdr)); this.waitingForHdr = [];
@@ -237,7 +269,8 @@ class TurboWorld {
   private loadSkyPicture(): void {
     this.parts.retry("sky.jpg?v=2", fail => new this.three.TextureLoader(this.parts.manager).load(TurboTextureKit.DIRECTORY + "sky.jpg?v=2", texture => {
       this.daySky = this.asSky(texture); this.dayFog = this.horizonColor(texture.image as HTMLImageElement);
-      if (!this.night) { this.stage.scene.background = texture; this.fog.color.copy(this.dayFog); }
+      this.parts.sunset.uniforms.skyPicture.value = texture;
+      if (!this.night && !this.evening) { this.stage.scene.background = texture; this.fog.color.copy(this.dayFog); }
     }, undefined, () => { console.warn("[turbolap] 하늘 배경을 못 불러옴"); fail(); }));
   }
 

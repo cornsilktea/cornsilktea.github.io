@@ -483,6 +483,7 @@
       <button type="button" class="mapBtn" data-course="seoul" id="btnSeoul">서울<small>2바퀴</small></button>
       <button type="button" class="mapBtn" data-course="singapore" id="btnSingapore">싱가포르<small>2바퀴</small></button>
       <button type="button" class="mapBtn" data-course="hongkong" id="btnHongkong">홍콩<small>편도 코스</small></button>
+      <button type="button" class="mapBtn" data-course="hawaii" id="btnHawaii" hidden>하와이<small>시험 코스</small></button>
     </div>
     <table class="rtab">
       <thead><tr><th>코스</th><th>나의 최고 기록</th><th>🏆 세계신기록</th><th class="clsCol" hidden>🏫 우리 반</th></tr></thead>
@@ -490,6 +491,7 @@
         <tr data-course="seoul"><td>서울</td><td><em id="bestSeoul">—</em></td><td><em id="wrSeoul">—</em><small id="wrWhoSeoul"></small></td><td class="clsCol" hidden><em id="crSeoul">—</em><small id="crWhoSeoul"></small></td></tr>
         <tr data-course="singapore"><td>싱가포르</td><td><em id="bestSingapore">—</em></td><td><em id="wrSingapore">—</em><small id="wrWhoSingapore"></small></td><td class="clsCol" hidden><em id="crSingapore">—</em><small id="crWhoSingapore"></small></td></tr>
         <tr data-course="hongkong"><td>홍콩</td><td><em id="bestHongkong">—</em></td><td><em id="wrHongkong">—</em><small id="wrWhoHongkong"></small></td><td class="clsCol" hidden><em id="crHongkong">—</em><small id="crWhoHongkong"></small></td></tr>
+        <tr data-course="hawaii" hidden><td>하와이</td><td><em id="bestHawaii">—</em></td><td><em id="wrHawaii">—</em><small id="wrWhoHawaii"></small></td><td class="clsCol" hidden><em id="crHawaii">—</em><small id="crWhoHawaii"></small></td></tr>
       </tbody>
     </table>
     <div class="sect">🚗 차량 선택 <span style="font-weight:700">— 대전모드와 같은 차가 저장됩니다</span></div>
@@ -589,10 +591,10 @@
 <script charset="utf-8" src="common/room-drop-recovery.js?v=20261106b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261208rank"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261222g"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222g"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261222k"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261222k"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222d"></script>
@@ -602,7 +604,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261222i"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261222k"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-shapes.js?v=20261222d"></script>
@@ -611,7 +613,9 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-seoul.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hongkong.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-singapore.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sunset.js?v=20261222k"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-hawaii.js?v=20261222k"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-courses.js?v=20261222k"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-race-view.js?v=20261222g"></script>
 <script charset="utf-8" src="common/lan-tree.js?v=6"></script>
 <script charset="utf-8" src="common/lan-database.js?v=6"></script>
@@ -641,6 +645,7 @@ document.querySelectorAll(".creditText").forEach(el => { el.innerHTML = CREDITS_
 
 const TRACKS = TurboCourseCatalog.ALL;
 const COURSES = TurboCourseCatalog.KEYS;
+COURSES.forEach(k => document.querySelectorAll('#cardCourse [data-course="' + k + '"]').forEach(el => { el.hidden = false; }));
 function capKey(k) { return k[0].toUpperCase() + k.slice(1); }
 const CAR_MODEL_KEYS = Object.keys(TurboCarFactory.FILES);
 const CAR_COLOR_KEYS = Object.keys(TurboCarFactory.COLORS);
@@ -677,7 +682,7 @@ class CarGarage {
   onChange(listener) { this.listeners.push(listener); }
 }
 const garage = new CarGarage();
-let pendingCourse = "seoul"; try { if (TRACKS[localStorage.getItem("turbolap_course_v1")]) pendingCourse = localStorage.getItem("turbolap_course_v1"); } catch (e) {}
+let pendingCourse = "seoul"; try { if (COURSES.includes(localStorage.getItem("turbolap_course_v1"))) pendingCourse = localStorage.getItem("turbolap_course_v1"); } catch (e) {}
 
 const $ = id => document.getElementById(id);
 
@@ -820,7 +825,7 @@ const carFactory = new TurboCarFactory(THREE, manager => new GLTFLoader(manager)
 });
 function renderLoadGate() {
   const myModel = carFactory.model(garage.key), ok = HQ_LOAD.everReady && myModel.ready, warm = courseWarmup.isWarm(course);
-  ["btnModeTA", "btnCreate", "btnRandom", "btnJoin", "btnHongkong", "btnSingapore", "btnSeoul"].forEach(id => { $(id).disabled = !ok; });
+  ["btnModeTA", "btnCreate", "btnRandom", "btnJoin", "btnHawaii", "btnHongkong", "btnSingapore", "btnSeoul"].forEach(id => { $(id).disabled = !ok; });
   $("btnGo").disabled = !ok || !warm;
   carPicker.mark();
   TurboLapLoading.paint(myModel, warm);
@@ -843,7 +848,9 @@ class NightScreen {
   render(dt) { this.composer.render(dt); }
   resize(width, height, pixelRatio) { this.composer.setPixelRatio(pixelRatio); this.composer.setSize(width, height); }
 }
+const sunset = new TurboSunset(THREE);
 const world = new TurboWorld(THREE, stage, {
+  sunset,
   manager: HQ_MANAGER, textures: textureKit, grass: commonMaterials.grass, touch: IS_TOUCH,
   loadHdr: (url, done, failed) => new RGBELoader(HQ_MANAGER).load(url, done, undefined, failed),
   nightScreen: size => new NightScreen(size),
@@ -857,7 +864,8 @@ const minimap = new TurboMinimap(document.getElementById("minimap")), speedLines
 
 let course = pendingCourse;
 class CourseStage {
-  constructor(shelf) { this.shelf = shelf; this.road = null; this.guide = null; }
+  static LOST_M = 30;
+  constructor(shelf) { this.shelf = shelf; this.road = null; this.guide = null; this.seenAt = 0; }
   get built() { return !!this.shelf.current; }
   get line() { return this.shelf.current.line; }
   get laps() { return this.line.def.laps; }
@@ -865,16 +873,21 @@ class CourseStage {
   show(key) {
     const city = this.shelf.show(key);
     if (!city) return;
-    this.road = new TurboRoad(city.line); this.guide = null;
+    this.road = new TurboRoad(city.line); this.guide = null; this.seenAt = this.line.start;
     minimap.showCourse(city.line);
     world.showCourse(key);
     courseWarmup.trackBuilt(key);
+  }
+  progressAt(x, z) {
+    const i = this.road.nearest(x, z, this.seenAt), p = this.road.point(i).p;
+    this.seenAt = Math.hypot(p.x - x, p.z - z) < CourseStage.LOST_M ? i : this.road.nearestAnywhere(x, z);
+    return this.road.progressOf(this.seenAt, 0);
   }
   botGuide() { return this.guide || (this.guide = new TurboBotGuide(this.road)); }
   lookFrom(eye, x, z) { if (this.shelf.current) this.shelf.current.lookFrom(eye, x, z); }
   animate(dt, seconds) { if (this.shelf.current) this.shelf.current.animate(dt, seconds); }
 }
-const courseStage = new CourseStage(new TurboCourseShelf(scene, new TurboCityFactory(THREE, mergeGeometries, textureKit, commonMaterials)));
+const courseStage = new CourseStage(new TurboCourseShelf(scene, new TurboCityFactory(THREE, mergeGeometries, textureKit, commonMaterials, sunset)));
 carFactory.load(garage.key, HQ_MANAGER);
 let car = carFactory.make(garage.key); scene.add(car);
 const PREVIEW_W = 440, PREVIEW_H = 200;
@@ -1281,6 +1294,7 @@ function tick(now) {
     minimap.draw(P, minimapDots());
     if (state === "done") speedLines.clear(); else speedLines.draw(Math.abs(P.v) / TurboDriveRules.MAX_SPEED, P.surgeVis, P.surgeFlash);
   }
+  world.passDay(courseStage.progressAt(V.x, V.z), dt);
   world.lightCar(V.x, V.y, V.z, V.h);
   courseStage.lookFrom(camera, V.x, V.z);
   courseStage.animate(dt, now / 1000);

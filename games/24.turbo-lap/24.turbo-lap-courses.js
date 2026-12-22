@@ -1,5 +1,8 @@
 "use strict";
 class TurboCourseCatalog {
+    static isOpen(course) {
+        return !course.trial || !!(window.PORTAL_CLASS && window.PORTAL_CLASS.test && new URLSearchParams(location.search).has(course.trial));
+    }
     static descendFrom(pts, yTop, yEnd) {
         const d = [0];
         for (let i = 1; i < pts.length; i++)
@@ -8,8 +11,21 @@ class TurboCourseCatalog {
         return pts.map((p, i) => [p[0], yTop + (yEnd - yTop) * d[i] / L, p[2]]);
     }
 }
-TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong"];
 TurboCourseCatalog.ALL = {
+    hawaii: {
+        key: "hawaii", recKey: "hawaii", name: "하와이", width: 14, laps: 1, open: true, samples: 1960, trial: "hawaii",
+        finish: [-430, -270],
+        points: [
+            [-560, 80, 250], [-500, 78, 246], [-440, 75, 246], [-385, 71, 247], [-358, 67, 276], [-385, 62, 305], [-440, 57, 308], [-485, 52, 326], [-478, 46, 362],
+            [-425, 40, 372], [-375, 33, 385], [-355, 25, 425], [-390, 17, 465], [-450, 10, 485], [-490, 6, 525], [-470, 4, 575], [-420, 4, 592], [-340, 4, 594],
+            [-250, 4, 594], [-160, 4, 594], [-95, 4, 590], [-50, 6, 560], [-45, 9, 510], [0, 13, 478], [50, 16, 500], [75, 19, 548], [125, 24, 565],
+            [170, 29, 540], [185, 34, 500], [235, 40, 475], [285, 46, 500], [335, 52, 520], [385, 58, 495], [395, 63, 440], [440, 68, 410], [490, 73, 425],
+            [535, 77, 400], [535, 80, 350], [485, 83, 322], [430, 85, 326], [392, 86, 304], [404, 85, 268], [460, 82, 258], [515, 77, 240], [528, 71, 190],
+            [488, 64, 155], [430, 57, 150], [395, 49, 110], [420, 41, 60], [470, 33, 30], [468, 25, -25], [415, 18, -50], [360, 13, -35], [310, 9, -55],
+            [295, 6, -105], [250, 5, -140], [195, 5, -125], [150, 5, -155], [125, 4, -205], [70, 4, -225], [15, 4, -205], [-35, 4, -225], [-80, 4, -265],
+            [-140, 4, -272], [-220, 4, -270], [-310, 4, -270], [-390, 4, -270], [-460, 4, -270], [-510, 4, -270]
+        ]
+    },
     hongkong: {
         key: "hongkong", recKey: "hongkongwide", name: "홍콩", width: 15, laps: 1, open: true, samples: 1700,
         finish: [-470, 182],
@@ -43,6 +59,7 @@ TurboCourseCatalog.ALL = {
         ]
     }
 };
+TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii"].filter(key => TurboCourseCatalog.isOpen(TurboCourseCatalog.ALL[key]));
 class TurboMinimapFrame {
     constructor(line) {
         const xs = line.points.map(s => s.p.x), zs = line.points.map(s => s.p.z), room = TurboMinimapFrame.SIZE - TurboMinimapFrame.PADDING * 2;
@@ -57,10 +74,12 @@ class TurboMinimapFrame {
 TurboMinimapFrame.SIZE = 300;
 TurboMinimapFrame.PADDING = 22;
 class TurboCityFactory {
-    constructor(three, mergeGeometries, tex, common) {
+    constructor(three, mergeGeometries, tex, common, sunset) {
         const shapes = new TurboShapes(three, mergeGeometries), kit = this.kit = { three, mergeGeometries, tex, shapes, common, trees: new TurboTreeKindMaker(three, shapes, common, mergeGeometries) };
         const seoul = new TurboSeoulMaterials(three, tex, common), hongkong = new TurboHongKongMaterials(three, tex, common, seoul), singapore = new TurboSingaporeMaterials(three, tex, common, seoul);
+        const hawaii = new TurboHawaiiMaterials(three, tex, common);
         this.makers = {
+            hawaii: line => new TurboHawaiiScenery(kit, line, hawaii, sunset),
             seoul: line => new TurboSeoulScenery(kit, line, seoul),
             singapore: line => new TurboSingaporeScenery(kit, line, singapore),
             hongkong: line => new TurboHongKongScenery(kit, line, hongkong)

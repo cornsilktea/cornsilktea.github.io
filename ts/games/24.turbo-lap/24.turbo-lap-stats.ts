@@ -78,7 +78,7 @@ class TurboLapCarNames {
 
 class TurboLapCourses {
   static readonly KEYS = ["seoul", "singapore", "hongkong"];
-  static readonly NAMES: Record<string, string> = { seoul: "서울", singapore: "싱가포르", hongkong: "홍콩" };
+  static readonly NAMES: Record<string, string> = { seoul: "서울", singapore: "싱가포르", hongkong: "홍콩", hawaii: "하와이" };
 
   static nameOf(key: string): string {
     return TurboLapCourses.NAMES[key] || key;
