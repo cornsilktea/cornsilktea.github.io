@@ -71,41 +71,7 @@ class TurboNeonPictures {
 }
 
 class TurboOsakaLandmarks {
-  static readonly STONE = 0x6E6A62;
-  static readonly COPPER = 0x2C7F69;
-  static readonly GOLD = 0xFFC94A;
-
-  constructor(private readonly three: ThreeModule, private readonly model: TurboGlowModel) {}
-
-  castle(): void {
-    const m = this.model, { STONE, COPPER, GOLD } = TurboOsakaLandmarks, white = 0xFFF6E2;
-    this.rampart(46, 40, 6.5, 0, STONE); this.rampart(25, 22, 13, 6, 0x7E786C);
-    let y = 19, wide = 34, deep = 30;
-    for (let floor = 0; floor < 5; floor++) {
-      const tall = floor === 4 ? 7 : 7.6; m.box(wide, tall, deep, 0, y, 0, floor === 4 ? 0x2D2A2C : white); m.box(wide + 0.3, 0.5, deep + 0.3, 0, y + tall * 0.18, 0, floor === 4 ? GOLD : 0x4B4642);
-      const count = Math.round(wide / 3.6); for (let k = 0; k < count; k++) { const x = (k - (count - 1) / 2) * 3.4; [1, -1].forEach(side => { m.box(1.3, 1.7, 0.2, x, y + tall * 0.42, side * deep / 2, 0xFFD071); if (Math.abs(x) < deep / 2 - 1) m.box(0.2, 1.7, 1.3, side * wide / 2, y + tall * 0.42, x, 0xFFD071); }); }
-      if (floor === 4) [-1, 1].forEach(side => { m.box(5.4, 1.8, 0.3, side * 4.4, y + 0.9, deep / 2 + 0.1, GOLD); m.box(5.4, 1.8, 0.3, side * 4.4, y + 0.9, -deep / 2 - 0.1, GOLD); });
-      y += tall; this.eaves(wide, deep, floor === 4 ? 6 : 2.7, y, floor === 4 ? 0.52 : 0.8, COPPER);
-      if (floor < 4) { [1, -1].forEach(side => { if (floor % 2 === 0) this.gable(wide * 0.36, 4.6, 0, y + 0.4, side * (deep / 2 + 0.6), side, COPPER, GOLD); else [-1, 1].forEach(hand => this.gable(wide * 0.26, 3.4, hand * wide * 0.24, y + 0.4, side * (deep / 2 + 0.6), side, COPPER, GOLD)); }); }
-      y += floor === 4 ? 0 : 1.9; wide *= 0.83; deep *= 0.83;
-    }
-    [-1, 1].forEach(side => { m.box(1.1, 2, 0.9, side * 5, y + 6.4, 0, GOLD); m.rod([side * 5.3, y + 8, 0], [side * 6.4, y + 9.8, 0], 0.35, GOLD, 6); });
-  }
-
-  private rampart(wide: number, deep: number, tall: number, y: number, hex: number): void {
-    const m = this.model, steps = 6; for (let k = 0; k < steps; k++) { const t = k / steps, grow = 1 + 0.26 * Math.pow(1 - t, 1.8); m.add(new this.three.BoxGeometry(wide * 2 * grow * 0.72, tall / steps + 0.02, deep * 2 * grow * 0.72, 9, 1, 8).translate(0, y + tall * (t + 0.5 / steps), 0), hex, 0.34); }
-  }
-
-  private eaves(wide: number, deep: number, rise: number, y: number, inner: number, hex: number): void {
-    const m = this.model, out = 1.9, a = wide / 2 + out, b = deep / 2 + out, c = inner === 0.52 ? wide * 0.32 : wide * inner / 2, d = inner === 0.52 ? 0.2 : deep * inner / 2, corners = (p: number, q: number, h: number, curl: number) => [[-p, h + curl, q], [0, h, q], [p, h + curl, q], [p, h, 0], [p, h + curl, -q], [0, h, -q], [-p, h + curl, -q], [-p, h, 0]];
-    const low = corners(a, b, y - 0.5, 0.9), high = corners(c, d, y + rise, 0), spots: number[] = []; for (let k = 0; k < 8; k++) { const n = (k + 1) % 8; spots.push(...low[k], ...low[n], ...high[n], ...low[k], ...high[n], ...high[k]); }
-    const roof = new this.three.BufferGeometry(); roof.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3)); roof.computeVertexNormals(); m.add(roof, hex, 0.16); m.box(wide + 2.4, 0.5, deep + 2.4, 0, y - 0.9, 0, 0xFFE9C2);
-  }
-
-  private gable(wide: number, tall: number, x: number, y: number, z: number, side: number, roof: number, gold: number): void {
-    const m = this.model, a = wide / 2, front = z + side * 1.7, spots = side > 0 ? [x - a, y, front, x + a, y, front, x, y + tall, front] : [x + a, y, front, x - a, y, front, x, y + tall, front], face = new this.three.BufferGeometry(); face.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3)); face.computeVertexNormals(); m.add(face, 0xFFF3DA);
-    [-1, 1].forEach(hand => m.rod([x + hand * (a + 0.6), y - 0.3, front], [x, y + tall + 0.4, front], 0.42, roof, 5)); m.box(0.9, 0.9, 0.3, x, y + tall * 0.45, front + side * 0.1, gold);
-  }
+  constructor(private readonly model: TurboGlowModel) {}
 
   newWorldTower(): void {
     const m = this.model, frame = 0x9BB6D8, neon = [0x38C8FF, 0xFF4C8A, 0xFFE14D];
@@ -135,16 +101,11 @@ class TurboOsakaLandmarks {
     const m = this.model; m.ball(3.4, 3.1, 2.9, 0, 0, 0, 0xFFF4DC, 18); m.ball(3.3, 2.2, 2.95, 0, 1.1, -0.1, 0x5A6D8C, 16); [-1, 1].forEach(side => { m.ball(0.7, 0.7, 0.4, side * 1.5, 1.1, 2.6, 0xFFFFFF, 10); m.ball(0.35, 0.35, 0.3, side * 1.5, 1.1, 2.95, 0x111111, 8); m.ball(0.4, 1.2, 1, side * 3.6, 0, 0.2, 0xFFC45A, 8); }); m.ball(0.9, 0.5, 0.5, 0, -0.2, 2.9, 0xFF8C7A, 10); for (let k = 0; k < 26; k++) { const a = k * 2.4, h = -0.9 + k / 26 * 1.5, r = Math.sqrt(1 - h * h); m.rod([Math.cos(a) * r * 3.2, h * 2.9, Math.sin(a) * r * 2.7], [Math.cos(a) * r * 4, h * 3.6, Math.sin(a) * r * 3.4], 0.12, 0xFFE9C0, 4); }
   }
 
-  skyGarden(): void {
-    const m = this.model, glass = 0x18263F, pale = 0xBFD6F2; [-1, 1].forEach(side => { m.box(18, 118, 22, side * 21, 0, 0, glass); for (let y = 6; y < 116; y += 4) { m.box(18.3, 0.35, 22.3, side * 21, y, 0, 0x2E4568); } for (let k = 0; k < 70; k++) m.box(2.2, 1.7, 0.4, side * 21 + (Math.floor(Math.random() * 7) - 3) * 2.5, 6 + Math.floor(Math.random() * 27) * 4 + 1, (k % 2 ? 1 : -1) * 11.2, k % 3 ? 0xFFDFA0 : 0xCFE4FF); });
-    m.box(62, 9, 24, 0, 118, 0, 0x7E9CC4); m.box(62.6, 1.4, 24.6, 0, 121, 0, 0xFFE3A0); m.pillar(11.4, 11.4, 1.2, 0, 127, 0, pale, 28); m.pillar(8.6, 8.6, 1.4, 0, 127.2, 0, 0x101A2C, 28); m.box(62.6, 0.6, 24.6, 0, 118, 0, 0x57C8FF);
-    [[-10, 1], [10, -1]].forEach(([x, way]) => m.rod([x, 92, way * 7], [-x, 119, way * 7], 1.2, 0xDDEBFF, 8)); m.box(24, 2, 3, 0, 84, 0, pale);
-  }
 }
 
 class TurboOsakaTown extends TurboJapaneseTown {
   static readonly STREET = { from: 0.648, to: 1.012 };
-  static readonly PLACES: Record<string, TurboKeptPlace> = { castle: { x: -741, z: 246, radius: 66 }, viewA: { x: -688, z: 118, radius: 30 }, viewB: { x: -712, z: 170, radius: 34 }, tower: { x: -962, z: 158, radius: 24 }, viewC: { x: -674, z: 74, radius: 36 }, viewD: { x: -666, z: 212, radius: 34 }, viewE: { x: -938, z: 204, radius: 22 }, viewF: { x: -790, z: 180, radius: 26 }, sky: { x: -836, z: 34, radius: 36 } };
+  static readonly PLACES: Record<string, TurboKeptPlace> = { castle: { x: TurboJapanPlan.CASTLE.x, z: TurboJapanPlan.CASTLE.z, radius: 50 }, viewA: { x: -632, z: 30, radius: 24 }, viewB: { x: -650, z: 60, radius: 26 }, tower: { x: -962, z: 158, radius: 24 }, viewE: { x: -938, z: 204, radius: 22 }, sky: { x: -836, z: 34, radius: 36 } };
   static readonly NEON_ROW = 456;
   static readonly LAMP_EVERY = 12;
   private readonly glow: TurboGlowModel;
@@ -155,7 +116,7 @@ class TurboOsakaTown extends TurboJapaneseTown {
 
   constructor(kit: TurboCityKit, line: TurboCourseLine, private readonly shelf: TurboJapanMaterialSet, group: TurboObject, groundAt: (x: number, z: number) => number) {
     super(kit, line, { walls: shelf.nightFacades, details: shelf.nightDetails, shops: shelf.nightShops, boards: shelf.nightBoards, screens: shelf.neonScreens }, group, groundAt, TurboOsakaTown.kept(), new TurboNightFacadeModel(kit.three));
-    this.glow = new TurboGlowModel(kit.three, kit.mergeGeometries); this.neon = new TurboAtlasBoards(kit.three, kit.mergeGeometries, TurboNeonPictures.COLUMNS, TurboNeonPictures.ROWS); this.marks = new TurboOsakaLandmarks(kit.three, this.glow);
+    this.glow = new TurboGlowModel(kit.three, kit.mergeGeometries); this.neon = new TurboAtlasBoards(kit.three, kit.mergeGeometries, TurboNeonPictures.COLUMNS, TurboNeonPictures.ROWS); this.marks = new TurboOsakaLandmarks(this.glow);
   }
 
   private static kept(): TurboKeptPlace[] { const { x0, x1, z0, z1 } = TurboJapanPlan.CANAL, canal: TurboKeptPlace[] = []; for (let x = x0; x <= x1; x += 13) canal.push({ x, z: (z0 + z1) / 2 + 2, radius: 19 }); return Object.values(TurboOsakaTown.PLACES).concat(canal); }
@@ -188,7 +149,9 @@ class TurboOsakaTown extends TurboJapaneseTown {
 
   private placeMarks(): void {
     const { castle, tower, sky } = TurboOsakaTown.PLACES, set = (draw: () => void, x: number, y: number, z: number, turn: number, size = 1) => { draw(); this.keepGlow(this.standing(x, y, z, turn).scale(new this.kit.three.Vector3(size, size, size))); };
-    set(() => this.marks.castle(), castle.x, 3, castle.z, 0.5, 1.12); set(() => this.marks.newWorldTower(), tower.x, 3, tower.z, 0.6, 1.3); set(() => this.marks.skyGarden(), sky.x, 3, sky.z, 0);
+    const { CASTLE } = TurboJapanPlan, { CELL } = TurboCastlePictures, roofs = new TurboRoofModel(this.kit.three, 4, 4, { roof: CELL.roof, face: CELL.gable, edge: CELL.trim, under: CELL.rafters, gold: CELL.gold });
+    this.show(new TurboOsakaCastle(roofs).raise(this.standing(castle.x, 2.8, castle.z, CASTLE.turn).scale(new this.kit.three.Vector3(CASTLE.size, CASTLE.size, CASTLE.size))), this.shelf.castle, false); this.show(new TurboTwinTower(roofs).raise(this.standing(sky.x, 2.8, sky.z, 0)), this.shelf.castle, false);
+    set(() => this.marks.newWorldTower(), tower.x, 3, tower.z, 0.6, 1.3);
     set(() => this.marks.crab(), -1441.5, 24, 401, Math.PI / 2, 1.5); set(() => this.marks.octopus(), -1300, 17, 452, Math.PI, 1.25); set(() => this.marks.puffer(), -1216, 19, 451, Math.PI, 1.3); set(() => this.marks.crab(), -1380, 19, 452.5, Math.PI, 0.95);
     this.neon.add(new this.kit.three.PlaneGeometry(34, 17).translate(0, 8.5, 0), 0, 1, this.standing(-1441, 6, 401, Math.PI / 2)); this.show(this.neon.take(), this.shelf.neon, false);
   }

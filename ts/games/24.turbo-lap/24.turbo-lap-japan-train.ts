@@ -7,6 +7,8 @@ class TurboBulletTrain {
   static readonly SPEED = 68;
   static readonly PIER_M = 26;
   static readonly SMOOTH = 260;
+  static readonly GROW = 1.16;
+  static readonly NOSE_M = 12;
   static readonly BODY = [[-1.6, 0.35], [-1.69, 1.3], [-1.66, 2.5], [-1.38, 3.3], [-0.7, 3.68], [0, 3.76], [0.7, 3.68], [1.38, 3.3], [1.66, 2.5], [1.69, 1.3], [1.6, 0.35]];
   private readonly spots: TurboPoint[];
   private readonly long: number;
@@ -23,10 +25,17 @@ class TurboBulletTrain {
   }
 
   static picture(tex: TurboTextureKit): TurboTexture {
-    return tex.cityCanvas(512, 128, (c, w, h) => {
-      c.fillStyle = "#F4F6F8"; c.fillRect(0, 0, w, h);
-      [0, 1].forEach(side => { const y = (at: number) => side ? h - at : at, band = (from: number, to: number, color: string) => { c.fillStyle = color; c.fillRect(0, Math.min(y(from), y(to)), w, Math.abs(to - from)); }; band(0, 6, "#5E676F"); band(18, 23, "#1D4FA3"); band(38, 40, "#1D4FA3"); for (let x = 26; x < w - 26; x += 23) { c.fillStyle = "#26313B"; c.fillRect(x, Math.min(y(26), y(36)), 15, 10); c.fillStyle = "rgba(255,226,160,0.85)"; c.fillRect(x + 1, Math.min(y(27), y(35)), 13, 8); } c.fillStyle = "#C7CED4"; [10, w - 20].forEach(x => c.fillRect(x, Math.min(y(8), y(40)), 2, 32)); });
-      c.fillStyle = "#E3E7EA"; c.fillRect(0, h / 2 - 14, w, 28);
+    return tex.cityCanvas(1024, 512, (c, w, h) => {
+      const half = h / 2, shell = (top: number) => { const body = c.createLinearGradient(0, top, 0, top + half); [[0, "#30363C"], [0.055, "#30363C"], [0.06, "#C8CED4"], [0.3, "#F7F9FB"], [0.5, "#D5DADF"], [0.7, "#F7F9FB"], [0.94, "#C8CED4"], [0.945, "#30363C"], [1, "#30363C"]].forEach(([at, color]) => body.addColorStop(at as number, color as string)); c.fillStyle = body; c.fillRect(0, top, w, half); };
+      const mirrored = (top: number, draw: () => void) => [0, 1].forEach(side => { c.save(); c.translate(0, side ? top + half : top); c.scale(1, side ? -1 : 1); draw(); c.restore(); });
+      shell(0); shell(half);
+      mirrored(0, () => {
+        c.fillStyle = "#1B4FA8"; c.fillRect(0, 27, w, 8); c.fillRect(0, 38, w, 2); c.fillStyle = "#1A222B"; c.fillRect(62, 44, w - 124, 20);
+        for (let x = 74; x < w - 90; x += 44) { const light = c.createLinearGradient(0, 44, 0, 64); light.addColorStop(0, "#FFE3A6"); light.addColorStop(1, "#FFC97A"); c.fillStyle = light; c.fillRect(x, 47, 32, 14); }
+        [24, w - 52].forEach(x => { c.fillStyle = "#9AA4AD"; c.fillRect(x, 15, 28, 53); c.fillStyle = "#E9EDF0"; c.fillRect(x + 2, 17, 24, 49); c.fillStyle = "#1A222B"; c.fillRect(x + 7, 45, 14, 16); }); c.fillStyle = "rgba(60,70,80,0.35)"; for (let x = 128; x < w; x += 128) c.fillRect(x, 16, 1.5, 240);
+      });
+      mirrored(half, () => { c.fillStyle = "#1B4FA8"; c.beginPath(); c.moveTo(0, 27); c.lineTo(620, 27); c.quadraticCurveTo(860, 27, 980, 20); c.lineTo(980, 23); c.quadraticCurveTo(820, 34, 620, 35); c.lineTo(0, 35); c.fill(); c.fillStyle = "#10161D"; c.beginPath(); c.moveTo(60, 46); c.lineTo(190, 46); c.lineTo(210, 60); c.lineTo(60, 63); c.fill(); c.fillStyle = "#FFF4CC"; c.beginPath(); c.ellipse(760, 60, 44, 7, -0.08, 0, 7); c.fill(); c.strokeStyle = "#4B565F"; c.lineWidth = 3; c.stroke(); });
+      c.fillStyle = "#0E141B"; c.beginPath(); c.moveTo(300, half + 100); c.lineTo(430, half + 108); c.quadraticCurveTo(470, half * 1.5, 430, h - 108); c.lineTo(300, h - 100); c.quadraticCurveTo(272, half * 1.5, 300, half + 100); c.fill(); c.fillStyle = "rgba(170,205,235,0.4)"; c.fillRect(330, half + 112, 40, 14);
     });
   }
 
@@ -59,13 +68,19 @@ class TurboBulletTrain {
   }
 
   private car(nose: boolean): TurboGeometry {
-    const { BODY, CAR_M } = TurboBulletTrain, half = CAR_M / 2 - 0.25, rings: number[][] = [[-half, 1, 0]], spots: number[] = [], uvs: number[] = [], index: number[] = [], across = BODY.length;
-    if (nose) for (let k = 0; k <= 9; k++) { const t = k / 9; rings.push([half - 11 + t * 11, Math.sqrt(Math.max(0.004, 1 - Math.pow(t, 2.1))), t]); } else rings.push([half, 1, 0]);
-    rings.forEach(([z, size, t]) => BODY.forEach(([x, y], k) => { spots.push(x * (0.25 + 0.75 * size) * (t > 0.99 ? 0.6 : 1), 0.35 + (y - 0.35) * (t ? Math.pow(size, 1.5) * 0.86 + 0.14 * (1 - t) : 1), z); uvs.push(t > 0.35 ? 0.003 : (z + half) / (half * 2), k / (across - 1)); }));
-    for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < across - 1; k++) { const a = r * across + k, b = a + across; index.push(a, a + 1, b, a + 1, b + 1, b); }
+    const { BODY, CAR_M, GROW, NOSE_M } = TurboBulletTrain, half = CAR_M / 2 - 0.3, spots: number[] = [], uvs: number[] = [], index: number[] = [], across = BODY.length, front = nose ? half - NOSE_M : half;
+    const reach = [0]; BODY.slice(1).forEach(([x, y], k) => reach.push(reach[k] + Math.hypot(x - BODY[k][0], y - BODY[k][1]))); const around = reach.map(length => length / reach[across - 1]);
+    const ring = (z: number, wide: number, tall: number, u: number, lane: number) => BODY.forEach(([x, y], k) => { spots.push(x * wide * GROW, 0.35 + (y - 0.35) * tall * GROW, z); uvs.push(u, lane + (1 - around[k]) * 0.5); });
+    const skin = (first: number, rows: number) => { for (let r = 0; r < rows - 1; r++) for (let k = 0; k < across - 1; k++) { const a = first + r * across + k, b = a + across; index.push(a, b, a + 1, a + 1, b, b + 1); } };
+    ring(-half, 1, 1, 0, 0.5); ring(front, 1, 1, 1, 0.5); skin(0, 2);
+    if (nose) { const first = spots.length / 3, rows = 13; for (let k = 0; k < rows; k++) { const t = k / (rows - 1), dip = Math.max(0, (t - 0.12) / 0.88); ring(front + t * NOSE_M, Math.max(0.05, 1 - 0.42 * t ** 2.4 - 0.5 * t ** 14), Math.max(0.05, 1 - 0.74 * Math.pow(dip, 1.15) - 0.1 * t ** 14), t, 0); } skin(first, rows); }
+    this.crate(spots, uvs, index, [3.1 * GROW, 0.5, half + front - 1], [0, 0.05, (front - half) / 2]); [-half + 4.2, front - 3.4].forEach(z => this.crate(spots, uvs, index, [2.7, 0.75, 3.4], [0, -0.35, z])); this.crate(spots, uvs, index, [2.7 * GROW, 2.7 * GROW, 0.7], [0, 0.6, -half - 0.2]); if (!nose) this.crate(spots, uvs, index, [2.7 * GROW, 2.7 * GROW, 0.7], [0, 0.6, half + 0.2]);
+    if (!nose) { this.crate(spots, uvs, index, [1.7, 0.45, 4], [0, 4.2, -5]); this.crate(spots, uvs, index, [1.5, 0.1, 0.12], [0, 5.35, -5]); this.crate(spots, uvs, index, [0.1, 0.9, 0.1], [0, 4.5, -5]); }
     const geometry = new this.three.BufferGeometry(); geometry.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3)); geometry.setAttribute("uv", new this.three.Float32BufferAttribute(uvs, 2)); geometry.setIndex(index); geometry.computeVertexNormals();
     return geometry;
   }
+
+  private crate(spots: number[], uvs: number[], index: number[], [w, h, d]: number[], [x, y, z]: number[]): void { const box = new this.three.BoxGeometry(w, h, d).translate(x, y + h / 2, z), first = spots.length / 3; spots.push(...box.attributes.position.array); for (let k = 0; k < box.attributes.position.count; k++) uvs.push(0.5, 0.995); index.push(...Array.from(box.index!.array, k => k + first)); }
 
   private viaduct(): TurboGeometry[] {
     const m = this.model, y = TurboBulletTrain.RAIL_Y, parts: TurboGeometry[] = [], spans = Math.floor(this.long / TurboBulletTrain.PIER_M), concrete = 0xB9B6AE;

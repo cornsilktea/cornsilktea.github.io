@@ -150,6 +150,7 @@ class TurboRodModel extends TurboPaintedModel {
         const turn = new this.three.Quaternion().setFromUnitVectors(new this.three.Vector3(0, 1, 0), way);
         this.add(new this.three.CylinderGeometry(thick, thick, length, sides, 1, true).applyQuaternion(turn).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), hex);
     }
+    cable(spots, thick, hex) { this.add(new this.three.TubeGeometry(new this.three.CatmullRomCurve3(spots.map(([x, y, z]) => new this.three.Vector3(x, y, z))), spots.length * 2, thick, 7), hex); }
 }
 TurboRodModel.UNSEEN_FACES = [3, 5];
 class TurboTokyoLandmarks {
@@ -238,7 +239,8 @@ TurboTokyoLandmarks.TILE = 0x4A4E55;
 TurboTokyoLandmarks.TOWER = { height: 158, levels: 15, half: 21 };
 TurboTokyoLandmarks.TREE_TOWER = { height: 330, radius: 17 };
 class TurboHarborBridge {
-    constructor(line, model) {
+    constructor(three, line, model) {
+        this.three = three;
         this.line = line;
         this.model = model;
     }
@@ -249,25 +251,27 @@ class TurboHarborBridge {
             legs.forEach(leg => { m.rod([leg.x, -9, leg.z], [leg.x, top, leg.z], 1.9, white, 8); m.rod([leg.x, -9, leg.z], [leg.x, 2.4, leg.z], 5, 0xB9B6AE, 8); });
             [-3.4, 15, 30, 41].forEach(up => m.rod([legs[0].x, legs[0].y + up, legs[0].z], [legs[1].x, legs[1].y + up, legs[1].z], up < 0 ? 1.6 : 1.1, white, 6));
         });
-        [1, -1].forEach(side => { this.cable(towers[0], towers[1], side * out, true); this.cable(towers[0], ends[0], side * out, false); this.cable(towers[1], ends[1], side * out, false); });
+        [1, -1].forEach(side => { this.mainCable(towers[0], towers[1], side * out); this.backstay(towers[0], ends[0], side * out); this.backstay(towers[1], ends[1], side * out); });
         return m.take();
     }
-    cable(from, to, out, sagging) {
-        const count = Math.max(4, Math.round(Math.abs(to - from) / TurboHarborBridge.HANGER_EVERY)), { TOP_M, SAG_M } = TurboHarborBridge;
-        let before = null;
-        for (let k = 0; k <= count; k++) {
-            const t = k / count, edge = this.line.edgeAt(Math.round(from + (to - from) * t), out, 0), lift = sagging ? SAG_M + (TOP_M - SAG_M) * Math.pow(2 * t - 1, 2) : 1 + (TOP_M - 1) * Math.pow(1 - t, 1.5), at = [edge.x, edge.y + lift, edge.z];
-            if (before)
-                this.model.rod(before, at, 0.34, 0xF4F6F8, 5);
-            if (k && k < count)
-                this.model.rod(at, [edge.x, edge.y - 0.6, edge.z], 0.09, 0xDDE3E8, 3);
-            before = at;
-        }
+    mainCable(from, to, out) {
+        const { TOP_M, SAG_M, HANGERS } = TurboHarborBridge, a = this.line.edgeAt(from, out, 0), b = this.line.edgeAt(to, out, 0), at = (t, up) => { const p = a.clone().lerp(b, t); return [p.x, p.y + up, p.z]; }, lift = (t) => SAG_M + (TOP_M - SAG_M) * Math.pow(2 * t - 1, 2);
+        this.model.cable(Array.from({ length: HANGERS + 1 }, (_, k) => at(k / HANGERS, lift(k / HANGERS))), 0.36, 0xF4F6F8);
+        for (let k = 1; k < HANGERS; k++)
+            this.model.rod(at(k / HANGERS, lift(k / HANGERS)), at(k / HANGERS, -1.2), 0.09, 0xDDE3E8, 4);
+        this.model.rod(at(0, -1.2), at(1, -1.2), 0.5, 0xD3D8DC, 6);
+    }
+    backstay(tower, end, out) {
+        const top = this.line.edgeAt(tower, out, TurboHarborBridge.TOP_M), foot = this.line.edgeAt(end, out + Math.sign(out) * TurboHarborBridge.ANCHOR_OUT_M, 0), way = Math.atan2(top.x - foot.x, top.z - foot.z), block = new this.three.BoxGeometry(3, 5.4, 6).rotateY(way).translate(foot.x, foot.y - 1.1, foot.z);
+        this.model.rod([top.x, top.y, top.z], [foot.x, foot.y + 1.2, foot.z], 0.4, 0xF4F6F8, 8);
+        this.model.add(block, 0xB9B6AE);
+        this.model.rod([foot.x, foot.y - 3.4, foot.z], [foot.x, -4, foot.z], 1.5, 0xB9B6AE, 8);
     }
 }
 TurboHarborBridge.TOP_M = 44;
 TurboHarborBridge.SAG_M = 5;
-TurboHarborBridge.HANGER_EVERY = 5;
+TurboHarborBridge.HANGERS = 28;
+TurboHarborBridge.ANCHOR_OUT_M = 1.6;
 class TurboPetals {
     constructor(three, fromX, sunset) {
         this.clock = { value: 0 };

@@ -19,7 +19,7 @@ class TurboFuji {
         for (let ring = 0; ring <= RINGS; ring++)
             for (let side = 0; side <= SIDES; side++) {
                 const out = TurboFuji.ringAt(ring), angle = side / SIDES * Math.PI * 2, c = Math.cos(angle) * out, s = Math.sin(angle) * out;
-                positions.push(c * SHAPE.radius, heights[ring * SIDES + side % SIDES] / HEIGHT_SCALE, s * SHAPE.radius);
+                positions.push(c * SHAPE.radius, heights[ring * SIDES + side % SIDES] / HEIGHT_SCALE - this.sunkAt(c * SHAPE.radius, s * SHAPE.radius), s * SHAPE.radius);
                 uvs.push(c * 0.5 + 0.5, 0.5 - s * 0.5);
             }
         for (let ring = 0; ring < RINGS; ring++)
@@ -34,6 +34,7 @@ class TurboFuji {
         geometry.setAttribute("uv", new this.three.Float32BufferAttribute(uvs, 2));
         return geometry.setIndex(index);
     }
+    sunkAt(x, z) { const { FUJI } = TurboJapanPlan, { sunk, fromX, fromZ, fade } = TurboFuji.ROAD_SIDE, smooth = TurboIslandLand.smooth; return sunk * smooth(x + FUJI.x, fromX, fromX + fade) * smooth(z + FUJI.z, fromZ, fromZ + fade); }
     material() {
         const photo = (name, color, plain) => this.tex.photo(name + "?v=" + TurboFuji.BAKE, color, plain, TurboFuji.DIRECTORY), { base, top, high } = TurboFuji.HAZE, glow = TurboFuji.GLOW_FROM.map(value => value.toFixed(3)).join();
         return new this.three.ShaderMaterial({
@@ -72,4 +73,5 @@ TurboFuji.WHOLE_RINGS = 9;
 TurboFuji.FACING = 0.42;
 TurboFuji.HIDDEN_COS = -0.4;
 TurboFuji.GLOW_FROM = [0.2, 0.52, 0.95];
+TurboFuji.ROAD_SIDE = { sunk: 90, fromX: -900, fromZ: -420, fade: 130 };
 TurboFuji.HAZE = { base: 0.36, top: 0.08, high: 480 };

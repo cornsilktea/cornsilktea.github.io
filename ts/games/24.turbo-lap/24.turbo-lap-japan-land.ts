@@ -7,7 +7,7 @@ class TurboJapanPlan {
   static readonly FUJI = { x: -2375, z: -1315 };
   static readonly LAKE = { x: -190, z: -212, rx: 150, rz: 84, level: 2.9 };
   static readonly CANAL = { x0: -1428, x1: -1168, z0: 416, z1: 445, level: 1.3 };
-  static readonly CASTLE = { x: -741, z: 246, radius: 58 };
+  static readonly CASTLE = { x: -700, z: 128, radius: 52, turn: 2.42, size: 1.56 };
 }
 
 class TurboLandNoise {
@@ -27,7 +27,7 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
   static readonly FLAT_M = 17;
   static readonly BLEND_M = 80;
   static readonly OVER_TUNNEL_M = 13;
-  static readonly MOUTH_M = 15;
+  static readonly MOUTH_M = { reach: 52, aside: 32, climb: 9, tube: 14.4, clear: 10.4 };
   static readonly HILLS = [{ x: -530, z: -115, rx: 190, rz: 190, height: 62 }, { x: -340, z: -360, rx: 260, rz: 170, height: 48 }, { x: 20, z: -480, rx: 380, rz: 200, height: 40 }, { x: -680, z: -330, rx: 260, rz: 200, height: 70 }, { x: -505, z: 112, rx: 100, rz: 82, height: 44 }];
   static readonly COLORS = { town: [0.2, 0.195, 0.185], field: [0.2, 0.34, 0.1], wood: [0.1, 0.2, 0.075], rape: [0.72, 0.58, 0.06], young: [0.3, 0.44, 0.12], soil: [0.27, 0.2, 0.12], sand: [0.6, 0.5, 0.34] };
   readonly frame = TurboJapanPlan.LAND;
@@ -71,20 +71,27 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
 
   private inCanal(x: number, z: number): boolean { const { x0, x1, z0, z1 } = TurboJapanPlan.CANAL; return x > x0 && x < x1 && z > z0 && z < z1; }
 
-  openAt(x: number, z: number): boolean { return this.mouths.some(mouth => Math.hypot(mouth.x - x, mouth.z - z) < TurboJapanLand.MOUTH_M + 3) && !this.outside(x, z); }
+  openAt(x: number, z: number): boolean { const { reach, aside } = TurboJapanLand.MOUTH_M; return this.mouths.some(mouth => Math.hypot(mouth.x - x, mouth.z - z) < reach) && this.bored.anyWithin(x, z, aside); }
 
-  private outside(x: number, z: number): boolean {
-    const inner = this.bored.nearestWithin(x, z, 60), outer = this.grounded.nearestWithin(x, z, 60);
-    return !!outer && (!inner || outer.d2 < inner.d2 - 60);
+  patchedCells(): Array<[number, number]> {
+    const cells: Array<[number, number]> = [];
+    for (let row = 0; row < this.rows - 1; row++) for (let column = 0; column < this.columns - 1; column++) if (this.openAt(this.frame.x + (column + 0.5) * this.cell, this.frame.z + (row + 0.5) * this.cell)) cells.push([column, row]);
+    return cells;
+  }
+
+  hollowAt(x: number, z: number): boolean {
+    const { tube, clear } = TurboJapanLand.MOUTH_M, inner = this.bored.nearestWithin(x, z, tube), outer = this.grounded.nearestWithin(x, z, tube * 2);
+    if (inner && (!outer || inner.d2 < outer.d2)) return this.heightAt(x, z) < inner.p.y + clear;
+    return !!outer && outer.d2 < tube * tube && this.heightAt(x, z) > outer.p.y - 0.4;
   }
 
   private shaped(x: number, z: number): number {
     if (this.inCanal(x, z)) return -2;
     const natural = this.natural(x, z), inner = this.bored.nearestWithin(x, z, TurboJapanLand.BLEND_M), outer = this.grounded.nearestWithin(x, z, TurboJapanLand.BLEND_M);
-    if (inner && (!outer || inner.d2 <= outer.d2)) return Math.max(natural, inner.p.y + TurboJapanLand.OVER_TUNNEL_M * (1 - TurboIslandLand.smooth(Math.sqrt(inner.d2), 26, TurboJapanLand.BLEND_M)));
-    if (!outer) return natural;
-    const near = 1 - TurboIslandLand.smooth(Math.sqrt(outer.d2), TurboJapanLand.FLAT_M, TurboJapanLand.BLEND_M);
-    return natural + (outer.p.y - TurboJapanLand.ROAD_SINK - natural) * near;
+    const smooth = TurboIslandLand.smooth, over = inner ? Math.max(natural, inner.p.y + TurboJapanLand.OVER_TUNNEL_M * (1 - smooth(Math.sqrt(inner.d2), 26, TurboJapanLand.BLEND_M))) : natural;
+    const level = outer ? natural + (outer.p.y - TurboJapanLand.ROAD_SINK - natural) * (1 - smooth(Math.sqrt(outer.d2), TurboJapanLand.FLAT_M, TurboJapanLand.BLEND_M)) : natural;
+    if (!inner || !outer) return inner ? over : level;
+    return level + (over - level) * smooth(Math.sqrt(outer.d2) - Math.sqrt(inner.d2), 0, TurboJapanLand.MOUTH_M.climb);
   }
 
   private natural(x: number, z: number): number {
@@ -93,52 +100,5 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
     const lake = this.lakeAt(x, z), shore = smooth(lake, 0.94, 1.1);
     if (shore < 1) return TurboJapanPlan.LAKE.level - 3 + (TurboJapanPlan.GROUND + 0.4 - TurboJapanPlan.LAKE.level + 3) * shore;
     return (TurboJapanPlan.GROUND + hills * smooth(lake, 1.05, 1.7)) * (1 - smooth(z - coast, -6, 44)) - 9 * smooth(z - coast, -6, 44);
-  }
-}
-
-class TurboRoadTunnel {
-  static readonly HALF = 12.6;
-  static readonly WALL = 4.2;
-  static readonly ARCH = 14;
-  static readonly LAMP_EVERY = 5;
-  static readonly FACADE = { half: 27, top: 19, depth: 2.4 };
-
-  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine) {}
-
-  tube(from: number, to: number): TurboGeometry {
-    const outline = this.outline(), positions: number[] = [], index: number[] = [], across = outline.length;
-    for (let i = from; i <= to; i++) outline.forEach(([side, up]) => { const e = this.line.edgeAt(i, side, up); positions.push(e.x, e.y, e.z); });
-    for (let i = 0; i < to - from; i++) for (let k = 0; k < across - 1; k++) { const a = i * across + k, b = a + across; index.push(a, b, a + 1, a + 1, b, b + 1); }
-    return this.finished(positions, index);
-  }
-
-  lamps(from: number, to: number): TurboGeometry {
-    const positions: number[] = [], index: number[] = [];
-    for (let i = from + 2; i < to - 3; i += TurboRoadTunnel.LAMP_EVERY) [1, -1].forEach(side => {
-      const base = positions.length / 3;
-      [[i, 6.6], [i + 2, 6.6], [i, 6.1], [i + 2, 6.1]].forEach(([at, up]) => { const e = this.line.edgeAt(at, side * (up > 6.3 ? 10.6 : 11.1), up); positions.push(e.x, e.y, e.z); });
-      index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-    });
-    return this.finished(positions, index);
-  }
-
-  facade(i: number): TurboGeometry {
-    const { half, top, depth } = TurboRoadTunnel.FACADE, shape = new this.three.Shape(), hole = new this.three.Path(), outline = this.outline(), s = this.line.points[i];
-    shape.moveTo(-half, -3); shape.lineTo(half, -3); shape.lineTo(half, top - 5); shape.lineTo(half - 7, top); shape.lineTo(7 - half, top); shape.lineTo(-half, top - 5); shape.closePath();
-    outline.forEach(([side, up], k) => { if (k) hole.lineTo(side, up); else hole.moveTo(side, up); }); hole.closePath(); shape.holes.push(hole);
-    const geometry = new this.three.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-    return geometry.rotateY(Math.atan2(-s.n.z, s.n.x)).translate(s.p.x, s.p.y, s.p.z);
-  }
-
-  private outline(): number[][] {
-    const { HALF, WALL, ARCH } = TurboRoadTunnel, points = [[HALF, -0.4], [HALF, WALL]];
-    for (let k = 1; k < ARCH; k++) { const angle = Math.PI * k / ARCH; points.push([Math.cos(angle) * HALF, WALL + Math.sin(angle) * 5.2]); }
-    return points.concat([[-HALF, WALL], [-HALF, -0.4]]);
-  }
-
-  private finished(positions: number[], index: number[]): TurboGeometry {
-    const geometry = new this.three.BufferGeometry(); geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(index); geometry.computeVertexNormals();
-    return geometry;
   }
 }

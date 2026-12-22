@@ -134,11 +134,9 @@ class TurboTokyoTown extends TurboJapaneseTown {
   blocks(x: number, z: number, pad: number): boolean { return this.front.lots.some(lot => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.w, lot.d) / 2 + pad) || Object.values(TurboTokyoTown.PLACES).some(place => Math.hypot(place.x - x, place.z - z) < place.radius); }
 
   private paveCrossing(): void {
-    const three = this.kit.three, stripes: TurboGeometry[] = [], { x, z, long } = TurboTokyoTown.CROSSING, half = this.line.width / 2 - 0.7;
+    const three = this.kit.three, stripes: TurboGeometry[] = [], { x, z, long } = TurboTokyoTown.CROSSING, half = this.line.width / 2 - 1.2;
     const stripe = (sx: number, sz: number, w: number, d: number, turn: number) => stripes.push(new three.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn).translate(sx, 4.066, sz));
     [-long / 2, long / 2].forEach(at => { for (let across = -half + 0.4; across <= half; across += 1.15) stripe(x + at, z + across, 3.8, 0.55, 0); });
-    const slant = Math.atan2(half * 2, long - 8), length = Math.hypot(half * 2, long - 8);
-    [1, -1].forEach(way => { for (let at = -length / 2 + 1; at <= length / 2 - 1; at += 1.25) stripe(x + Math.cos(slant) * at, z + way * Math.sin(slant) * at, 2.6, 0.5, Math.PI / 2 - way * slant); });
     const mesh = this.show(this.kit.mergeGeometries(stripes), this.kit.common.line, false); mesh.renderOrder = 1;
   }
 

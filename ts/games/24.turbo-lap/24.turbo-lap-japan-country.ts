@@ -75,17 +75,91 @@ class TurboTeaFields {
   }
 }
 
-class TurboFarmVillage {
-  static readonly HOUSES = [[-352, -168, 0.9, 1.1], [-338, -232, 1.5, 1], [-300, -292, 2.2, 1.15], [-245, -312, 2.7, 1], [-178, -316, 3.1, 1.2], [-118, -306, 3.4, 1], [-55, -282, 3.8, 1.1], [-20, -232, 4.4, 1], [-8, -178, 4.9, 1.1]];
-  static readonly TORII = { x: -236, z: -172, size: 1.7 };
+class TurboFarmPictures {
+  static readonly CELL = { thatch: 0, attic: 1, shoji: 2, tiles: 3, store: 4, stones: 5, boards: 6, plaster: 7 };
 
-  constructor(private readonly three: ThreeModule, private readonly model: TurboRodModel, private readonly groundAt: (x: number, z: number) => number) {}
+  constructor(private readonly tex: TurboTextureKit) {}
 
-  houses(): TurboGeometry[] {
-    return TurboFarmVillage.HOUSES.map(([x, z, turn, size]) => { this.farmhouse(); return this.model.take(new this.three.Matrix4().makeRotationY(turn).scale(new this.three.Vector3(size, size, size)).setPosition(x, Math.max(TurboJapanPlan.LAKE.level, this.groundAt(x, z)) - 0.2, z)); });
+  picture(): TurboTexture {
+    const draws: Array<(c: CanvasRenderingContext2D) => void> = [this.thatch, this.attic, this.shoji, this.tiles, this.store, this.stones, this.boards, this.plaster];
+    return this.tex.cityCanvas(1024, 512, c => draws.forEach((draw, k) => { c.save(); c.translate(k % 4 * 256, Math.floor(k / 4) * 256); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); draw.call(this, c); c.restore(); }));
   }
 
-  near(x: number, z: number): boolean { return TurboFarmVillage.HOUSES.some(house => Math.hypot(house[0] - x, house[1] - z) < 14); }
+  private fill(c: CanvasRenderingContext2D, color: string): void { c.fillStyle = color; c.fillRect(0, 0, 256, 256); }
+
+  private thatch(c: CanvasRenderingContext2D): void {
+    this.fill(c, "#7D6A4C"); for (let k = 0; k < 2600; k++) { const light = TurboRandom.between(-34, 40); c.strokeStyle = `rgba(${125 + light},${106 + light},${76 + light * 0.8},0.7)`; c.lineWidth = TurboRandom.between(1, 2.4); const x = Math.random() * 256, y = Math.random() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + TurboRandom.between(-3, 3), y + TurboRandom.between(12, 34)); c.stroke(); }
+    c.fillStyle = "rgba(44,32,18,0.3)"; for (let y = 52; y < 256; y += 64) c.fillRect(0, y, 256, 6); const moss = c.createLinearGradient(0, 0, 0, 90); moss.addColorStop(0, "rgba(88,104,52,0.5)"); moss.addColorStop(1, "rgba(88,104,52,0)"); c.fillStyle = moss; c.fillRect(0, 0, 256, 90);
+  }
+
+  private attic(c: CanvasRenderingContext2D): void {
+    this.fill(c, "#6A4C35"); for (let x = 0; x < 256; x += 12) { c.fillStyle = "rgba(30,18,10," + TurboRandom.between(0.05, 0.35).toFixed(2) + ")"; c.fillRect(x, 0, 11, 256); } c.fillStyle = "#3D2A1C"; [84, 160, 236].forEach(y => c.fillRect(0, y, 256, 10));
+    const window = (x: number, y: number, w: number, h: number) => { c.fillStyle = "#33231A"; c.fillRect(x - 5, y - 5, w + 10, h + 10); const light = c.createLinearGradient(0, y, 0, y + h); light.addColorStop(0, "#FFE9BC"); light.addColorStop(1, "#F2B565"); c.fillStyle = light; c.fillRect(x, y, w, h); c.fillStyle = "#5A3D28"; for (let bar = 1; bar < 4; bar++) c.fillRect(x + bar * w / 4 - 1.5, y, 3, h); c.fillRect(x, y + h / 2 - 1.5, w, 3); };
+    window(112, 104, 32, 44); [72, 112, 152].forEach(x => window(x, 180, 32, 46));
+  }
+
+  private shoji(c: CanvasRenderingContext2D): void {
+    this.fill(c, "#EFE3C8"); c.fillStyle = "#4A3222"; [0, 122, 244].forEach(x => c.fillRect(x, 0, 12, 256)); c.fillRect(0, 0, 256, 14); c.fillRect(0, 62, 256, 9); c.fillRect(0, 238, 256, 18);
+    [16, 138].forEach((x, k) => { const light = c.createLinearGradient(0, 72, 0, 238); light.addColorStop(0, k ? "#FFE7B4" : "#FFDFA4"); light.addColorStop(1, "#F5BE72"); c.fillStyle = light; c.fillRect(x, 72, 102, 166); c.fillStyle = "#6B4A32"; for (let a = 0; a <= 6; a++) c.fillRect(x + a * 17 - 1, 72, a % 3 ? 2.5 : 6, 166); for (let b = 0; b < 5; b++) c.fillRect(x, 72 + b * 28, 102, 2.5); c.fillStyle = "#7A573B"; c.fillRect(x, 206, 102, 32); });
+  }
+
+  private tiles(c: CanvasRenderingContext2D): void { this.fill(c, "#59616B"); for (let x = 0; x < 256; x += 25.6) { const rib = c.createLinearGradient(x, 0, x + 25.6, 0); rib.addColorStop(0, "#343B45"); rib.addColorStop(0.35, "#8D97A3"); rib.addColorStop(0.6, "#616A75"); rib.addColorStop(1, "#303640"); c.fillStyle = rib; c.fillRect(x, 0, 25.7, 256); } c.fillStyle = "rgba(20,24,32,0.5)"; for (let y = 22; y < 256; y += 25.6) c.fillRect(0, y, 256, 4); }
+
+  private store(c: CanvasRenderingContext2D): void {
+    this.fill(c, "#F1ECDF"); c.fillStyle = "#3A3F47"; c.fillRect(0, 150, 256, 106); c.strokeStyle = "#E9E4D6"; c.lineWidth = 6; for (let k = -256; k < 256; k += 36) { c.beginPath(); c.moveTo(k, 256); c.lineTo(k + 106, 150); c.moveTo(k + 106, 256); c.lineTo(k, 150); c.stroke(); }
+    c.fillStyle = "#4B4A48"; c.fillRect(92, 48, 72, 66); c.fillStyle = "#26282C"; c.fillRect(102, 58, 52, 46); c.fillStyle = "#4B4A48"; [118, 134].forEach(x => c.fillRect(x, 58, 4, 46));
+  }
+
+  private stones(c: CanvasRenderingContext2D): void { this.fill(c, "#4A463E"); for (let y = 0; y < 256; y += 42) for (let x = (y / 42 % 2) * -24; x < 256;) { const wide = TurboRandom.between(34, 66), light = TurboRandom.between(120, 170); c.fillStyle = `rgb(${light},${light * 0.96},${light * 0.87})`; c.beginPath(); c.ellipse(x + wide / 2, y + 21, wide / 2 - 2, 19, 0, 0, 7); c.fill(); x += wide; } }
+
+  private boards(c: CanvasRenderingContext2D): void { this.fill(c, "#5A402C"); for (let y = 0; y < 256; y += 22) { c.fillStyle = "rgba(24,14,8," + TurboRandom.between(0.05, 0.32).toFixed(2) + ")"; c.fillRect(0, y, 256, 20); c.fillStyle = "#2B1C12"; c.fillRect(0, y + 20, 256, 2); } }
+
+  private plaster(c: CanvasRenderingContext2D): void { this.fill(c, "#EDE5D2"); }
+}
+
+class TurboFarmVillage {
+  static readonly HOUSES = [[-352, -168, 0.9, 1.15], [-360, -235, 1.5, 1.05], [-305, -296, 2.2, 1.2], [-247, -316, 2.7, 1.1], [-178, -318, 3.1, 1.25], [-111, -316, 3.4, 1.1], [-51, -284, 3.8, 1.15], [-18, -232, 4.4, 1.1], [-8, -178, 4.9, 1.15]];
+  static readonly TORII = { x: -236, z: -172, size: 1.7 };
+  static readonly CLEAR_M = 19;
+  private readonly roofs: TurboRoofModel;
+
+  constructor(private readonly three: ThreeModule, private readonly model: TurboRodModel, private readonly groundAt: (x: number, z: number) => number) {
+    const { tiles, plaster, boards } = TurboFarmPictures.CELL; this.roofs = new TurboRoofModel(three, 4, 2, { roof: tiles, face: plaster, edge: tiles, under: boards, gold: tiles });
+  }
+
+  houses(): TurboGeometry[] {
+    return TurboFarmVillage.HOUSES.map(([x, z, turn, size], k) => { if (k % 3 === 1) this.tiledHouse(); else this.thatchedHouse(); this.storehouse(k % 2 ? 13.5 : -13.5, -4.5); this.yard(k % 2 ? -1 : 1); return this.roofs.take(new this.three.Matrix4().makeRotationY(turn).scale(new this.three.Vector3(size, size, size)).setPosition(x, Math.max(TurboJapanPlan.LAKE.level, this.groundAt(x, z)) - 0.1, z)); });
+  }
+
+  near(x: number, z: number): boolean { return TurboFarmVillage.HOUSES.some(house => Math.hypot(house[0] - x, house[1] - z) < TurboFarmVillage.CLEAR_M); }
+
+  private thatchedHouse(): void {
+    const m = this.roofs, { thatch, attic, shoji, stones, boards } = TurboFarmPictures.CELL, half = 7.6, deep = 4.9, wall = 3, ridge = 12.6, slope = [[6.7, 2.3], [5.1, 5.3], [3.3, 8.6], [1.5, 11.6], [0, ridge]], thick = 0.85;
+    m.block(half * 2 + 1.4, 2.2, deep * 2 + 1.4, 0, -1.8, 0, stones, stones, 0.9, 5); m.walls(half, deep, 0.4, wall, shoji, 5, 1);
+    m.block(half * 2 + 0.6, 0.3, 1.7, 0, 0.45, deep + 0.85, boards, boards, 1.1, 4); [-1, -0.34, 0.34, 1].forEach(at => m.beam([at * half, 0.5, deep + 1.5], [at * half, 3.6, deep + 1.2], 0.28, boards, 1.1));
+    [-1, 1].forEach(side => {
+      for (let k = 0; k < slope.length - 1; k++) {
+        const [z0, y0] = slope[k], [z1, y1] = slope[k + 1], long = half + 1.5;
+        [-1, 0].forEach(piece => m.quad([piece * long, y0, side * z0], [(piece + 1) * long, y0, side * z0], [(piece + 1) * long, y1, side * z1], [piece * long, y1, side * z1], thatch, 0.92 + k * 0.05, [0, k / 4], [1, (k + 1) / 4]));
+        [-1, 1].forEach(end => { const x = end * long, inner = end * (half + 0.1); m.quad([x, y0 - thick, side * (z0 - 0.35)], [x, y1 - thick * 1.3, side * Math.max(0, z1 - 0.35)], [x, y1, side * z1], [x, y0, side * z0], thatch, 0.66, [0, 0], [1, 0.25]); m.quad([inner, y0 - thick, side * (z0 - 0.35)], [inner, y1 - thick * 1.3, side * Math.max(0, z1 - 0.35)], [x, y1 - thick * 1.3, side * Math.max(0, z1 - 0.35)], [x, y0 - thick, side * (z0 - 0.35)], thatch, 0.45);
+          const u = (z: number) => 0.5 + side * z / 12, v = (y: number) => (y - 2.6) / 10; ([[z0, 2.6], [0, 2.6], [z1, y1], [z0, 2.6], [z1, y1], [z0, y0 + 0.3]] as Array<[number, number]>).forEach(([z, y]) => m.corner(attic, 1, [end * half, y - 0.2, side * z], u(z), v(y))); });
+      }
+      m.quad([-half - 1.5, slope[0][1] - thick, side * 6.35], [half + 1.5, slope[0][1] - thick, side * 6.35], [half + 1.5, slope[0][1], side * 6.7], [-half - 1.5, slope[0][1], side * 6.7], thatch, 0.62); m.quad([-half - 1.5, 1.45, side * 6.35], [half + 1.5, 1.45, side * 6.35], [half + 1.5, 3.2, side * deep], [-half - 1.5, 3.2, side * deep], boards, 0.6);
+    });
+    m.block(half * 2 + 3.4, 0.7, 1.4, 0, ridge - 0.25, 0, boards, thatch, 0.85, 4); for (let k = -3; k <= 3; k++) [-1, 1].forEach(side => m.beam([k * 2.3, ridge + 1.1, -side * 0.5], [k * 2.3, ridge - 1.1, side * 1.5], 0.26, boards, 1.2));
+  }
+
+  private tiledHouse(): void {
+    const m = this.roofs, { shoji, stones, boards, plaster } = TurboFarmPictures.CELL; m.block(17, 2.2, 12, 0, -1.8, 0, stones, stones, 0.9, 5); m.walls(7.8, 5.2, 0.4, 3.2, shoji, 5, 1);
+    m.block(16, 0.3, 1.7, 0, 0.45, 6, boards, boards, 1.1, 4); m.skirt(7.8, 5.2, 1.9, 3.7, 6.2, 3.4, 1.7, 0.45, 0.35); m.walls(6.2, 3.4, 5.2, 0.7, plaster, 12, 0.9); [1, 3].forEach(side => m.gable(side, 4.4, 3.6, 0, 5.6, 7.1, 0, 0.42));
+  }
+
+  private storehouse(x: number, z: number): void {
+    const m = this.roofs, { store, stones, tiles } = TurboFarmPictures.CELL, a = 2.4, b = 3.2, high = 4.6; m.block(a * 2 + 0.6, 2, b * 2 + 0.6, x, -1.7, z, stones, stones, 0.9, 2); m.block(a * 2, high, b * 2, x, 0.3, z, store, tiles, 1, 1);
+    [-1, 1].forEach(side => { m.quad([x + side * (a + 0.7), high - 0.1, z - b - 0.7], [x + side * (a + 0.7), high - 0.1, z + b + 0.7], [x, high + 2.4, z + b + 0.7], [x, high + 2.4, z - b - 0.7], tiles, side > 0 ? 1.05 : 0.9); [0, a].forEach((_, end) => { const front = z + (end ? 1 : -1) * b; ([[x - a, high + 0.2], [x + a, high + 0.2], [x, high + 2.3]] as Array<[number, number]>).forEach(([px, py], k) => m.corner(TurboFarmPictures.CELL.plaster, 0.95, [px, py, front], k / 2, 0.5)); }); }); m.beam([x, high + 2.5, z - b - 0.8], [x, high + 2.5, z + b + 0.8], 0.5, tiles, 1.2);
+  }
+
+  private yard(way: number): void { const m = this.roofs, { stones, boards } = TurboFarmPictures.CELL; m.block(13, 2.4, 0.9, way * 6, -1.4, 13.5, stones, stones, 1, 5); m.block(6, 2.4, 0.9, -way * 9.5, -1.4, 13.5, stones, stones, 1, 2); for (let k = 0; k < 4; k++) m.block(3.4 - k * 0.5, 0.5, 1.2, -way * 9.6, 0.1 + k * 0.5, 4.4, boards, boards, 1.2); }
 
   torii(): TurboGeometry {
     const m = this.model, red = 0xD8432A, { x, z, size } = TurboFarmVillage.TORII;
@@ -95,11 +169,4 @@ class TurboFarmVillage {
     return m.take(new this.three.Matrix4().makeRotationY(1.15).scale(new this.three.Vector3(size, size, size)).setPosition(x, TurboJapanPlan.LAKE.level, z));
   }
 
-  private farmhouse(): void {
-    const m = this.model, thatch = 0x8A7350, wood = 0x4E3626;
-    m.box(13, 3, 8.6, 0, 0, 0, 0x6B4C35); m.roof(15.4, 12, 8.6, 14.6, 0, 2.7, 0, thatch); m.box(15.6, 0.7, 1.3, 0, 10.9, 0, 0x5F4E37);
-    for (let k = -3; k <= 3; k++) m.rod([k * 2.1, 11.7, -0.75], [k * 2.1, 11.7, 0.75], 0.16, wood);
-    [-1, 1].forEach(side => { m.box(0.12, 2.2, 4.6, side * 6.56, 3.4, 0, 0xEADFC4); m.box(0.16, 1.5, 1.1, side * 6.62, 3.7, -1.1, 0xFFC873); m.box(0.16, 1.5, 1.1, side * 6.62, 3.7, 1.1, 0xFFC873); m.box(0.14, 1.2, 1, side * 6.62, 6.3, 0, 0xFFC873); });
-    [-1, 1].forEach(side => { for (let k = 0; k < 4; k++) m.box(2.3, 1.7, 0.14, -4.6 + k * 3.05, 0.6, side * 4.35, k % 2 ? 0xFFCF80 : 0xE8D9B4); m.box(13.6, 0.25, 1.6, 0, 0.35, side * 4.9, wood); });
-  }
 }
