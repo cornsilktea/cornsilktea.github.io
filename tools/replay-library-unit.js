@@ -18,14 +18,17 @@ function lineOf(i, n) {
     kills: i, deaths: 1, assists: 0, dmg: 100, heal: 0, blocked: 0, stun: 0, slow: 0, slowWeight: 0, left: false, ai };
 }
 const TOTAL = 3500;
+const START = K.ReplayLibraryLoader.FIRST_REPLAY_AT;
+const BEFORE_REPLAY = 200;
 const archive = {};
 for (let n = 0; n < TOTAL; n++) {
   const players = [0, 1, 2, 3, 4, 5].map((i) => lineOf(i, n));
-  const stored = K.TeamBattleArchive.encode({ mode: "cup", winnerTeam: n % 5 === 0 ? -1 : n % 2, players, score: [n % 9, (n + 3) % 9], teamNames: n % 3 === 0 ? { blue: "1반", red: "2반" } : null, build: 20261212 }, 1000 + n * 10);
+  const stored = K.TeamBattleArchive.encode({ mode: "cup", winnerTeam: n % 5 === 0 ? -1 : n % 2, players, score: [n % 9, (n + 3) % 9], teamNames: n % 3 === 0 ? { blue: "1반", red: "2반" } : null, build: 20261212 }, START + n * 10);
   if (n % 4 === 0) stored.rp = 1;
   archive["k" + n] = stored;
 }
-archive.broken = { v: 99, at: 5 };
+for (let n = 0; n < BEFORE_REPLAY; n++) archive["old" + n] = Object.assign({}, archive.k1, { at: START - 1 - n });
+archive.broken = { v: 99, at: START + 5 };
 
 const calls = [];
 const io = {
@@ -33,7 +36,8 @@ const io = {
     calls.push(params);
     const limit = Number((/limitToLast=(\d+)/.exec(params) || [])[1] || 0);
     const endAt = /endAt=(-?\d+)/.exec(params);
-    const rows = Object.keys(archive).filter((key) => !endAt || archive[key].at <= Number(endAt[1])).sort((a, b) => archive[a].at - archive[b].at);
+    const startAt = Number((/startAt=(\d+)/.exec(params) || [])[1] || 0);
+    const rows = Object.keys(archive).filter((key) => archive[key].at >= startAt).filter((key) => !endAt || archive[key].at <= Number(endAt[1])).sort((a, b) => archive[a].at - archive[b].at);
     const out = {};
     rows.slice(Math.max(0, rows.length - limit)).forEach((key) => { out[key] = archive[key]; });
     return Promise.resolve(p === K.TeamBattleArchive.ROOT ? JSON.parse(JSON.stringify(out)) : null);
@@ -45,12 +49,13 @@ const io = {
   const sizes = [];
   while (loader.hasOlder && sizes.length < 10) { await loader.loadMore(); sizes.push(loader.matches.length); }
   check("1000경기씩 불러오기: 1000 → 2000 → 3000 → 3500", JSON.stringify(sizes) === JSON.stringify([1000, 2000, 3000, 3500]), sizes);
-  check("첫 요청에는 endAt 이 없다", calls[0] === 'orderBy="at"&limitToLast=1000', calls[0]);
-  check("다음 요청은 가장 오래된 경기 at-1 까지", calls[1] === 'orderBy="at"&limitToLast=1000&endAt=' + (1000 + 2500 * 10 - 1), calls[1]);
+  check("첫 요청에는 endAt 이 없다", calls[0] === 'orderBy="at"&startAt=' + START + '&limitToLast=1000', calls[0]);
+  check("다음 요청은 가장 오래된 경기 at-1 까지", calls[1] === 'orderBy="at"&startAt=' + START + '&limitToLast=1000&endAt=' + (START + 2500 * 10 - 1), calls[1]);
   check("마지막에 더 오래된 경기가 없다", loader.hasOlder === false);
   check("최신순 정렬", loader.matches.every((m, i, all) => !i || all[i - 1].at >= m.at));
   check("겹친 경기·모르는 판 없음", new Set(loader.matches.map((m) => m.id)).size === 3500 && !loader.matches.some((m) => m.id === "broken"));
-  check("녹화 표시(rp) 읽기", loader.matches.filter((m) => m.replay).length === 875);
+  check("녹화 시작 전 경기는 받지 않는다", !loader.matches.some((m) => m.at < START));
+  check("목록에는 녹화(rp)가 있는 경기만", loader.replayable.length === 875 && loader.replayable.every((m) => m.replay));
 
   const total = (filter) => loader.matches.filter((m) => filter.matches(m)).length;
   const brute = (cls, ch, text) => loader.matches.filter((m) =>
@@ -83,9 +88,7 @@ const io = {
   const plain = loader.matches.find((m) => !m.teamNames && m.winner === 1);
   check("반 이름이 없으면 레드팀", K.ReplayLibraryRow.outcomeText(plain) === "레드팀 승");
   const withReplay = K.ReplayLibraryRow.html(loader.matches.find((m) => m.replay), 3, (id) => id);
-  const noReplay = K.ReplayLibraryRow.html(loader.matches.find((m) => !m.replay), 4, (id) => id);
   check("▶ 다시보기 단추", withReplay.indexOf('data-replay="3"') >= 0 && withReplay.indexOf("▶ 다시보기") >= 0);
-  check("녹화 없으면 다시보기 없음", noReplay.indexOf("data-replay") < 0 && noReplay.indexOf("다시보기 없음") >= 0);
   const escaped = K.ReplayLibraryRow.html(Object.assign({}, named, { players: named.players.map((l, i) => (i ? l : Object.assign({}, l, { name: "<b>x" }))) }), 0, (id) => id);
   check("이름은 HTML 로 해석하지 않는다", escaped.indexOf("<b>x") < 0 && escaped.indexOf("&lt;b&gt;x") >= 0);
 

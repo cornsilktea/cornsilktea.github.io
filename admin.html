@@ -745,11 +745,11 @@
         </div>
 
         <!-- 30번 다시보기 목록(2026-12-12 선생님 요청): 경기 보관소 matchArchive/teambattle 을 at 순으로 1000경기씩 읽어(처음 펼칠 때 1번, 더 불러오기·새로고침을 누를 때만 1번씩, 폴링 없음)
-             한 쪽에 50경기씩 최신순으로 보인다. 반·캐릭터·이름 거르기는 불러온 경기 안에서만 한다. ▶ 다시보기는 새 탭에서 30번 다시보기 주소를 연다(녹화 파일은 그 탭이 Storage 에서 1번 받음).
+             녹화가 있는(rp) 경기만 한 쪽에 50경기씩 최신순으로 보인다(2026-12-22 선생님 요청, 녹화를 시작한 2026-12-12 전 경기는 받지도 않는다). 반·캐릭터·이름 거르기는 불러온 경기 안에서만 한다. ▶ 다시보기는 새 탭에서 30번 다시보기 주소를 연다(녹화 파일은 그 탭이 Storage 에서 1번 받음).
              동작은 ts/games/30.team-battle/30.team-battle-replay-library.ts 의 ReplayLibraryPanel. -->
         <div id="replayLibBody" hidden>
           <p class="hint">
-            대회모드 경기 보관소의 경기를 최신순으로 보여 줍니다. 경기를 누르면 결과표가 펼쳐지고, <b>▶ 다시보기</b>를 누르면 새 탭에서 경기를 다시 봅니다.
+            대회모드 경기 중 <b>다시보기가 있는 경기만</b> 최신순으로 보여 줍니다. 경기를 누르면 결과표가 펼쳐지고, <b>▶ 다시보기</b>를 누르면 새 탭에서 경기를 다시 봅니다.
             반·캐릭터·이름 거르기는 <b>불러온 경기 안에서만</b> 찾습니다. 찾는 경기가 없으면 아래 버튼으로 더 오래된 경기를 불러오세요.
           </p>
           <div class="actions">
@@ -873,7 +873,7 @@
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261212a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261222a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261221b"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
@@ -3546,7 +3546,7 @@ class ReplayLibraryLinks {
     const title = card.querySelector(".tb-title");
     if (title) title.textContent = winner < 0 ? "무승부" : TeamBattleRecentBlock.teamName(entry, winner) + " 승리";
     const when = card.querySelector(".tb-when");
-    if (when) when.textContent = RecentBlockList.whenText(match.at) + (match.withAi ? " · AI 포함 경기" : "") + (match.replay ? "" : " · 다시보기 없음");
+    if (when) when.textContent = RecentBlockList.whenText(match.at) + (match.withAi ? " · AI 포함 경기" : "");
     card.querySelectorAll("tr.mine").forEach((tr) => tr.classList.remove("mine"));
     if (winner < 0) card.classList.remove("blue", "red");
     return card;
