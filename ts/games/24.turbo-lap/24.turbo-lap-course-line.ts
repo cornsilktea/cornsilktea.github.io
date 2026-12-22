@@ -2,7 +2,7 @@ type TurboPoint = Three<"Vector3">;
 
 interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number }
 
-interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; points: number[][] }
+interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; trial?: string; points: number[][] }
 
 class TurboPointGrid {
   private readonly cells = new Map<number, TurboPoint[]>();

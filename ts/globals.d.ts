@@ -100,6 +100,7 @@ interface PortalClass {
   id: string;
   grade: number;
   cls: number;
+  test?: boolean;
   label: string;
 }
 
