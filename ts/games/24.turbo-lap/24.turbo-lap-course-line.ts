@@ -52,7 +52,11 @@ class TurboPointGrid {
   }
 }
 
+interface TurboGridSlot { index: number; lat: number; stepsBack: number }
+
 class TurboCourseLine {
+  static readonly GRID_SLOTS = 4;
+  static readonly GRID_ROW_M = 9;
   static readonly SHOULDER = 4.5;
   static readonly GRID_CELL_M = 40;
   readonly points: TurboCoursePoint[] = [];
@@ -106,7 +110,10 @@ class TurboCourseLine {
     return (i: number) => a >= b ? [this.edgeAt(i, a, ya), this.edgeAt(i, b, yb)] : [this.edgeAt(i, b, yb), this.edgeAt(i, a, ya)];
   }
 
-  gridLat() { return this.width / 4; }
+  gridSlot(order: number): TurboGridSlot {
+    const stepsBack = Math.floor(order / 2) * Math.round(TurboCourseLine.GRID_ROW_M / this.step);
+    return { index: this.wrap(this.start - stepsBack), lat: (order % 2 ? -1 : 1) * this.width / 4, stepsBack };
+  }
 
   near(x: number, z: number, dist: number) { return this.grid.anyWithin(x, z, dist); }
 

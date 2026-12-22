@@ -152,12 +152,12 @@ class TurboScenery {
         this.shadowOnly.push(...this.forest.shadowCasters);
     }
     startGridBox(i, lat) {
-        const s = this.line.points[this.line.wrap(i)], ahead = this.line.points[this.line.wrap(i + 5)], behind = this.line.points[this.line.wrap(i - 5)];
+        const s = this.line.points[this.line.wrap(i)], front = this.line.wrap(i + 5), rear = this.line.wrap(i - 5), ahead = this.line.points[front], behind = this.line.points[rear], span = this.line.wrap(front - rear) || 10;
         const box = new this.three.Group();
         box.rotation.order = "YXZ";
         box.position.set(s.p.x + s.n.x * lat, s.p.y + 0.09, s.p.z + s.n.z * lat);
         box.rotation.y = Math.atan2(-s.t.x, -s.t.z);
-        box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * 10);
+        box.rotation.x = Math.atan2(ahead.p.y - behind.p.y, this.line.step * span);
         [[0, -2.6, 2.7, 0.3], [-1.35, -0.45, 0.24, 4.6], [1.35, -0.45, 0.24, 4.6]].forEach(([x, z, w, d]) => {
             const bar = new this.three.Mesh(new this.three.PlaneGeometry(w, d).rotateX(-Math.PI / 2), this.common.line);
             bar.position.set(x, 0, z);
@@ -195,7 +195,10 @@ class TurboScenery {
             this.group.add(beam);
         };
         gantry(this.line.open ? this.line.start + 8 : 2);
-        [1, -1].forEach(sg => this.startGridBox(this.line.start, sg * this.line.gridLat()));
+        for (let order = 0; order < TurboCourseLine.GRID_SLOTS; order++) {
+            const slot = this.line.gridSlot(order);
+            this.startGridBox(slot.index, slot.lat);
+        }
         if (this.line.open) {
             gantry(this.line.finish);
             [this.line.count - 1].forEach(i => {
