@@ -1,16 +1,12 @@
 class TurboJapanMaterials {
-  static readonly WINDOWS = ["#FFD9A0", "#FFE9C4", "#CFE4FF", "#FFC27A"];
   private made: TurboJapanMaterialSet | null = null;
 
   constructor(private readonly three: ThreeModule, private readonly tex: TurboTextureKit, private readonly common: TurboCommonMaterials) {}
 
   get(): TurboJapanMaterialSet { return this.made || (this.made = this.make()); }
 
-  private windows(wall: string, pane: () => string): TurboTexture {
-    return this.tex.cityCanvas(256, 256, (c, w, h) => {
-      c.fillStyle = wall; c.fillRect(0, 0, w, h);
-      for (let row = 0; row < 8; row++) for (let column = 0; column < 8; column++) { c.fillStyle = pane(); c.fillRect(column * 32 + 5, row * 32 + 8, 22, 17); }
-    });
+  private lampPicture(): TurboTexture {
+    return this.tex.cityCanvas(128, 128, (c, w, h) => { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); const light = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); light.addColorStop(0, "#6B5534"); light.addColorStop(0.4, "#3A2D1C"); light.addColorStop(1, "#000000"); c.fillStyle = light; c.fillRect(0, 0, w, h); });
   }
 
   private evenlyLit(material: TurboMaterial): TurboMaterial {
@@ -19,24 +15,43 @@ class TurboJapanMaterials {
     return material;
   }
 
+  private grainy(material: TurboMaterial): TurboMaterial {
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = "varying vec2 vGround;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n\tvGround = position.xz;");
+      shader.fragmentShader = "varying vec2 vGround;\n" + shader.fragmentShader.replace("#include <map_fragment>", "float blades = dot(texture2D(map, vGround * 0.21).rgb, vec3(0.8, 1.6, 0.3)), clumps = dot(texture2D(map, vGround.yx * 0.031).rgb, vec3(0.8, 1.6, 0.3)), broad = dot(texture2D(map, vGround * 0.0071).rgb, vec3(0.8, 1.6, 0.3));\n\tdiffuseColor.rgb *= clamp(0.34 + blades * 0.9 + clumps * 0.6 + broad * 0.5, 0.55, 1.6);");
+    };
+    material.customProgramCacheKey = () => "grainyLand";
+    return material;
+  }
+
   private make() {
-    const std = (params: TurboMaterialParams) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide, pick = (colors: string[]) => colors[Math.floor(Math.random() * colors.length)];
-    const real = (name: string) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex);
-    const nightPane = () => Math.random() < 0.55 ? "#07080C" : pick(TurboJapanMaterials.WINDOWS);
+    const std = (params: TurboMaterialParams) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide;
+    const real = (name: string) => this.common.real.get(name), signs = new TurboTokyoSigns(this.tex), flowers = new TurboBlossomPictures(this.tex), shopPicture = signs.shops(), boardPicture = signs.boards(), screenPicture = signs.screens(), flowerPicture = flowers.clusters(), glowing = (params: import("three").MeshBasicMaterialParameters) => new this.three.MeshBasicMaterial(params);
     return {
       painted: std({ vertexColors: true, roughness: 0.95 }),
       plain: std({ color: new this.three.Color(0.21, 0.24, 0.15), roughness: 1 }),
       facades: std({ map: new TurboTokyoFacades(this.tex).picture(), vertexColors: true, roughness: 0.8 }),
-      shops: std({ map: signs.shops(), roughness: 0.8 }),
-      boards: std({ map: signs.boards(), roughness: 0.7 }),
-      screens: new this.three.MeshBasicMaterial({ map: signs.screens() }),
+      shops: std({ map: shopPicture, roughness: 0.8 }),
+      boards: std({ map: boardPicture, roughness: 0.7 }),
+      screens: new this.three.MeshBasicMaterial({ map: screenPicture }),
       lantern: std({ map: signs.lantern(), emissive: 0x5A0E08, emissiveIntensity: 0.5, roughness: 0.75, side: both }),
       wire: new this.three.LineBasicMaterial({ color: 0x24262B }),
-      blossom: this.evenlyLit(std({ map: flowers.clusters(), vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
+      blossom: this.evenlyLit(std({ map: flowerPicture, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
       cherryBark: std({ color: 0x54423D, roughness: 0.95 }),
-      fallen: std({ map: flowers.fallen(), transparent: true, depthWrite: false, side: both, roughness: 0.95 }),
+      fallen: TurboFallenPetals.scattered(std({ map: flowers.fallen(), transparent: true, depthWrite: false, side: both, roughness: 0.95 })),
+      tea: this.evenlyLit(std({ map: flowers.hedge(false), vertexColors: true, side: both, roughness: 0.95 })),
+      train: std({ map: TurboBulletTrain.picture(this.tex), roughness: 0.45 }),
+      land: this.grainy(std({ map: this.common.grass.map, vertexColors: true, roughness: 0.95 })),
       hedge: std({ map: flowers.hedge(), side: both, roughness: 0.95 }),
-      osaka: this.tex.facadeMaterial({ map: this.windows("#3A3C46", nightPane), emissiveMap: this.windows("#000000", nightPane), emissive: 0xFFFFFF, emissiveIntensity: 0.8, roughness: 0.8 }, 26, 0x15161C),
+      nightFacades: glowing({ map: new TurboNightFacades(this.tex).picture(), vertexColors: true }),
+      nightDetails: glowing({ vertexColors: true, color: new this.three.Color(0.15, 0.14, 0.2) }),
+      nightShops: glowing({ map: shopPicture }),
+      nightBoards: glowing({ map: boardPicture, color: new this.three.Color(0.85, 0.82, 0.82) }),
+      neonScreens: glowing({ map: screenPicture }),
+      neon: glowing({ map: new TurboNeonPictures(this.tex).picture(), color: new this.three.Color(0.95, 0.88, 0.95) }),
+      glow: glowing({ vertexColors: true, side: both, color: new this.three.Color(0.85, 0.85, 0.85) }),
+      lampPool: new this.three.MeshBasicMaterial({ map: this.lampPicture(), transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, side: both }),
+      nightBlossom: this.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
       tube: std({ color: 0x8C8A84, emissive: 0x6B4A28, emissiveIntensity: 0.3, roughness: 0.85, side: both }),
       portal: std({ color: 0xA7A49B, roughness: 0.9 }),
       tubeLamp: new this.three.MeshBasicMaterial({ color: 0xFFC680, side: both }),
@@ -85,14 +100,10 @@ class TurboLongMeshSplitter {
 class TurboJapanScenery extends TurboScenery {
   static readonly DECK_M = 1.7;
   static readonly PIER_EVERY = 18;
-  static readonly LOT_M = 36;
   static readonly BLOSSOM_PINKS = [0xFFFFFF, 0xFFE9F0, 0xFFDDE8, 0xFFF4F7];
   static readonly BLOSSOM_KINDS = 2;
   static readonly BRIDGE = { fromX: 352, toX: 92, towersX: [298, 146], outM: 13.6 };
   static readonly PETALS_FROM_X = 380;
-  static readonly TOWNS = {
-    osaka: { x0: -1560, x1: -650, z0: 60, z1: 640, low: 8, high: 40 }
-  };
   protected readonly materials: TurboJapanMaterialSet;
   private readonly noise: TurboLandNoise;
   private readonly land: TurboJapanLand;
@@ -112,7 +123,7 @@ class TurboJapanScenery extends TurboScenery {
 
   protected baseHeight(x: number, z: number): number { return this.land.heightAt(x, z); }
 
-  protected coveredMaterials(): TurboMaterial[] { return [this.materials.painted, this.materials.plain]; }
+  protected coveredMaterials(): TurboMaterial[] { return [this.materials.painted, this.materials.plain, this.materials.land]; }
 
   protected finishLook(): void {
     new TurboLongMeshSplitter(this.three, new Set<TurboMaterialSlot>([this.common.line, this.common.curb, this.materials.yellow])).split(this.group);
@@ -125,13 +136,14 @@ class TurboJapanScenery extends TurboScenery {
     this.buildRoadSurface();
     this.buildRiverRoadside({ z0: Infinity, z1: -Infinity, water: 0 }, true, () => TurboJapanScenery.DECK_M);
     [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
-    new TurboLandMesh(this.three, this.land, this.materials.painted).build(this.group, true);
+    new TurboLandMesh(this.three, this.land, this.materials.land).build(this.group, true);
     this.buildPlains(); this.buildViaduct(); this.buildTunnel(); this.buildDayside();
     const tokyo = new TurboTokyoTown(this.kit, this.line, this.materials, this.byDay, (x, z) => this.land.heightAt(x, z));
     const avenue = new TurboBlossomAvenue(this.line, new TurboRodModel(this.three, this.mergeGeometries));
     tokyo.build(); this.buildAvenue(avenue); this.buildHarborBridge();
-    this.buildTown(TurboJapanScenery.TOWNS.osaka, this.materials.osaka, this.byNight);
-    this.plantTrees(this.countryTrees().concat(this.blossomTrees(tokyo, avenue)));
+    this.buildOsaka();
+    const blossoms = this.blossomTrees(tokyo, avenue); this.dropPetals(blossoms);
+    this.plantTrees(this.buildCountry().concat(blossoms, this.nightBlossoms()));
   }
 
   private buildPlains(): void {
@@ -141,7 +153,7 @@ class TurboJapanScenery extends TurboScenery {
 
   protected treeKinds(): TurboPlantableKind[] {
     const { blossom, cherryBark } = this.materials;
-    return super.treeKinds().concat(Array.from({ length: TurboJapanScenery.BLOSSOM_KINDS }, () => new TurboBlossomTree(this.three, this.mergeGeometries).kind(blossom, cherryBark, TurboJapanScenery.BLOSSOM_PINKS)));
+    return super.treeKinds().concat(Array.from({ length: TurboJapanScenery.BLOSSOM_KINDS }, () => new TurboBlossomTree(this.three, this.mergeGeometries).kind(blossom, cherryBark, TurboJapanScenery.BLOSSOM_PINKS)), new TurboBlossomTree(this.three, this.mergeGeometries).kind(this.materials.nightBlossom, cherryBark, TurboJapanScenery.BLOSSOM_PINKS));
   }
 
   private blossomTrees(tokyo: TurboTokyoTown, avenue: TurboBlossomAvenue): TurboTreePlan[] {
@@ -157,12 +169,27 @@ class TurboJapanScenery extends TurboScenery {
     return spots;
   }
 
+  private buildOsaka(): void {
+    new TurboOsakaTown(this.kit, this.line, this.materials, this.byNight, (x, z) => this.land.heightAt(x, z)).build();
+    const mirror = new TurboWetMirror(this.three, this.tex, this.line); mirror.addTo(this.byNight); this.animations.push(seconds => { if (this.byNight.visible) mirror.flow(seconds); });
+  }
+
+  private nightBlossoms(): TurboTreePlan[] {
+    const { x, z, radius } = TurboJapanPlan.CASTLE, kind = super.treeKinds().length + TurboJapanScenery.BLOSSOM_KINDS, spots: TurboTreePlan[] = [], add = (px: number, pz: number, turn: number) => { if (!this.line.near(px, pz, 13.6)) spots.push({ x: px, y: this.land.heightAt(px, pz) - 0.2, z: pz, sc: TurboRandom.between(0.95, 1.25), rot: turn, kind }); };
+    for (let k = 0; k < 34; k++) { const a = k / 34 * 6.28; add(x + Math.cos(a) * (radius + 4), z + Math.sin(a) * (radius + 1), TurboRandom.between(0, 6.28)); }
+    for (let i = this.line.indexAt(0.652); i < this.line.indexAt(0.772); i += 5) [1, -1].forEach(side => { const s = this.line.points[i], e = this.line.edgeAt(i, side * 14.5, 0); if (Math.hypot(e.x - x, e.z - z) < Math.hypot(s.p.x - x, s.p.z - z)) return; add(e.x, e.z, Math.atan2(side * s.n.z, -side * s.n.x)); });
+    return spots;
+  }
+
+  private dropPetals(trees: readonly TurboTreePlan[]): void {
+    new TurboFallenPetals(this.three, this.line, this.noise).build(this.line.indexAt(0.225), trees).forEach(geometry => { const petals = new this.three.Mesh(geometry, this.materials.fallen); petals.renderOrder = 2; petals.receiveShadow = true; this.byDay.add(petals); });
+  }
+
   private buildAvenue(avenue: TurboBlossomAvenue): void {
-    const edge = this.line.width / 2, wall = edge + TurboCourseLine.SHOULDER, { hedge, fallen, painted } = this.materials;
+    const wall = this.line.width / 2 + TurboCourseLine.SHOULDER, { hedge, painted } = this.materials;
     avenue.stretches().forEach(([from, to]) => [1, -1].forEach(side => {
       const long = (to - from) * this.line.step, strip = (material: TurboMaterial, points: number[][], tile: number) => this.ribbon(this.byDay, i => points.map(([off, up]) => this.line.edgeAt(i, side * off, up)), Math.round(long / tile), material, from, to);
       strip(hedge, [[wall + 1.35, -0.1], [wall + 1.3, 1.1], [wall + 0.9, 1.32], [wall + 0.5, 1.1], [wall + 0.45, -0.1]], 2.4);
-      [[[edge, 0.078], [edge - 2.2, 0.07]], [[wall - 0.1, 0.03], [edge + 0.1, 0.03]]].forEach(points => { const petals = strip(fallen, points, 6); petals.renderOrder = 2; petals.receiveShadow = true; });
     }));
     this.byDay.add(new this.three.Mesh(avenue.lanterns(), painted));
   }
@@ -203,24 +230,26 @@ class TurboJapanScenery extends TurboScenery {
     [from, to].forEach(i => this.mesh(this.group, tunnel.facade(i), this.materials.portal, 0, 0, 0));
   }
 
-  private buildTown(town: { x0: number; x1: number; z0: number; z1: number; low: number; high: number }, material: TurboMaterial, half: TurboObject): void {
-    const lots: number[][] = [], size = TurboJapanScenery.LOT_M, castle = TurboJapanPlan.CASTLE;
-    for (let x = town.x0; x < town.x1; x += size) for (let z = town.z0; z < town.z1; z += size) {
-      const w = TurboRandom.between(17, 29), d = TurboRandom.between(17, 29), tall = town.low + (town.high - town.low) * Math.pow(Math.random(), 2.2);
-      const ground = this.land.heightAt(x, z);
-      if (ground < 2.4 || ground > 9 || this.line.near(x, z, 34) || Math.hypot(x - castle.x, z - castle.z) < castle.radius) continue;
-      lots.push([x, ground - 1, z, w, tall, d]);
-    }
-    const blocks = new this.three.InstancedMesh(new this.three.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material, lots.length), matrix = new this.three.Matrix4(), tint = new this.three.Color();
-    lots.forEach(([x, y, z, w, h, d], k) => { blocks.setMatrixAt(k, matrix.makeScale(w, h, d).setPosition(x, y, z)); blocks.setColorAt(k, tint.setHSL(TurboRandom.between(0.05, 0.13), TurboRandom.between(0, 0.22), TurboRandom.between(0.72, 0.95))); });
-    blocks.frustumCulled = false; half.add(blocks);
+  private buildCountry(): TurboTreePlan[] {
+    const ground = (x: number, z: number) => this.land.heightAt(x, z), model = new TurboRodModel(this.three, this.mergeGeometries), show = (geometry: TurboGeometry, material: TurboMaterial) => { const mesh = new this.three.Mesh(geometry, material); mesh.receiveShadow = true; this.byDay.add(mesh); };
+    const north = this.line.points[this.line.indexAt(0.5)].n.z < 0 ? 1 : -1, tea = new TurboTeaFields(this.three, this.line, ground, onNorth => onNorth ? north : -north), village = new TurboFarmVillage(this.three, model, ground), lake = new TurboFujiLake(this.three, this.tex, this.sunset), train = new TurboBulletTrain(this.three, model, this.materials.train, ground);
+    tea.rows().forEach(rows => show(rows, this.materials.tea)); village.houses().concat([village.torii(), train.portal()]).forEach(house => show(house, this.materials.painted));
+    this.byDay.add(lake.mesh); train.addTo(this.byDay, this.materials.painted); this.animations.push(seconds => { if (this.byDay.visible) { lake.flow(seconds); train.run(seconds); } });
+    return this.countryTrees((x, z) => tea.covers(x, z) || village.near(x, z) || this.land.lakeAt(x, z) < 1.12).concat(this.lakesideBlossoms(village));
   }
 
-  private countryTrees(): TurboTreePlan[] {
+  private lakesideBlossoms(village: TurboFarmVillage): TurboTreePlan[] {
+    const { x, z, rx, rz } = TurboJapanPlan.LAKE, first = super.treeKinds().length, spots: TurboTreePlan[] = [], add = (px: number, pz: number) => { if (!village.near(px, pz) && !this.line.near(px, pz, 15.5) && this.land.lakeAt(px, pz) > 1.08) spots.push({ x: px, y: this.land.heightAt(px, pz) - 0.2, z: pz, sc: TurboRandom.between(0.95, 1.4), rot: TurboRandom.between(0, 6.28), kind: first + spots.length % TurboJapanScenery.BLOSSOM_KINDS }); };
+    for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28 + TurboRandom.between(-0.06, 0.06), out = TurboRandom.between(1.17, 1.3); add(x + Math.cos(a) * rx * out, z + Math.sin(a) * rz * out); }
+    [0.4805, 0.498, 0.516, 0.534, 0.5535].forEach(progress => [-1, 1].forEach(side => [0, 3].forEach(step => { const e = this.line.edgeAt(this.line.indexAt(progress) + step, side * 15.8, 0); add(e.x, e.z); })));
+    return spots;
+  }
+
+  private countryTrees(taken: (x: number, z: number) => boolean): TurboTreePlan[] {
     const spots: TurboTreePlan[] = [];
     for (let n = 0; n < 6000 && spots.length < 620; n++) {
       const x = TurboRandom.between(-740, 60), z = TurboRandom.between(-560, 170), y = this.land.heightAt(x, z);
-      if (y < 2.6 || this.line.near(x, z, 21) || (y < 14 && Math.random() < 0.8)) continue;
+      if (y < 2.6 || this.line.near(x, z, 21) || taken(x, z) || (y < 14 && (Math.random() < 0.6 || this.noise.at(x * 0.017, 8, z * 0.017) < 0.52))) continue;
       spots.push({ x, y: y - 0.3, z, sc: TurboRandom.between(0.8, 1.5), rot: TurboRandom.between(0, 6.28), kind: Math.random() < 0.55 ? 0 : 1 });
     }
     return spots;

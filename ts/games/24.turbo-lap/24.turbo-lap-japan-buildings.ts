@@ -39,8 +39,10 @@ class TurboTokyoFacades {
     if (Math.random() < 0.28) { c.fillStyle = "rgba(255,226,170,0.45)"; c.fillRect(x, y + h * 0.12, w, h * 0.14); }
     if (Math.random() < blinds) { const drop = h * TurboRandom.between(0.2, 0.75); c.fillStyle = "rgba(232,230,220,0.82)"; c.fillRect(x, y, w, drop); c.fillStyle = "rgba(110,110,104,0.3)"; for (let line = 4; line < drop; line += 5) c.fillRect(x, y + line, w, 1); }
     c.fillStyle = "rgba(255,255,255,0.13)"; c.beginPath(); c.moveTo(x + w * 0.12, y); c.lineTo(x + w * 0.42, y); c.lineTo(x + w * 0.16, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h * 0.4); c.fill();
-    this.shade(c, x, y, w, 6);
+    this.shade(c, x, y, w, 6); this.glazed(c, x, y, w, h);
   }
+
+  protected glazed(_c: CanvasRenderingContext2D, _x: number, _y: number, _w: number, _h: number): void {}
 
   private shade(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void { c.fillStyle = "rgba(24,26,30,0.38)"; c.fillRect(x, y, w, h); }
 
@@ -60,7 +62,7 @@ class TurboTokyoFacades {
     this.floors(c, spandrel, (x, y) => [0, 64].forEach(half => {
       const glass = c.createLinearGradient(x + half, y, x + half + TurboRandom.between(10, 50), y + 100); glass.addColorStop(0, sky[0]); glass.addColorStop(TurboRandom.between(0.35, 0.6), sky[1]); glass.addColorStop(1, sky[2]); c.fillStyle = glass; c.fillRect(x + half, y, 64, 98);
       if (Math.random() < 0.22) { c.fillStyle = "rgba(240,240,232,0.42)"; c.fillRect(x + half, y, 64, TurboRandom.between(18, 60)); }
-      c.fillStyle = bar; c.fillRect(x + half, y, 3, 128); c.fillRect(x + half, y + 96, 64, 3);
+      c.fillStyle = bar; c.fillRect(x + half, y, 3, 128); c.fillRect(x + half, y + 96, 64, 3); this.glazed(c, x + half + 4, y + 2, 58, 92);
     }));
   }
 
@@ -123,12 +125,14 @@ class TurboFacadeModel {
       const pw = Math.min(wide, w - a), ph = Math.min(tall, h - b), first = this.spots.length / 3;
       [[0, 0], [pw, 0], [pw, ph], [0, ph]].forEach(([u, v]) => {
         for (let k = 0; k < 3; k++) this.spots.push(from[k] + right[k] * (a + u) + up[k] * (b + v));
-        this.normals.push(...normal); this.colors.push(this.color.r, this.color.g, this.color.b);
+        this.normals.push(...normal); this.colors.push(...this.colorAt(from[1] + right[1] * (a + u) + up[1] * (b + v)));
         this.uvs.push((column + INSET + u / wide * (1 - INSET * 2)) / 4, 1 - (row + 1 - INSET - v / tall * (1 - INSET * 2)) / 4);
       });
       this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
   }
+
+  protected colorAt(_height: number): number[] { return [this.color.r, this.color.g, this.color.b]; }
 
   block(w: number, h: number, d: number, x: number, y: number, z: number, front: number, side: number, tint: number): void {
     const a = w / 2, b = d / 2, bays = (length: number) => { const count = Math.max(1, Math.round(length / 3.3)); return length / count * 4; }, tall = h / Math.max(1, Math.round(h / 3.3)) * 4;
@@ -273,12 +277,12 @@ class TurboWoodShop extends TurboTokyoBuilding {
   protected shape({ w, h, d }: TurboLot, _stand: Three<"Matrix4">, order: number): void {
     const { facade, model: m, three } = this.kit, cell = TurboTokyoFacades.CELL, wood = 0x4A3121, tile = this.pick(TurboWoodShop.ROOFS), a = w / 2 - 0.25, b = d / 2, rise = 2.7, eave = 1.25, skin = order % 3 ? cell.lattice : cell.plaster, up = 4.5;
     m.slab(w - 0.5, up, d, 0, 0, 0, this.pick([0x6E4C34, 0x5B4130, 0x80624A]));
-    facade.face([-a, up, b], [1, 0, 0], [0, 1, 0], w - 0.5, h - up + 0.3, skin, 0xFFFFFF, 6.6, h - up + 0.3 > 3 ? 6.8 : 6); facade.face([a, up, b], [0, 0, -1], [0, 1, 0], d, h - up + 0.3, skin, 0xE8E2DA, 6.6, 6.8); facade.face([-a, up, -b], [0, 0, 1], [0, 1, 0], d, h - up + 0.3, skin, 0xE8E2DA, 6.6, 6.8);
+    facade.face([-a, up, b], [1, 0, 0], [0, 1, 0], w - 0.5, h - up - 0.05, skin, 0xFFFFFF, 6.6, h - up > 3 ? 6.8 : 6); facade.face([a, up, b], [0, 0, -1], [0, 1, 0], d, h - up - 0.05, skin, 0xE8E2DA, 6.6, 6.8); facade.face([-a, up, -b], [0, 0, 1], [0, 1, 0], d, h - up - 0.05, skin, 0xE8E2DA, 6.6, 6.8);
     facade.slope(w, 2, 0.85, 0, 5.35, b, 1, tile); m.slab(w, 0.2, 0.2, 0, 4.36, b + 1.95, wood); for (let x = -w / 2 + 0.4; x < w / 2; x += 0.9) m.slab(0.14, 0.14, 1.9, x, 4.42, b + 0.95, wood);
     [1, -1].forEach(side => { facade.slope(w + 1, b + eave, rise * (1 + eave / b), 0, h + rise, 0, side, tile); m.slab(w + 1, 0.26, 0.24, 0, h - rise * eave / b - 0.22, side * (b + eave - 0.05), wood); });
     m.slab(w + 1.2, 0.5, 0.55, 0, h + rise - 0.08, 0, 0x3A3F46); [-1, 1].forEach(side => {
       m.slab(0.5, 0.95, 0.85, side * (w / 2 + 0.45), h + rise - 0.05, 0, 0x2E3238);
-      const gable = new three.BufferGeometry(), x = side * a; gable.setAttribute("position", new three.Float32BufferAttribute(side > 0 ? [x, h + 0.25, b, x, h + 0.25, -b, x, h + rise - 0.15, 0] : [x, h + 0.25, -b, x, h + 0.25, b, x, h + rise - 0.15, 0], 3)); gable.computeVertexNormals(); m.add(gable, 0xEDE4D0);
+      const gable = new three.BufferGeometry(), x = side * a; gable.setAttribute("position", new three.Float32BufferAttribute(side > 0 ? [x, h - 0.12, b, x, h - 0.12, -b, x, h + rise - 0.15, 0] : [x, h - 0.12, -b, x, h - 0.12, b, x, h + rise - 0.15, 0], 3)); gable.computeVertexNormals(); m.add(gable, 0xEDE4D0);
       [1, -1].forEach(way => m.rod([side * (w / 2 + 0.42), h + rise - 0.1, 0], [side * (w / 2 + 0.42), h - rise * eave / b - 0.1, way * (b + eave)], 0.16, wood));
     });
     const count = Math.floor(w / 1.7), paper = order % 2 ? 0xD6362A : 0xF7EBD2; for (let k = 0; k < count; k++) { const x = (k - (count - 1) / 2) * 1.7; m.pillar(0.27, 0.27, 0.62, x, 3.55, b + 1.8, paper, 8); m.slab(0.3, 0.08, 0.3, x, 4.17, b + 1.8, 0x1E1A18); m.slab(0.3, 0.08, 0.3, x, 3.48, b + 1.8, 0x1E1A18); }
