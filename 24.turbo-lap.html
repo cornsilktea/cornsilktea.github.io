@@ -601,7 +601,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261222p"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261222p"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261222e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261223a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261222d"></script>
@@ -1570,12 +1570,13 @@ function enterRoom(code) {
   refreshNick();
   showCard(turboRandom.roomCard());
 }
-function nextHost(ps) {
+function hostLine(ps) {
   const join = byJoin(ps);
   return humanIds(ps).sort((a, b) => {
     return (ps[a].team === "spec" ? 1 : 0) - (ps[b].team === "spec" ? 1 : 0) || join(a, b);
-  })[0];
+  });
 }
+function nextHost(ps) { return hostLine(ps)[0]; }
 function checkHost() {
   if (!BT.ref || !BT.hostLoaded || !BT.players[BT.myId]) return;
   if (BT.host && BT.players[BT.host]) return;
@@ -1720,7 +1721,7 @@ function startMatchLocal() {
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car); car.visible = !BT.spec;
   resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
   BT.match = { startAt: BT.startAt, firstFinAt: 0, timedOut: false };
-  raceRoster.reset(); standIns.reset();
+  raceRoster.reset(); standIns.reset(); raceJudge.reset();
   leaveWatch.start(racerIds().map(id => ({ id, team: TurboRoomRules.teamOf(seatsNow().seatOf(id)), bot: isBot(id) })));
   BT.statusSent = ""; BT.sent = ""; BT.lastNet = 0; BT.forceNet = true;
   BT.viewId = racerIds()[0] || null;
@@ -1894,21 +1895,38 @@ function netTick() {
   BT.sent = s + "|" + slide;
   BT.ref.child("st/" + BT.myId).set(s + "," + Math.round(frameClock.wallNow()) + "," + slide);
 }
-function hostTick() {
-  if (!isHost() || !BT.match) return;
-  const t = tnow();
-  if (BT.status === "countdown" && msToGo() <= 0 && BT.statusSent !== "playing") { BT.statusSent = "playing"; BT.ref.update({ status: "playing" }); }
-  if (BT.status !== "playing" && BT.status !== "countdown") return;
-  const present = racerIds(), { gone, waiting } = leaveWatch.look(present, t);
-  if (waiting) return;
-  const st = frameStandings.get(), walkoverTeam = BT.mode === "team" ? leaveWatch.teamWalkover(gone) : null, walkoverId = BT.mode === "solo" ? leaveWatch.soloWalkover(gone, present) : null;
-  const late = BT.match.firstFinAt ? t - BT.match.firstFinAt > TurboRoomRules.AFTER_FIRST_MS : -msToGo() > TurboRoomRules.NO_FINISH_MS;
-  if (!walkoverTeam && !walkoverId && st.length && !st.every(r => r.fin) && !late) { if (BT.mode === "team") standIns.fill(gone); return; }
-  if (BT.statusSent === "ended") return;
-  BT.statusSent = "ended";
-  const ranked = TurboReferee.rank(raceRoster.report(present)), result = {};
-  ranked.forEach(line => { result[line.id] = line; });
-  BT.ref.update({ status: "ended", endedAt: t, result, outcome: TurboReferee.judge(BT.mode, ranked, walkoverTeam, walkoverId) });
+class RaceJudge {
+  static RETRY_MS = 1000;
+  constructor() { this.turn = new TurboJudgeTurn(); }
+  reset() { this.turn.reset(); }
+  tick() {
+    if (!BT.match) return;
+    const t = tnow(), nowMs = performance.now();
+    this.turn.look(nowMs);
+    if (isHost() && BT.status === "countdown" && msToGo() <= 0 && BT.statusSent !== "playing") { BT.statusSent = "playing"; BT.ref.update({ status: "playing" }); }
+    if (BT.status !== "playing" && BT.status !== "countdown") return;
+    const present = racerIds(), { gone, waiting } = leaveWatch.look(present, t);
+    if (waiting) return;
+    const walkoverTeam = BT.mode === "team" ? leaveWatch.teamWalkover(gone) : null, walkoverId = BT.mode === "solo" ? leaveWatch.soloWalkover(gone, present) : null;
+    const over = !!walkoverTeam || !!walkoverId || this.finished(t);
+    if (!over && isHost() && BT.mode === "team") standIns.fill(gone);
+    if (this.turn.isMine(over, this.myOrder(), nowMs) && BT.statusSent !== "ended") this.end(t, present, walkoverTeam, walkoverId);
+  }
+  finished(t) {
+    const st = frameStandings.get();
+    return BT.match.firstFinAt ? st.every(r => r.fin) || t - BT.match.firstFinAt > TurboRoomRules.AFTER_FIRST_MS : !st.length || st.every(r => r.fin) || -msToGo() > TurboRoomRules.NO_FINISH_MS;
+  }
+  myOrder() {
+    return isHost() ? 0 : hostLine(BT.players).filter(id => id !== BT.host).indexOf(BT.myId) + 1 || -1;
+  }
+  end(t, present, walkoverTeam, walkoverId) {
+    BT.statusSent = "ended";
+    const match = BT.match, ranked = TurboReferee.rank(raceRoster.report(present)), result = {};
+    ranked.forEach(line => { result[line.id] = line; });
+    const change = { status: "ended", endedAt: t, result, outcome: TurboReferee.judge(BT.mode, ranked, walkoverTeam, walkoverId) };
+    if (!isHost()) change.hostPlayerId = BT.myId;
+    BT.ref.update(change).catch(() => { setTimeout(() => { if (BT.match === match && BT.status !== "ended") BT.statusSent = ""; }, RaceJudge.RETRY_MS); });
+  }
 }
 class StandIns {
   constructor() { this.places = {}; this.filled = {}; }
@@ -1924,7 +1942,7 @@ class StandIns {
     });
   }
 }
-const standIns = new StandIns(), raceRoster = new TurboRaceRoster(), leaveWatch = new TurboLeaveWatch();
+const standIns = new StandIns(), raceJudge = new RaceJudge(), raceRoster = new TurboRaceRoster(), leaveWatch = new TurboLeaveWatch();
 const lobbyView = new TurboLobbyView($("modeBtns"), $("seatBox")), resultView = new TurboResultView($("bDoneRows"), $("bDoneScore"), $("bDoneMsg"));
 function rosterLines(st) {
   return st.map(r => {
@@ -2205,7 +2223,7 @@ function battleFrame(dt) {
   frameStandings.nextFrame();
   updateEnts(dt);
   netTick();
-  if (BT.match && state !== "menu") { botsTick(dt); raceRoster.note(rosterLines(frameStandings.get()), courseStage.road.raceLaps, Math.max(0, -msToGo())); hostTick(); renderBattleHud(); }
+  if (BT.match && state !== "menu") { botsTick(dt); raceRoster.note(rosterLines(frameStandings.get()), courseStage.road.raceLaps, Math.max(0, -msToGo())); raceJudge.tick(); renderBattleHud(); }
 }
 
 document.addEventListener(PlayerProfile.CHANGE_EVENT, refreshNick);

@@ -5182,6 +5182,16 @@ class ResultCollector {
     cap.updates.length = 0; W.room.status = "playing"; api.restart(); if (cap.updates.length) bad.push("끝나지 않았는데 다시하기");
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "5분 정리·결과 도착 기록·1.5초/통계 저장 중 잠금·다시하기");
   });
+  run(JUDGEG, "랜덤 매칭 방: 끝난 뒤 스페이스바나 다시하기로 방이 대기 상태(매칭 화면)로 돌아가지 않는가", function (done) {
+    var W = world("testfield", [{ id: api.myId, team: "blue", char: "knight", x: 300, y: 600 }]), bad = [], cap = recordRef(W);
+    var pressSpace = function () { window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true })); };
+    api.showScreen("game"); W.room.status = "ended"; W.room.endedAt = 0; api.setClock(W.room.startAt + 99999);
+    W.room.matchId = "12345-test"; pressSpace(); api.restart();
+    if (cap.updates.length) bad.push("매칭 방인데 다시하기가 됨 " + JSON.stringify(cap.updates[0].u.status));
+    W.room.matchId = null; pressSpace();
+    if (cap.updates.length !== 1 || cap.updates[0].u.status !== "lobby") bad.push("일반 방 스페이스바 다시하기 " + cap.updates.length);
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "매칭 방은 막고 일반 방은 그대로");
+  });
   run(JUDGEG, "관전자 결과 유지: 결과 창을 붙잡고 있으면 버튼이 '대기실로'가 되고, 놓으면 원래대로 돌아오며 대기실 화면으로 가는가", function (done) {
     var W = world("testfield", [{ id: "a", team: "blue", char: "knight", x: 300, y: 600 }]), bad = [], btn = document.getElementById("btnAgain");
     W.room.status = "lobby"; var cap = recordRef(W);
