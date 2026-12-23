@@ -22,7 +22,11 @@ class TurboChinaLand extends TurboRoadLand {
   static readonly COVER_M = 16;
   static readonly EDGE_M = 200;
   static readonly PEAK_M = 150;
-  static readonly COLORS = { stone: [0.33, 0.31, 0.27], street: [0.075, 0.078, 0.088], grass: [0.2, 0.22, 0.09], pine: [0.09, 0.16, 0.07], gold: [0.5, 0.29, 0.06], red: [0.42, 0.1, 0.05], rock: [0.3, 0.28, 0.25] };
+  static readonly COLORS = { stone: [0.33, 0.31, 0.27], street: [0.075, 0.078, 0.088], earth: [0.12, 0.095, 0.055], grass: [0.095, 0.11, 0.045], litter: [0.2, 0.105, 0.04] };
+  static readonly WOOD_TONES = { cool: [0.82, 0.96, 0.86], hot: [1.22, 1, 0.84] };
+  static readonly STREET = { x: 560, z: 1300, reach: 130 };
+  static readonly WOOD_FROM_Y = 32.5;
+  static readonly WOOD_CLEAR_M = 62;
 
   constructor(line: TurboCourseLine, private readonly noise: TurboLandNoise) {
     super(TurboChinaPlan.LAND, line, TurboChinaPlan.BRIDGE, TurboChinaPlan.TUNNEL);
@@ -48,11 +52,18 @@ class TurboChinaLand extends TurboRoadLand {
   protected coverM(): number { return TurboChinaLand.COVER_M; }
 
   paintAt(x: number, z: number, height: number): number[] {
-    const { stone, street, grass, pine, gold, red, rock } = TurboChinaLand.COLORS, smooth = TurboIslandLand.smooth, grain = 0.84 + 0.32 * this.noise.at(x * 0.03, 4, z * 0.03);
-    const leaf = this.noise.at(x * 0.022, 8, z * 0.022), wood = leaf > 0.56 ? red : leaf > 0.46 ? gold : leaf > 0.38 ? grass : pine;
-    const north = 1 - this.southAt(x, z), wooded = north * smooth(height, 31, 37), bare = smooth(height, 118, 150);
-    return stone.map((value, k) => ((street[k] * (1 - north) + value * north) * (1 - wooded) + (wood[k] * (1 - bare) + rock[k] * bare) * wooded) * grain);
+    const { stone, street, earth, grass, litter } = TurboChinaLand.COLORS, leaf = TurboIslandLand.smooth(this.noise.at(x * 0.03, 8, z * 0.03), 0.35, 0.65), ground = earth.map((value, k) => value * 0.4 + 0.6 * (grass[k] + (litter[k] - grass[k]) * leaf)), grain = 0.84 + 0.32 * this.noise.at(x * 0.03, 4, z * 0.03), north = 1 - this.southAt(x, z), hill = north * TurboIslandLand.smooth(height, 30.6, 32.5);
+    return stone.map((value, k) => ((street[k] * (1 - north) + value * north) * (1 - hill) + ground[k] * hill) * grain);
   }
+
+  woodToneAt(x: number, z: number, height: number): number[] {
+    const { smooth } = TurboIslandLand, warm = smooth(this.noise.at(x * 0.012, 8, z * 0.012), 0.36, 0.64), high = smooth(height, 90, 150), tone = 0.78 + 0.5 * this.noise.at(x * 0.024, 4, z * 0.024) - 0.12 * high, { cool, hot } = TurboChinaLand.WOOD_TONES;
+    return cool.map((value, k) => (value + (hot[k] - value) * warm * (1 - 0.55 * high)) * tone);
+  }
+
+  isWood(x: number, z: number): boolean { return this.southAt(x, z) < 0.02 && this.heightAt(x, z) > TurboChinaLand.WOOD_FROM_Y && !this.grounded.anyWithin(x, z, TurboChinaLand.WOOD_CLEAR_M); }
+
+  isStreet(x: number, z: number): boolean { return z > TurboChinaLand.STREET.z && x > TurboChinaLand.STREET.x && TurboChinaLand.intoRiver(x, z) < 4 && this.grounded.anyWithin(x, z, TurboChinaLand.STREET.reach); }
 
   protected natural(x: number, z: number): number {
     const smooth = TurboIslandLand.smooth, { NORTH, SOUTH, RIVER } = TurboChinaPlan, plain = NORTH + (SOUTH - NORTH) * this.southAt(x, z);
@@ -65,7 +76,7 @@ class TurboChinaLand extends TurboRoadLand {
     const smooth = TurboIslandLand.smooth, { frame } = this, { EDGE_M, PEAK_M } = TurboChinaLand;
     const range = 1 - smooth(z - 0.2 * Math.max(0, x - 700), 330, 620), edge = Math.min(smooth(x - frame.x, 0, EDGE_M), smooth(z - frame.z, 0, EDGE_M), smooth(frame.x + frame.width - x, 0, EDGE_M));
     if (range * edge <= 0) return 0;
-    const near = this.grounded.nearestWithin(x, z, 330), away = near ? smooth(Math.sqrt(near.d2), 110, 330) : 1, ridge = 1 - Math.abs(this.noise.at(x * 0.0042 + 3, 2, z * 0.0042 + 7) - 0.5) * 3.2;
-    return range * edge * (6 + 14 * this.noise.at(x * 0.013, 6, z * 0.013) + away * PEAK_M * Math.max(0.12, ridge) * (0.7 + 0.5 * this.noise.at(x * 0.011, 1, z * 0.011)));
+    const near = this.grounded.nearestWithin(x, z, 330), away = near ? smooth(Math.sqrt(near.d2), 110, 330) : 1, ridge = 1 - Math.abs(this.noise.at(x * 0.0042 + 3, 2, z * 0.0042 + 7) - 0.5) * 3.2, spur = 1 - Math.abs(this.noise.at(x * 0.012 + 5, 9, z * 0.012 + 2) - 0.5) * 5;
+    return range * edge * (6 + 14 * this.noise.at(x * 0.013, 6, z * 0.013) + away * PEAK_M * Math.max(0.12, ridge) * (0.62 + 0.5 * this.noise.at(x * 0.011, 1, z * 0.011)) + away * 26 * spur);
   }
 }

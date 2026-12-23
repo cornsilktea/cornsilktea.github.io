@@ -182,6 +182,7 @@ class TurboCourseLine {
     }
     indexAt(progress) { return this.wrap(Math.round(this.start + progress * (this.finish - this.start))); }
     near(x, z, dist) { return this.grid.anyWithin(x, z, dist); }
+    nearestDistance(x, z, within) { const hit = this.grid.nearestWithin(x, z, within); return hit ? Math.sqrt(hit.d2) : within; }
     ranges(pred) {
         const out = [];
         let start = -1;

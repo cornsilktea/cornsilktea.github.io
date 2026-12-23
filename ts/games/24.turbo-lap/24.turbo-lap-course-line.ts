@@ -178,6 +178,8 @@ class TurboCourseLine {
 
   near(x: number, z: number, dist: number) { return this.grid.anyWithin(x, z, dist); }
 
+  nearestDistance(x: number, z: number, within: number): number { const hit = this.grid.nearestWithin(x, z, within); return hit ? Math.sqrt(hit.d2) : within; }
+
   ranges(pred: (index: number) => unknown) {
     const out: number[][] = [];
     let start = -1;

@@ -109,14 +109,14 @@ class TurboTokyoFacades {
 class TurboFacadeModel {
   static readonly MODULE_M = 13.2;
   static readonly INSET = 0.004;
-  private readonly spots: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly uvs: number[] = [];
-  private readonly colors: number[] = [];
-  private readonly index: number[] = [];
-  private readonly color: Three<"Color">;
+  protected readonly spots: number[] = [];
+  protected readonly normals: number[] = [];
+  protected readonly uvs: number[] = [];
+  protected readonly colors: number[] = [];
+  protected readonly index: number[] = [];
+  protected readonly color: Three<"Color">;
 
-  constructor(private readonly three: ThreeModule) { this.color = new three.Color(); }
+  constructor(protected readonly three: ThreeModule) { this.color = new three.Color(); }
 
   face(from: number[], right: number[], up: number[], w: number, h: number, cell: number, tint: number, wide = TurboFacadeModel.MODULE_M, tall = wide): void {
     const normal = [right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]], { INSET } = TurboFacadeModel, column = cell % 4, row = Math.floor(cell / 4);

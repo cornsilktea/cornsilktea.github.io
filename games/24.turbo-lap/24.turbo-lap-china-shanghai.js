@@ -1,87 +1,162 @@
 "use strict";
-class TurboShanghaiPictures {
-    constructor(tex) {
-        this.tex = tex;
+class TurboLotBook {
+    constructor() {
+        this.taken = [];
     }
-    stone(lit) {
-        return this.tex.cityCanvas(256, 256, (c, w, h) => {
-            const wash = c.createLinearGradient(0, h, 0, 0);
-            wash.addColorStop(0, lit ? "#C98A3A" : "#B7A27E");
-            wash.addColorStop(0.5, lit ? "#7E5426" : "#A8956F");
-            wash.addColorStop(1, lit ? "#B97E34" : "#B7A27E");
-            c.fillStyle = wash;
-            c.fillRect(0, 0, w, h);
-            for (let x = 0; x < w; x += 64) {
-                c.fillStyle = lit ? "#E0A24A" : "#CDB98F";
-                c.fillRect(x, 0, 12, h);
-                for (let y = 0; y < h; y += 64) {
-                    c.fillStyle = "#1A140E";
-                    c.fillRect(x + 22, y + 14, 30, 38);
-                    c.fillStyle = (x * 3 + y * 5) % 7 < 4 ? "#FFDD9A" : "#5A3E1E";
-                    c.fillRect(x + 25, y + 17, 24, 32);
-                }
-            }
-            c.fillStyle = lit ? "#F2BE66" : "#DCCBA2";
-            c.fillRect(0, 0, w, 8);
-            c.fillRect(0, 128, w, 6);
-        });
+    static corners(x, z, yaw, wide, deep) {
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [x + a * wide / 2 * c + b * deep / 2 * s, z - a * wide / 2 * s + b * deep / 2 * c]);
     }
-    tower(lit) {
-        return this.tex.cityCanvas(256, 512, (c, w, h) => {
-            c.fillStyle = lit ? "#04060C" : "#141B2A";
-            c.fillRect(0, 0, w, h);
-            for (let y = 0; y < h; y += 16)
-                for (let x = 0; x < w; x += 16) {
-                    if (Math.random() < 0.42)
-                        continue;
-                    c.globalAlpha = 0.35 + Math.random() * 0.65;
-                    c.fillStyle = TurboShanghaiPictures.GLOW[Math.floor(Math.random() * TurboShanghaiPictures.GLOW.length)];
-                    c.fillRect(x + 2, y + 3, 12, 9);
-                }
-            c.globalAlpha = 1;
-        });
-    }
-    ball() {
-        return this.tex.cityCanvas(512, 256, (c, w, h) => {
-            const glow = c.createLinearGradient(0, 0, 0, h);
-            glow.addColorStop(0, "#7A1E8C");
-            glow.addColorStop(0.5, "#FF4F9A");
-            glow.addColorStop(1, "#6A2BB8");
-            c.fillStyle = glow;
-            c.fillRect(0, 0, w, h);
-            for (let y = 8; y < h; y += 20)
-                for (let x = (y / 20 | 0) % 2 * 12; x < w; x += 24) {
-                    c.fillStyle = (x + y) % 3 ? "#FFC3E2" : "#FFFFFF";
-                    c.beginPath();
-                    c.arc(x, y, 3.2, 0, 7);
-                    c.fill();
-                }
-            c.fillStyle = "#FFE9A8";
-            c.fillRect(0, h / 2 - 9, w, 18);
-        });
+    static outline(corners) { return corners.flatMap(([x, z], k) => { const [nx, nz] = corners[(k + 1) % 4]; return [0, 0.25, 0.5, 0.75].map(t => [x + (nx - x) * t, z + (nz - z) * t]); }); }
+    claim(corners) { if (this.taken.some(other => TurboLotBook.meet(corners, other)))
+        return false; this.taken.push(corners); return true; }
+    awayFrom(x, z) { return this.taken.reduce((best, lot) => Math.hypot(lot[0][0] - x, lot[0][1] - z) > 90 ? best : Math.min(best, ...TurboLotBook.outline(lot).map(([px, pz]) => Math.hypot(px - x, pz - z))), 60); }
+    static meet(a, b) {
+        return [a, b].every(shape => [0, 1].every(k => {
+            const nx = shape[k + 1][1] - shape[k][1], nz = shape[k][0] - shape[k + 1][0], reach = (lot) => lot.map(([x, z]) => x * nx + z * nz), [p, q] = [reach(a), reach(b)];
+            return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p);
+        }));
     }
 }
-TurboShanghaiPictures.GLOW = ["#FFD58A", "#FFE6B0", "#CFE4FF", "#8FD0FF", "#FFC27A"];
-class TurboPearlTower {
-    constructor(three, model) {
+class TurboShanghaiCity {
+    constructor(three, line, land, merge) {
         this.three = three;
-        this.model = model;
+        this.line = line;
+        this.land = land;
+        this.merge = merge;
+        this.lots = new TurboLotBook();
+        this.parts = new Map();
+        this.model = new TurboShanghaiModel(three);
+        this.skyline = new TurboPudongSkyline(three, this.model);
     }
-    body() {
-        const { apart, thick, tall } = TurboPearlTower.LEGS;
-        this.model.pillar(30, 27, 7, 0, -2, 0, 0x9DA6B8, 24);
-        for (let k = 0; k < 3; k++) {
-            const a = k * Math.PI * 2 / 3, x = Math.cos(a), z = Math.sin(a);
-            this.model.pillar(thick, thick, tall, x * apart * 0.72, 0, z * apart * 0.72, 0xC9D2E6, 12);
-            this.model.rod([x * 34, 0, z * 34], [x * 11, 52, z * 11], 2.4, 0xAEB8CE, 8);
+    raise() {
+        this.bund();
+        this.pudong();
+        this.pearl();
+        return [...this.parts.values()].map(group => this.merge(group));
+    }
+    keep(x, z, geometry) {
+        const { BLOCK_M } = TurboShanghaiCity, key = Math.floor(x / BLOCK_M) + "," + Math.floor(z / BLOCK_M);
+        this.parts.set(key, [...(this.parts.get(key) || []), geometry]);
+    }
+    bund() {
+        const maker = new TurboBundBuildings(this.three), first = this.line.indexAt(TurboChinaPlan.TUNNEL.to) + 14, lifted = this.line.indexAt(TurboChinaPlan.BRIDGE.from), last = this.line.count - 1, { FRONT_M } = TurboShanghaiCity;
+        const front = maker.plans(), rear = maker.rowPlans(), sides = [[-1, first, last], [1, first, lifted + 40]];
+        sides.forEach(([side, from, to], turn) => this.row(maker, front, side, from, to, FRONT_M, turn * 3));
+        sides.forEach(([side, from, to]) => { this.row(maker, rear, side, from, to, FRONT_M + 33, 0); this.row(maker, rear, side, from, to, FRONT_M + 66, 1); });
+    }
+    row(maker, plans, side, from, to, set, start) {
+        let order = start;
+        for (let i = from; i < to; i += 2) {
+            const plan = plans[order % plans.length], spot = this.line.edgeAt(i, side * (set + plan.deep / 2), 0), road = this.line.points[i].p, yaw = Math.atan2(road.x - spot.x, road.z - spot.z);
+            if (!this.settle(spot.x, spot.z, yaw, plan.wide, plan.deep))
+                continue;
+            this.keep(spot.x, spot.z, maker.build(plan).applyMatrix4(new this.three.Matrix4().makeRotationY(yaw).setPosition(spot.x, this.groundAt(spot.x, spot.z), spot.z)));
+            order++;
         }
-        this.model.pillar(4.4, 3.2, 44, 0, 172, 0, 0xC9D2E6, 12);
-        this.model.pillar(1.8, 0.4, TurboPearlTower.TOP - 220, 0, 220, 0, 0xF0D8E8, 8);
-        return this.model.take();
     }
-    balls() { return TurboPearlTower.BALLS.map(([r, y]) => new this.three.SphereGeometry(r, 28, 18).translate(0, y, 0)); }
-    belts() { return [84, 98, 112, 126, 140, 154].map(y => new this.three.CylinderGeometry(14.2, 14.2, 1.6, 24, 1, true).translate(0, y, 0)); }
+    groundAt(x, z) { return this.land.heightAt(x, z) - 0.4; }
+    settle(x, z, yaw, wide, deep) {
+        const { GAP_M, CLEAR_M } = TurboShanghaiCity, edge = TurboLotBook.outline(TurboLotBook.corners(x, z, yaw, wide, deep));
+        return !this.line.near(x, z, CLEAR_M + 4) && !edge.some(([px, pz]) => this.line.near(px, pz, CLEAR_M) || TurboChinaLand.intoRiver(px, pz) > -16) && this.lots.claim(TurboLotBook.corners(x, z, yaw, wide + GAP_M, deep + GAP_M));
+    }
+    pudong() {
+        const { x0, x1, z0, z1, every } = TurboShanghaiCity.PUDONG, { PEARL } = TurboChinaPlan, { STARS } = TurboPudongSkyline;
+        STARS.forEach(([kind, x, z]) => this.keep(x, z, this.skyline.raise(kind, x, z, this.groundAt(x, z))));
+        for (let x = x0; x < x1; x += every)
+            for (let z = z0; z < z1; z += every) {
+                const px = x + TurboRandom.between(-7, 7), pz = z + TurboRandom.between(-7, 7), wide = TurboRandom.between(24, 37), tall = Math.random() < 0.14 ? TurboRandom.between(170, 225) : TurboRandom.between(48, 140);
+                if (this.line.near(px, pz, 60) || this.hidesPearl(px - PEARL.x, pz - PEARL.z) || TurboChinaLand.intoRiver(px, pz) > -34 || STARS.some(([, sx, sz]) => Math.hypot(sx - px, sz - pz) < 52))
+                    continue;
+                this.keep(px, pz, this.skyline.tower(px, pz, this.groundAt(px, pz), wide, wide * TurboRandom.between(0.8, 1.15), tall, TurboRandom.between(-0.3, 0.3)));
+            }
+    }
+    hidesPearl(x, z) { return Math.hypot(x, z) < 88 || (z > -40 && Math.abs(x) < 110); }
+    pearl() {
+        const { x, z } = TurboChinaPlan.PEARL;
+        this.keep(x, z, new TurboPearlTower(this.three, this.model).body().translate(x, this.groundAt(x, z), z));
+        this.skyline.lights.push({ x, wide: 30, tall: 190, hex: 0xFF6AC0 }, { x, wide: 9, tall: 296, hex: 0xE0A0FF });
+    }
+    facadeAway(x, z) { return this.lots.awayFrom(x, z); }
+    boat() { return new TurboRiverBoat(this.model, this.three).body(); }
 }
-TurboPearlTower.LEGS = { apart: 13, thick: 4, tall: 172 };
-TurboPearlTower.BALLS = [[17, 58], [14.5, 172], [5.5, 216]];
-TurboPearlTower.TOP = 300;
+TurboShanghaiCity.BLOCK_M = 230;
+TurboShanghaiCity.FRONT_M = 22;
+TurboShanghaiCity.GAP_M = 1.6;
+TurboShanghaiCity.CLEAR_M = 20;
+TurboShanghaiCity.PUDONG = { x0: 1200, x1: 2260, z0: 1120, z1: 1480, every: 50 };
+class TurboNightStreets {
+    constructor(land, city, line) {
+        this.land = land;
+        this.city = city;
+        this.line = line;
+        this.frame = land.frame;
+        this.cell = land.cell;
+        this.columns = land.columns;
+        this.rows = land.rows;
+    }
+    valueAt(column, row) { return this.land.valueAt(column, row); }
+    paintAt(x, z) {
+        const road = this.line.nearestDistance(x, z, 60), power = 0.1 + 0.3 * Math.exp(-Math.max(0, road - 10) / 16) + 0.5 * Math.exp(-this.city.facadeAway(x, z) / 9);
+        return TurboNightStreets.LIGHT.map(value => value * power);
+    }
+    openAt(x, z) { return this.land.openAt(x, z) || !this.land.isStreet(x, z); }
+}
+TurboNightStreets.LIGHT = [1, 0.8, 0.6];
+TurboNightStreets.TILE_M = 7;
+class TurboRiverQuay {
+    constructor(three, line) {
+        this.three = three;
+        this.line = line;
+        this.lamps = [];
+        this.runs = [];
+        const { STEP_M } = TurboRiverQuay, shore = TurboChinaPlan.SHORE, { RIVER } = TurboChinaPlan, path = shore.flatMap(([x, z], k) => { const [nx, nz] = shore[(k + 1) % shore.length], count = Math.max(1, Math.round(Math.hypot(nx - x, nz - z) / STEP_M)); return Array.from({ length: count }, (_, n) => [x + (nx - x) * n / count, z + (nz - z) * n / count]); });
+        const at = (k) => path[(k + path.length) % path.length], smooth = path.map((_, k) => [0, 1].map(axis => [-3, -2, -1, 0, 1, 2, 3].reduce((sum, n) => sum + at(k + n)[axis], 0) / 7));
+        let run = [];
+        smooth.forEach(([x, z], k) => {
+            const [ax, az] = smooth[(k + smooth.length - 1) % smooth.length], [bx, bz] = smooth[(k + 1) % smooth.length], long = Math.hypot(bx - ax, bz - az) || 1;
+            let nx = (bz - az) / long, nz = -(bx - ax) / long;
+            if (TurboChinaLand.intoRiver(x + nx * 5, z + nz * 5) < TurboChinaLand.intoRiver(x - nx * 5, z - nz * 5)) {
+                nx = -nx;
+                nz = -nz;
+            }
+            const open = z > RIVER.z + 14 && x < RIVER.right - 4 && z < RIVER.down - 4 && !this.line.near(x, z, 16);
+            if (open)
+                run.push({ x, z, nx, nz });
+            if ((!open || k === smooth.length - 1) && run.length) {
+                if (run.length > 4)
+                    this.runs.push(run);
+                run = [];
+            }
+        });
+    }
+    walk() { const { out, back, y } = TurboRiverQuay.WALK, top = TurboChinaPlan.SOUTH + y; return this.runs.map(run => this.sheet(run, [[-back, top - 0.5, 0], [-back + 0.4, top, 0.02], [out, top, 1]], 5)); }
+    wall() { const { out, y } = TurboRiverQuay.WALK, top = TurboChinaPlan.SOUTH + y; return this.runs.map(run => this.sheet(run, [[out, top, 1], [out + 0.5, TurboChinaPlan.WATER - 0.6, 0]], 4)); }
+    rail() { const { out, y } = TurboRiverQuay.WALK, top = TurboChinaPlan.SOUTH + y; return this.runs.map(run => this.sheet(run, [[out - 0.4, top, 0], [out - 0.4, top + 1.1, 1]], 3)); }
+    light() { const { out, y } = TurboRiverQuay.WALK, { LAMP_STEPS } = TurboRiverQuay; this.runs.forEach(run => run.forEach(({ x, z, nx, nz }, k) => { if (k % LAMP_STEPS === 0)
+        this.lamps.push(new this.three.Vector3(x + nx * (out - 1.2), TurboChinaPlan.SOUTH + y, z + nz * (out - 1.2))); })); }
+    trees() { const { back } = TurboRiverQuay.WALK; return this.runs.flatMap(run => run.filter((_, k) => k % 3 === 1).map(({ x, z, nx, nz }) => new this.three.Vector3(x - nx * (back - 3), TurboChinaPlan.SOUTH, z - nz * (back - 3)))).filter(({ x, z }) => !this.line.near(x, z, 15)); }
+    sheet(run, profile, tile) {
+        const spots = [], uvs = [], index = [], wide = profile.length;
+        let gone = 0;
+        run.forEach(({ x, z, nx, nz }, k) => {
+            if (k)
+                gone += Math.hypot(x - run[k - 1].x, z - run[k - 1].z);
+            profile.forEach(([off, y, v]) => { spots.push(x + nx * off, y, z + nz * off); uvs.push(v * (profile.length > 2 ? 3 : 1), gone / tile); });
+            if (k)
+                for (let n = 0; n < wide - 1; n++) {
+                    const a = (k - 1) * wide + n, b = a + wide;
+                    index.push(a, b, a + 1, a + 1, b, b + 1);
+                }
+        });
+        const sheet = new this.three.BufferGeometry();
+        sheet.setAttribute("position", new this.three.Float32BufferAttribute(spots, 3));
+        sheet.setAttribute("uv", new this.three.Float32BufferAttribute(uvs, 2));
+        sheet.setIndex(index);
+        sheet.computeVertexNormals();
+        return sheet;
+    }
+}
+TurboRiverQuay.STEP_M = 4;
+TurboRiverQuay.LAMP_STEPS = 4;
+TurboRiverQuay.WALK = { out: 3.5, back: 13, y: 0.26 };

@@ -63,10 +63,10 @@ class TurboLandMesh {
   static readonly CHUNK_CELLS = 24;
   static readonly HIDDEN_BELOW = -3;
 
-  constructor(private readonly three: ThreeModule, private readonly field: TurboLandGrid, private readonly material: TurboMaterialSlot) {}
+  constructor(private readonly three: ThreeModule, private readonly field: TurboLandGrid, private readonly material: TurboMaterialSlot, private readonly chunkCells = TurboLandMesh.CHUNK_CELLS) {}
 
   build(group: TurboObject, shaded: boolean): void {
-    const size = TurboLandMesh.CHUNK_CELLS;
+    const size = this.chunkCells;
     for (let row = 0; row < this.field.rows - 1; row += size) for (let column = 0; column < this.field.columns - 1; column += size) {
       const geometry = this.chunk(column, row, Math.min(this.field.columns - 1, column + size), Math.min(this.field.rows - 1, row + size));
       if (!geometry) continue;

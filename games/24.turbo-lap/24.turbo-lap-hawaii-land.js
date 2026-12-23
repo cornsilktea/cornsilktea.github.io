@@ -42,13 +42,14 @@ class TurboIslandLand {
     static smooth(value, from, to) { const k = Math.max(0, Math.min(1, (value - from) / (to - from))); return k * k * (3 - 2 * k); }
 }
 class TurboLandMesh {
-    constructor(three, field, material) {
+    constructor(three, field, material, chunkCells = TurboLandMesh.CHUNK_CELLS) {
         this.three = three;
         this.field = field;
         this.material = material;
+        this.chunkCells = chunkCells;
     }
     build(group, shaded) {
-        const size = TurboLandMesh.CHUNK_CELLS;
+        const size = this.chunkCells;
         for (let row = 0; row < this.field.rows - 1; row += size)
             for (let column = 0; column < this.field.columns - 1; column += size) {
                 const geometry = this.chunk(column, row, Math.min(this.field.columns - 1, column + size), Math.min(this.field.rows - 1, row + size));
