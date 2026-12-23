@@ -594,7 +594,7 @@
 <script charset="utf-8" src="common/match-kit.js?v=20261222loose"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261222g"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261223f"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261222f"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-cars.js?v=20261224a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-scenery.js?v=20261223e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261223f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
@@ -607,7 +607,8 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261223f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261223c"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261223e"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261224a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-first-look.js?v=20261224a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-glow.js?v=20261223c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-textures.js?v=20261223e"></script>
@@ -794,17 +795,21 @@ const HQ_MANAGER = new THREE.LoadingManager(
 HQ_MANAGER.onStart = () => { HQ_LOAD.ready = false; if (HQ_LOAD.everReady) renderLoadGate(); };
 class CourseWarmup {
   constructor() { this.builtKey = ""; this.warmKey = ""; this.seq = 0; }
-  trackBuilt(key) { this.builtKey = key; this.warmKey = ""; this.kick(); }
+  trackBuilt(key) { this.seq++; this.builtKey = key; this.warmKey = ""; this.kick(); }
+  greetCar() { if (this.warmKey && state !== "race") this.kick(); }
   isWarm(key) { return HQ_LOAD.ready && this.warmKey === key && this.builtKey === key; }
   async kick() {
     if (!HQ_LOAD.ready || !courseStage.built || !this.builtKey) return;
     const seq = ++this.seq, key = this.builtKey;
     const jobs = this.compileAllTargets();
     world.underOtherSky(() => jobs.push(...this.compileAllTargets()));
+    world.underPlainSun(() => jobs.push(...this.compileAllTargets()));
     await Promise.all(jobs).catch(e => console.warn("[turbolap] 셰이더 미리 준비 실패:", e));
     if (seq !== this.seq) return;
     this.uploadTextures();
     world.underOtherSky(() => world.render(0));
+    await firstLook.tour(() => seq === this.seq);
+    if (seq !== this.seq) return;
     this.warmKey = key;
     renderLoadGate(); battleLoadSync.refresh();
   }
@@ -849,7 +854,7 @@ class LoadRetry {
 }
 const carFactory = new TurboCarFactory(THREE, manager => new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder), {
   retry: (name, attempt, giveUp) => LoadRetry.run(name, HQ_MANAGER, attempt, giveUp),
-  changed: ready => { if (ready) refreshCars(); renderLoadGate(); battleLoadSync.refresh(); }
+  changed: ready => { if (ready) { refreshCars(); courseWarmup.greetCar(); } renderLoadGate(); battleLoadSync.refresh(); }
 });
 function renderLoadGate() {
   const myModel = carFactory.model(garage.key), ok = HQ_LOAD.everReady && myModel.ready, warm = courseWarmup.isWarm(course);
@@ -886,6 +891,7 @@ const world = new TurboWorld(THREE, stage, {
   retry: (name, attempt) => LoadRetry.run(name, HQ_MANAGER, attempt),
   nightChanged: on => { carFactory.setNight(on); courseStage.showNight(on); }
 });
+const firstLook = new TurboFirstLook(THREE, scene, world, carFactory);
 const chaseCamera = new TurboChaseCamera(THREE, camera);
 const groundFx = new TurboGroundFx(THREE, scene, camera, () => carFactory.model(garage.key).rearWheelSpots(TurboCarFactory.SCALE) || [[-0.62, 1.1], [0.62, 1.1]]);
 const ghostRunner = new TurboGhostRunner(scene, camera, carFactory), ghostRecorder = new TurboGhostRecorder();
