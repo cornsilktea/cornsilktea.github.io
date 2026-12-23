@@ -22,7 +22,7 @@ class TurboGreatWall {
   static readonly PARAPET = { tall: 1.15, thick: 0.55 };
   static readonly MERLON = { every: 2.7, wide: 1.75, tall: 0.95 };
   static readonly BRICK_M = 2.6;
-  static readonly TOWER = { half: 18.5, deep: 13, tall: 14.5, gate: 12.6, spring: 5, rise: 5.4 };
+  static readonly TOWER = { side: 5.9, deep: 13, tall: 14.5, spring: 5, rise: 5.4 };
 
   constructor(private readonly three: ThreeModule, private readonly shapes: TurboShapes, private readonly mergeGeometries: TurboGeometryMerge) {}
 
@@ -43,7 +43,7 @@ class TurboGreatWall {
   }
 
   tower(point: TurboCoursePoint): TurboGeometry {
-    const { half, deep, tall, gate, spring, rise } = TurboGreatWall.TOWER, shape = new this.three.Shape(), hole = new this.three.Path(), parts: TurboGeometry[] = [], sides = 16;
+    const { side: jamb, deep, tall, spring, rise } = TurboGreatWall.TOWER, gate = point.lim! + TurboCourseLine.WALL_GAP_M + 0.3, half = gate + jamb, shape = new this.three.Shape(), hole = new this.three.Path(), parts: TurboGeometry[] = [], sides = 16;
     shape.moveTo(-half, -9); shape.lineTo(half, -9); shape.lineTo(half, tall); shape.lineTo(-half, tall); shape.closePath();
     hole.moveTo(gate, -0.4); for (let k = 0; k <= sides; k++) { const angle = Math.PI * k / sides; hole.lineTo(Math.cos(angle) * gate, spring + Math.sin(angle) * rise); } hole.lineTo(-gate, -0.4); hole.closePath(); shape.holes.push(hole);
     const body = new this.three.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2), uv = body.attributes.uv;

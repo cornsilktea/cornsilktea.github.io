@@ -1,48 +1,52 @@
 "use strict";
 class TurboChinaPlan {
 }
-TurboChinaPlan.LAND = { x: -420, z: -420, width: 2460, depth: 2820, cell: 12 };
-TurboChinaPlan.WALL = { from: -0.002, to: 0.2345 };
-TurboChinaPlan.CITY = { from: 0.2345, to: 0.4295 };
-TurboChinaPlan.TUNNEL = { from: 0.431, to: 0.5755 };
-TurboChinaPlan.BRIDGE = { from: 0.741, to: 0.942 };
+TurboChinaPlan.LAND = { x: -420, z: -420, width: 2700, depth: 2820, cell: 12 };
+TurboChinaPlan.WALL = { from: -0.002, to: 0.2366 };
+TurboChinaPlan.CITY = { from: 0.2366, to: 0.4335 };
+TurboChinaPlan.TUNNEL = { from: 0.435, to: 0.5808 };
+TurboChinaPlan.BRIDGE = { from: 0.662, to: 0.8 };
 TurboChinaPlan.NORTH = 30;
 TurboChinaPlan.SOUTH = 3.3;
-TurboChinaPlan.SLOPE = { z0: 1135, z1: 1290 };
+TurboChinaPlan.SLOPE = { z0: 1135, z1: 1290, east: 1100, back: 210 };
 TurboChinaPlan.DAY_PLAIN = { y: 29.2, z: 1135 };
 TurboChinaPlan.NIGHT_PLAIN = 2.6;
 TurboChinaPlan.WATER = 0.6;
-TurboChinaPlan.BUND = [[700, 1300], [786, 1519], [821, 1723], [880, 1850], [932, 2047], [965, 2160], [1010, 2400]];
-TurboChinaPlan.RIVER = { bank: 44, wide: 225, north: 1300 };
-TurboChinaPlan.PEARL = { x: 1500, z: 2035 };
+TurboChinaPlan.RIVER = { x: 780, z: 1290, right: 2280, down: 2030, deep: 9, shore: 10 };
+TurboChinaPlan.SHORE = [[880, 1300], [885, 1560], [830, 1680], [800, 1790], [825, 1895], [880, 1945], [950, 1935], [1090, 1885], [1170, 1885], [1225, 1915], [1280, 1905], [1345, 1872], [1420, 1885], [1478, 1905], [1515, 1935], [1655, 1646], [1727, 1680], [1590, 1975], [1640, 2010], [2400, 2010], [2400, 1520], [2050, 1490], [1820, 1470], [1600, 1440], [1380, 1415], [1200, 1430], [1080, 1465], [1010, 1400], [990, 1300]];
+TurboChinaPlan.PEARL = { x: 1812, z: 1396 };
 class TurboChinaLand extends TurboRoadLand {
     constructor(line, noise) {
         super(TurboChinaPlan.LAND, line, TurboChinaPlan.BRIDGE, TurboChinaPlan.TUNNEL);
         this.noise = noise;
         this.settle();
     }
-    static bundAt(z) {
-        const bank = TurboChinaPlan.BUND, k = Math.max(0, Math.min(bank.length - 2, bank.findIndex(spot => spot[1] > z) - 1)), [x0, z0] = bank[k], [x1, z1] = bank[k + 1];
-        return x0 + (x1 - x0) * (z - z0) / (z1 - z0);
+    static intoRiver(x, z) {
+        const shore = TurboChinaPlan.SHORE;
+        let inside = false, closest = Infinity;
+        shore.forEach(([x1, z1], k) => {
+            const [x0, z0] = shore[(k + shore.length - 1) % shore.length], dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+            closest = Math.min(closest, Math.hypot(x - x0 - dx * t, z - z0 - dz * t));
+            if (z0 > z !== z1 > z && x < x0 + dx * (z - z0) / dz)
+                inside = !inside;
+        });
+        return inside ? closest : -closest;
     }
     sinkAt(road) { return TurboRoadLand.ROAD_SINK + (TurboChinaLand.WALL_TALL_M - TurboRoadLand.ROAD_SINK) * TurboIslandLand.smooth(road.y, TurboChinaPlan.NORTH + 1, TurboChinaPlan.NORTH + 13); }
-    blendAt(road) { return road.y > TurboChinaPlan.NORTH + 1 ? TurboChinaLand.WALL_BLEND_M : TurboRoadLand.BLEND_M; }
+    blendAt(road) { return road.y > TurboChinaPlan.NORTH + 1 ? TurboChinaLand.WALL_BLEND_M : road.z > TurboChinaPlan.RIVER.z ? TurboChinaLand.QUAY_BLEND_M : TurboRoadLand.BLEND_M; }
     widestBlend() { return TurboChinaLand.WALL_BLEND_M; }
     coverM() { return TurboChinaLand.COVER_M; }
     paintAt(x, z, height) {
         const { stone, street, grass, pine, gold, red, rock } = TurboChinaLand.COLORS, smooth = TurboIslandLand.smooth, grain = 0.84 + 0.32 * this.noise.at(x * 0.03, 4, z * 0.03);
         const leaf = this.noise.at(x * 0.022, 8, z * 0.022), wood = leaf > 0.56 ? red : leaf > 0.46 ? gold : leaf > 0.38 ? grass : pine;
-        const north = 1 - smooth(z, TurboChinaPlan.SLOPE.z0, TurboChinaPlan.SLOPE.z1), wooded = north * smooth(height, 31, 37), bare = smooth(height, 118, 150);
+        const north = 1 - this.southAt(x, z), wooded = north * smooth(height, 31, 37), bare = smooth(height, 118, 150);
         return stone.map((value, k) => ((street[k] * (1 - north) + value * north) * (1 - wooded) + (wood[k] * (1 - bare) + rock[k] * bare) * wooded) * grain);
     }
     natural(x, z) {
-        const smooth = TurboIslandLand.smooth, { NORTH, SOUTH, SLOPE, RIVER } = TurboChinaPlan, plain = NORTH + (SOUTH - NORTH) * smooth(z, SLOPE.z0, SLOPE.z1);
-        if (z > RIVER.north) {
-            const off = x - TurboChinaLand.bundAt(z) - RIVER.bank, wet = smooth(off, 0, 14) * (1 - smooth(off, RIVER.wide, RIVER.wide + 14));
-            return plain - 9 * wet;
-        }
-        return plain + this.mountain(x, z);
+        const smooth = TurboIslandLand.smooth, { NORTH, SOUTH, RIVER } = TurboChinaPlan, plain = NORTH + (SOUTH - NORTH) * this.southAt(x, z);
+        return z > RIVER.z && x > RIVER.x ? plain - RIVER.deep * smooth(TurboChinaLand.intoRiver(x, z), 0, RIVER.shore) : plain + this.mountain(x, z);
     }
+    southAt(x, z) { const smooth = TurboIslandLand.smooth, { z0, z1, east, back } = TurboChinaPlan.SLOPE; return smooth(z + back * smooth(x, east, east + 250), z0, z1); }
     mountain(x, z) {
         const smooth = TurboIslandLand.smooth, { frame } = this, { EDGE_M, PEAK_M } = TurboChinaLand;
         const range = 1 - smooth(z - 0.2 * Math.max(0, x - 700), 330, 620), edge = Math.min(smooth(x - frame.x, 0, EDGE_M), smooth(z - frame.z, 0, EDGE_M), smooth(frame.x + frame.width - x, 0, EDGE_M));
@@ -54,6 +58,7 @@ class TurboChinaLand extends TurboRoadLand {
 }
 TurboChinaLand.WALL_TALL_M = 8;
 TurboChinaLand.WALL_BLEND_M = 125;
+TurboChinaLand.QUAY_BLEND_M = 46;
 TurboChinaLand.COVER_M = 16;
 TurboChinaLand.EDGE_M = 200;
 TurboChinaLand.PEAK_M = 150;

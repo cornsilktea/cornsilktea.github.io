@@ -372,7 +372,7 @@ class TurboDriver extends TurboBooster {
         const wallX = this.x + s.n.x * side * 0.9, wallZ = this.z + s.n.z * side * 0.9;
         if (this.wallT === 0 && Math.abs(this.v) > 6) {
             this.events.wallHit(wallX, this.y, wallZ, -s.n.x * side, -s.n.z * side);
-            this.v *= s.lim ? TurboDriveRules.WALL_KEEP : TurboDriveRules.OFFROAD_WALL_KEEP;
+            this.v *= s.keep || (s.lim ? TurboDriveRules.WALL_KEEP : TurboDriveRules.OFFROAD_WALL_KEEP);
         }
         else if (Math.abs(this.v) > 10 && Math.random() < dt * 25)
             this.events.wallScraped(wallX, this.y, wallZ, -s.n.x * side, -s.n.z * side);

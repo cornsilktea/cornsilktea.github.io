@@ -186,9 +186,9 @@ class TurboScenery {
         this.group.add(box);
     }
     yawAcross(point) { return Math.atan2(-point.n.z, point.n.x); }
-    buildRoadSurface(gap) {
+    buildRoadSurface(gaps = []) {
         const ground = (m) => { m.receiveShadow = true; return m; };
-        const spans = gap ? [[0, gap[0]], [gap[1], this.line.count - 1]].filter(([from, to]) => to > from) : [[0, undefined]];
+        const last = this.line.count - 1, spans = gaps.length ? [0, ...gaps.map(gap => gap[1])].map((from, k) => [from, k < gaps.length ? gaps[k][0] : last]).filter(([from, to]) => to > from) : [[0, undefined]];
         const road = (edgeFn, vRepeat, mat) => spans.forEach(([from, to]) => {
             const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
             ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(vRepeat * share)), mat, from, to));
@@ -200,7 +200,7 @@ class TurboScenery {
         road(this.line.band(-this.line.width / 2, -(this.line.width / 2 + 1.3), 0.07, 0.15), curbRep, this.common.curb);
         const gantry = (gi) => {
             ground(this.ribbon(this.group, this.line.band(this.line.width / 2, -this.line.width / 2, 0.075, 0.075), 1, this.common.checker, gi - 2, gi + 3));
-            const s0 = this.line.points[gi], side = this.line.width / 2 + 2.2, hgt = 9;
+            const s0 = this.line.points[gi], side = s0.lim ? s0.lim + TurboCourseLine.WALL_GAP_M : this.line.width / 2 + 2.2, hgt = 9;
             [1, -1].forEach(sg => {
                 const post = new this.three.Mesh(new this.three.CylinderGeometry(0.35, 0.42, hgt, 20), this.common.post);
                 post.position.set(s0.p.x + s0.n.x * side * sg, s0.p.y + hgt / 2, s0.p.z + s0.n.z * side * sg);

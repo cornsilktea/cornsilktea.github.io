@@ -52,7 +52,7 @@ class TurboGreatWall {
         return parts;
     }
     tower(point) {
-        const { half, deep, tall, gate, spring, rise } = TurboGreatWall.TOWER, shape = new this.three.Shape(), hole = new this.three.Path(), parts = [], sides = 16;
+        const { side: jamb, deep, tall, spring, rise } = TurboGreatWall.TOWER, gate = point.lim + TurboCourseLine.WALL_GAP_M + 0.3, half = gate + jamb, shape = new this.three.Shape(), hole = new this.three.Path(), parts = [], sides = 16;
         shape.moveTo(-half, -9);
         shape.lineTo(half, -9);
         shape.lineTo(half, tall);
@@ -91,4 +91,4 @@ class TurboGreatWall {
 TurboGreatWall.PARAPET = { tall: 1.15, thick: 0.55 };
 TurboGreatWall.MERLON = { every: 2.7, wide: 1.75, tall: 0.95 };
 TurboGreatWall.BRICK_M = 2.6;
-TurboGreatWall.TOWER = { half: 18.5, deep: 13, tall: 14.5, gate: 12.6, spring: 5, rise: 5.4 };
+TurboGreatWall.TOWER = { side: 5.9, deep: 13, tall: 14.5, spring: 5, rise: 5.4 };

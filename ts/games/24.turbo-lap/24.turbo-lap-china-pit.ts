@@ -1,3 +1,36 @@
+class TurboPitPictures {
+  static readonly TILE_M = 14;
+
+  constructor(private readonly tex: TurboTextureKit) {}
+
+  trodden(): TurboTexture {
+    return this.tex.cityCanvas(1024, 512, (c, w, h) => {
+      const across = c.createLinearGradient(0, 0, w, 0); [[0, "#6B4A30"], [0.17, "#76543A"], [0.2, "#A27A54"], [0.5, "#B08960"], [0.8, "#A27A54"], [0.83, "#76543A"], [1, "#6B4A30"]].forEach(([at, color]) => across.addColorStop(at as number, color as string));
+      c.fillStyle = across; c.fillRect(0, 0, w, h);
+      [0.31, 0.39, 0.61, 0.69].forEach(at => { const rut = c.createLinearGradient((at - 0.022) * w, 0, (at + 0.022) * w, 0); rut.addColorStop(0, "rgba(74,48,28,0)"); rut.addColorStop(0.5, "rgba(74,48,28,0.5)"); rut.addColorStop(1, "rgba(74,48,28,0)"); c.fillStyle = rut; c.fillRect((at - 0.022) * w, 0, 0.044 * w, h); });
+      for (let k = 0; k < 2600; k++) this.speck(c, w, h, k);
+      for (let k = 0; k < 26; k++) this.crack(c, w, h);
+    });
+  }
+
+  edging(): TurboTexture {
+    return this.tex.cityCanvas(128, 256, (c, w, h) => {
+      c.fillStyle = "#4A3322"; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? "#D8B98C" : "#B98F62"; c.fillRect(6, k * h / 4 + 4, w - 12, h / 4 - 8); }
+    });
+  }
+
+  private speck(c: CanvasRenderingContext2D, w: number, h: number, k: number): void {
+    const x = Math.random() * w, y = Math.random() * h, r = 0.8 + Math.random() * (k % 9 ? 3 : 12);
+    c.fillStyle = k % 9 === 0 ? "rgba(92,62,38,0.14)" : k % 2 ? "rgba(214,178,132,0.35)" : "rgba(62,40,24,0.35)"; c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, 7); c.fill();
+  }
+
+  private crack(c: CanvasRenderingContext2D, w: number, h: number): void {
+    let x = Math.random() * w, y = 60 + Math.random() * (h - 120); c.strokeStyle = "rgba(58,36,20,0.45)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 34; y += (Math.random() - 0.5) * 20; c.lineTo(x, y); } c.stroke();
+  }
+}
+
 class TurboWarriorPit {
   static readonly MOUTH = { half: 12.6, wall: 4.2, rise: 5.2 };
   static readonly HALL = { half: 33, wall: 7.5, rise: 5 };

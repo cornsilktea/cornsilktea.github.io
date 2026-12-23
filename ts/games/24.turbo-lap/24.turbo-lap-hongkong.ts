@@ -626,7 +626,7 @@ class TurboHongKongScenery extends TurboScenery {
   protected build(): void {
     this.hills = this.fitHillsToTrack(TurboHongKongScenery.PLAN.hills);
     const escalatorZone = this.setupEscalatorLanes();
-    this.buildRoadSurface(escalatorZone);
+    this.buildRoadSurface(escalatorZone ? [escalatorZone] : []);
     const o = TurboHongKongScenery.PLAN.slope, onHillTerrain = (p: TurboPoint) => p.x > o.x0 && p.x < o.x3 && p.z > o.zEnd && p.z < -270;
     this.buildRiverRoadside(TurboHongKongScenery.PLAN.harbour, true, i => onHillTerrain(this.line.points[i].p) ? Math.min(this.line.points[i].p.y, 3) : this.line.points[i].p.y);
     this.buildStreetDetails(false);

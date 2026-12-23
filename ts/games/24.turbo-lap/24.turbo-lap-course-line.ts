@@ -1,8 +1,10 @@
 type TurboPoint = Three<"Vector3">;
 
-interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number }
+interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number; keep?: number }
 
-interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; points: number[][] }
+interface TurboNarrowPart { from: number; to: number; half: number; widenM: number; keep: number }
+
+interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; points: number[][] }
 
 class TurboPointGrid {
   private readonly cells = new Map<number, TurboPoint[]>();
@@ -94,6 +96,7 @@ class TurboCourseLine {
   static readonly GRID_SLOTS = 4;
   static readonly GRID_ROW_M = 9;
   static readonly SHOULDER = 4.5;
+  static readonly WALL_GAP_M = 1.3;
   static readonly GRID_CELL_M = 40;
   static readonly STACKED_M = 5;
   static readonly CENTER_LANE_M = 0.42;
@@ -121,6 +124,15 @@ class TurboCourseLine {
     this.grid = new TurboPointGrid(this.points.filter((_, i) => i % 2 === 0).map(s => s.p), TurboCourseLine.GRID_CELL_M);
     this.start = this.open ? 7 : this.count - 14;
     this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
+    if (def.narrow) this.narrowDown(def.narrow);
+  }
+
+  private narrowDown({ from, to, half, widenM, keep }: TurboNarrowPart): void {
+    const last = this.indexAt(to), wide = this.width / 2 + TurboCourseLine.SHOULDER - 1;
+    for (let i = this.indexAt(from); i <= last; i++) {
+      const left = Math.min(1, (last - i) * this.step / widenM), point = this.points[i];
+      point.lim = wide + (half - wide) * left * left * (3 - 2 * left); point.keep = keep;
+    }
   }
 
   private closestTo(x: number, z: number): number {

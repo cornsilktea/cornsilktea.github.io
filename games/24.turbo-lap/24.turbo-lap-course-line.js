@@ -126,6 +126,16 @@ class TurboCourseLine {
         this.grid = new TurboPointGrid(this.points.filter((_, i) => i % 2 === 0).map(s => s.p), TurboCourseLine.GRID_CELL_M);
         this.start = this.open ? 7 : this.count - 14;
         this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
+        if (def.narrow)
+            this.narrowDown(def.narrow);
+    }
+    narrowDown({ from, to, half, widenM, keep }) {
+        const last = this.indexAt(to), wide = this.width / 2 + TurboCourseLine.SHOULDER - 1;
+        for (let i = this.indexAt(from); i <= last; i++) {
+            const left = Math.min(1, (last - i) * this.step / widenM), point = this.points[i];
+            point.lim = wide + (half - wide) * left * left * (3 - 2 * left);
+            point.keep = keep;
+        }
     }
     closestTo(x, z) {
         let best = Infinity, found = 0;
@@ -213,6 +223,7 @@ class TurboCourseLine {
 TurboCourseLine.GRID_SLOTS = 4;
 TurboCourseLine.GRID_ROW_M = 9;
 TurboCourseLine.SHOULDER = 4.5;
+TurboCourseLine.WALL_GAP_M = 1.3;
 TurboCourseLine.GRID_CELL_M = 40;
 TurboCourseLine.STACKED_M = 5;
 TurboCourseLine.CENTER_LANE_M = 0.42;
