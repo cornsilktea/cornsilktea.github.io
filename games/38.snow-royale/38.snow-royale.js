@@ -1207,6 +1207,7 @@ class SnRandomSetup {
             options: {
                 gameRoot: "snowroyale",
                 queue: "snowroyale_" + mode,
+                clientVersion: AutoRefresh.buildNumber(),
                 partyLimit: perTeam,
                 matcher: new MkFreeForAllMatcher(perTeam, SnRandomSetup.CAPACITY, MkMatcher.TIMING, solo ? SnRandomSetup.CAPACITY : SnRandomSetup.DUOS_TEAMS),
                 intro: solo ? "매칭 시작을 누르면 다른 학생들과 개인전으로 만나요. 모자란 자리는 AI가 채워요." : "매칭 시작을 누르면 다른 팀들과 팀전(2명씩 최대 3팀)으로 만나요. 모자란 자리는 AI가 채워요.",

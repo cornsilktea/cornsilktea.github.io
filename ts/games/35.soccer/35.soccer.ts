@@ -1358,6 +1358,7 @@ class SocRandomSetup {
       options: {
         gameRoot: "soccer",
         queue: "soccer",
+        clientVersion: AutoRefresh.buildNumber(),
         partyLimit: SocRandomSetup.PARTY_LIMIT,
         matcher: new MkVersusMatcher(SocRandomSetup.PARTY_LIMIT),
         intro: "매칭 시작을 누르면 아무 팀과 2대2로 만나요.",

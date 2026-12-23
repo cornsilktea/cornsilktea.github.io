@@ -1224,6 +1224,7 @@ class WbRandomSetup {
       options: {
         gameRoot: "waterballoon",
         queue: "waterballoon_" + mode,
+        clientVersion: AutoRefresh.buildNumber(),
         partyLimit: perTeam,
         matcher: new MkFreeForAllMatcher(perTeam, WbRandomSetup.CAPACITY, MkMatcher.TIMING, solo ? WbRandomSetup.CAPACITY : WbBalance.TEAM_COUNT),
         intro: solo ? "매칭 시작을 누르면 다른 학생들과 개인전으로 만나요. 모자란 자리는 봇이 채워요." : "매칭 시작을 누르면 다른 팀들과 팀전(2명씩 최대 4팀)으로 만나요. 모자란 자리는 봇이 채워요.",
