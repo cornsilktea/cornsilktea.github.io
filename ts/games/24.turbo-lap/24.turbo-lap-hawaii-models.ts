@@ -47,23 +47,23 @@ class TurboIslandHome {
   build(): void {
     const pick = <Item>(items: readonly Item[]) => items[(Math.random() * items.length) | 0], wall = pick(TurboIslandHome.WALLS), roof = pick(TurboIslandHome.ROOFS), two = Math.random() < 0.3;
     const w = TurboRandom.between(10, 13.5), d = TurboRandom.between(6.8, 8.2), h = two ? 5.7 : 3.1, side = Math.random() < 0.5 ? 1 : -1, m = this.model;
-    m.box(w + 0.5, 3, d + 0.5, 0, -2.5, 0, 0x8E877B); m.box(w, h, d, 0, 0.5, 0, wall);
+    m.box(w + 0.5, 6, d + 0.5, 0, -5.5, 0, 0x8E877B); m.box(w, h, d, 0, 0.5, 0, wall);
     m.roof(w + 1.9, d + 1.9, 2.1, w * 0.52, 0, h + 0.45, 0, roof);
     const wingW = w * 0.42, wingX = side * (w / 2 - wingW / 2);
-    m.box(wingW, 2.9, 4, wingX, 0.5, d / 2 + 1.8, wall);
+    m.box(wingW + 0.4, 6, 4, wingX, -5.5, d / 2 + 2, 0x8E877B); m.box(wingW, 2.9, 4, wingX, 0.5, d / 2 + 1.8, wall);
     m.roof(6.4, wingW + 1.4, 1.7, 5, 0, 0, 0, roof).rotateY(Math.PI / 2).translate(wingX, 3.35, d / 2 + 2.2);
     this.porch(-side * (w * 0.21), d / 2, w * 0.52, roof);
     this.windows(w, d, h, side, wingX, wingW);
-    if (Math.random() < 0.6) { m.box(3.4, 0.12, 9, wingX, -0.1, d / 2 + 8.2, 0xB6B0A4); if (Math.random() < 0.6) this.parkedCar(wingX, d / 2 + 8); }
+    if (Math.random() < 0.6) { m.box(3.4, 5, 9, wingX, -4.98, d / 2 + 8.2, 0xB6B0A4); if (Math.random() < 0.6) this.parkedCar(wingX, d / 2 + 8); }
     if (Math.random() < 0.4) m.box(1.6, 0.2, 2.4, -side * w * 0.22, h + 1.9, -1.4, 0x23364A);
   }
 
   private porch(x: number, z: number, w: number, roof: number): void {
     const m = this.model;
-    m.box(w, 0.25, 2.6, x, 0.3, z + 1.3, TurboIslandHome.WOOD); m.box(w + 0.5, 0.18, 3, x, 3.05, z + 1.4, roof);
+    m.box(w - 0.3, 5.8, 2.3, x, -5.5, z + 1.3, 0x7D7669); m.box(w, 0.25, 2.6, x, 0.3, z + 1.3, TurboIslandHome.WOOD); m.box(w + 0.5, 0.18, 3, x, 3.05, z + 1.4, roof);
     [-1, 0, 1].forEach(k => m.box(0.17, 2.6, 0.17, x + k * (w / 2 - 0.2), 0.5, z + 2.5, TurboIslandHome.TRIM));
     m.box(w * 0.36, 0.1, 0.1, x - w * 0.3, 1.35, z + 2.5, TurboIslandHome.TRIM);
-    m.box(1.05, 2.2, 0.12, x + w * 0.12, 0.55, z + 0.03, 0x7B4A33); m.box(2, 0.22, 1, x + w * 0.12, 0, z + 3, 0x9B948A);
+    m.box(1.05, 2.2, 0.12, x + w * 0.12, 0.55, z + 0.03, 0x7B4A33); m.box(2, 5.2, 1, x + w * 0.12, -4.98, z + 3, 0x9B948A);
   }
 
   private windows(w: number, d: number, h: number, side: number, wingX: number, wingW: number): void {

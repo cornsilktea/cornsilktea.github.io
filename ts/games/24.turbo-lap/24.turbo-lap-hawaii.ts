@@ -187,7 +187,7 @@ class TurboHawaiiScenery extends TurboScenery {
   private buildFalls(): void {
     const falls = new TurboFallingWater(this.three, this.tex, this.land, this.shapes, this.materials.painted), F = TurboHawaiiPlan.FALLS;
     this.group.add(falls.group); this.animations.push(seconds => falls.pour(seconds));
-    this.scatterProps(26, k => { const angle = k / 26 * Math.PI * 2, out = F.poolRadius + TurboRandom.between(-1, 4); return { x: F.poolX + Math.cos(angle) * out, z: F.poolZ + Math.sin(angle) * out, turn: angle }; }, props => props.boulder(TurboRandom.between(0.9, 2.7), [0x4B4742, 0x5B554D, 0x3D3A37, 0x4D5A3C][(Math.random() * 4) | 0]));
+    this.scatterProps(26, k => { const angle = k / 26 * Math.PI * 2, out = F.poolRadius + TurboRandom.between(0, 3), x = F.poolX + Math.cos(angle) * out, z = F.poolZ + Math.sin(angle) * out; return this.land.heightAt(x, z) < TurboFallsCliff.POOL.level + 2.5 ? { x, z, turn: angle } : null; }, props => props.boulder(TurboRandom.between(0.9, 2.7), [0x4B4742, 0x5B554D, 0x3D3A37, 0x4D5A3C][(Math.random() * 4) | 0]));
   }
 
   private indexNear(x: number, z: number): number { let found = 0, best = Infinity; this.line.points.forEach((s, i) => { const d = Math.hypot(s.p.x - x, s.p.z - z); if (d < best) { best = d; found = i; } }); return found; }

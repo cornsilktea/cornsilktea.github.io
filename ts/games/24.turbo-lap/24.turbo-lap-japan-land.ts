@@ -28,6 +28,7 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
   static readonly FLAT_M = 17;
   static readonly BLEND_M = 80;
   static readonly OVER_TUNNEL_M = 13;
+  static readonly ROAD_HALF_M = 12;
   static readonly MOUTH_M = { reach: 52, aside: 32, climb: 9, tube: 14.4, clear: 10.4 };
   static readonly HILLS = [{ x: -530, z: -115, rx: 190, rz: 190, height: 62 }, { x: -340, z: -360, rx: 260, rz: 170, height: 48 }, { x: 20, z: -480, rx: 380, rz: 200, height: 40 }, { x: -680, z: -330, rx: 260, rz: 200, height: 70 }, { x: -505, z: 112, rx: 100, rz: 82, height: 44 }];
   static readonly COLORS = { town: [0.2, 0.195, 0.185], field: [0.2, 0.34, 0.1], wood: [0.1, 0.2, 0.075], rape: [0.72, 0.58, 0.06], young: [0.3, 0.44, 0.12], soil: [0.27, 0.2, 0.12], sand: [0.6, 0.5, 0.34] };
@@ -85,6 +86,8 @@ class TurboJapanLand implements TurboLandGrid, TurboSeaBed {
     if (inner && (!outer || inner.d2 < outer.d2)) return this.heightAt(x, z) < inner.p.y + clear;
     return !!outer && outer.d2 < tube * tube && this.heightAt(x, z) > outer.p.y - 0.4;
   }
+
+  coversRoad(x: number, z: number): boolean { return (this.bored.anyWithin(x, z, TurboJapanLand.ROAD_HALF_M) || this.grounded.anyWithin(x, z, TurboJapanLand.ROAD_HALF_M)) && this.hollowAt(x, z); }
 
   private shaped(x: number, z: number): number {
     if (this.inCanal(x, z)) return -2;
