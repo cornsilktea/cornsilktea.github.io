@@ -123,6 +123,7 @@ class BbRoomCard {
     this.levels = BbRoomCard.LEVELS.map((level) => BbSheetParts.button("bb-room-chip", this.levelRow, BbAiLevel.ALL[level].label, () => change({ level })));
     this.notice = BbHudParts.box("bb-room-notice", mount);
     this.start = BbSheetParts.button("st-btn primary", mount, "시작", () => actions.start());
+    this.start.dataset.buildCheck = "";
     BbSheetParts.button("st-btn", mount, "나가기", () => actions.leave());
   }
 

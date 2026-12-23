@@ -60,6 +60,8 @@
      학급 목록(1~3학년 각 5반, 3학년은 2026-10-29 미리 추가)은 `common/data.js` 의 `CLASSES` 한 곳에만 있다.
    - 대회서버(`?c=contest`)는 `common/data.js` 의 `CONTEST_GAMES` 에 적힌 자료만 나온다. 설명은 `common/data.js` 주석.
    - 파일에 `Content-Security-Policy` 가 있으면 `connect-src` 에 Firebase 주소를 허용한다(docs/common/사용법.md 3절).
+   - **자동 새로고침 두 줄도 처음부터 넣는다**(2026-12-23 선생님 요청, 앞으로 만드는 모든 게임): 잠금 확인 줄 바로 다음에 `common/build-gate.js`·`common/auto-refresh.js`. 새 버전이 올라오면 만들기·입장·랜덤 매칭·시작을 누를 때 저절로 새로 고친다. 쓰는 법은 `docs/common/auto-refresh.md`.
+     **게임이나 `common/` 을 고치면 커밋 직전에 `node tools/game-build.js` 를 실행하고, `node tools/game-build.js --check` 가 통과해야 푸시한다**(번호를 안 올리면 학생 화면이 바뀌지 않는다). 30·45번은 자체 도구가 맡는다.
 2. **파일 이름은 `<번호>.<영문이름>.html`**, 번호는 저장소 최대 번호 + 1 (`ls` 로 확인). 구분자는 점.
 3. **`초기데이터.json` 의 `portal.games` 에 항목 추가**(title·url·memo·order·open·units·unitsSet).
    `open` 은 참고용일 뿐이다 — 제어판에서 등록하면 **어떤 자료든 모든 반에서 잠긴 채로** 시작하고

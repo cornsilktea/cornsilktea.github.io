@@ -30,6 +30,8 @@
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="fpssurvival" data-lan></script>
+<script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122302" data-file="games/25.fps-survival/build.json" data-buttons="#btnStart, #btnCreate, #btnRandom, #btnJoin, #btnTeamStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
@@ -2674,7 +2676,7 @@ class FpsRandomMatch {
     if (this.flow) return this.flow;
     const db = await connectDb();
     if (this.flow) return this.flow;
-    const options = { gameRoot: "fpsbattle", queue: "fpsbattle", partyLimit: FpsRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(FpsRandomMatch.PARTY_LIMIT), headExtra: $("partyNick").parentNode, stats: new AccountStatsOpener(() => fpsReporter.account.openStats(), fpsReporter.guard),
+    const options = { gameRoot: "fpsbattle", queue: "fpsbattle", clientVersion: AutoRefresh.buildNumber(), partyLimit: FpsRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(FpsRandomMatch.PARTY_LIMIT), headExtra: $("partyNick").parentNode, stats: new AccountStatsOpener(() => fpsReporter.account.openStats(), fpsReporter.guard),
       intro: "매칭 시작을 누르면 아무 팀과 최대 2대2로 만나요. 빈자리는 AI가 채워요." };
     const panel = new MkPartyPanel($("overlay"), $("partyMount"), options);
     this.flow = new MkRandomFlow(db, { now: tnow }, T.myId, options, this, panel);

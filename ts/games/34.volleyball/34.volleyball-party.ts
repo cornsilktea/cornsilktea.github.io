@@ -71,6 +71,7 @@ class VbRandomSetup {
     const options: MkFlowOptions = {
       gameRoot: VbPartyPaths.GAME_ROOT,
       queue: "volleyball",
+      clientVersion: AutoRefresh.buildNumber(),
       partyLimit: VbRandomSetup.PARTY_LIMIT,
       matcher: new MkVersusMatcher(VbRandomSetup.PARTY_LIMIT),
       intro: "매칭 시작을 누르면 아무 팀과 2대2로 만나요.",
