@@ -11,6 +11,8 @@ interface TurboDriveEvents {
   roadEndHit(): void;
   bumped(strength: number, x: number, y: number, z: number, nx: number, nz: number): void;
   lapDone(finished: boolean): void;
+  landed(x: number, y: number, z: number): void;
+  climbedBack(): void;
 }
 
 interface TurboDriveInput {
@@ -67,9 +69,46 @@ class TurboContactRules {
   static readonly NOTICE_MAX_IMPULSE = 25;
 }
 
+class TurboLedgeFall {
+  static readonly DEPTH_M = 3;
+  static readonly GRAVITY = 14;
+  static readonly BACK_SEC = 1;
+  static readonly SLOWING = 2.4;
+  static readonly OUT_MPS = 5;
+  static readonly CLEAR_M = 2.6;
+  static readonly FAR_M = 7;
+  static readonly LEAN = 0.45;
+  static readonly LAND_SEC = Math.sqrt(2 * TurboLedgeFall.DEPTH_M / TurboLedgeFall.GRAVITY);
+  active = false;
+  from = 0;
+  private side = 1;
+  private sec = 0;
+
+  get drop(): number { return this.active ? Math.min(TurboLedgeFall.DEPTH_M, TurboLedgeFall.GRAVITY * this.sec * this.sec / 2) : 0; }
+  get lean(): number { return this.active ? this.side * TurboLedgeFall.LEAN * Math.sin(Math.PI * Math.min(1, this.sec / TurboLedgeFall.LAND_SEC)) : 0; }
+  get over(): boolean { return this.sec >= TurboLedgeFall.BACK_SEC; }
+
+  begin(from: number, lateral: number): void { this.active = true; this.from = from; this.side = lateral > 0 ? 1 : -1; this.sec = 0; }
+
+  end(): void { this.active = false; }
+
+  step(dt: number): boolean {
+    const inAir = this.sec < TurboLedgeFall.LAND_SEC;
+    this.sec += dt;
+    return inAir && this.sec >= TurboLedgeFall.LAND_SEC;
+  }
+
+  pushedOut(lateral: number, edge: number, dt: number): number {
+    const reached = Math.max(edge, lateral * this.side), clear = edge + TurboLedgeFall.CLEAR_M;
+    return this.side * Math.min(edge + TurboLedgeFall.FAR_M, reached < clear ? Math.min(clear, reached + TurboLedgeFall.OUT_MPS * dt) : reached);
+  }
+}
+
 class TurboRoad {
   static readonly SEARCH = 40;
   static readonly SLOPE_SPAN = 5;
+  static readonly EDGE_SLACK_M = 0.8;
+  static readonly LEDGE_NOTICE_M = 70;
 
   constructor(readonly line: TurboCourseLine) {}
 
@@ -113,7 +152,15 @@ class TurboRoad {
     return Math.atan2(this.point(i + span).p.y - this.point(i - span).p.y, this.line.step * span * 2) * (-Math.sin(heading) * s.t.x + -Math.cos(heading) * s.t.z);
   }
 
-  isOff(i: number, lateral: number): boolean { const s = this.line.points[i]; return Math.abs(lateral) > (s.lim ? s.lim + 1 : this.line.width / 2 + 0.8); }
+  isOff(i: number, lateral: number): boolean { const s = this.line.points[i]; return Math.abs(lateral) > (s.lim ? s.lim + 1 : this.edge); }
+
+  get edge(): number { return this.line.width / 2 + TurboRoad.EDGE_SLACK_M; }
+
+  onLedge(i: number): boolean { return !!this.line.points[i].ledge; }
+
+  isPastLedge(i: number, x: number, z: number): boolean { return this.onLedge(i) && Math.abs(this.lateral(i, x, z)) > this.edge; }
+
+  ledgeSoon(i: number): boolean { return this.onLedge(i) || this.onLedge(this.line.wrap(i + Math.round(TurboRoad.LEDGE_NOTICE_M / this.line.step))); }
 
   wallAt(i: number): number { return this.line.points[i].lim || this.line.width / 2 + TurboCourseLine.SHOULDER - 1.0; }
 
@@ -227,6 +274,7 @@ class TurboDriver extends TurboBooster {
   off = false; wallT = 0;
   steerVis = 0; rollVis = 0;
   kx = 0; kz = 0; spin = 0; bumpT = 0;
+  readonly fall = new TurboLedgeFall();
 
   constructor(private readonly roadNow: () => TurboRoad, private readonly events: TurboDriveEvents) { super(); }
 
@@ -242,6 +290,7 @@ class TurboDriver extends TurboBooster {
     const i = this.road.line.wrap(index), s = this.road.line.points[i];
     this.x = s.p.x + s.n.x * lat; this.z = s.p.z + s.n.z * lat; this.y = s.p.y; this.v = 0; this.ci = this.prevCi = i;
     this.h = Math.atan2(-s.t.x, -s.t.z);
+    this.fall.end();
     this.stopSliding();
   }
 
@@ -254,11 +303,18 @@ class TurboDriver extends TurboBooster {
 
   startRace(): void { this.lap = 0; this.expected = 0; }
 
-  recover(): void { this.placeAt(this.ci); this.off = false; }
+  recover(): void { this.placeAt(this.fall.active ? this.fall.from : this.ci); this.off = false; }
+
+  roadNotice(): string {
+    if (this.fall.active) return "떨어졌어요 — 곧 길로 돌아갑니다";
+    if (this.off) return "오프로드 — 감속 중";
+    return this.road.ledgeSoon(this.ci) ? "난간 없는 길 — 떨어지지 않게 조심!" : "";
+  }
 
   step(dt: number, input: TurboDriveInput): void {
     const racing = input.phase === "race", pedals = input.pedals;
     const throttle = racing ? (pedals.up ? 1 : 0) - (pedals.down ? 1 : 0) : 0, steer = racing ? (pedals.left ? 1 : 0) - (pedals.right ? 1 : 0) : 0;
+    if (this.fall.active) { this.fallDown(dt); return; }
     this.useBoost(input, dt);
     this.changeSpeed(throttle, input.phase, dt);
     this.turn(steer, dt);
@@ -269,6 +325,7 @@ class TurboDriver extends TurboBooster {
   }
 
   bump(nx: number, nz: number, impulse: number, fromX: number, fromZ: number): void {
+    if (this.fall.active) return;
     const fx = -Math.sin(this.h), fz = -Math.cos(this.h), rx = fromX - this.x, rz = fromZ - this.z;
     const dvx = nx * impulse * TurboContactRules.IMPACT, dvz = nz * impulse * TurboContactRules.IMPACT, along = dvx * fx + dvz * fz;
     this.v += along; this.kx += dvx - fx * along; this.kz += dvz - fz * along;
@@ -332,10 +389,29 @@ class TurboDriver extends TurboBooster {
     this.prevCi = this.ci; this.ci = this.road.nearest(this.x, this.z, this.ci);
     const lat = this.road.lateral(this.ci, this.x, this.z), along = this.road.along(this.ci, this.x, this.z);
     this.y = this.road.heightAt(this.ci, along);
+    if (this.road.isPastLedge(this.ci, this.x, this.z)) { this.dropOff(lat); return; }
     this.off = this.road.isOff(this.ci, lat);
     this.wallT = Math.max(0, this.wallT - dt);
     if (Math.abs(lat) > this.road.wallAt(this.ci)) this.hitWall(lat > 0 ? 1 : -1, along, dt);
     this.stopAtRoadEnd(along);
+  }
+
+  private dropOff(lateral: number): void {
+    this.fall.begin(this.ci, lateral);
+    this.off = this.boostOn = false; this.boostCap = this.boostGain = this.tailT = this.surgeVis = this.surgeFlash = 0;
+    this.stopSliding();
+  }
+
+  private fallDown(dt: number): void {
+    const landed = this.fall.step(dt);
+    this.v *= Math.exp(-TurboLedgeFall.SLOWING * dt);
+    const x = this.x - Math.sin(this.h) * this.v * dt, z = this.z - Math.cos(this.h) * this.v * dt, at = this.road.nearest(x, z, this.ci), inside = this.road.onLedge(at);
+    if (inside) this.ci = this.prevCi = at; else this.v = 0;
+    const s = this.road.line.points[this.ci], along = inside ? this.road.along(this.ci, x, z) : 0, lat = this.fall.pushedOut(this.road.lateral(this.ci, x, z), this.road.edge, dt);
+    this.x = s.p.x + s.n.x * lat + s.t.x * along; this.z = s.p.z + s.n.z * lat + s.t.z * along;
+    this.y = this.road.heightAt(this.ci, along) - this.fall.drop;
+    if (landed) this.events.landed(this.x, this.y, this.z);
+    if (this.fall.over) { this.recover(); this.events.climbedBack(); }
   }
 
   private hitWall(side: number, along: number, dt: number): void {

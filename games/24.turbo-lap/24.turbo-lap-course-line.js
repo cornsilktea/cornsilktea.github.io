@@ -128,6 +128,9 @@ class TurboCourseLine {
         this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
         if (def.narrow)
             this.narrowDown(def.narrow);
+        if (def.ledge)
+            for (let i = this.indexAt(def.ledge.from); i <= this.indexAt(def.ledge.to); i++)
+                this.points[i].ledge = true;
     }
     narrowDown({ from, to, half, widenM, keep }) {
         const last = this.indexAt(to), wide = this.width / 2 + TurboCourseLine.SHOULDER - 1;

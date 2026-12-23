@@ -1,10 +1,12 @@
 type TurboPoint = Three<"Vector3">;
 
-interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number; keep?: number }
+interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number; keep?: number; ledge?: boolean }
 
 interface TurboNarrowPart { from: number; to: number; half: number; widenM: number; keep: number }
 
-interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; points: number[][] }
+interface TurboLedgePart { from: number; to: number }
+
+interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; ledge?: TurboLedgePart; points: number[][] }
 
 class TurboPointGrid {
   private readonly cells = new Map<number, TurboPoint[]>();
@@ -125,6 +127,7 @@ class TurboCourseLine {
     this.start = this.open ? 7 : this.count - 14;
     this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
     if (def.narrow) this.narrowDown(def.narrow);
+    if (def.ledge) for (let i = this.indexAt(def.ledge.from); i <= this.indexAt(def.ledge.to); i++) this.points[i].ledge = true;
   }
 
   private narrowDown({ from, to, half, widenM, keep }: TurboNarrowPart): void {

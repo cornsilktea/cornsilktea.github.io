@@ -75,6 +75,7 @@ class TurboRemoteCar {
         this.hitSentAt = 0;
         this.hitSeq = -1;
         this.steerVis = 0;
+        this.fall = new TurboLedgeFall();
         this.rx = 0;
         this.rz = 0;
         this.rh = 0;
@@ -93,7 +94,7 @@ class TurboRemoteCar {
     }
     get road() { return this.roadNow(); }
     get progressNow() { return this.road.currentProgress(this.prog, this.ci); }
-    get offRoad() { return this.road.isOff(this.ci, this.road.lateral(this.ci, this.x, this.z)); }
+    get offRoad() { return !this.fall.active && this.road.isOff(this.ci, this.road.lateral(this.ci, this.x, this.z)); }
     receive(text, now, keepSnapshots) {
         const a = String(text).split(",");
         if (a.length < TurboStateLine.FIELDS)
@@ -126,11 +127,26 @@ class TurboRemoteCar {
     update(dt, now, spectating) {
         const ease = 1 - Math.exp(-10 * dt), jumped = spectating && this.snaps.length ? this.replay(dt, now) : this.predict(dt, now, ease);
         this.ci = this.road.nearest(this.x, this.z, this.ci);
-        this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z));
+        if (spectating)
+            this.followLedge(this.x, this.z);
+        else
+            this.followLedge(this.rx, this.rz);
+        this.fall.step(dt);
+        this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z)) - this.fall.drop;
         this.steerVis += (this.steer - this.steerVis) * ease;
         return jumped;
     }
     jumpTo(x, z, h) { this.x = x; this.z = z; this.h = h; this.ci = this.road.locate(x, z, this.prog); }
+    followLedge(x, z) {
+        if (!this.fall.active && !this.road.onLedge(this.ci))
+            return;
+        const at = this.road.nearest(x, z, this.ci), past = this.road.isPastLedge(at, x, z);
+        if (past && !this.fall.active)
+            this.fall.begin(at, this.road.lateral(at, x, z));
+        else if (!past)
+            this.fall.end();
+    }
+    get backOnRoad() { return this.fall.active && !this.road.isPastLedge(this.road.nearest(this.rx, this.rz, this.ci), this.rx, this.rz); }
     predict(dt, now, ease) {
         const keep = Math.exp(-TurboRemoteCar.CATCH_UP_RATE * dt);
         this.ex *= keep;
@@ -138,7 +154,7 @@ class TurboRemoteCar {
         this.eh *= keep;
         if (this.nextGuess)
             this.takeNextGuess(this.nextGuess, now);
-        const target = this.guess.poseAt(now), jumped = Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
+        const target = this.guess.poseAt(now), jumped = this.backOnRoad || Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
         if (jumped) {
             this.ex = this.ez = this.eh = 0;
             this.jumpTo(target.x, target.z, target.h);
@@ -225,7 +241,7 @@ class TurboCarContact {
     constructor(notify) {
         this.notify = notify;
     }
-    resolve(me, rivals) { rivals.forEach(rival => { if (rival.seen && !rival.fin && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M)
+    resolve(me, rivals) { rivals.forEach(rival => { if (rival.seen && !rival.fin && !rival.fall.active && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M)
         this.touch(me, rival); }); }
     receive(me, rival, notice, now) {
         const nowMs = performance.now();

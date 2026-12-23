@@ -42,12 +42,13 @@ class TurboGreatWall {
     return parts;
   }
 
-  tower(point: TurboCoursePoint): TurboGeometry {
+  tower(point: TurboCoursePoint, riseAt: (along: number) => number): TurboGeometry {
     const { side: jamb, deep, tall, spring, rise } = TurboGreatWall.TOWER, gate = point.lim! + TurboCourseLine.WALL_GAP_M + 0.3, half = gate + jamb, shape = new this.three.Shape(), hole = new this.three.Path(), parts: TurboGeometry[] = [], sides = 16;
     shape.moveTo(-half, -9); shape.lineTo(half, -9); shape.lineTo(half, tall); shape.lineTo(-half, tall); shape.closePath();
     hole.moveTo(gate, -0.4); for (let k = 0; k <= sides; k++) { const angle = Math.PI * k / sides; hole.lineTo(Math.cos(angle) * gate, spring + Math.sin(angle) * rise); } hole.lineTo(-gate, -0.4); hole.closePath(); shape.holes.push(hole);
     const body = new this.three.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2), uv = body.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / TurboGreatWall.BRICK_M, uv.getY(k) / TurboGreatWall.BRICK_M);
+    this.layOnSlope(body, riseAt);
     parts.push(body);
     [1, -1].forEach(side => {
       for (let x = -half + 1; x <= half - 0.9; x += 2.92) parts.push(this.block(1.8, 2, 0.6).translate(x, tall + 1, side * (deep / 2 - 0.3)));
@@ -56,6 +57,11 @@ class TurboGreatWall {
     parts.push(this.block(half * 1.15, 5, deep * 0.62).translate(0, tall + 2.5, 0));
     const whole = this.mergeGeometries(parts.map(part => part.index ? part.toNonIndexed() : part))!;
     return whole.rotateY(Math.atan2(-point.n.z, point.n.x)).translate(point.p.x, point.p.y, point.p.z);
+  }
+
+  private layOnSlope(body: TurboGeometry, riseAt: (along: number) => number): void {
+    const spots = body.attributes.position;
+    for (let k = 0; k < spots.count; k++) if (spots.getY(k) < 0) spots.setY(k, spots.getY(k) + riseAt(spots.getZ(k)));
   }
 
   private block(w: number, h: number, d: number): TurboGeometry { return this.shapes.scaleBoxUv(new this.three.BoxGeometry(w, h, d), w, h, d, TurboGreatWall.BRICK_M, TurboGreatWall.BRICK_M); }

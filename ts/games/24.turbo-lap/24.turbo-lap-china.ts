@@ -8,7 +8,7 @@ class TurboChinaMaterials {
   private repeated(texture: TurboTexture, across: number, along: number): TurboTexture { texture.repeat.set(across, along); return texture; }
 
   private make() {
-    const std = (params: TurboMaterialParams) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide, wall = new TurboGreatWallPictures(this.tex), city = new TurboShanghaiPictures(this.tex), pit = new TurboPitPictures(this.tex), dirt = pit.trodden(), edging = pit.edging();
+    const std = (params: TurboMaterialParams) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide, wall = new TurboGreatWallPictures(this.tex), city = new TurboShanghaiPictures(this.tex), pit = new TurboPitPictures(this.tex), dirt = pit.trodden(), bare = pit.bareLedge(), edging = pit.edging("#4A3322", "#D8B98C", "#B98F62"), danger = pit.edging("#3A2016", "#F0E2C6", "#C8402A");
     return {
       painted: std({ vertexColors: true, roughness: 0.95, side: both }),
       land: std({ vertexColors: true, roughness: 1 }),
@@ -26,6 +26,9 @@ class TurboChinaMaterials {
       clayWall: std({ color: 0x8A6A4C, emissive: 0x6A4526, emissiveIntensity: 0.42, roughness: 1, side: both }),
       clayFloor: std({ color: 0x7A5C42, emissive: 0x5A3A20, emissiveIntensity: 0.4, roughness: 1, side: both }),
       dirtRoad: std({ map: dirt, emissiveMap: dirt, emissive: 0xFFFFFF, emissiveIntensity: 0.34, roughness: 1 }),
+      dirtLedge: std({ map: bare, emissiveMap: bare, emissive: 0xFFFFFF, emissiveIntensity: 0.34, roughness: 1 }),
+      dangerEdge: std({ map: danger, emissiveMap: danger, emissive: 0xFFFFFF, emissiveIntensity: 0.55, roughness: 1 }),
+      warning: new this.three.MeshBasicMaterial({ map: pit.warning() }),
       dirtEdge: std({ map: edging, emissiveMap: edging, emissive: 0xFFFFFF, emissiveIntensity: 0.4, roughness: 1 }),
       clay: std({ vertexColors: true, emissive: 0x5E3C22, emissiveIntensity: 0.55, roughness: 1 }),
       glow: new this.three.MeshBasicMaterial({ color: 0xFFD79A, side: both }),
@@ -70,7 +73,7 @@ class TurboChinaScenery extends TurboScenery {
 
   protected baseHeight(x: number, z: number): number { return this.land.heightAt(x, z); }
 
-  protected coveringMaterials(): TurboMaterial[] { return super.coveringMaterials().concat(this.materials.brickFloor, this.materials.dirtRoad); }
+  protected coveringMaterials(): TurboMaterial[] { return super.coveringMaterials().concat(this.materials.brickFloor, this.materials.dirtRoad, this.materials.dirtLedge); }
 
   protected coveredMaterials(): TurboMaterial[] { return [this.materials.painted, this.materials.plain, this.materials.land]; }
 
@@ -84,7 +87,8 @@ class TurboChinaScenery extends TurboScenery {
     const { WALL, TUNNEL } = TurboChinaPlan, wallEnd = this.line.indexAt(WALL.to), pit = [this.line.indexAt(TUNNEL.from), this.line.indexAt(TUNNEL.to)];
     this.buildRoadSurface([[0, wallEnd], pit]);
     [[wallEnd, pit[0]], [pit[1], this.line.count - 1]].forEach(([from, to]) => this.buildRoadside(from, to));
-    this.buildDirtRoad(pit[0], pit[1]);
+    const ledge = this.line.points.flatMap((point, i) => point.ledge ? [i] : []), [drop, rise] = [ledge[0], ledge[ledge.length - 1]];
+    this.buildDirtRoad(pit[0], drop); this.buildBareLedge(drop, rise); this.buildDirtRoad(rise, pit[1]);
     this.buildGreatWall(wallEnd);
     this.buildPalace(wallEnd);
     this.buildPit();
@@ -102,10 +106,21 @@ class TurboChinaScenery extends TurboScenery {
   private edges(off: number, side: number, step: number, from: number, to: number): TurboPoint[] { return this.line.railPoints(off, side, step).idx.filter(i => i >= from && i <= to).map(i => this.line.edgeAt(i, off * side, 0)); }
 
   private buildDirtRoad(from: number, to: number): void {
-    const edge = this.line.width / 2, outer = edge + TurboCourseLine.SHOULDER + 0.6, long = (to - from) * this.line.step, { dirtRoad, dirtEdge, clayWall } = this.materials;
+    const edge = this.line.width / 2, outer = edge + TurboCourseLine.SHOULDER + 0.6, long = (to - from) * this.line.step, { dirtRoad, clayWall } = this.materials;
     this.ribbon(this.group, this.line.band(outer, -outer, 0.04, 0.04), Math.round(long / TurboPitPictures.TILE_M), dirtRoad, from, to).receiveShadow = true;
-    [[edge + 0.9, edge, 0.14, 0.08], [-edge, -edge - 0.9, 0.08, 0.14]].forEach(([a, b, ya, yb]) => { this.ribbon(this.group, this.line.band(a, b, ya, yb), Math.round(long / 4), dirtEdge, from, to); });
+    this.layEdging(from, to, this.materials.dirtEdge);
     [1, -1].forEach(side => this.group.add(this.wallStrip(this.edges(edge + TurboCourseLine.SHOULDER, side, 3, from, to), 0, 0.8, clayWall)));
+  }
+
+  private buildBareLedge(from: number, to: number): void {
+    const half = TurboPitPictures.LEDGE_HALF_M;
+    this.ribbon(this.group, this.line.band(half, -half, 0.04, 0.04), Math.round((to - from) * this.line.step / TurboPitPictures.TILE_M * 2), this.materials.dirtLedge, from, to).receiveShadow = true;
+    this.layEdging(from, to, this.materials.dangerEdge);
+  }
+
+  private layEdging(from: number, to: number, material: TurboMaterialSlot): void {
+    const edge = this.line.width / 2, repeat = Math.round((to - from) * this.line.step / 4);
+    [[edge + 0.9, edge, 0.14, 0.08], [-edge, -edge - 0.9, 0.08, 0.14]].forEach(([a, b, ya, yb]) => { this.ribbon(this.group, this.line.band(a, b, ya, yb), repeat, material, from, to); });
   }
 
   private buildRoadside(from: number, last: number): void {
@@ -135,7 +150,7 @@ class TurboChinaScenery extends TurboScenery {
       this.group.add(this.wallStrip(along(0.4, side), -TurboChinaLand.WALL_TALL_M - 1.5, 0.05, this.materials.brickSide));
       this.place(this.group, this.mergeGeometries(wall.battlement(along(0, side)))!, this.materials.brick);
     });
-    [0.108, TurboChinaPlan.WALL.to - 0.0012].forEach(at => this.place(this.group, wall.tower(this.line.points[this.line.indexAt(at)]), this.materials.brick));
+    [0.108, TurboChinaPlan.WALL.to - 0.0012].forEach(at => { const i = this.line.indexAt(at), point = this.line.points[i]; this.place(this.group, wall.tower(point, along => this.line.points[this.line.wrap(i + Math.round(along / this.line.step))].p.y - point.p.y), this.materials.brick); });
   }
 
   private buildPalace(from: number): void {
@@ -166,6 +181,8 @@ class TurboChinaScenery extends TurboScenery {
   private buildPit(): void {
     const from = this.line.indexAt(TurboChinaPlan.TUNNEL.from), to = this.line.indexAt(TurboChinaPlan.TUNNEL.to), pit = new TurboWarriorPit(this.three, this.line, from, to), mouth = new TurboRoadTunnel(this.three, this.line, from, to), stone = this.modeller(), { WARRIORS_PER_ROOM } = TurboChinaScenery;
     this.place(this.group, pit.shell(), this.materials.clayWall).castShadow = false; this.place(this.group, pit.floor(), this.materials.clayFloor).castShadow = false; this.place(this.group, pit.lamps(), this.materials.glow).castShadow = false;
+    this.place(this.group, pit.bank(), this.materials.clayWall).castShadow = false;
+    pit.signs().forEach(({ spot, yaw }) => { this.mesh(this.group, new this.three.PlaneGeometry(5, 2.5), this.materials.warning, spot.x, spot.y, spot.z).rotation.y = yaw; this.mesh(this.group, new this.three.BoxGeometry(0.2, 2.4, 0.2), this.common.pole, spot.x, spot.y - 2.4, spot.z).rotation.y = yaw; });
     [[from, -1], [to, 1]].forEach(([i, facing]) => this.place(this.group, mouth.headwall(stone, i, facing), this.materials.painted));
     this.place(this.group, new TurboTunnelMouths(this.three, this.land).ground(), this.materials.land).castShadow = false;
     const warrior = new TurboTerracottaWarrior(this.three, this.modeller()).build(), places = pit.warriors().map(({ spot, yaw }) => new this.three.Matrix4().makeRotationY(yaw).scale(new this.three.Vector3(1.25, 1.25, 1.25)).setPosition(spot.x, spot.y, spot.z));

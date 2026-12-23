@@ -16,12 +16,51 @@ class TurboPitPictures {
                 this.crack(c, w, h);
         });
     }
-    edging() {
+    bareLedge() {
+        return this.tex.cityCanvas(512, 512, (c, w, h) => {
+            const across = c.createLinearGradient(0, 0, w, 0);
+            [[0, "#A27A54"], [0.5, "#B08960"], [1, "#A27A54"]].forEach(([at, color]) => across.addColorStop(at, color));
+            c.fillStyle = across;
+            c.fillRect(0, 0, w, h);
+            [0.215, 0.335, 0.665, 0.785].forEach(at => { const x = at * w, rut = c.createLinearGradient(x - 17, 0, x + 17, 0); rut.addColorStop(0, "rgba(74,48,28,0)"); rut.addColorStop(0.5, "rgba(74,48,28,0.5)"); rut.addColorStop(1, "rgba(74,48,28,0)"); c.fillStyle = rut; c.fillRect(x - 17, 0, 34, h); });
+            for (let k = 0; k < 1300; k++)
+                this.speck(c, w, h, k);
+            for (let k = 0; k < 13; k++)
+                this.crack(c, w, h);
+        });
+    }
+    warning() {
+        return this.tex.cityCanvas(512, 256, (c, w, h) => {
+            c.fillStyle = "#F2C230";
+            c.fillRect(0, 0, w, h);
+            c.strokeStyle = "#2A1A10";
+            c.lineWidth = 14;
+            c.strokeRect(14, 14, w - 28, h - 28);
+            c.fillStyle = "#2A1A10";
+            c.beginPath();
+            c.moveTo(110, 56);
+            c.lineTo(182, 196);
+            c.lineTo(38, 196);
+            c.closePath();
+            c.fill();
+            c.fillStyle = "#F2C230";
+            c.fillRect(102, 100, 16, 52);
+            c.fillRect(102, 164, 16, 16);
+            c.fillStyle = "#2A1A10";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            c.font = 'bold 66px "Nanum Gothic", "Malgun Gothic", sans-serif';
+            c.fillText("난간 없음", 342, 100);
+            c.font = 'bold 44px "Nanum Gothic", "Malgun Gothic", sans-serif';
+            c.fillText("떨어짐 주의", 342, 172);
+        });
+    }
+    edging(ground, odd, even) {
         return this.tex.cityCanvas(128, 256, (c, w, h) => {
-            c.fillStyle = "#4A3322";
+            c.fillStyle = ground;
             c.fillRect(0, 0, w, h);
             for (let k = 0; k < 4; k++) {
-                c.fillStyle = k % 2 ? "#D8B98C" : "#B98F62";
+                c.fillStyle = k % 2 ? odd : even;
                 c.fillRect(6, k * h / 4 + 4, w - 12, h / 4 - 8);
             }
         });
@@ -48,12 +87,38 @@ class TurboPitPictures {
     }
 }
 TurboPitPictures.TILE_M = 14;
+TurboPitPictures.LEDGE_HALF_M = 8.4;
 class TurboWarriorPit {
     constructor(three, line, from, to) {
         this.three = three;
         this.line = line;
         this.from = from;
         this.to = to;
+        const { ledge } = line.def;
+        this.ledge = ledge ? [line.indexAt(ledge.from), line.indexAt(ledge.to)] : [];
+    }
+    sunk(i) {
+        if (!this.ledge.length)
+            return 0;
+        const outside = Math.max(0, this.ledge[0] - i, i - this.ledge[1]) * this.line.step;
+        return TurboLedgeFall.DEPTH_M * (1 - TurboIslandLand.smooth(outside, 0, TurboWarriorPit.SINK_M));
+    }
+    bank() {
+        const [first, last] = this.ledge, reach = Math.ceil(TurboWarriorPit.SINK_M / this.line.step), positions = [], index = [], wide = TurboWarriorPit.SHOULDER_HALF_M, bare = TurboPitPictures.LEDGE_HALF_M;
+        const run = (a, b, off) => Array.from({ length: b - a + 1 }, (_, k) => [a + k, off]);
+        [1, -1].forEach(side => [run(first - reach, first, wide), [[first, wide], [first, bare]], run(first, last, bare), [[last, bare], [last, wide]], run(last, last + reach, wide)].forEach(part => {
+            const start = positions.length / 3;
+            part.forEach(([i, off]) => [0.05, -this.sunk(i) - 0.2].forEach(up => { const e = this.line.edgeAt(i, side * off, up); positions.push(e.x, e.y, e.z); }));
+            for (let k = 0; k < part.length - 1; k++) {
+                const a = start + k * 2;
+                index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            }
+        }));
+        return this.finished(positions, index);
+    }
+    signs() {
+        const { before, off, up } = TurboWarriorPit.SIGNS;
+        return before.flatMap(metres => [1, -1].map(side => { const i = this.ledge[0] - Math.round(metres / this.line.step), s = this.line.points[i]; return { spot: this.line.edgeAt(i, side * off, up), yaw: Math.atan2(-s.t.x, -s.t.z) }; }));
     }
     opened(i) {
         const inside = Math.min(i - this.from, this.to - i) * this.line.step;
@@ -62,7 +127,7 @@ class TurboWarriorPit {
     shell() {
         const positions = [], index = [], across = TurboWarriorPit.ARCH + 3;
         for (let i = this.from; i <= this.to; i++)
-            this.outline(this.opened(i)).forEach(([side, up]) => { const e = this.line.edgeAt(i, side, up); positions.push(e.x, e.y, e.z); });
+            this.outline(this.opened(i), this.sunk(i)).forEach(([side, up]) => { const e = this.line.edgeAt(i, side, up); positions.push(e.x, e.y, e.z); });
         for (let row = 0; row < this.to - this.from; row++)
             for (let k = 0; k < across - 1; k++) {
                 const a = row * across + k, b = a + across;
@@ -74,7 +139,7 @@ class TurboWarriorPit {
         const positions = [], index = [];
         for (let i = this.from; i <= this.to; i++) {
             const { half } = this.sizeAt(i);
-            [half, -half].forEach(side => { const e = this.line.edgeAt(i, side, -0.12); positions.push(e.x, e.y, e.z); });
+            [half, -half].forEach(side => { const e = this.line.edgeAt(i, side, -this.sunk(i) - 0.12); positions.push(e.x, e.y, e.z); });
         }
         for (let row = 0; row < this.to - this.from; row++) {
             const a = row * 2;
@@ -99,7 +164,7 @@ class TurboWarriorPit {
                 continue;
             const s = this.line.points[i], yaw = Math.atan2(-s.t.x, -s.t.z);
             [1, -1].forEach(side => { for (let row = 0; row < count; row++)
-                places.push({ spot: this.line.edgeAt(i, side * (first + row * apart), -0.1), yaw }); });
+                places.push({ spot: this.line.edgeAt(i, side * (first + row * apart), -0.1 - this.sunk(i)), yaw }); });
         }
         return places;
     }
@@ -107,13 +172,13 @@ class TurboWarriorPit {
         const { MOUTH, HALL } = TurboWarriorPit, t = this.opened(i), mix = (a, b) => a + (b - a) * t;
         return { half: mix(MOUTH.half, HALL.half), wall: mix(MOUTH.wall, HALL.wall), rise: mix(MOUTH.rise, HALL.rise) };
     }
-    outline(t) {
-        const { MOUTH, HALL, ARCH } = TurboWarriorPit, mix = (a, b) => a + (b - a) * t, half = mix(MOUTH.half, HALL.half), wall = mix(MOUTH.wall, HALL.wall), rise = mix(MOUTH.rise, HALL.rise), points = [[half, -0.4], [half, wall]];
+    outline(t, sunk) {
+        const { MOUTH, HALL, ARCH } = TurboWarriorPit, mix = (a, b) => a + (b - a) * t, half = mix(MOUTH.half, HALL.half), wall = mix(MOUTH.wall, HALL.wall), rise = mix(MOUTH.rise, HALL.rise), points = [[half, -0.4 - sunk], [half, wall]];
         for (let k = 1; k < ARCH; k++) {
             const angle = Math.PI * k / ARCH;
             points.push([Math.cos(angle) * half, wall + Math.sin(angle) * rise]);
         }
-        return points.concat([[-half, wall], [-half, -0.4]]);
+        return points.concat([[-half, wall], [-half, -0.4 - sunk]]);
     }
     finished(positions, index) {
         const geometry = new this.three.BufferGeometry();
@@ -130,3 +195,6 @@ TurboWarriorPit.WIDEN_M = 55;
 TurboWarriorPit.ARCH = 18;
 TurboWarriorPit.ROWS = { first: 17, apart: 3.4, count: 4, every: 2 };
 TurboWarriorPit.TRENCH_EVERY = 14;
+TurboWarriorPit.SINK_M = 20;
+TurboWarriorPit.SIGNS = { before: [55, 6], off: 14.4, up: 3.4 };
+TurboWarriorPit.SHOULDER_HALF_M = 12.6;
