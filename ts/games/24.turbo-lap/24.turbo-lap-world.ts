@@ -189,6 +189,7 @@ class TurboNightLights {
 class TurboWorld {
   static readonly ATMOSPHERE: Record<string, TurboAtmosphere> = {
     hawaii: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.HAWAII },
+    china: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.CHINA, nightAir: { near: 220, far: 2300 } },
     japan: { near: 600, far: 6500, camFar: 9000, paved: true, day: TurboDayPlans.JAPAN, nightAir: { near: 220, far: 2300 } },
     seoul: { near: 350, far: 3300, camFar: 4200, paved: true },
     hongkong: { near: 260, far: 2600, camFar: 4200, paved: true, night: true },

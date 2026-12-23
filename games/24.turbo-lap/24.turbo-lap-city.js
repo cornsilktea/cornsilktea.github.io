@@ -188,7 +188,7 @@ class TurboScenery {
     yawAcross(point) { return Math.atan2(-point.n.z, point.n.x); }
     buildRoadSurface(gap) {
         const ground = (m) => { m.receiveShadow = true; return m; };
-        const spans = gap ? [[0, gap[0]], [gap[1], this.line.count - 1]] : [[0, undefined]];
+        const spans = gap ? [[0, gap[0]], [gap[1], this.line.count - 1]].filter(([from, to]) => to > from) : [[0, undefined]];
         const road = (edgeFn, vRepeat, mat) => spans.forEach(([from, to]) => {
             const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
             ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(vRepeat * share)), mat, from, to));

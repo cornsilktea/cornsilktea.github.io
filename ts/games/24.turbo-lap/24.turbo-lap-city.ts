@@ -215,7 +215,7 @@ abstract class TurboScenery {
 
   protected buildRoadSurface(gap?: number[] | null) {
     const ground = (m: Three<"Mesh">) => { m.receiveShadow = true; return m; };
-    const spans: Array<[number, number | undefined]> = gap ? [[0, gap[0]], [gap[1], this.line.count - 1]] : [[0, undefined]];
+    const spans: Array<[number, number | undefined]> = gap ? ([[0, gap[0]], [gap[1], this.line.count - 1]] as Array<[number, number]>).filter(([from, to]) => to > from) : [[0, undefined]];
     const road = (edgeFn: (index: number) => TurboPoint[], vRepeat: number, mat: TurboMaterialSlot) => spans.forEach(([from, to]) => {
       const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
       ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(vRepeat * share)), mat, from, to));
