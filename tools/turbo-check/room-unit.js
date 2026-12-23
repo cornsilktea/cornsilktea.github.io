@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 class RoomCheck {
   constructor() {
     const file = path.join(__dirname, "../../games/24.turbo-lap/24.turbo-lap-room.js");
-    Object.assign(this, vm.runInNewContext(fs.readFileSync(file, "utf8") + ";({TurboRoomRules,TurboSeats,TurboReferee,TurboRaceRoster,TurboLeaveWatch})"));
+    Object.assign(this, vm.runInNewContext(fs.readFileSync(file, "utf8") + ";({TurboRoomRules,TurboSeats,TurboReferee,TurboRaceRoster,TurboLeaveWatch,TurboJudgeTurn})"));
     this.failed = 0; this.passed = 0;
   }
   is(name, got, want) { if (JSON.stringify(got) === JSON.stringify(want)) this.passed++; else { this.failed++; console.log("실패:", name, "\n  나온 값", JSON.stringify(got), "\n  바란 값", JSON.stringify(want)); } }
@@ -69,6 +69,16 @@ class RoomCheck {
     this.is("완주하고 나가면 기록 유지, 대신 달리는 AI 가 있으면 한 줄", roster.report(["a", "bot"]).map(line => [line.id, line.fin, line.quit || 0]), [["a", 0, 0], ["c", 5000, 0], ["bot", 0, 0]]);
     this.is("그냥 나가면 나감", roster.report(["bot"]).map(line => [line.id, line.quit || 0]), [["a", 1], ["c", 0], ["bot", 0]]);
   }
-  run() { this.seats(); this.ranks(); this.points(); this.leaving(); this.roster(); console.log("통과 " + this.passed + " · 문제 " + this.failed); process.exit(this.failed ? 1 : 0); }
+  judging() {
+    const make = () => new this.TurboJudgeTurn(), at = (turn, over, order, now) => { turn.look(now); return turn.isMine(over, order, now); };
+    const until = (order, limit, over = () => true) => { const turn = make(); for (let now = 0; now <= limit; now += 100) if (at(turn, over(now), order, now)) return now; return -1; };
+    this.is("방장은 바로 판정", until(0, 1000), 0);
+    this.is("방장이 멈추면 3초 뒤 다음 사람, 그다음은 1.5초씩 뒤", [until(1, 9000), until(2, 9000), until(3, 9000)], [3000, 4500, 6000]);
+    this.is("순서를 모르면 판정 안 함", until(-1, 20000), -1);
+    this.is("끝날 때가 아니면 다시 센다", until(1, 9000, now => now < 2000 || now >= 4000), 7000);
+    const woken = make(); at(woken, false, 0, 0);
+    this.is("멈췄다 깨어난 방장은 새 소식을 받을 때까지 기다림", [at(woken, true, 0, 20000), at(woken, true, 0, 21000), at(woken, true, 0, 21500)], [false, false, true]);
+  }
+  run() { this.judging(); this.seats(); this.ranks(); this.points(); this.leaving(); this.roster(); console.log("통과 " + this.passed + " · 문제 " + this.failed); process.exit(this.failed ? 1 : 0); }
 }
 new RoomCheck().run();

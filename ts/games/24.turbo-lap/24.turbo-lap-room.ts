@@ -153,3 +153,30 @@ class TurboLeaveWatch {
 
   soloWalkover(gone: string[], presentIds: string[]): string | null { return gone.length && this.started.length >= TurboRoomRules.MIN_SOLO && presentIds.length === 1 ? presentIds[0] : null; }
 }
+
+class TurboJudgeTurn {
+  static readonly HOST_SILENT_MS = 3000;
+  static readonly NEXT_IN_LINE_MS = 1500;
+  static readonly FROZEN_MS = 1500;
+  private overSince: number | null = null;
+  private lookedAt: number | null = null;
+  private wokeAt = -Infinity;
+
+  reset(): void { this.overSince = null; this.lookedAt = null; this.wokeAt = -Infinity; }
+
+  look(now: number): void {
+    if (this.lookedAt !== null && now - this.lookedAt > TurboJudgeTurn.FROZEN_MS) this.wokeAt = now;
+    this.lookedAt = now;
+  }
+
+  isMine(raceOver: boolean, order: number, now: number): boolean {
+    if (!raceOver) { this.overSince = null; return false; }
+    if (this.overSince === null) this.overSince = now;
+    if (order < 0 || now - this.wokeAt < TurboJudgeTurn.FROZEN_MS) return false;
+    return now - this.overSince >= TurboJudgeTurn.waitOf(order);
+  }
+
+  static waitOf(order: number): number {
+    return order === 0 ? 0 : TurboJudgeTurn.HOST_SILENT_MS + (order - 1) * TurboJudgeTurn.NEXT_IN_LINE_MS;
+  }
+}

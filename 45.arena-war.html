@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122201">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122301">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
 </head>
 <body>
@@ -1216,7 +1216,7 @@ SinglePassMaterials.enable(THREE);
       Dom.setText(Dom.$("dfRoomCode"), "방 코드 " + code);
       services.session.leaving = false;
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
-      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null };
+      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null, matchId: null };
       TeamNameSet.shared().reset();
       services.fxView.clear3d();
       services.session.players = {}; services.match.leave();
@@ -1246,6 +1246,7 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(ref.child("pauseAt"), "value", function (s) { services.session.room.pauseAt = s.val() || null; });
       services.session.sub(ref.child("resumeAt"), "value", function (s) { services.session.room.resumeAt = s.val() || null; });
       services.session.sub(ref.child("pausedMs"), "value", function (s) { services.session.room.pausedMs = s.val() || 0; });
+      services.session.sub(ref.child("matchId"), "value", function (s) { services.session.room.matchId = s.val() || null; });
       services.session.sub(ref.child("vsAt"), "value", function (s) { services.session.room.vsAt = s.val() || 0; services.versus.follow(services.screens.now); });
       services.session.sub(ref.child("winner"), "value", function (s) { services.session.room.winner = s.val(); });
       services.session.sub(ref.child("overtimeAt"), "value", function (s) { services.session.room.overtimeAt = s.val(); });
@@ -1259,6 +1260,7 @@ SinglePassMaterials.enable(THREE);
         var st = s.val();
         if (st === null) { if (!services.session.leaving) services.session.exitToStart("방이 종료되었어요."); return; }
         var prev = services.session.room.status; services.session.room.status = st; services.arenaView.syncArena();
+        if (st === "lobby" && prev !== "lobby" && services.randomMatch.ticket()) { services.session.leaveRoom(); return; }
         var keepSpecResult = services.flow.keepsSpecResult(st, prev);
         if (!keepSpecResult) services.flow.releaseSpecResult();
         if (st !== "ended" && !keepSpecResult) Dom.show(Dom.$("endOv"), false);
@@ -1948,7 +1950,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122201;
+    static NUMBER = 2026122301;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -7626,8 +7628,11 @@ SinglePassMaterials.enable(THREE);
         if (mine && services.session.room && services.session.room.winner && services.session.room.winner !== "draw") services.sound.sfx(services.session.room.winner === mine ? "win" : "lose");
       }, 200);
     }
+    canRestart() { var services = this.services, room = services.session.room;
+      return !!room && !room.matchId && !services.randomMatch.ticket();
+    }
     restart() { var services = this.services;
-      if (!services.session.room || services.session.room.status !== "ended") return;
+      if (!services.session.room || services.session.room.status !== "ended" || !this.canRestart()) return;
       if (services.stats.holdActive() || (services.session.room.endedAt && services.clock.now() - services.session.room.endedAt < 1500)) return;
       this.restartPressed = true;
       services.flow.backToLobby();
@@ -18656,6 +18661,7 @@ SinglePassMaterials.enable(THREE);
         Dom.show(Dom.$("endStats"), !!services.session.room.statsNote);
         if (services.session.room.statsNote) Dom.setText(Dom.$("endStats"), services.session.room.statsNote);
         var holdForStats = services.stats.holdActive() && !!services.session.room.roster && !!services.session.room.roster[services.session.myId];
+        Dom.show(Dom.$("btnAgain"), services.flow.specHeld || services.flow.canRestart());
         Dom.$("btnAgain").disabled = services.stats.holdActive();
         Dom.$("btnLeaveEnd").disabled = holdForStats;
         Dom.setText(Dom.$("endBlue"), String(f.blue != null ? f.blue : s.blueKills));
