@@ -1,4 +1,5 @@
 {
+  "title": "FPS 서바이벌",
   "localRoots": ["fpsbattle/rooms", "fpsbattle/parties", "matchQueue/fpsbattle"],
   "teacherOnly": []
 }

@@ -1,3 +1,5 @@
+import { LanActivity, LanPhase } from "./student-activity";
+
 export type LanLevel = "green" | "orange" | "red" | "gray" | "gone";
 
 interface LanStudent {
@@ -11,6 +13,8 @@ interface LanStudent {
   hidden: boolean;
   resumedAt: number;
   place: string;
+  page: string;
+  activity: LanActivity | null;
   goneAt: number;
 }
 
@@ -24,6 +28,8 @@ export interface LanStudentRow {
   silentMs: number;
   place: string;
   connectedAt: number;
+  goneMs: number;
+  activity: { game: string; phase: LanPhase; code: string; room: string; seconds: number } | null;
 }
 
 export class LanSignalLevel {
@@ -39,7 +45,7 @@ export class LanRoster {
 
   join(connection: string, uid: string, name: string, address: string): void {
     const now = Date.now();
-    this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], rawPing: null, heardAt: now, hidden: false, resumedAt: 0, place: "", goneAt: 0 });
+    this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], rawPing: null, heardAt: now, hidden: false, resumedAt: 0, place: "", page: "", activity: null, goneAt: 0 });
   }
 
   pong(uid: string, ms: number, sentAt: number): void {
@@ -51,13 +57,27 @@ export class LanRoster {
     student.samples = [...student.samples, ms].slice(-LanSignalLevel.SAMPLES);
   }
 
-  where(uid: string, place: string, hidden: boolean): void {
+  where(uid: string, place: string, hidden: boolean, page = ""): void {
     const student = this.students.get(uid);
     if (!student) return;
     if (hidden && !student.hidden) this.forgetSamples(student);
     if (!hidden && student.hidden) student.resumedAt = Date.now();
     student.place = place.replace(/[\u0000-\u001f<>]/g, "").slice(0, 30);
+    student.page = page.replace(/[^0-9A-Za-z.\-]/g, "").slice(0, 60);
     student.hidden = hidden;
+  }
+
+  whereabouts(connection: string): { place: string; page: string } {
+    const student = this.students.get(connection);
+    return { place: student?.place || "", page: student?.page || "" };
+  }
+
+  /* 끊긴 학생은 목록에 없으므로 마지막에 하던 일이 그대로 남는다 */
+  follow(activities: Map<string, LanActivity>): void {
+    activities.forEach((activity, connection) => {
+      const student = this.students.get(connection);
+      if (student && !student.goneAt) student.activity = activity;
+    });
   }
 
   leave(uid: string): void {
@@ -99,10 +119,18 @@ export class LanRoster {
           rawPing: measurable ? student.rawPing : null,
           silentMs: Math.max(0, now - student.heardAt),
           place: student.place,
-          connectedAt: student.connectedAt
+          connectedAt: student.connectedAt,
+          goneMs: student.goneAt ? now - student.goneAt : 0,
+          activity: this.activity(student, now)
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  }
+
+  private activity(student: LanStudent, now: number): LanStudentRow["activity"] {
+    if (!student.activity) return null;
+    const { game, phase, code, room, since, heldMs } = student.activity;
+    return { game, phase, code, room, seconds: Math.max(0, Math.floor((heldMs ?? now - since) / 1000)) };
   }
 
   private forgetSamples(student: LanStudent): void {

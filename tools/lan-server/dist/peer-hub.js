@@ -109,6 +109,11 @@ class LanPeerHub {
     openCount() {
         return this.openPeers().length;
     }
+    activitySources() {
+        return Array.from(this.peers.values())
+            .filter((peer) => !!peer.identity)
+            .map((peer) => ({ connection: peer.key, ...this.services.roster.whereabouts(peer.key), paths: peer.data?.watching() || [] }));
+    }
     startMeasuring(loadMs) {
         const open = this.openPeers();
         open.forEach((peer) => peer.sendMessage({ t: "go", loadMs }));
@@ -147,7 +152,7 @@ class LanPeerHub {
         else if (message.t === "pong" && peer.identity)
             this.services.roster.pong(peer.key, Date.now() - Number(message.at), Number(message.at));
         else if (message.t === "where" && peer.identity)
-            this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true);
+            this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true, String(message.page || ""));
     }
     async authenticate(peer, token) {
         try {

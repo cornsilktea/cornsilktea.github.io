@@ -1,4 +1,5 @@
 {
+  "title": "미니게임 모음",
   "localRoots": ["minigames/rooms", "minigames/parties", "matchQueue/minigames"],
   "teacherOnly": []
 }

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.LanStudentGuard = exports.LanRoutes = exports.LanOpenGuard = void 0;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
+const student_activity_1 = require("./student-activity");
 class LanOpenGuard {
     allows() {
         return true;
@@ -16,16 +17,18 @@ class LanRoutes {
     shared;
     localRoots = [];
     teacherOnly = [];
+    catalog = new student_activity_1.LanGameCatalog();
     constructor(root, shared) {
         this.shared = shared;
         const games = (0, node_path_1.join)(root, "games");
         (0, node_fs_1.readdirSync)(games)
-            .map((name) => (0, node_path_1.join)(games, name, "lan-routes.json"))
-            .filter((file) => (0, node_fs_1.existsSync)(file))
-            .forEach((file) => this.add(JSON.parse((0, node_fs_1.readFileSync)(file, "utf8"))));
+            .filter((name) => (0, node_fs_1.existsSync)((0, node_path_1.join)(games, name, "lan-routes.json")))
+            .forEach((name) => this.add(name, JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.join)(games, name, "lan-routes.json"), "utf8"))));
     }
-    add(routes) {
-        this.localRoots.push(...(routes.localRoots || []).map((path) => this.shared.path.clean(path)));
+    add(folder, routes) {
+        const roots = (routes.localRoots || []).map((path) => this.shared.path.clean(path));
+        this.localRoots.push(...roots);
+        this.catalog.add(folder, routes.title || folder, roots);
         this.teacherOnly.push(...(routes.teacherOnly || []).map((path) => this.shared.path.clean(path).split("/")));
     }
 }

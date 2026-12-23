@@ -1,4 +1,5 @@
 {
+  "title": "팀 배틀 아레나",
   "localRoots": ["teambattle/rooms", "teambattle/parties", "matchQueue/teambattle"],
   "teacherOnly": ["teambattle/rooms/*/pauseAt", "teambattle/rooms/*/resumeAt", "teambattle/rooms/*/pausedMs"]
 }

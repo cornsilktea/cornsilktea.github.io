@@ -13,7 +13,7 @@ class LanRoster {
     students = new Map();
     join(connection, uid, name, address) {
         const now = Date.now();
-        this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], rawPing: null, heardAt: now, hidden: false, resumedAt: 0, place: "", goneAt: 0 });
+        this.students.set(connection, { uid, name, address, connectedAt: now, samples: [], rawPing: null, heardAt: now, hidden: false, resumedAt: 0, place: "", page: "", activity: null, goneAt: 0 });
     }
     pong(uid, ms, sentAt) {
         const student = this.students.get(uid);
@@ -25,7 +25,7 @@ class LanRoster {
         student.rawPing = ms;
         student.samples = [...student.samples, ms].slice(-LanSignalLevel.SAMPLES);
     }
-    where(uid, place, hidden) {
+    where(uid, place, hidden, page = "") {
         const student = this.students.get(uid);
         if (!student)
             return;
@@ -34,7 +34,20 @@ class LanRoster {
         if (!hidden && student.hidden)
             student.resumedAt = Date.now();
         student.place = place.replace(/[\u0000-\u001f<>]/g, "").slice(0, 30);
+        student.page = page.replace(/[^0-9A-Za-z.\-]/g, "").slice(0, 60);
         student.hidden = hidden;
+    }
+    whereabouts(connection) {
+        const student = this.students.get(connection);
+        return { place: student?.place || "", page: student?.page || "" };
+    }
+    /* 끊긴 학생은 목록에 없으므로 마지막에 하던 일이 그대로 남는다 */
+    follow(activities) {
+        activities.forEach((activity, connection) => {
+            const student = this.students.get(connection);
+            if (student && !student.goneAt)
+                student.activity = activity;
+        });
     }
     leave(uid) {
         const student = this.students.get(uid);
@@ -76,10 +89,18 @@ class LanRoster {
                 rawPing: measurable ? student.rawPing : null,
                 silentMs: Math.max(0, now - student.heardAt),
                 place: student.place,
-                connectedAt: student.connectedAt
+                connectedAt: student.connectedAt,
+                goneMs: student.goneAt ? now - student.goneAt : 0,
+                activity: this.activity(student, now)
             };
         })
             .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    }
+    activity(student, now) {
+        if (!student.activity)
+            return null;
+        const { game, phase, code, room, since, heldMs } = student.activity;
+        return { game, phase, code, room, seconds: Math.max(0, Math.floor((heldMs ?? now - since) / 1000)) };
     }
     forgetSamples(student) {
         student.samples = [];

@@ -49,6 +49,10 @@ export class LanRelaySession {
     this.relay.leave(this, Array.from(this.disconnects));
   }
 
+  watching(): string[] {
+    return Array.from(this.subscriptions);
+  }
+
   forward(writes: LanResolvedWrite[]): void {
     const covers = this.relay.shared.path.covers;
     const paths = Array.from(this.subscriptions);
