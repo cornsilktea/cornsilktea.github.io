@@ -4,6 +4,11 @@ class TurboTunnelMouths {
 
   constructor(private readonly three: ThreeModule, private readonly land: TurboJapanLand) {}
 
+  private blocksWay(x: number, z: number, size: number): boolean {
+    if (this.land.hollowAt(x + size / 2, z + size / 2)) return true;
+    return [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => this.land.coversRoad(x + a * size, z + b * size));
+  }
+
   ground(): TurboGeometry {
     const { land } = this, { FINE, SLOPE_M } = TurboTunnelMouths, { x, z } = land.frame, size = land.cell / FINE, spots: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], index: number[] = [], normal = new this.three.Vector3();
     land.patchedCells().forEach(([column, row]) => {
@@ -12,7 +17,7 @@ class TurboTunnelMouths {
         const px = x0 + a * size, pz = z0 + b * size, y = land.heightAt(px, pz); normal.set(land.heightAt(px - SLOPE_M, pz) - land.heightAt(px + SLOPE_M, pz), SLOPE_M * 2, land.heightAt(px, pz - SLOPE_M) - land.heightAt(px, pz + SLOPE_M)).normalize();
         spots.push(px, y, pz); normals.push(normal.x, normal.y, normal.z); uvs.push((px - x) / land.frame.width, 1 - (pz - z) / land.frame.depth); colors.push(...land.paintAt(px, pz, y));
       }
-      for (let b = 0; b < FINE; b++) for (let a = 0; a < FINE; a++) { if (land.hollowAt(x0 + (a + 0.5) * size, z0 + (b + 0.5) * size)) continue; const k = first + b * (FINE + 1) + a, down = k + FINE + 1; index.push(k, down, k + 1, k + 1, down, down + 1); }
+      for (let b = 0; b < FINE; b++) for (let a = 0; a < FINE; a++) { if (this.blocksWay(x0 + a * size, z0 + b * size, size)) continue; const k = first + b * (FINE + 1) + a, down = k + FINE + 1; index.push(k, down, k + 1, k + 1, down, down + 1); }
     });
     const geometry = new this.three.BufferGeometry(), put = (name: string, list: number[], items: number) => geometry.setAttribute(name, new this.three.Float32BufferAttribute(list, items)); put("position", spots, 3); put("normal", normals, 3); put("uv", uvs, 2); put("color", colors, 3);
     return geometry.setIndex(index);

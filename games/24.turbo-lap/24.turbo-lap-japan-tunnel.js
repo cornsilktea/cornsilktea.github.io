@@ -4,6 +4,11 @@ class TurboTunnelMouths {
         this.three = three;
         this.land = land;
     }
+    blocksWay(x, z, size) {
+        if (this.land.hollowAt(x + size / 2, z + size / 2))
+            return true;
+        return [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => this.land.coversRoad(x + a * size, z + b * size));
+    }
     ground() {
         const { land } = this, { FINE, SLOPE_M } = TurboTunnelMouths, { x, z } = land.frame, size = land.cell / FINE, spots = [], normals = [], uvs = [], colors = [], index = [], normal = new this.three.Vector3();
         land.patchedCells().forEach(([column, row]) => {
@@ -19,7 +24,7 @@ class TurboTunnelMouths {
                 }
             for (let b = 0; b < FINE; b++)
                 for (let a = 0; a < FINE; a++) {
-                    if (land.hollowAt(x0 + (a + 0.5) * size, z0 + (b + 0.5) * size))
+                    if (this.blocksWay(x0 + a * size, z0 + b * size, size))
                         continue;
                     const k = first + b * (FINE + 1) + a, down = k + FINE + 1;
                     index.push(k, down, k + 1, k + 1, down, down + 1);

@@ -120,7 +120,7 @@ class TurboIslandProps {
 
   lighthouse(): void {
     const m = this.model, white = 0xF3F0E8, red = 0xB5382E;
-    m.pillar(3.9, 3.9, 1.2, 0, 0, 0, 0xB9B2A4, 20); m.pillar(3, 2.2, 13, 0, 1.2, 0, white, 24); m.pillar(3.1, 3.1, 0.4, 0, 14.2, 0, 0x4A4C50, 20); m.pillar(1.75, 1.75, 2.5, 0, 14.6, 0, 0x9CC1CE, 12); m.pillar(2.2, 0.3, 1.8, 0, 17.1, 0, red, 20); m.add(new this.three.SphereGeometry(0.34, 8, 6).translate(0, 19.1, 0), red);
+    m.pillar(3.9, 3.9, 8.2, 0, -7, 0, 0xB9B2A4, 20); m.box(7.6, 7.4, 5.6, -8.2, -7, 1, 0xB9B2A4); m.pillar(3, 2.2, 13, 0, 1.2, 0, white, 24); m.pillar(3.1, 3.1, 0.4, 0, 14.2, 0, 0x4A4C50, 20); m.pillar(1.75, 1.75, 2.5, 0, 14.6, 0, 0x9CC1CE, 12); m.pillar(2.2, 0.3, 1.8, 0, 17.1, 0, red, 20); m.add(new this.three.SphereGeometry(0.34, 8, 6).translate(0, 19.1, 0), red);
     for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; m.box(0.07, 1, 0.07, Math.cos(a) * 2.95, 14.6, Math.sin(a) * 2.95, 0x4A4C50); }
     m.add(new this.three.TorusGeometry(2.95, 0.05, 4, 24).rotateX(Math.PI / 2).translate(0, 15.6, 0), 0x4A4C50); [[0, 4], [0.5, 8.5]].forEach(([a, y]) => m.add(new this.three.BoxGeometry(0.9, 1.5, 0.4).translate(0, y, 2.55 - y * 0.03).rotateY(a), 0x33424C));
     m.box(7, 3.1, 5, -8.2, 0.2, 1, white); m.roof(8.4, 6.4, 1.9, 4, -8.2, 3.3, 1, red); m.box(1, 2.1, 0.12, -7.4, 0.3, 3.5, 0x40525C); m.box(1.3, 1.1, 0.12, -9.8, 1.4, 3.5, 0x40525C);
@@ -129,6 +129,52 @@ class TurboIslandProps {
   boulder(size: number, hex: number): void { this.model.add(this.shapes.lumpy(new this.three.IcosahedronGeometry(size, 1).scale(1, 0.72, 0.9), 0.36), hex, 0.22); }
 
   torch(): void { const m = this.model; m.pillar(0.09, 0.07, 2.7, 0, 0, 0, 0x6B4A30, 6); m.pillar(0.12, 0.24, 0.42, 0, 2.6, 0, 0x3D2D22, 8); m.add(new this.three.ConeGeometry(0.17, 0.55, 7).translate(0, 3.28, 0), 0xFFB347); }
+}
+
+class TurboFallsCliff {
+  static readonly RIM_M = 24;
+  static readonly SEARCH_M = 58;
+  static readonly HALF_M = 21;
+  static readonly POOL = { level: 17.7, radius: 11.5, bank: 15, deep: 3.4 };
+  private readonly sideX = -TurboHawaiiPlan.FALLS.faceZ;
+  private readonly sideZ = TurboHawaiiPlan.FALLS.faceX;
+
+  constructor(private readonly land: TurboIslandLand, private readonly surface: TurboRockSurface) {}
+
+  spot(shift: number, out: number, y: number): number[] { const F = TurboHawaiiPlan.FALLS; return [F.x + F.faceX * out + this.sideX * shift, y, F.z + F.faceZ * out + this.sideZ * shift]; }
+
+  groundAt(shift: number, out: number): number { const [x, , z] = this.spot(shift, out, 0); return this.land.heightAt(x, z); }
+
+  rim(shift: number): number { return this.groundAt(shift, TurboFallsCliff.RIM_M); }
+
+  wallAt(shift: number, y: number): number {
+    let out = TurboFallsCliff.RIM_M;
+    while (out < TurboFallsCliff.SEARCH_M && this.groundAt(shift, out) > y) out += 0.25;
+    return out;
+  }
+
+  bulge(shift: number, y: number): number {
+    const edge = 1 - Math.pow(Math.min(1, Math.abs(shift) / TurboFallsCliff.HALF_M), 3);
+    return (0.5 + 3.4 * this.surface.rough(shift * 0.21, y * 0.09, 4)) * edge - 1.6 * (1 - edge);
+  }
+
+  rock(): TurboGeometry {
+    const rows = 26, columns = 34, { HALF_M, POOL } = TurboFallsCliff;
+    return this.surface.sheet(rows, columns, (r, k) => {
+      const t = r / rows, shift = (k / columns * 2 - 1) * HALF_M, y = this.rim(shift) - 0.6 + (POOL.level - 2 - this.rim(shift)) * t;
+      return this.spot(shift, this.wallAt(shift, y) + (r ? this.bulge(shift, y) : -2.5), y);
+    }, 0.95, 1, true);
+  }
+
+  stream(shift: number): number[][] {
+    const steps = 22, top = this.rim(shift) - 0.4, path = [-7, -3.5].map(back => this.spot(shift, TurboFallsCliff.RIM_M + back, this.groundAt(shift, TurboFallsCliff.RIM_M + back) + 0.2));
+    let out = TurboFallsCliff.RIM_M;
+    for (let k = 0; k <= steps; k++) {
+      const y = top + (TurboFallsCliff.POOL.level - top) * k / steps;
+      out = Math.max(out, ...[-1.5, 0, 1.5].map(near => this.wallAt(shift + near, y) + Math.max(0, this.bulge(shift + near, y))) ); path.push(this.spot(shift, out + 0.5, y));
+    }
+    return path;
+  }
 }
 
 class TurboFallingWater {
@@ -145,27 +191,22 @@ class TurboFallingWater {
     });
     this.flow.wrapS = this.flow.wrapT = three.RepeatWrapping;
     const sheet = new three.MeshLambertMaterial({ map: this.flow, transparent: true, depthWrite: false, side: three.DoubleSide, emissive: 0x6E7E86, emissiveMap: this.flow }); sheet.forceSinglePass = true;
-    const ledge = (shift: number, y: number) => { let out = F.radius - 9; while (out < F.radius + 16 && land.heightAt(F.x + F.faceX * out + sideX * shift, F.z + F.faceZ * out + sideZ * shift) > y - 0.6) out += 0.5; return out; };
-    const surface = new TurboRockSurface(three, shapes), rows = 26, columns = 44;
-    const face = new three.Mesh(surface.sheet(rows, columns, (r, k) => {
-      const t = r / rows, shift = (k / columns - 0.5) * 74, y = F.top + 3 - (F.top + 5 - F.poolHeight) * t, crag = surface.rough(shift * 0.17, y * 0.07, 4), rim = Math.abs(k / columns - 0.5) * 2;
-      const out = Math.sqrt(Math.max(4, F.radius * F.radius - shift * shift * 0.72)) - 1 + t * 5 + crag * 6.5 - 8 * Math.pow(rim, 6) - (r === 0 ? 7 : 0);
-      return [F.x + F.faceX * out + sideX * shift, y, F.z + F.faceZ * out + sideZ * shift];
-    }, 0.95, 1, true), painted); face.receiveShadow = true; this.group.add(face);
-    [[0, 9.5, 1], [-9, 3, 0.7], [7.6, 2.2, 0.86]].forEach(([shift, width, reach]) => {
-      const steps = 16, positions: number[] = [], uvs: number[] = [], index: number[] = [], topY = F.top + 0.6 - (1 - reach) * 16;
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps, y = topY + (F.poolHeight - topY) * t, spread = width * (0.9 + 0.35 * t) / 2; const out = Math.max(ledge(shift, y), F.radius + t * 5 + 4.6);
-        const x = F.x + F.faceX * out + sideX * shift, z = F.z + F.faceZ * out + sideZ * shift;
-        [-1, 1].forEach(side => { positions.push(x + sideX * side * spread, y, z + sideZ * side * spread); uvs.push(side < 0 ? 0 : 1, -t * 2.2); });
-        if (k < steps) { const a = k * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      }
+    const cliff = new TurboFallsCliff(land, new TurboRockSurface(three, shapes)), { level, radius, bank, deep } = TurboFallsCliff.POOL;
+    const face = new three.Mesh(cliff.rock(), painted); face.receiveShadow = true; this.group.add(face);
+    [[0, 9.5], [-9, 3], [7.6, 2.2]].forEach(([shift, width]) => {
+      const positions: number[] = [], uvs: number[] = [], index: number[] = [], path = cliff.stream(shift), last = path.length - 1; let run = 0;
+      path.forEach(([x, y, z], k) => {
+        const spread = width * (0.9 + 0.35 * k / last) / 2; if (k) run += Math.hypot(x - path[k - 1][0], y - path[k - 1][1], z - path[k - 1][2]);
+        [-1, 1].forEach(side => { positions.push(x + sideX * side * spread, y, z + sideZ * side * spread); uvs.push(side < 0 ? 0 : 1, -run / 26); });
+        if (k < last) { const c = k * 2; index.push(c, c + 2, c + 1, c + 1, c + 2, c + 3); }
+      });
       const g = new three.BufferGeometry(); g.setAttribute("position", new three.Float32BufferAttribute(positions, 3)); g.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2)); g.setIndex(index); g.computeVertexNormals();
       const mesh = new three.Mesh(g, sheet); mesh.renderOrder = TurboScenery.DRAW_LAST + 2; this.group.add(mesh);
     });
-    const pool = new three.Mesh(new three.CircleGeometry(F.poolRadius + 5, 30).rotateX(-Math.PI / 2), new three.MeshStandardMaterial({ color: 0x3E8F88, roughness: 0.12, metalness: 0.1 })); pool.position.set(F.poolX, F.poolHeight, F.poolZ); this.group.add(pool);
+    const pool = new three.Mesh(new three.CircleGeometry(radius, 30).rotateX(-Math.PI / 2), new three.MeshStandardMaterial({ color: 0x3E8F88, roughness: 0.12, metalness: 0.1 })); pool.position.set(F.poolX, level, F.poolZ); this.group.add(pool);
+    const shore = new three.Mesh(new three.CylinderGeometry(radius, bank, deep, 30, 1, true), new three.MeshStandardMaterial({ color: 0x5B554D, roughness: 0.95 })); shore.position.set(F.poolX, level - deep / 2 + 0.04, F.poolZ); shore.receiveShadow = true; this.group.add(shore);
     const puff = tex.cityCanvas(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,0.6)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, w); });
-    [-4, 0.5, 5].forEach((shift, k) => { const mist = new three.Sprite(new three.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.55 })); mist.scale.set(13, 7 + k, 1); mist.position.set(F.x + F.faceX * (F.radius + 9) + sideX * shift, F.poolHeight + 2.4, F.z + F.faceZ * (F.radius + 9) + sideZ * shift); this.group.add(mist); });
+    [-4, 0.5, 5].forEach((shift, k) => { const mist = new three.Sprite(new three.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.55 })); mist.scale.set(13, 7 + k, 1); const [x, y, z] = cliff.spot(shift, F.radius + 9, level + 2.2); mist.position.set(x, y, z); this.group.add(mist); });
   }
 
   pour(seconds: number): void { this.flow.offset.y = (seconds * 0.55) % 1; }
