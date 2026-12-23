@@ -1,4 +1,5 @@
 {
+  "title": "미드나잇 좀비 아웃브레이크",
   "localRoots": ["zombieoutbreak/rooms", "zombieoutbreak/parties", "matchQueue/zombieoutbreak"],
   "teacherOnly": []
 }

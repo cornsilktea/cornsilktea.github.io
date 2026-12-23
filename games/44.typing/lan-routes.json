@@ -1,4 +1,5 @@
 {
+  "title": "타자 연습",
   "localRoots": ["typingterritory/rooms", "typingterritory/parties", "matchQueue/typingterritory"],
   "teacherOnly": []
 }

@@ -6,6 +6,9 @@ class LanClock {
     now() {
         return Date.now() + this.offset;
     }
+    ahead() {
+        return this.offset;
+    }
     align(serverStamp, sentAt, receivedAt) {
         if (serverStamp > 0)
             this.offset = Math.round(serverStamp - (sentAt + receivedAt) / 2);

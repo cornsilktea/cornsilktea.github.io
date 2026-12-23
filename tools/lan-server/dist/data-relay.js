@@ -53,6 +53,9 @@ class LanRelaySession {
         this.open = false;
         this.relay.leave(this, Array.from(this.disconnects));
     }
+    watching() {
+        return Array.from(this.subscriptions);
+    }
     forward(writes) {
         const covers = this.relay.shared.path.covers;
         const paths = Array.from(this.subscriptions);

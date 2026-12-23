@@ -1,4 +1,5 @@
 {
+  "title": "눈싸움 배틀로얄",
   "localRoots": ["snowroyale/rooms", "snowroyale/parties", "matchQueue/snowroyale_duos", "matchQueue/snowroyale_solo"],
   "teacherOnly": []
 }

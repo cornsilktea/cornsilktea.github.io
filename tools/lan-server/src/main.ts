@@ -13,12 +13,26 @@ import { LanPingLog } from "./ping-log";
 import { LanResultBook } from "./result-book";
 import { LanRoster } from "./roster";
 import { LanServerLoad } from "./server-load";
-import { LanSharedTree } from "./shared-tree";
+import { LanJsonValue, LanSharedTree } from "./shared-tree";
+import { LanActivityReader, LanActivityWorld } from "./student-activity";
 import { LanTeacherCredential } from "./teacher-credential";
 import { LanWifiStartupCheck } from "./wifi-tuning";
 
+class LanRelayWorld implements LanActivityWorld {
+  constructor(private readonly relay: LanDataRelay, private readonly clock: LanClock) {}
+
+  get serverOffset(): number {
+    return this.clock.ahead();
+  }
+
+  read(path: string): LanJsonValue {
+    return this.relay.tree.get(path);
+  }
+}
+
 class LanServerApp {
   private static readonly NAME_REFRESH_MS = 15000;
+  private static readonly ACTIVITY_MS = 1000;
 
   private readonly config = new LanConfig();
   private readonly desktop = LanDesktop.current();
@@ -28,14 +42,16 @@ class LanServerApp {
   private readonly relay = new LanDataRelay(this.shared, this.clock);
   private readonly roster = new LanRoster();
   private readonly load = new LanServerLoad();
+  private readonly routes = new LanRoutes(this.config.root, this.shared);
   private readonly hub = new LanPeerHub({
     udpPort: this.config.udpPort,
     relay: this.relay,
     roster: this.roster,
     verifier: new LanTokenVerifier(new LanSchoolPolicy(this.config.root), this.clock),
-    routes: new LanRoutes(this.config.root, this.shared),
+    routes: this.routes,
     load: this.load
   });
+  private readonly activities = new LanActivityReader(new LanRelayWorld(this.relay, this.clock), this.routes.catalog);
   private readonly book = new LanResultBook(this.config.resultDirectory);
   private readonly room = new LanFirebaseRoom(
     this.config.dbUrl,
@@ -53,6 +69,7 @@ class LanServerApp {
     await this.http.listen();
     await this.network.refreshNames();
     setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
+    setInterval(() => this.roster.follow(this.activities.readAll(this.hub.activitySources())), LanServerApp.ACTIVITY_MS);
     const pingLog = new LanPingLog(this.config.resultDirectory, this.roster, this.load);
     setInterval(() => pingLog.write(this.room.activeClass()), LanPingLog.EVERY_MS);
     const url = "http://localhost:" + this.config.httpPort + "/";

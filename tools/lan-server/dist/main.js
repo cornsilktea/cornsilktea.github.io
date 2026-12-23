@@ -16,10 +16,26 @@ const result_book_1 = require("./result-book");
 const roster_1 = require("./roster");
 const server_load_1 = require("./server-load");
 const shared_tree_1 = require("./shared-tree");
+const student_activity_1 = require("./student-activity");
 const teacher_credential_1 = require("./teacher-credential");
 const wifi_tuning_1 = require("./wifi-tuning");
+class LanRelayWorld {
+    relay;
+    clock;
+    constructor(relay, clock) {
+        this.relay = relay;
+        this.clock = clock;
+    }
+    get serverOffset() {
+        return this.clock.ahead();
+    }
+    read(path) {
+        return this.relay.tree.get(path);
+    }
+}
 class LanServerApp {
     static NAME_REFRESH_MS = 15000;
+    static ACTIVITY_MS = 1000;
     config = new config_1.LanConfig();
     desktop = desktop_1.LanDesktop.current();
     network = new network_info_1.LanNetworkInfo(() => this.desktop.networkNames());
@@ -28,14 +44,16 @@ class LanServerApp {
     relay = new data_relay_1.LanDataRelay(this.shared, this.clock);
     roster = new roster_1.LanRoster();
     load = new server_load_1.LanServerLoad();
+    routes = new access_1.LanRoutes(this.config.root, this.shared);
     hub = new peer_hub_1.LanPeerHub({
         udpPort: this.config.udpPort,
         relay: this.relay,
         roster: this.roster,
         verifier: new id_token_1.LanTokenVerifier(new id_token_1.LanSchoolPolicy(this.config.root), this.clock),
-        routes: new access_1.LanRoutes(this.config.root, this.shared),
+        routes: this.routes,
         load: this.load
     });
+    activities = new student_activity_1.LanActivityReader(new LanRelayWorld(this.relay, this.clock), this.routes.catalog);
     book = new result_book_1.LanResultBook(this.config.resultDirectory);
     room = new firebase_room_1.LanFirebaseRoom(this.config.dbUrl, this.hub, this.book, this.network, this.config.httpPort, this.clock, new teacher_credential_1.LanTeacherCredential(this.config.renewUrl, this.clock));
     http = new http_server_1.LanHttpServer({ config: this.config, network: this.network, hub: this.hub, book: this.book, room: this.room, relay: this.relay, roster: this.roster });
@@ -44,6 +62,7 @@ class LanServerApp {
         await this.http.listen();
         await this.network.refreshNames();
         setInterval(() => void this.network.refreshNames(), LanServerApp.NAME_REFRESH_MS);
+        setInterval(() => this.roster.follow(this.activities.readAll(this.hub.activitySources())), LanServerApp.ACTIVITY_MS);
         const pingLog = new ping_log_1.LanPingLog(this.config.resultDirectory, this.roster, this.load);
         setInterval(() => pingLog.write(this.room.activeClass()), ping_log_1.LanPingLog.EVERY_MS);
         const url = "http://localhost:" + this.config.httpPort + "/";

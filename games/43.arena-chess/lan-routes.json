@@ -1,4 +1,5 @@
 {
+  "title": "아레나 체스",
   "localRoots": ["arenachess/rooms", "arenachess/parties", "matchQueue/arenachess"],
   "teacherOnly": []
 }

@@ -1,32 +1,4 @@
 "use strict";
-class LanStudentTable {
-    constructor(summary, body) {
-        this.summary = summary;
-        this.body = body;
-    }
-    paint(students) {
-        const count = (level) => students.filter((student) => student.level === level).length;
-        this.summary.textContent = "접속 " + (students.length - count("gone")) + "명 · " +
-            Object.keys(LanStudentTable.LABELS).map((level) => LanStudentTable.LABELS[level] + " " + count(level)).join(" · ");
-        this.body.textContent = "";
-        students.forEach((student) => this.body.appendChild(this.row(student)));
-    }
-    row(student) {
-        const line = document.createElement("tr");
-        const light = document.createElement("td");
-        const dot = document.createElement("span");
-        dot.className = "dot " + student.level;
-        light.append(dot, LanStudentTable.LABELS[student.level]);
-        line.appendChild(light);
-        [student.name, student.address || "-", student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            line.appendChild(cell);
-        });
-        return line;
-    }
-}
-LanStudentTable.LABELS = { green: "좋음", orange: "느림", red: "나쁨", gray: "화면 꺼짐·다른 앱", gone: "끊김" };
 class LanAutoStartRequest {
     constructor(search, options) {
         this.options = options;
@@ -54,6 +26,7 @@ class LanTeacherPage {
         this.auth = new AccountAuthClient();
         this.user = null;
         this.state = null;
+        this.qrOpen = false;
         this.shownLink = "";
         this.shownCheckLink = "";
         this.tokenSentAt = 0;
@@ -65,7 +38,8 @@ class LanTeacherPage {
         this.goButton = this.element("ltGo");
         this.error = this.element("ltError");
         this.load = this.element("ltLoad");
-        this.students = new LanStudentTable(this.element("ltStudentSummary"), this.element("ltStudents"));
+        this.qrButton = this.element("ltQrToggle");
+        this.board = new LanTeacherBoard();
         this.autoStart = new LanAutoStartRequest(location.search, this.klass);
     }
     start() {
@@ -76,6 +50,7 @@ class LanTeacherPage {
         this.startButton.addEventListener("click", () => void this.startServer());
         this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
         this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", { loadMs: Number(this.load.value) })));
+        this.qrButton.addEventListener("click", () => this.toggleQr());
         void this.attempt(async () => {
             await this.auth.prepare();
             this.auth.watch((user) => this.onUser(user));
@@ -159,7 +134,7 @@ class LanTeacherPage {
             (state.addresses.map((item) => "노트북 와이파이: " + (item.wifi || "이름 확인 못함") + " · 주소 " + item.address + " (" + item.name + ")").join(" / ") || "와이파이 연결 없음") +
                 " · TCP " + state.port + " · UDP " + state.udpPort + " · 지금 연결 " + state.connected + "대";
         this.paintShare(state.klass);
-        this.students.paint(state.students);
+        this.board.paint(state.students);
         const summary = state.summary;
         this.element("ltSummary").textContent = summary.total
             ? "측정 " + summary.total + "대 · 성공 " + summary.ok + " · 실패 " + summary.failed + " · 평균 " + summary.avg + "ms · 95%(가장 나쁜 기기) " + summary.p95 + "ms · 최대 " + summary.max + "ms"
@@ -173,8 +148,16 @@ class LanTeacherPage {
             : "";
         this.element("ltFile").textContent = state.file ? "결과 파일: " + state.file : "";
     }
+    toggleQr() {
+        this.qrOpen = !this.qrOpen;
+        this.paintShare(this.state?.klass || "");
+    }
     paintShare(klass) {
-        this.element("ltShare").hidden = !klass;
+        this.element("ltTitle").textContent = klass ? this.klass.selectedOptions[0].text + " · 켜짐" : "꺼짐";
+        this.element("ltShare").hidden = !klass || !this.qrOpen;
+        this.qrButton.hidden = !klass;
+        this.qrButton.textContent = this.qrOpen ? "접속 QR 접기" : "접속 QR 보기";
+        this.qrButton.setAttribute("aria-expanded", String(this.qrOpen));
         this.element("ltCheckShare").hidden = !klass;
         this.element("ltCheckHint").hidden = !!klass;
         if (!klass)

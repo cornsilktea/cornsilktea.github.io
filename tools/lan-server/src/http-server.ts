@@ -40,6 +40,7 @@ export class LanHttpServer {
   };
   private static readonly TEACHER_FILES: Record<string, string> = {
     "/": "tools/lan-server/teacher.html",
+    "/common/lan-teacher-board.js": "common/lan-teacher-board.js",
     "/common/lan-teacher.js": "common/lan-teacher.js",
     "/common/qrcode.js": "common/qrcode.js"
   };

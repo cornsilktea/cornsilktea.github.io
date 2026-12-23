@@ -148,6 +148,6 @@ class LanClassroomLink {
   }
 
   private sendPlace(): void {
-    if (this.signedIn) this.peer.send({ t: "where", place: this.place, hidden: document.hidden });
+    if (this.signedIn) this.peer.send({ t: "where", place: this.place, hidden: document.hidden, page: location.pathname.split("/").pop() || "" });
   }
 }

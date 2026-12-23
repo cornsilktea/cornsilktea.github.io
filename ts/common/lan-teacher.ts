@@ -1,10 +1,8 @@
-type LanStudentLevel = "green" | "orange" | "red" | "gray" | "gone";
-
 interface LanTeacherState {
   klass: string;
   error: string;
   connected: number;
-  students: Array<{ uid: string; name: string; address: string; level: LanStudentLevel; ping: number | null; place: string; connectedAt: number }>;
+  students: LanStudentReport[];
   addresses: Array<{ name: string; address: string; wifi: string }>;
   port: number;
   udpPort: number;
@@ -13,35 +11,6 @@ interface LanTeacherState {
   byLoad: Array<{ loadMs: number; total: number; ok: number; failed: number; avg: number; p95: number; max: number }>;
   rows: Array<Record<string, string | number | boolean>>;
   file: string;
-}
-
-class LanStudentTable {
-  private static readonly LABELS: Record<LanStudentLevel, string> = { green: "좋음", orange: "느림", red: "나쁨", gray: "화면 꺼짐·다른 앱", gone: "끊김" };
-
-  constructor(private readonly summary: HTMLElement, private readonly body: HTMLElement) {}
-
-  paint(students: LanTeacherState["students"]): void {
-    const count = (level: LanStudentLevel) => students.filter((student) => student.level === level).length;
-    this.summary.textContent = "접속 " + (students.length - count("gone")) + "명 · " +
-      (Object.keys(LanStudentTable.LABELS) as LanStudentLevel[]).map((level) => LanStudentTable.LABELS[level] + " " + count(level)).join(" · ");
-    this.body.textContent = "";
-    students.forEach((student) => this.body.appendChild(this.row(student)));
-  }
-
-  private row(student: LanTeacherState["students"][number]): HTMLElement {
-    const line = document.createElement("tr");
-    const light = document.createElement("td");
-    const dot = document.createElement("span");
-    dot.className = "dot " + student.level;
-    light.append(dot, LanStudentTable.LABELS[student.level]);
-    line.appendChild(light);
-    [student.name, student.address || "-", student.ping === null ? "--" : student.ping + "ms", student.place || "-", new Date(student.connectedAt).toLocaleTimeString("ko-KR", { hour12: false })].forEach((value) => {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      line.appendChild(cell);
-    });
-    return line;
-  }
 }
 
 class LanAutoStartRequest {
@@ -82,6 +51,7 @@ class LanTeacherPage {
   private readonly auth = new AccountAuthClient();
   private user: AuthUserSnapshot | null = null;
   private state: LanTeacherState | null = null;
+  private qrOpen = false;
   private shownLink = "";
   private shownCheckLink = "";
   private tokenSentAt = 0;
@@ -94,7 +64,8 @@ class LanTeacherPage {
   private readonly goButton = this.element<HTMLButtonElement>("ltGo");
   private readonly error = this.element("ltError");
   private readonly load = this.element<HTMLSelectElement>("ltLoad");
-  private readonly students = new LanStudentTable(this.element("ltStudentSummary"), this.element("ltStudents"));
+  private readonly qrButton = this.element<HTMLButtonElement>("ltQrToggle");
+  private readonly board = new LanTeacherBoard();
   private readonly autoStart = new LanAutoStartRequest(location.search, this.klass);
 
   start(): void {
@@ -105,6 +76,7 @@ class LanTeacherPage {
     this.startButton.addEventListener("click", () => void this.startServer());
     this.stopButton.addEventListener("click", () => void this.attempt(() => this.command("/api/stop", {})));
     this.goButton.addEventListener("click", () => void this.attempt(() => this.command("/api/go", { loadMs: Number(this.load.value) })));
+    this.qrButton.addEventListener("click", () => this.toggleQr());
     void this.attempt(async () => {
       await this.auth.prepare();
       this.auth.watch((user) => this.onUser(user));
@@ -190,7 +162,7 @@ class LanTeacherPage {
       (state.addresses.map((item) => "노트북 와이파이: " + (item.wifi || "이름 확인 못함") + " · 주소 " + item.address + " (" + item.name + ")").join(" / ") || "와이파이 연결 없음") +
       " · TCP " + state.port + " · UDP " + state.udpPort + " · 지금 연결 " + state.connected + "대";
     this.paintShare(state.klass);
-    this.students.paint(state.students);
+    this.board.paint(state.students);
     const summary = state.summary;
     this.element("ltSummary").textContent = summary.total
       ? "측정 " + summary.total + "대 · 성공 " + summary.ok + " · 실패 " + summary.failed + " · 평균 " + summary.avg + "ms · 95%(가장 나쁜 기기) " + summary.p95 + "ms · 최대 " + summary.max + "ms"
@@ -205,8 +177,17 @@ class LanTeacherPage {
     this.element("ltFile").textContent = state.file ? "결과 파일: " + state.file : "";
   }
 
+  private toggleQr(): void {
+    this.qrOpen = !this.qrOpen;
+    this.paintShare(this.state?.klass || "");
+  }
+
   private paintShare(klass: string): void {
-    this.element("ltShare").hidden = !klass;
+    this.element("ltTitle").textContent = klass ? this.klass.selectedOptions[0].text + " · 켜짐" : "꺼짐";
+    this.element("ltShare").hidden = !klass || !this.qrOpen;
+    this.qrButton.hidden = !klass;
+    this.qrButton.textContent = this.qrOpen ? "접속 QR 접기" : "접속 QR 보기";
+    this.qrButton.setAttribute("aria-expanded", String(this.qrOpen));
     this.element("ltCheckShare").hidden = !klass;
     this.element("ltCheckHint").hidden = !!klass;
     if (!klass) return;

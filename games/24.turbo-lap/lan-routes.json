@@ -1,4 +1,5 @@
 {
+  "title": "터보 랩",
   "localRoots": ["turbolap/rooms", "turbolap/parties", "matchQueue/turbolap_solo"],
   "teacherOnly": []
 }

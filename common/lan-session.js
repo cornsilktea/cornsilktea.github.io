@@ -135,7 +135,7 @@ class LanClassroomLink {
     }
     sendPlace() {
         if (this.signedIn)
-            this.peer.send({ t: "where", place: this.place, hidden: document.hidden });
+            this.peer.send({ t: "where", place: this.place, hidden: document.hidden, page: location.pathname.split("/").pop() || "" });
     }
 }
 LanClassroomLink.LOGIN_WAIT_MS = 8000;

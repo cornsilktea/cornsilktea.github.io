@@ -4,6 +4,7 @@ import { LanDataRelay, LanRelayMessage, LanRelaySession } from "./data-relay";
 import { LanIdentity, LanTokenVerifier } from "./id-token";
 import { LanRoster } from "./roster";
 import { LanServerLoad } from "./server-load";
+import { LanActivitySource } from "./student-activity";
 
 export interface LanHubServices {
   udpPort: number;
@@ -21,6 +22,7 @@ interface LanPeerMessage {
   token?: unknown;
   place?: unknown;
   hidden?: unknown;
+  page?: unknown;
 }
 
 class LanClientPeer {
@@ -131,6 +133,12 @@ export class LanPeerHub {
     return this.openPeers().length;
   }
 
+  activitySources(): LanActivitySource[] {
+    return Array.from(this.peers.values())
+      .filter((peer) => !!peer.identity)
+      .map((peer) => ({ connection: peer.key, ...this.services.roster.whereabouts(peer.key), paths: peer.data?.watching() || [] }));
+  }
+
   startMeasuring(loadMs: number): number {
     const open = this.openPeers();
     open.forEach((peer) => peer.sendMessage({ t: "go", loadMs }));
@@ -161,7 +169,7 @@ export class LanPeerHub {
     else if (message.t === "hi") peer.name = String(message.name).slice(0, 40);
     else if (message.t === "auth") void this.authenticate(peer, String(message.token));
     else if (message.t === "pong" && peer.identity) this.services.roster.pong(peer.key, Date.now() - Number(message.at), Number(message.at));
-    else if (message.t === "where" && peer.identity) this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true);
+    else if (message.t === "where" && peer.identity) this.services.roster.where(peer.key, String(message.place || ""), message.hidden === true, String(message.page || ""));
   }
 
   private async authenticate(peer: LanClientPeer, token: string): Promise<void> {

@@ -1,6 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LanJsonValue, LanSharedTree, LanTreeStore } from "./shared-tree";
+import { LanGameCatalog } from "./student-activity";
+
+interface LanRouteFile {
+  title?: string;
+  localRoots?: string[];
+  teacherOnly?: string[];
+}
 
 export interface LanGuard {
   allows(path: string): boolean;
@@ -20,17 +27,19 @@ export class LanOpenGuard implements LanGuard {
 export class LanRoutes {
   readonly localRoots: string[] = [];
   readonly teacherOnly: string[][] = [];
+  readonly catalog = new LanGameCatalog();
 
   constructor(root: string, readonly shared: LanSharedTree) {
     const games = join(root, "games");
     readdirSync(games)
-      .map((name) => join(games, name, "lan-routes.json"))
-      .filter((file) => existsSync(file))
-      .forEach((file) => this.add(JSON.parse(readFileSync(file, "utf8")) as { localRoots?: string[]; teacherOnly?: string[] }));
+      .filter((name) => existsSync(join(games, name, "lan-routes.json")))
+      .forEach((name) => this.add(name, JSON.parse(readFileSync(join(games, name, "lan-routes.json"), "utf8")) as LanRouteFile));
   }
 
-  private add(routes: { localRoots?: string[]; teacherOnly?: string[] }): void {
-    this.localRoots.push(...(routes.localRoots || []).map((path) => this.shared.path.clean(path)));
+  private add(folder: string, routes: LanRouteFile): void {
+    const roots = (routes.localRoots || []).map((path) => this.shared.path.clean(path));
+    this.localRoots.push(...roots);
+    this.catalog.add(folder, routes.title || folder, roots);
     this.teacherOnly.push(...(routes.teacherOnly || []).map((path) => this.shared.path.clean(path).split("/")));
   }
 }

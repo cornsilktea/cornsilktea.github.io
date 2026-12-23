@@ -6,54 +6,110 @@
 <title>교실 서버 — 교사 화면</title>
 <link rel="stylesheet" href="/common/theme.css">
 <style>
-  body { margin: 0; padding: 20px; background: #F4F6F1; color: #1B2B20; font-family: var(--sg-font, "Nanum Gothic", "Malgun Gothic", sans-serif); }
-  h1 { font-size: 20px; margin: 0 0 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 10px; }
-  button, select { font: inherit; height: 38px; border-radius: 4px; border: 1px solid #24402F; padding: 0 14px; }
-  button { background: #24402F; color: #fff; font-weight: 700; cursor: pointer; }
-  button:disabled { opacity: 0.4; }
-  #ltError { color: #B33951; font-weight: 700; min-height: 20px; }
-  #ltShare, #ltCheckShare { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
-  #ltShare[hidden], #ltCheckShare[hidden] { display: none; }
-  #ltLink, #ltCheckLink { word-break: break-all; font-size: 18px; font-weight: 700; }
-  #ltSummary { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
-  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
-  th, td { border: 1px solid #C9D2C3; padding: 3px 5px; text-align: left; white-space: nowrap; width: 1%; }
-  th:last-child, td:last-child { width: auto; white-space: normal; word-break: break-all; }
-  #ltCompare { white-space: pre-line; font-size: 14px; margin: 0 0 8px; }
-  .big { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
-  details { margin: 18px 0 0; }
-  summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
-  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; }
-  .dot.green { background: #2E9E4F; } .dot.orange { background: #E08A1E; } .dot.red { background: #D3302F; }
-  .dot.gray { background: #9AA39C; } .dot.gone { background: transparent; border: 2px solid #9AA39C; box-sizing: border-box; }
-  tr.fail td { background: #FBE9E4; }
-  .muted { color: #5B6B5E; font-size: 13px; }
+:root{color-scheme:light;
+--bg:#F4F6F1;--panel:#fff;--alt:#EAF0E6;
+--line:#DDE3D7;--strong:#24402F;--ink:#1B2B20;--soft:#5B6B5E;
+--head:#24402F;
+--play:#24693F;--bad:#B33951;--badbg:#F9E6EA;
+--ban:#F8E0D4;--banink:#8A3E18;
+--match:#F6EBC9;--matchink:#6E5000;
+--wait:#DCE6D6;--waitink:#24402F}
+
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sg-font,"Nanum Gothic","Malgun Gothic",sans-serif);overflow-x:clip}
+.in{max-width:1400px;margin:auto;padding:0 16px}
+header{background:var(--head);color:#fff}
+header .in{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-block:12px}
+h1{font-size:22px;margin:0;font-weight:800}
+header p{margin:0;font-size:14px;color:#CFE0D4}
+header button{margin-left:auto;background:transparent;color:#fff;border-color:#7FA08B}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--strong);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid #D97B4F;outline-offset:2px}
+#ltShare{background:var(--alt);border-bottom:1px solid var(--line)}
+#ltShare .in{display:flex;gap:16px;align-items:center;padding-block:14px}
+#ltShare canvas,#ltCheckShare canvas{flex:none;width:200px;height:200px}
+#ltShare b{font-size:20px;overflow-wrap:anywhere}#ltShare p{margin:0}
+#ltCounts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+#ltCounts button{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border-color:var(--line);font-size:14px;line-height:1.25}
+#ltCounts b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+#ltCounts button[aria-pressed=true]{background:var(--alt);border-color:var(--strong);box-shadow:inset 0 0 0 1px var(--strong)}
+#ltCounts .need{color:var(--bad)}
+#ltNeed{background:var(--badbg);border-radius:4px;padding:10px 14px;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+#ltNeed b{color:var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:4px 0 0 4px}.seg button:last-child{border-radius:0 4px 4px 0;border-left:0}
+.bar button[aria-pressed=true]{background:#24402F;color:#fff}
+#ltTables{display:grid;gap:0 16px;align-items:start}
+#ltTables.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;text-align:left;color:var(--soft);padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:4px 10px;border-bottom:1px solid var(--line);height:36px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.bad td{background:var(--badbg)}
+td.game{white-space:normal;word-break:keep-all;font-size:14px;line-height:1.2}
+.no{color:var(--soft);font-variant-numeric:tabular-nums;margin-right:7px;font-size:14px}
+.st{display:inline-block;border-radius:4px;padding:3px 9px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st.play{background:var(--play);color:#fff}
+.st.ban,.st.soon{background:var(--ban);color:var(--banink)}.st.match,.st.ready{background:var(--match);color:var(--matchink)}
+.st.wait,.st.result{background:var(--wait);color:var(--waitink)}.st.lobby,.st.list,.st.etc{color:var(--soft);padding-left:0}
+#ltRooms .right{display:inline-flex;gap:10px;align-items:center}
+.off{color:var(--bad);padding-left:0}
+.sig{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;font-size:14px}
+.sig::before{content:"";width:11px;height:11px;border-radius:50%;background:#2E9E4F}
+.sig.orange::before{background:#E08A1E}.sig.red::before{background:#D3302F}.sig.red,.sig.gone{color:var(--bad);font-weight:700}
+.sig.gray::before{background:#9AA39C}.sig.gray{color:var(--soft)}
+.sig.gone::before{background:transparent;border:2px solid var(--bad)}
+#ltRooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;align-items:start}
+#ltRooms section{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+#ltRooms h2{font-size:16px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+#ltRooms ul{list-style:none;margin:0;padding:0}
+#ltRooms li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line);font-size:15px}
+.empty{padding:20px;color:var(--soft);margin:0}
+button:disabled{opacity:.4;cursor:default}
+select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px solid var(--strong);border-radius:4px;background:var(--panel);color:var(--ink)}
+.controls{margin:14px 0 6px}
+.go{background:var(--strong);color:#fff}
+.muted{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+#ltError{color:var(--bad);font-weight:700}
+details{margin:22px 0 32px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
+#ltCheckShare{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 0 10px}
+#ltCheckLink{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+#ltSummary{font-size:18px;font-weight:700;margin:12px 0 6px}
+#ltCompare{white-space:pre-line;font-size:14px;margin:0 0 8px}
+details table{font-size:13px}
+tr.fail td{background:var(--badbg)}
+@media(max-width:900px){#ltCounts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){#ltCounts button{padding:6px 8px;font-size:13px}#ltCounts b{font-size:22px}
+table{font-size:13px}th,td{padding-inline:5px}.st{font-size:13px;padding:3px 5px;white-space:normal}td.game{font-size:13px}.sig{font-size:13px}.no{display:block;font-size:13px;margin:0}header button{margin-left:0}}
 </style>
 </head>
 <body>
-<h1>교실 서버 — 교사 화면</h1>
-<div class="row">
+<header><div class="in"><h1>교실 서버</h1><p id="ltTitle">꺼짐</p><button id="ltQrToggle" type="button" aria-expanded="false" hidden>접속 QR 보기</button></div></header>
+<div id="ltShare" hidden><div class="in">
+  <canvas id="ltQr"></canvas>
+  <p><span id="ltShareLabel">태블릿에서 열 주소(반 목록)</span><br><b id="ltLink"></b></p>
+</div></div>
+<main class="in">
+<div class="bar controls">
   <button id="ltLogin" type="button" disabled>교사 계정 로그인</button>
   <span id="ltUser" class="muted">로그인 준비 중</span>
   <select id="ltClass" aria-label="반 또는 대회서버"></select>
-  <button id="ltStart" type="button" disabled>교실 서버 켜기</button>
+  <button id="ltStart" class="go" type="button" disabled>교실 서버 켜기</button>
   <button id="ltStop" type="button" disabled>끄기</button>
 </div>
-<div id="ltError"></div>
+<div id="ltError" role="alert"></div>
 <div id="ltNetwork" class="muted"></div>
-<div id="ltShare" hidden>
-  <canvas id="ltQr"></canvas>
-  <div>
-    <div class="muted" id="ltShareLabel">태블릿에서 열 주소(반 목록)</div>
-    <div id="ltLink"></div>
-  </div>
+<div id="ltCounts" role="group" aria-label="상태별 인원, 누르면 그 상태만 보기"></div>
+<div id="ltNeed" role="status" hidden></div>
+<div class="bar">
+  <div class="seg" role="group" aria-label="보기 방식"><button id="ltByNumber" type="button">학번순</button><button id="ltByRoom" type="button">방별</button></div>
+  <button id="ltMore" type="button">자세히</button>
 </div>
-<div id="ltStudentSummary" class="big"></div>
-<table>
-  <thead><tr><th>신호</th><th>이름</th><th>기기 IP</th><th>핑</th><th>지금 있는 곳</th><th>접속 시각</th></tr></thead>
-  <tbody id="ltStudents"></tbody>
-</table>
+<div id="ltTables"></div>
+<div id="ltRooms" hidden></div>
 <details>
 <summary>교실 확인 (핑·부하 측정)</summary>
 <p id="ltCheckHint" class="muted">교실 서버를 켜면 확인 페이지 QR 이 나옵니다.</p>
@@ -64,22 +120,24 @@
     <div id="ltCheckLink"></div>
   </div>
 </div>
-<div class="row">
+<div class="bar">
   <label class="muted">부하 전송 간격 <select id="ltLoad"><option value="143">143ms (평소 경기)</option><option value="100">100ms</option><option value="66">66ms</option><option value="50" selected>50ms (교실 서버 경기)</option><option value="33">33ms</option></select></label>
   <button id="ltGo" type="button" disabled>모두 동시에 다시 재기</button>
 </div>
 <div id="ltSummary"></div>
 <div id="ltCompare"></div>
-<table>
+<div class="scroll"><table>
   <thead><tr><th>시각</th><th>이름</th><th>방식</th><th>기기 IP (노트북 대비)</th><th>부하</th><th>평균</th><th>95%</th><th>최대</th><th>유실</th><th>Firebase</th><th>연결</th><th>실패 원인 / 후보</th></tr></thead>
   <tbody id="ltRows"></tbody>
-</table>
+</table></div>
 <p id="ltVisitors" class="muted"></p>
 <p id="ltFile" class="muted"></p>
 </details>
+</main>
 <script charset="utf-8" src="/common/firebase-config.js"></script>
 <script charset="utf-8" src="/common/account-login.js"></script>
 <script charset="utf-8" src="/common/qrcode.js"></script>
+<script charset="utf-8" src="/common/lan-teacher-board.js"></script>
 <script charset="utf-8" src="/common/lan-teacher.js"></script>
 </body>
 </html>
