@@ -231,6 +231,7 @@ class TurboCarFactory {
   readonly light = new TurboCarLight();
   private readonly underLight: TurboUnderLight;
   private readonly models = new Map<string, TurboCarModel>();
+  private readonly introduced = new Set<string>();
   private readonly views = new WeakMap<object, TurboCarView>();
 
   constructor(private readonly three: ThreeModule, private readonly loaderFor: (manager?: Three<"LoadingManager">) => InstanceType<GLTFLoaderClass>, private readonly hooks: TurboCarLoadHooks) {
@@ -238,6 +239,13 @@ class TurboCarFactory {
     this.underLight = new TurboUnderLight(three);
     Object.keys(TurboCarFactory.FILES).forEach(key => this.models.set(key, new TurboCarModel(three, key, TurboCarFactory.FILES[key], this.light, shade)));
   }
+
+  newcomers(): Map<string, Three<"Group">> {
+    const fresh = [...this.models.values()].filter(model => model.ready && !this.introduced.has(model.key));
+    return new Map(fresh.map(model => { const group = this.make(model.key); group.traverse(part => { part.visible = true; }); return [model.key, group]; }));
+  }
+
+  introduce(keys: Iterable<string>): void { for (const key of keys) this.introduced.add(key); }
 
   model(id: string): TurboCarModel { return this.models.get(TurboLapCarNames.parse(id).model)!; }
 

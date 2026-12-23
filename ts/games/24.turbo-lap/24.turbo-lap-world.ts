@@ -1,5 +1,7 @@
 interface TurboAtmosphere { near: number; far: number; camFar: number; paved: boolean; night?: boolean; day?: TurboDayPlan; nightAir?: { near: number; far: number } }
 
+interface TurboLighting { name: string; onePerMaterial: boolean; under(work: () => void): void }
+
 interface TurboNightScreen { render(dt: number): void; resize(width: number, height: number, pixelRatio: number): void; target(): Three<"WebGLRenderTarget"> | null }
 
 interface TurboWorldParts {
@@ -25,12 +27,15 @@ class TurboStage {
   static readonly MODEST_PIXELS = 2100000;
   static readonly DESKTOP_PIXELS = 3700000;
   static readonly DESKTOP_PIXEL_RATIO = 2;
+  static readonly SOFT_EDGE = { start: "#if defined( SHADOWMAP_TYPE_PCF )", end: "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )" };
+  static readonly SHADOW_TAPS = [[0, 0], [-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]];
   readonly modest: boolean;
   private sharpness = 1;
 
   constructor(private readonly three: ThreeModule, readonly touch: boolean) {
     this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
     this.modest = touch || this.sharesMemoryGpu();
+    if (this.modest) this.readShadowsLightly();
     if (touch) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
     else this.fitPixels(window.innerWidth, window.innerHeight);
     this.renderer.domElement.id = "gl";
@@ -43,6 +48,13 @@ class TurboStage {
     const renderer = new this.three.WebGLRenderer(options);
     renderer.outputColorSpace = this.three.SRGBColorSpace; renderer.toneMapping = this.three.ACESFilmicToneMapping; renderer.toneMappingExposure = TurboStage.EXPOSURE;
     return renderer;
+  }
+
+  private readShadowsLightly(): void {
+    const chunks = this.three.ShaderChunk, name = "shadowmap_pars_fragment", whole = chunks[name], from = whole.indexOf(TurboStage.SOFT_EDGE.start), to = whole.indexOf(TurboStage.SOFT_EDGE.end);
+    if (from < 0 || to < from) return;
+    const taps = TurboStage.SHADOW_TAPS.map(([x, y]) => "texture2DCompare( shadowMap, shadowCoord.xy + texel * vec2( " + x.toFixed(2) + ", " + y.toFixed(2) + " ), shadowCoord.z )");
+    chunks[name] = whole.slice(0, from) + TurboStage.SOFT_EDGE.start + "\n vec2 texel = shadowRadius / shadowMapSize;\n shadow = ( " + taps.join(" + ") + " ) / " + taps.length.toFixed(1) + ";\n" + whole.slice(to);
   }
 
   private sharesMemoryGpu(): boolean {
@@ -117,6 +129,8 @@ class TurboSun {
   private readonly at: Three<"Vector3">;
   private readonly skyward: Three<"Vector3">;
   private readonly texel: number;
+  private night = false;
+  private casting = true;
 
   constructor(three: ThreeModule, scene: Three<"Scene">, mapSize: number) {
     const box = TurboSun.BOX;
@@ -133,7 +147,11 @@ class TurboSun {
 
   setSunset(sunset: TurboSunset): void { this.direction.copy(sunset.shadowDirection); this.light.color.copy(sunset.sunColor); this.light.intensity = sunset.sunPower; }
 
-  setNight(on: boolean): void { this.direction.copy(this.fixed); this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.light.castShadow = !on; }
+  setNight(on: boolean): void { this.direction.copy(this.fixed); this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.night = on; this.cast(this.casting); }
+
+  get casts(): boolean { return this.casting; }
+
+  cast(on: boolean): void { this.casting = on; this.light.castShadow = on && !this.night; }
 
   follow(x: number, y: number, z: number): void {
     this.right.crossVectors(this.skyward, this.direction).normalize(); this.up.crossVectors(this.direction, this.right);
@@ -237,6 +255,27 @@ class TurboWorld {
     this.turnSky(!night); work(); this.turnSky(night);
   }
 
+  underPlainSun(work: () => void): void {
+    if (this.mayDropShadows) this.underSky(false, () => { this.sun.cast(false); work(); this.sun.cast(true); });
+  }
+
+  lightings(): TurboLighting[] {
+    const sky = (night: boolean) => ({ name: night ? "night" : "day", onePerMaterial: false, under: (work: () => void) => this.underSky(night, work) });
+    const plain = { name: "plain", onePerMaterial: true, under: (work: () => void) => this.underPlainSun(work) };
+    return (this.turnsNight ? [sky(false), sky(true)] : [sky(this.night)]).concat(this.mayDropShadows ? plain : []);
+  }
+
+  private underSky(night: boolean, work: () => void): void { if (this.night === night) work(); else this.underOtherSky(work); }
+
+  peek(): void {
+    const { renderer, scene, camera } = this.stage, target = this.bloom ? this.nightTarget : null;
+    renderer.setRenderTarget(target as Parameters<typeof renderer.setRenderTarget>[0]); renderer.setScissorTest(!target); renderer.setScissor(0, 0, 8, 8);
+    renderer.render(scene, camera);
+    renderer.setScissorTest(false); renderer.setRenderTarget(null);
+  }
+
+  private get mayDropShadows(): boolean { return this.stage.modest && this.sun.casts && (!this.night || this.turnsNight); }
+
   private get turnsNight(): boolean { return !!this.air.day && this.air.day.nightFrom < 1; }
 
   private get evening(): boolean { return !!this.air.day && !this.night; }
@@ -274,13 +313,9 @@ class TurboWorld {
   }
 
   dropShadows(): boolean {
-    if (!this.stage.renderer.shadowMap.enabled) return false;
-    this.stage.renderer.shadowMap.enabled = false;
-    this.stage.scene.traverse(object => {
-      const material = (object as Three<"Mesh">).material;
-      if (material) (Array.isArray(material) ? material : [material]).forEach(item => { item.needsUpdate = true; });
-    });
-    return true;
+    const had = this.sun.casts;
+    this.sun.cast(false);
+    return had;
   }
 
   dropBloom(): boolean { const had = this.bloom; this.bloom = false; return had; }

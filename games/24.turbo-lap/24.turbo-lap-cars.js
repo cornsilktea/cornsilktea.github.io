@@ -216,11 +216,18 @@ class TurboCarFactory {
         this.hooks = hooks;
         this.light = new TurboCarLight();
         this.models = new Map();
+        this.introduced = new Set();
         this.views = new WeakMap();
         const shade = this.groundShade();
         this.underLight = new TurboUnderLight(three);
         Object.keys(TurboCarFactory.FILES).forEach(key => this.models.set(key, new TurboCarModel(three, key, TurboCarFactory.FILES[key], this.light, shade)));
     }
+    newcomers() {
+        const fresh = [...this.models.values()].filter(model => model.ready && !this.introduced.has(model.key));
+        return new Map(fresh.map(model => { const group = this.make(model.key); group.traverse(part => { part.visible = true; }); return [model.key, group]; }));
+    }
+    introduce(keys) { for (const key of keys)
+        this.introduced.add(key); }
     model(id) { return this.models.get(TurboLapCarNames.parse(id).model); }
     make(id) {
         const model = this.model(id), group = new this.three.Group();

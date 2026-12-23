@@ -6,6 +6,8 @@ class TurboStage {
         this.sharpness = 1;
         this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
         this.modest = touch || this.sharesMemoryGpu();
+        if (this.modest)
+            this.readShadowsLightly();
         if (touch)
             this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
         else
@@ -21,6 +23,13 @@ class TurboStage {
         renderer.toneMapping = this.three.ACESFilmicToneMapping;
         renderer.toneMappingExposure = TurboStage.EXPOSURE;
         return renderer;
+    }
+    readShadowsLightly() {
+        const chunks = this.three.ShaderChunk, name = "shadowmap_pars_fragment", whole = chunks[name], from = whole.indexOf(TurboStage.SOFT_EDGE.start), to = whole.indexOf(TurboStage.SOFT_EDGE.end);
+        if (from < 0 || to < from)
+            return;
+        const taps = TurboStage.SHADOW_TAPS.map(([x, y]) => "texture2DCompare( shadowMap, shadowCoord.xy + texel * vec2( " + x.toFixed(2) + ", " + y.toFixed(2) + " ), shadowCoord.z )");
+        chunks[name] = whole.slice(0, from) + TurboStage.SOFT_EDGE.start + "\n vec2 texel = shadowRadius / shadowMapSize;\n shadow = ( " + taps.join(" + ") + " ) / " + taps.length.toFixed(1) + ";\n" + whole.slice(to);
     }
     sharesMemoryGpu() {
         const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
@@ -48,6 +57,8 @@ TurboStage.MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|sw
 TurboStage.MODEST_PIXELS = 2100000;
 TurboStage.DESKTOP_PIXELS = 3700000;
 TurboStage.DESKTOP_PIXEL_RATIO = 2;
+TurboStage.SOFT_EDGE = { start: "#if defined( SHADOWMAP_TYPE_PCF )", end: "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )" };
+TurboStage.SHADOW_TAPS = [[0, 0], [-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]];
 class TurboDesktopQuality {
     constructor(stage, refit, isPlaying, effects) {
         this.stage = stage;
@@ -99,6 +110,8 @@ TurboDesktopQuality.CAPPED_SLACK_SEC = 0.003;
 TurboDesktopQuality.CAPPED_SHARE = 0.85;
 class TurboSun {
     constructor(three, scene, mapSize) {
+        this.night = false;
+        this.casting = true;
         const box = TurboSun.BOX;
         this.direction = new three.Vector3(0.45, 0.75, 0.35).normalize();
         this.fixed = this.direction.clone();
@@ -117,7 +130,9 @@ class TurboSun {
         scene.add(this.light.target);
     }
     setSunset(sunset) { this.direction.copy(sunset.shadowDirection); this.light.color.copy(sunset.sunColor); this.light.intensity = sunset.sunPower; }
-    setNight(on) { this.direction.copy(this.fixed); this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.light.castShadow = !on; }
+    setNight(on) { this.direction.copy(this.fixed); this.light.color.setHex(on ? 0x9DB2FF : 0xFFF2DF); this.light.intensity = on ? 0.45 : 3.0; this.night = on; this.cast(this.casting); }
+    get casts() { return this.casting; }
+    cast(on) { this.casting = on; this.light.castShadow = on && !this.night; }
     follow(x, y, z) {
         this.right.crossVectors(this.skyward, this.direction).normalize();
         this.up.crossVectors(this.direction, this.right);
@@ -215,6 +230,29 @@ class TurboWorld {
         work();
         this.turnSky(night);
     }
+    underPlainSun(work) {
+        if (this.mayDropShadows)
+            this.underSky(false, () => { this.sun.cast(false); work(); this.sun.cast(true); });
+    }
+    lightings() {
+        const sky = (night) => ({ name: night ? "night" : "day", onePerMaterial: false, under: (work) => this.underSky(night, work) });
+        const plain = { name: "plain", onePerMaterial: true, under: (work) => this.underPlainSun(work) };
+        return (this.turnsNight ? [sky(false), sky(true)] : [sky(this.night)]).concat(this.mayDropShadows ? plain : []);
+    }
+    underSky(night, work) { if (this.night === night)
+        work();
+    else
+        this.underOtherSky(work); }
+    peek() {
+        const { renderer, scene, camera } = this.stage, target = this.bloom ? this.nightTarget : null;
+        renderer.setRenderTarget(target);
+        renderer.setScissorTest(!target);
+        renderer.setScissor(0, 0, 8, 8);
+        renderer.render(scene, camera);
+        renderer.setScissorTest(false);
+        renderer.setRenderTarget(null);
+    }
+    get mayDropShadows() { return this.stage.modest && this.sun.casts && (!this.night || this.turnsNight); }
     get turnsNight() { return !!this.air.day && this.air.day.nightFrom < 1; }
     get evening() { return !!this.air.day && !this.night; }
     turnSky(night) {
@@ -257,15 +295,9 @@ class TurboWorld {
             this.nightScreen.resize(width, height, this.stage.renderer.getPixelRatio());
     }
     dropShadows() {
-        if (!this.stage.renderer.shadowMap.enabled)
-            return false;
-        this.stage.renderer.shadowMap.enabled = false;
-        this.stage.scene.traverse(object => {
-            const material = object.material;
-            if (material)
-                (Array.isArray(material) ? material : [material]).forEach(item => { item.needsUpdate = true; });
-        });
-        return true;
+        const had = this.sun.casts;
+        this.sun.cast(false);
+        return had;
     }
     dropBloom() { const had = this.bloom; this.bloom = false; return had; }
     whenHdr(use) { if (this.hdr)
