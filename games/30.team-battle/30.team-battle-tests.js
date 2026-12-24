@@ -2657,6 +2657,29 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "블루 b2 빈 자리로 입장, 3명 찬 팀·관전자였던 사람·이미 있는 사람·밴픽 아님은 거절");
   });
 
+  run(DRAFTG, "시작을 누른 뒤 끊긴 팀원: 밴픽 명단과 바로 시작하는 방의 로스터에 남고, 직접 나간 사람·다른 이름표로 이미 돌아온 사람은 빠지는가", function (done) {
+    var bad = [];
+    withDraft([], function (S) {
+      delete S.players.pb3; delete S.players.pr2; delete S.players.pr3;
+      S.players.back = { nickname: "선수r3", isAI: false, team: "red", joinedAt: 9 };
+      S.room.lineup = { pb1: { t: "blue", n: "선수b1" }, pb3: { t: "blue", n: "선수b3", c: "mage" }, pr2: { t: "red", n: "선수r2", x: true }, pr3: { t: "red", n: "선수r3" } };
+      var d = startDraft(S);
+      if (d.seq.b3 !== "pb3" || d.names.pb3 !== "선수b3") bad.push("끊긴 블루 선수가 밴픽 명단에 없음: " + JSON.stringify(d.seq));
+      var red = ["r1", "r2", "r3"].map(function (k) { return d.seq[k]; }).filter(Boolean).sort().join();
+      if (red !== "back,pr1") bad.push("레드 명단 " + red + " (기대 back,pr1)");
+    });
+    withDraft([], function (S) {
+      S.room.mode = "pvp";
+      POSITIONS.forEach(function (k, i) { S.players["p" + k].characterType = api.CHAR_LIST[i]; S.players["p" + k].slot = (i % 3) + 1; });
+      delete S.players.pr3;
+      S.room.lineup = { pr3: { t: "red", n: "선수r3", c: "mage" } };
+      api.startGame();
+      var launch = launchUpdate(S), seat = launch && launch.u.roster && launch.u.roster.pr3;
+      if (!seat || seat.team !== "red" || seat.c !== "mage" || seat.ai) bad.push("바로 시작하는 방의 로스터에 끊긴 선수가 없음: " + JSON.stringify(seat));
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "끊긴 선수는 명단에 남고, 직접 나간 사람·이미 돌아온 사람은 제외");
+  });
+
   var STATS = api.STATS;
   function statsFixture() {
     var roster = {}, players = {};
@@ -4171,6 +4194,75 @@ class ResultCollector {
       var mineIsHost = fake.get(ROOMS + "/" + code + "/hostPlayerId") === me();
       done(mineIsHost ? "pass" : "fail", mineIsHost ? "AI 방장 → 내가 방장" : "방장이 내가 아님: " + fake.get(ROOMS + "/" + code + "/hostPlayerId"));
     });
+  });
+
+  function currentId() { var id = api.setMyId(null); api.setMyId(id); return id; }
+  function draftRoom(code, players, seq, lineup) {
+    var names = {}; Object.keys(seq).forEach(function (k) { names[seq[k]] = seq[k]; });
+    return roomTree(code, players, { mode: "cup", status: "draft", lineup: lineup || null, draft: { seq: seq, names: names, step: 0, stepAt: Date.now() } });
+  }
+  function seatsOf(fake, code) { return fake.get(ROOMS + "/" + code + "/draft/seq") || {}; }
+
+  runAsync(CONNG, "밴픽 자리 찾기: 저장된 기록이 없어도 시작 명단으로 빈자리를 찾고, 자동 재접속도 빈자리로 들어가며, 자리가 다 찼으면 관전으로 들어가는가", async function (done) {
+    var bad = [], lineup = { O: { t: "red", n: "상대" }, mine: { t: "blue", n: "나" } };
+    async function byCode(seq, players, wantTeam, label) {
+      api.SEATS.forget();
+      await withNet(draftRoom("51111", players, seq, lineup), async function (fake) {
+        el("joinCode").value = "51111"; api.joinRoom();
+        await waitFor(function () { return api.room() && playersIn(fake, "51111")[currentId()]; });
+        var mine = playersIn(fake, "51111")[currentId()] || {}, order = seatsOf(fake, "51111");
+        var seated = Object.keys(order).filter(function (k) { return order[k] === currentId(); }).length;
+        if (mine.team !== wantTeam || seated !== (wantTeam === "blue" ? 1 : 0)) bad.push(label + ": 팀 " + mine.team + ", 자리 " + seated);
+      });
+    }
+    await byCode({ r1: "O" }, { O: person("상대", "red", 1, 0) }, "blue", "빈자리가 있을 때 코드 입장");
+    await byCode({ b1: "A", b2: "B", b3: "C", r1: "O" }, { O: person("상대", "red", 1, 0) }, "spec", "자리가 다 찼을 때 코드 입장");
+    await withNet(draftRoom("52222", { O: person("상대", "red", 1, 0) }, { r1: "O" }), async function (fake) {
+      fake.put(ROOMS + "/52222/players/" + currentId(), person("나", "blue", 3, 1));
+      api.enterRoom("52222"); await waitFor(function () { return api.players()[currentId()]; });
+      fake.put(ROOMS + "/52222/players/" + currentId(), null);
+      await waitFor(function () { return playersIn(fake, "52222")[currentId()]; }, 3000);
+      var order = seatsOf(fake, "52222"), mine = playersIn(fake, "52222")[currentId()] || {};
+      if (mine.team !== "blue" || order.b1 !== currentId()) bad.push("자동 재접속 뒤 자리 없음: " + mine.team + " " + JSON.stringify(order));
+    });
+    api.SEATS.forget();
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "명단으로 빈자리 복귀, 자동 재접속도 빈자리, 다 차면 관전");
+  });
+
+  runAsync(CONNG, "진행 중인 방 보호: 밴픽 중 모두 끊긴 방은 5분 동안 코드로 들어갈 수 있고, 지난 방과 대기실은 그대로 닫히며, 끊긴 사람이 있으면 마지막 사람이 나가도 방이 남는가", async function (done) {
+    var bad = [], MIN = 60000;
+    async function emptyRoom(status, minutesAgo, wantEnter) {
+      api.SEATS.forget();
+      var tree = draftRoom("53333", {}, { b1: "mine", r1: "O" }, null), node = tree.teambattle.rooms["53333"];
+      node.status = status; node.draft.names.mine = "나"; node.draft.stepAt = Date.now() - minutesAgo * MIN; node.createdAt = Date.now() - 30 * MIN;
+      await withNet(tree, async function (fake) {
+        el("joinCode").value = "53333"; api.joinRoom();
+        await waitFor(function () { return !!api.room(); }, 400);
+        if (!!api.room() !== wantEnter) bad.push(status + " " + minutesAgo + "분 지난 빈 방: " + (api.room() ? "들어감" : "못 들어감"));
+        if (wantEnter && api.room()) {
+          await waitFor(function () { return fake.get(ROOMS + "/53333/hostPlayerId") === currentId(); }, 1500);
+          if (currentId() !== "mine") bad.push("빈 방에서 내 자리를 못 찾음");
+          if (fake.get(ROOMS + "/53333/hostPlayerId") !== currentId()) bad.push("빈 방으로 돌아왔는데 방장이 없음");
+        }
+      });
+    }
+    await emptyRoom("draft", 2, true);
+    await emptyRoom("draft", 7, false);
+    await emptyRoom("lobby", 2, false);
+    async function lastLeaves(othersGone, wantRoom) {
+      await withNet(draftRoom("54444", {}, { r1: "O" }), async function (fake) {
+        fake.put(ROOMS + "/54444/draft/seq/b1", currentId());
+        if (othersGone) fake.put(ROOMS + "/54444/draft/gone/O", true);
+        fake.put(ROOMS + "/54444/players/" + currentId(), person("나", "blue", 3, 1));
+        api.enterRoom("54444"); await waitFor(function () { return api.players()[currentId()] && api.room().draft; });
+        api.leaveRoom(); await sleep(60);
+        if (!!fake.get(ROOMS + "/54444/status") !== wantRoom) bad.push(othersGone ? "모두 직접 나갔는데 방이 남음" : "끊긴 상대가 있는데 방이 지워짐");
+      });
+    }
+    await lastLeaves(false, true);
+    await lastLeaves(true, false);
+    api.SEATS.forget();
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "2분 지난 밴픽 방 입장·방장 복구, 7분·대기실은 닫힘, 끊긴 사람이 있을 때만 방 유지");
   });
 
   runAsync(CONNG, "방 나가기: 마지막 사람이면 방을 지우고, 아니면 방장이 나갈 때 다음 사람에게 넘기며, 화면·상태를 처음으로 되돌리는가", async function (done) {
