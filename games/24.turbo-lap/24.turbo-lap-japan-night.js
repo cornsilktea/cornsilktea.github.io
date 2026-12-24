@@ -4,8 +4,9 @@ class TurboNightFacades extends TurboTokyoFacades {
         super(...arguments);
         this.glass = [];
     }
-    picture() {
-        const day = super.picture(), canvas = day.image, c = canvas.getContext("2d");
+    developed(size, draw) {
+        this.glass.length = 0;
+        const day = super.developed(size, draw), canvas = day.image, c = canvas.getContext("2d");
         c.globalCompositeOperation = "multiply";
         c.fillStyle = "#2A2C44";
         c.fillRect(0, 0, canvas.width, canvas.height);
@@ -59,9 +60,10 @@ class TurboGlowModel extends TurboRodModel {
 class TurboNeonPictures {
     constructor(tex) {
         this.tex = tex;
+        this.boards = TurboNeonPictures.BOARDS;
     }
     picture() {
-        return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
+        return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => this.boards.forEach((board, k) => {
             c.save();
             c.translate((k % 4) * w / 4, Math.floor(k / 4) * h / 4);
             c.beginPath();
