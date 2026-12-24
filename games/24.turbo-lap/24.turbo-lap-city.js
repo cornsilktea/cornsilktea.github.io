@@ -48,6 +48,46 @@ class TurboTreeKindMaker {
 }
 TurboTreeKindMaker.FULL = { pineTeeth: 11, pineRows: 6, blob: 2, trunk: 10, frond: 15 };
 TurboTreeKindMaker.DISTANT = { pineTeeth: 4, pineRows: 2, blob: 0, trunk: 4, frond: 3 };
+class TurboLampLight {
+    constructor(three, line) {
+        this.three = three;
+        this.line = line;
+        this.spots = [];
+        this.uvs = [];
+        this.faces = [];
+    }
+    profile(center, reach) {
+        const edge = this.line.width / 2, curb = edge + TurboLampLight.CURB_M, outer = Math.min(center + reach, edge + TurboLampLight.WALK_M);
+        const { ROAD_LIFT, CURB_TOP_LIFT, WALK_LIFT, CURB_M } = TurboLampLight, climb = (off) => ROAD_LIFT + (CURB_TOP_LIFT - ROAD_LIFT) * (off - edge) / CURB_M;
+        return [[center - reach, ROAD_LIFT], [edge, ROAD_LIFT], ...(outer > curb ? [[curb, CURB_TOP_LIFT], [curb + 0.02, WALK_LIFT], [outer, WALK_LIFT]] : [[outer, climb(outer)]])];
+    }
+    shine({ index, side, center, reach, along }) {
+        const columns = this.profile(center, reach), first = this.spots.length / 3, rows = Math.max(1, Math.round(along / this.line.step));
+        const from = this.line.open ? Math.max(-rows, -index) : -rows, to = this.line.open ? Math.min(rows, this.line.count - 1 - index) : rows;
+        for (let row = from; row <= to; row++)
+            columns.forEach(([off, lift], column) => {
+                const spot = this.line.edgeAt(index + row, side * off, lift);
+                this.spots.push(spot.x, spot.y, spot.z);
+                this.uvs.push((off - center + reach) / (2 * reach), (row + rows) / (2 * rows));
+                if (row === to || column === columns.length - 1)
+                    return;
+                const a = first + (row - from) * columns.length + column, b = a + columns.length;
+                this.faces.push(...(side > 0 ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]));
+            });
+    }
+    geometry() {
+        const geometry = new this.three.BufferGeometry();
+        geometry.setAttribute("position", new this.three.Float32BufferAttribute(this.spots, 3));
+        geometry.setAttribute("uv", new this.three.Float32BufferAttribute(this.uvs, 2));
+        geometry.setIndex(this.faces);
+        return geometry;
+    }
+}
+TurboLampLight.ROAD_LIFT = 0.09;
+TurboLampLight.CURB_M = 1.3;
+TurboLampLight.CURB_TOP_LIFT = 0.19;
+TurboLampLight.WALK_LIFT = 0.03;
+TurboLampLight.WALK_M = 6;
 class TurboScenery {
     constructor(kit, line) {
         this.kit = kit;
@@ -284,7 +324,7 @@ class TurboScenery {
                 const e = this.line.edgeAt(i, off * sg, 0);
                 if (this.line.near(e.x, e.z, off - 1))
                     return;
-                spots.push([e, Math.atan2(-sg * this.line.points[i].n.z, sg * this.line.points[i].n.x), i]);
+                spots.push([e, Math.atan2(-sg * this.line.points[i].n.z, sg * this.line.points[i].n.x), i, sg]);
             });
         const lamps = new this.three.InstancedMesh(lampGeo, this.materials.lamp, spots.length), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), one = new this.three.Vector3(1, 1, 1);
         spots.forEach(([e, a], k) => { q.setFromAxisAngle(this.up, a); lamps.setMatrixAt(k, mtx.compose(e, q, one)); });
@@ -294,22 +334,13 @@ class TurboScenery {
         if (!this.materials.lampHead)
             return;
         const heads = new this.three.InstancedMesh(new this.three.BoxGeometry(1.1, 0.3, 0.55).translate(-2.4, 8.78, 0), this.materials.lampHead, spots.length);
-        const pools = new this.three.InstancedMesh(new this.three.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.materials.lightPool, spots.length), v = new this.three.Vector3();
-        const across = new this.three.Vector3(), along = new this.three.Vector3(), normal = new this.three.Vector3();
-        spots.forEach(([e, a, i], k) => {
+        const light = new TurboLampLight(this.three, this.line), reach = TurboScenery.LAMP_LIGHT_M;
+        spots.forEach(([e, a, i, side], k) => {
             q.setFromAxisAngle(this.up, a);
             heads.setMatrixAt(k, mtx.compose(e, q, one));
-            v.set(-5, 0.09, 0).applyQuaternion(q).add(e);
-            const rise = (this.line.points[this.line.wrap(i + 2)].p.y - this.line.points[this.line.wrap(i - 2)].p.y) / (4 * this.line.step);
-            along.set(this.line.points[i].t.x, rise, this.line.points[i].t.z).normalize();
-            across.set(this.line.points[i].n.x, 0, this.line.points[i].n.z).normalize();
-            normal.crossVectors(along, across);
-            if (normal.y < 0) {
-                across.negate();
-                normal.negate();
-            }
-            pools.setMatrixAt(k, mtx.makeBasis(across.multiplyScalar(15), normal, along.multiplyScalar(15)).setPosition(v));
+            light.shine({ index: i, side, center: off - 5, reach, along: reach });
         });
+        const pools = new this.three.Mesh(light.geometry(), this.materials.lightPool);
         heads.frustumCulled = false;
         pools.frustumCulled = false;
         pools.renderOrder = 1;
@@ -440,6 +471,7 @@ class TurboScenery {
         });
     }
 }
+TurboScenery.LAMP_LIGHT_M = 7.5;
 TurboScenery.DRAW_FIRST = -2;
 TurboScenery.DRAW_LAST = 2;
 TurboScenery.SHADOW_CELL = 160;

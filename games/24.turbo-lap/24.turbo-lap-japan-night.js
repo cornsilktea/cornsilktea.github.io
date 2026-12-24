@@ -293,7 +293,7 @@ class TurboOsakaTown extends TurboJapaneseTown {
         this.show(bridge.dress(), this.shelf.glow, false);
     }
     lightStreet() {
-        const { three } = this.kit, pools = [], out = this.line.width / 2 + TurboCourseLine.SHOULDER + 0.4, from = this.line.indexAt(0.642), to = Math.min(this.line.count - 4, this.line.indexAt(1.02)), lamps = [];
+        const light = new TurboLampLight(this.kit.three, this.line), out = this.line.width / 2 + TurboCourseLine.SHOULDER + 0.4, from = this.line.indexAt(0.642), to = Math.min(this.line.count - 4, this.line.indexAt(1.02)), lamps = [];
         for (let i = from, k = 0; i < to; i += TurboOsakaTown.LAMP_EVERY, k++) {
             const side = k % 2 ? 1 : -1, foot = this.line.edgeAt(i, side * out, 0), s = this.line.points[i];
             if (this.line.near(foot.x, foot.z, out - 0.5))
@@ -304,27 +304,12 @@ class TurboOsakaTown extends TurboJapaneseTown {
             m.box(0.5, 0.2, 1.7, 0, 8.6, 3.6, 0xFFF3D2);
             m.box(0.44, 0.12, 1.6, 0, 8.5, 3.6, 0xFFFFFF);
             lamps.push(m.shine(this.standing(foot.x, foot.y, foot.z, Math.atan2(-side * s.n.x, -side * s.n.z)), 1.2, 1));
-            const spots = [], uvs = [], index = [], reach = 5;
-            for (let row = 0; row <= 4; row++)
-                for (let column = 0; column <= 2; column++) {
-                    const e = this.line.edgeAt(Math.max(0, Math.min(this.line.count - 1, i - reach + Math.round(row * reach / 2))), side * (this.line.width / 2 + 1 - column * 6.5), 0.085);
-                    spots.push(e.x, e.y, e.z);
-                    uvs.push(column / 2, row / 4);
-                    if (row < 4 && column < 2) {
-                        const a = row * 3 + column;
-                        index.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
-                    }
-                }
-            const pool = new three.BufferGeometry();
-            pool.setAttribute("position", new three.Float32BufferAttribute(spots, 3));
-            pool.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
-            pool.setIndex(index);
-            pools.push(pool);
+            light.shine({ index: i, side, center: this.line.width / 2 - 5.5, reach: 6.5, along: 5 * this.line.step });
         }
         this.show(this.kit.mergeGeometries(lamps), this.shelf.glow, false);
-        const light = this.show(this.kit.mergeGeometries(pools), this.shelf.lampPool, false);
-        light.renderOrder = 3;
-        light.receiveShadow = false;
+        const pools = this.show(light.geometry(), this.shelf.lampPool, false);
+        pools.renderOrder = 3;
+        pools.receiveShadow = false;
     }
     lineCanal() {
         const m = this.glow, { x0, x1, z0, z1 } = TurboJapanPlan.CANAL, long = x1 - x0, middle = (x0 + x1) / 2;
