@@ -368,6 +368,116 @@ class ArenaModelDresser {
   }
 }
 
+interface ArenaTextureDef { readonly source?: number; readonly sampler?: number }
+interface ArenaImageDef { readonly uri?: string; readonly bufferView?: number }
+interface ArenaTextureJson { readonly textures: readonly ArenaTextureDef[]; readonly images: readonly ArenaImageDef[]; readonly samplers?: readonly object[] }
+type ArenaGltfLoader = InstanceType<GLTFLoaderClass>;
+type ArenaGltfParser = Parameters<Parameters<ArenaGltfLoader["register"]>[0]>[0];
+type ArenaSharedTexture = Three<"Texture"> | null;
+
+class ArenaImageBytes {
+  private readonly known: Uint8Array[] = [];
+  private readonly byUrl = new Map<string, Promise<number>>();
+
+  idOf(parser: ArenaGltfParser, image: ArenaImageDef): Promise<number> {
+    if (image.bufferView !== undefined) return (parser.getDependency("bufferView", image.bufferView) as Promise<ArrayBuffer>).then((bytes) => this.numberOf(new Uint8Array(bytes)));
+    const url = new URL(image.uri || "", new URL(parser.options.path, document.baseURI)).href;
+    const asked = this.byUrl.get(url);
+    if (asked) return asked;
+    const asking = this.fetchBytes(url).then((bytes) => this.numberOf(bytes));
+    this.byUrl.set(url, asking);
+    asking.catch(() => { this.byUrl.delete(url); });
+    return asking;
+  }
+
+  private async fetchBytes(url: string): Promise<Uint8Array> {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error("그림을 받지 못함: " + answer.status);
+    return new Uint8Array(await answer.arrayBuffer());
+  }
+
+  private numberOf(bytes: Uint8Array): number {
+    const found = this.known.findIndex((other) => ArenaImageBytes.same(other, bytes));
+    return found >= 0 ? found : this.known.push(bytes) - 1;
+  }
+
+  static same(a: Uint8Array, b: Uint8Array): boolean {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+}
+
+class ArenaTextureShrinker {
+  static readonly BIG_SIDE = 1024;
+  static readonly BOARD_SHORT_SIDE = 1080;
+  private readonly halved = new WeakMap<object, Promise<void>>();
+
+  constructor(private readonly active: boolean) {}
+
+  static forDevice(): ArenaTextureShrinker {
+    const touch = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    return new ArenaTextureShrinker(touch && Math.min(screen.width, screen.height) < ArenaTextureShrinker.BOARD_SHORT_SIDE);
+  }
+
+  async shrink(texture: Three<"Texture">): Promise<void> {
+    if (!this.active) return;
+    const asked = this.halved.get(texture.source);
+    if (asked) return asked;
+    const work = this.halve(texture);
+    this.halved.set(texture.source, work);
+    return work;
+  }
+
+  private async halve(texture: Three<"Texture">): Promise<void> {
+    const image: unknown = texture.image;
+    if (typeof ImageBitmap === "undefined" || !(image instanceof ImageBitmap) || Math.max(image.width, image.height) < ArenaTextureShrinker.BIG_SIDE) return;
+    try {
+      texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / 2), resizeHeight: Math.round(image.height / 2), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      image.close();
+    } catch { return; }
+  }
+}
+
+class ArenaTexturePool {
+  static readonly PLUGIN = "ARENA_TEXTURE_POOL";
+  private readonly bytes = new ArenaImageBytes();
+  private readonly shared = new Map<string, Promise<ArenaSharedTexture>>();
+
+  constructor(private readonly shrinker: ArenaTextureShrinker = ArenaTextureShrinker.forDevice()) {}
+
+  attach<L extends ArenaGltfLoader>(loader: L): L {
+    loader.register((parser) => ({ name: ArenaTexturePool.PLUGIN, loadTexture: (index: number) => this.take(parser, index) }));
+    return loader;
+  }
+
+  private take(parser: ArenaGltfParser, index: number): Promise<Three<"Texture">> | null {
+    const json = parser.json as ArenaTextureJson, def = json.textures[index];
+    if (def.source === undefined) return null;
+    return this.pick(parser, index, def.source, json) as Promise<Three<"Texture">>;
+  }
+
+  private async pick(parser: ArenaGltfParser, index: number, source: number, json: ArenaTextureJson): Promise<ArenaSharedTexture> {
+    const sampler = json.textures[index].sampler;
+    let key: string;
+    try {
+      key = await this.bytes.idOf(parser, json.images[source]) + ":" + JSON.stringify(sampler === undefined || !json.samplers ? {} : json.samplers[sampler]);
+    } catch { return this.decode(parser, index, source); }
+    const ready = this.shared.get(key);
+    if (ready) return ready;
+    const making = this.decode(parser, index, source).then((texture) => {
+      if (!texture) this.shared.delete(key);
+      return texture;
+    });
+    this.shared.set(key, making);
+    return making;
+  }
+
+  private async decode(parser: ArenaGltfParser, index: number, source: number): Promise<ArenaSharedTexture> {
+    const texture = await parser.loadTextureImage(index, source, parser.textureLoader) as ArenaSharedTexture;
+    if (texture) await this.shrinker.shrink(texture);
+    return texture;
+  }
+}
+
 class ArenaFighterLoader {
   private readonly dresser: ArenaModelDresser;
 

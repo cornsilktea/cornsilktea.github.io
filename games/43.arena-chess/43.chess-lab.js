@@ -163,7 +163,7 @@ class ChessAssetShelf {
         this.board = {};
     }
     async load(units) {
-        const loader = new this.libs.GLTFLoader();
+        const loader = new ArenaTexturePool().attach(new this.libs.GLTFLoader());
         const counter = new LoadCounter((c) => this.gauge.count("models", c));
         const load = (url) => counter.track(loader.loadAsync(url), url);
         const style = new ArenaModelStyle(this.libs.THREE);

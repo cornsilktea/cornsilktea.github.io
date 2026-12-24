@@ -206,7 +206,7 @@ class ChessAssetShelf {
   constructor(private readonly libs: ThreeLibs, private readonly gauge: LoadGauge<ChessLabStep>) {}
 
   async load(units: readonly ChessUnitId[]): Promise<void> {
-    const loader = new this.libs.GLTFLoader();
+    const loader = new ArenaTexturePool().attach(new this.libs.GLTFLoader());
     const counter = new LoadCounter((c) => this.gauge.count("models", c));
     const load = (url: string): Promise<ArenaGltf> => counter.track(loader.loadAsync(url) as Promise<unknown> as Promise<ArenaGltf>, url);
     const style = new ArenaModelStyle(this.libs.THREE);
