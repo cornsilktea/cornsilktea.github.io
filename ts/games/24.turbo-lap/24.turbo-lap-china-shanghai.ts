@@ -22,6 +22,39 @@ class TurboLotBook {
   }
 }
 
+class TurboFacadeRelief {
+  static readonly GRID = { x: 0.5, y: 0.25, high: 20 };
+  private readonly columns: number;
+  private readonly rows: number;
+  private readonly depths: Float32Array;
+
+  constructor(shape: TurboGeometry, readonly wide: number) {
+    const { x, y, high } = TurboFacadeRelief.GRID; this.columns = Math.ceil(wide / x) + 1; this.rows = Math.ceil(high / y) + 1; this.depths = new Float32Array(this.columns * this.rows).fill(-99);
+    const spots = shape.attributes.position, order = shape.index, count = order ? order.count : spots.count, at = (k: number) => { const n = order ? order.getX(k) : k; return [spots.getX(n), spots.getY(n), spots.getZ(n)]; };
+    for (let k = 0; k < count; k += 3) this.press(at(k), at(k + 1), at(k + 2));
+  }
+
+  private press(a: number[], b: number[], c: number[]): void {
+    const { x: dx, y: dy } = TurboFacadeRelief.GRID, area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(area) < 1e-6) return;
+    const column = (x: number) => (x + this.wide / 2) / dx, lowest = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) / dy)), highest = Math.min(this.rows - 1, Math.floor(Math.max(a[1], b[1], c[1]) / dy)), first = Math.max(0, Math.ceil(column(Math.min(a[0], b[0], c[0])))), last = Math.min(this.columns - 1, Math.floor(column(Math.max(a[0], b[0], c[0]))));
+    for (let row = lowest; row <= highest; row++) for (let n = first; n <= last; n++) {
+      const x = n * dx - this.wide / 2, y = row * dy, v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area, w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area; if (v < -0.001 || w < -0.001 || v + w > 1.001) continue;
+      const slot = n * this.rows + row; this.depths[slot] = Math.max(this.depths[slot], a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w);
+    }
+  }
+
+  depthAt(x: number, y: number): number {
+    const grid = TurboFacadeRelief.GRID, column = Math.round((x + this.wide / 2) / grid.x), row = Math.round(y / grid.y); return column < 0 || row < 0 || column >= this.columns || row >= this.rows ? -99 : this.depths[column * this.rows + row];
+  }
+
+  reach(x: number, low: number, high: number): { near: number; far: number } {
+    const { x: dx, y: dy } = TurboFacadeRelief.GRID, all: number[] = []; for (let y = low; y <= high; y += dy) [-dx, 0, dx].forEach(aside => all.push(this.depthAt(x + aside, y)));
+    return { near: Math.max(...all), far: Math.min(...all) };
+  }
+}
+
+interface TurboBundFront { x: number; y: number; z: number; yaw: number; relief: TurboFacadeRelief }
+
 class TurboShanghaiCity {
   static readonly BLOCK_M = 230;
   static readonly FRONT_M = 22;
@@ -32,6 +65,7 @@ class TurboShanghaiCity {
   private readonly lots = new TurboLotBook();
   private readonly parts = new Map<string, TurboGeometry[]>();
   readonly skyline: TurboPudongSkyline;
+  readonly fronts: TurboBundFront[] = [];
 
   constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly land: TurboChinaLand, private readonly merge: TurboShanghaiMerge) {
     this.model = new TurboShanghaiModel(three); this.skyline = new TurboPudongSkyline(three, this.model);
@@ -54,11 +88,12 @@ class TurboShanghaiCity {
   }
 
   private row(maker: TurboBundBuildings, plans: TurboBundPlan[], side: number, from: number, to: number, set: number, start: number): void {
-    let order = start;
+    let order = start; const reliefs = new Map<TurboBundPlan, TurboFacadeRelief>();
     for (let i = from; i < to; i += 2) {
       const plan = plans[order % plans.length], spot = this.line.edgeAt(i, side * (set + plan.deep / 2), 0), road = this.line.points[i].p, yaw = Math.atan2(road.x - spot.x, road.z - spot.z);
       if (!this.settle(spot.x, spot.z, yaw, plan.wide, plan.deep)) continue;
-      this.keep(spot.x, spot.z, maker.build(plan).applyMatrix4(new this.three.Matrix4().makeRotationY(yaw).setPosition(spot.x, this.groundAt(spot.x, spot.z), spot.z))); order++;
+      const shape = maker.build(plan), y = this.groundAt(spot.x, spot.z); if (set === TurboShanghaiCity.FRONT_M) { if (!reliefs.has(plan)) reliefs.set(plan, new TurboFacadeRelief(shape, plan.wide)); this.fronts.push({ x: spot.x, y, z: spot.z, yaw, relief: reliefs.get(plan)! }); }
+      this.keep(spot.x, spot.z, shape.applyMatrix4(new this.three.Matrix4().makeRotationY(yaw).setPosition(spot.x, y, spot.z))); order++;
     }
   }
 

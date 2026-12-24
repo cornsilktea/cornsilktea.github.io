@@ -56,7 +56,7 @@ class TurboCourtPaving {
   static readonly AREA = { x0: 516, x1: 804, z0: 480, z1: 996 };
   static readonly CELL_M = 6;
   static readonly PICTURE_M = 5.2;
-  static readonly ROAD_CLEAR_M = 12;
+  static readonly ROAD_CLEAR_M = 8;
   static readonly LEVEL_M = 1.6;
 
   constructor(private readonly three: ThreeModule, private readonly land: TurboChinaLand, private readonly line: TurboCourseLine) {}

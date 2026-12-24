@@ -12,7 +12,7 @@ class TurboChinaMaterials {
     make() {
         const { width, depth } = TurboChinaPlan.LAND;
         const [verge, vergeBack] = [1, -1].map(across => new this.three.MeshStandardMaterial({ map: this.repeated(new TurboGreatWallPictures(this.tex).verge(), across, 1), roughness: 1, transparent: true, depthWrite: false }));
-        const std = (params) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide, wall = new TurboGreatWallPictures(this.tex), roof = new TurboChinaRoofPictures(this.tex), face = this.masonry(wall.face(), 3, 1, 1), sideFace = Object.fromEntries(Object.entries(face).map(([name, texture]) => { const copy = texture.clone(); copy.repeat.set(4 / TurboGreatWallPictures.FACE_M, 3); return [name, copy]; })), city = new TurboShanghaiPictures(this.tex), pit = new TurboPitPictures(this.tex), clay = new TurboClayPictures(this.tex), earth = clay.rammed(), lit = (map) => new this.three.MeshBasicMaterial({ map, vertexColors: true, side: both }), palace = new TurboPalacePictures(this.tex), dirt = pit.trodden(), bare = pit.bareLedge(), edging = pit.edging("#4A3322", "#D8B98C", "#B98F62"), danger = pit.edging("#3A2016", "#F0E2C6", "#C8402A");
+        const std = (params) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide, wall = new TurboGreatWallPictures(this.tex), roof = new TurboChinaRoofPictures(this.tex), face = this.masonry(wall.face(), 3, 1, 1), sideFace = Object.fromEntries(Object.entries(face).map(([name, texture]) => { const copy = texture.clone(); copy.repeat.set(4 / TurboGreatWallPictures.FACE_M, 3); return [name, copy]; })), city = new TurboShanghaiPictures(this.tex), pit = new TurboPitPictures(this.tex), clay = new TurboClayPictures(this.tex), earth = clay.rammed(), lit = (map) => new this.three.MeshBasicMaterial({ map, vertexColors: true, side: both }), palace = new TurboPalacePictures(this.tex), dirt = pit.trodden(), bare = pit.bareLedge(), edging = pit.edging("#4A3322", "#D8B98C", "#B98F62");
         return {
             painted: std({ vertexColors: true, roughness: 0.95, side: both }),
             land: std({ map: this.repeated(new TurboChinaSoil(this.tex).picture(), width / 9, depth / 9), vertexColors: true, roughness: 1 }),
@@ -47,7 +47,6 @@ class TurboChinaMaterials {
             truss: new this.three.MeshBasicMaterial({ vertexColors: true }),
             dirtRoad: std({ map: dirt, emissiveMap: dirt, emissive: 0xFFFFFF, emissiveIntensity: 0.34, roughness: 1 }),
             dirtLedge: std({ map: bare, emissiveMap: bare, emissive: 0xFFFFFF, emissiveIntensity: 0.34, roughness: 1 }),
-            dangerEdge: std({ map: danger, emissiveMap: danger, emissive: 0xFFFFFF, emissiveIntensity: 0.55, roughness: 1 }),
             dirtEdge: std({ map: edging, emissiveMap: edging, emissive: 0xFFFFFF, emissiveIntensity: 0.4, roughness: 1 }),
             beam: std({ vertexColors: true, emissive: 0x4A3018, emissiveIntensity: 0.45, roughness: 1 }),
             clay: new this.three.MeshBasicMaterial({ map: clay.warrior(), vertexColors: true }),
@@ -72,6 +71,7 @@ class TurboChinaScenery extends TurboScenery {
         super(kit, line);
         this.sunset = sunset;
         this.shoreTrees = [];
+        this.halls = [];
         this.materials = shelf.get();
         this.land = new TurboChinaLand(line, new TurboLandNoise(this.shapes));
         this.byDay = new this.three.Group();
@@ -122,17 +122,17 @@ class TurboChinaScenery extends TurboScenery {
     buildDirtRoad(from, to) {
         const edge = this.line.width / 2, outer = edge + TurboCourseLine.SHOULDER + 0.6, long = (to - from) * this.line.step, { dirtRoad, clayWall } = this.materials;
         this.ribbon(this.group, this.line.band(outer, -outer, 0.04, 0.04), Math.round(long / TurboPitPictures.TILE_M), dirtRoad, from, to).receiveShadow = true;
-        this.layEdging(from, to, this.materials.dirtEdge);
+        this.layEdging(from, to);
         [1, -1].forEach(side => this.group.add(this.wallStrip(this.edges(edge + TurboCourseLine.SHOULDER, side, 3, from, to), 0, 0.8, clayWall)));
     }
     buildBareLedge(from, to) {
         const half = TurboPitPictures.LEDGE_HALF_M;
         this.ribbon(this.group, this.line.band(half, -half, 0.04, 0.04), Math.round((to - from) * this.line.step / TurboPitPictures.TILE_M * 2), this.materials.dirtLedge, from, to).receiveShadow = true;
-        this.layEdging(from, to, this.materials.dangerEdge);
+        this.layEdging(from, to);
     }
-    layEdging(from, to, material) {
+    layEdging(from, to) {
         const edge = this.line.width / 2, repeat = Math.round((to - from) * this.line.step / 4);
-        [[edge + 0.9, edge, 0.14, 0.08], [-edge, -edge - 0.9, 0.08, 0.14]].forEach(([a, b, ya, yb]) => { this.ribbon(this.group, this.line.band(a, b, ya, yb), repeat, material, from, to); });
+        [[edge + 0.9, edge, 0.14, 0.08], [-edge, -edge - 0.9, 0.08, 0.14]].forEach(([a, b, ya, yb]) => { this.ribbon(this.group, this.line.band(a, b, ya, yb), repeat, this.materials.dirtEdge, from, to); });
     }
     buildRoadside(from, last) {
         const guard = this.line.width / 2 + TurboCourseLine.SHOULDER, outer = guard + 1.5, inner = this.line.width / 2 - 0.3, offs = this.line.unfoldedOffsets(outer), bridge = [this.line.indexAt(TurboChinaPlan.BRIDGE.from), this.line.indexAt(TurboChinaPlan.BRIDGE.to)];
@@ -168,7 +168,7 @@ class TurboChinaScenery extends TurboScenery {
             const verge = (i) => [this.line.edgeAt(i, side * edge(i, -0.42), 0.055), this.line.edgeAt(i, side * edge(i, -2.1), 0.055)];
             this.ribbon(this.group, side > 0 ? verge : i => verge(i).reverse(), Math.round(to * this.line.step / 7), side > 0 ? this.materials.verge : this.materials.vergeBack, 0, to).receiveShadow = true;
         });
-        [0.108, TurboChinaPlan.WALL.to - 0.0012].forEach(at => {
+        TurboChinaScenery.WALL_TOWERS.forEach(at => {
             const i = this.line.indexAt(at), point = this.line.points[i];
             this.place(this.group, wall.tower(point, along => this.line.points[this.line.wrap(i + Math.round(along / this.line.step))].p.y - point.p.y), this.materials.brick);
             this.placeHall(this.group, wall.watchHouse(point, this.hallModel()));
@@ -177,7 +177,7 @@ class TurboChinaScenery extends TurboScenery {
     }
     buildFarWall() {
         const model = new TurboMasonryModel(this.three, this.shapes, this.mergeGeometries, TurboGreatWallPictures.FACE_M * 2);
-        new TurboFarWall(this.three, this.land, this.line, model).build(...TurboChinaScenery.FAR_WALL).forEach(part => { this.place(this.byDay, part, this.materials.brick).castShadow = false; });
+        new TurboFarWall(this.three, this.land, model).build().forEach(part => { this.place(this.byDay, part, this.materials.brick).castShadow = false; });
     }
     buildPalace(from) {
         const palace = new TurboPalace(this.three, this.line, this.hallModel(), this.shapes, this.mergeGeometries), { off, step } = TurboPalace.WALL, to = this.line.indexAt(TurboChinaPlan.CITY.to) - 24, { x, z } = TurboChinaScenery.THRONE;
@@ -189,9 +189,14 @@ class TurboChinaScenery extends TurboScenery {
         this.placePalace(palace.throneHall(x, TurboChinaPlan.NORTH, z, Math.PI));
         this.place(this.byDay, new TurboCourtPaving(this.three, this.land, this.line).build(), this.materials.paving).castShadow = false;
         this.furnishCourt(palace, from + 12, to);
-        const taken = this.courtHalls(from + 30, to);
+        const taken = this.courtHalls(from + 30, to), distant = this.farHalls(taken);
+        this.halls = [...taken, ...distant];
         this.crowdPalace(palace.sideHall(true), taken);
-        this.crowdPalace(palace.sideHall(false), this.farHalls(taken));
+        this.crowdPalace(palace.sideHall(false), distant);
+    }
+    hallNear(x, z, room) {
+        const { across, along } = TurboChinaScenery.HALL_HALF;
+        return this.halls.some(({ elements: e }) => { const dx = x - e[12], dz = z - e[14]; return Math.hypot(Math.max(0, Math.abs(dx * e[0] + dz * e[2]) - across), Math.max(0, Math.abs(dx * e[8] + dz * e[10]) - along)) < room; });
     }
     inOpenCourt(spot, side) {
         const { OPEN_COURT } = TurboChinaScenery;
@@ -344,20 +349,27 @@ class TurboChinaScenery extends TurboScenery {
                 const { x, z } = this.line.edgeAt(i, side * (tree + TurboRandom.between(-0.6, 0.6)), 0), y = this.land.heightAt(x, z);
                 if ((i + (side > 0 ? 0 : 2)) % 19 > 6 || this.line.near(x, z, tree - 1.5) || !this.isCourt(x, z, y) || this.inOpenCourt(this.line.edgeAt(i, side * tree, 0), side))
                     return;
-                const cypress = Math.random() < 0.3;
-                trees.push({ x, y: y - 0.2, z, sc: TurboRandom.between(0.75, 1.05), rot: TurboRandom.between(0, 6.28), kind: cypress ? 0 : first + i % TurboChinaScenery.AUTUMN_KINDS, tint: cypress ? undefined : GINKGO[i % GINKGO.length] });
+                const { CROWN } = TurboChinaScenery, { p } = this.line.points[i], sc = TurboRandom.between(0.6, 0.72), rot = Math.atan2(p.z - z, x - p.x) + TurboRandom.between(-0.3, 0.3), broad = !this.hallNear(x + Math.cos(rot) * CROWN.out * sc, z - Math.sin(rot) * CROWN.out * sc, CROWN.reach * sc), cypress = !broad || Math.random() < 0.3;
+                if (cypress && this.hallNear(x, z, CROWN.cypress))
+                    return;
+                trees.push({ x, y: y - 0.2, z, sc: cypress ? sc * 1.4 : sc, rot, kind: cypress ? 0 : first + i % TurboChinaScenery.AUTUMN_KINDS, tint: cypress ? undefined : GINKGO[i % GINKGO.length] });
             });
         return trees;
     }
     treeKinds() { return super.treeKinds().concat(Array.from({ length: TurboChinaScenery.AUTUMN_KINDS }, () => new TurboBlossomTree(this.three, this.mergeGeometries, 0x8A7A68).kind(this.materials.autumnLeaves, this.common.bark, TurboChinaScenery.LEAVES))); }
+    crownClear(x, z, sc, rot, to) {
+        const { CROWN, WALL_TOWERS } = TurboChinaScenery, cx = x + Math.cos(rot) * CROWN.out * sc, cz = z - Math.sin(rot) * CROWN.out * sc, reach = CROWN.reach * sc, wall = Math.max(...this.line.points.slice(0, to).map(({ lim }) => lim)) + TurboCourseLine.WALL_GAP_M + 0.6;
+        return !this.line.near(cx, cz, wall + reach) && !this.line.near(x, z, wall + 1.5) && WALL_TOWERS.every(at => { const { p } = this.line.points[this.line.indexAt(at)]; return Math.hypot(p.x - cx, p.z - cz) > wall + TurboGreatWall.TOWER.side + 0.5 + reach; });
+    }
     autumnTrees(wallEnd) {
         const spots = [], { LEAVES } = TurboChinaScenery, first = super.treeKinds().length;
         for (let n = 0; n < 9000 && spots.length < 660; n++) {
             const s = this.line.points[Math.floor(Math.random() * wallEnd)].p, angle = Math.random() * Math.PI * 2, far = 16 + 82 * Math.pow(Math.random(), 1.2), x = s.x + Math.cos(angle) * far, z = s.z + Math.sin(angle) * far, y = this.land.heightAt(x, z);
-            if (this.line.near(x, z, 15) || (y < 33 && Math.random() < 0.85))
+            const sc = TurboRandom.between(0.7, 1.35), rot = TurboRandom.between(0, 6.28);
+            if (!this.crownClear(x, z, sc, rot, wallEnd) || (y < 33 && Math.random() < 0.85))
                 continue;
             const pine = Math.random() < 0.18;
-            spots.push({ x, y: y - 0.3, z, sc: TurboRandom.between(0.7, 1.35), rot: TurboRandom.between(0, 6.28), kind: pine ? 0 : first + n % TurboChinaScenery.AUTUMN_KINDS, tint: pine ? undefined : LEAVES[Math.floor(Math.random() * LEAVES.length)] });
+            spots.push({ x, y: y - 0.3, z, sc, rot, kind: pine ? 0 : first + n % TurboChinaScenery.AUTUMN_KINDS, tint: pine ? undefined : LEAVES[Math.floor(Math.random() * LEAVES.length)] });
         }
         return spots;
     }
@@ -372,12 +384,14 @@ TurboChinaScenery.BRICK_TILE_M = 3.7;
 TurboChinaScenery.AUTUMN_KINDS = 2;
 TurboChinaScenery.LEAVES = [0xA84A2C, 0xB9642F, 0xBE8439, 0x8C3B2A, 0xB79B49, 0x6E7540, 0x56633A];
 TurboChinaScenery.HOUSES = { x0: 300, x1: 1110, z0: 470, z1: 1060, every: 40, clear: 34 };
+TurboChinaScenery.HALL_HALF = { across: 16.6, along: 10.6 };
+TurboChinaScenery.WALL_TOWERS = [0.108, TurboChinaPlan.WALL.to - 0.0012];
+TurboChinaScenery.CROWN = { out: 2.4, reach: 6.8, cypress: 3.6 };
 TurboChinaScenery.COURT = { every: 19, off: 31, apart: 31, tree: 22.5 };
 TurboChinaScenery.ROOM = { warriors: 72, horses: 8, changes: [26, 56], seenM: 250 };
 TurboChinaScenery.BOATS = [[1130, 1690, 1.5], [1390, 1720, 1.7], [1010, 1600, 0.4], [1880, 1590, 1.4], [1300, 1560, -1.5]];
 TurboChinaScenery.CLAY = [0xE8F0F4, 0xD4E0E8, 0xF0E4D4, 0xC8D4DC, 0xE4DCD0, 0xDCE8EC];
 TurboChinaScenery.GATES = [0.249, 0.2791];
-TurboChinaScenery.FAR_WALL = [-230, 1500, -260, 420];
 TurboChinaScenery.THRONE = { x: 612, z: 756 };
 TurboChinaScenery.OPEN_COURT = { side: -1, from: 0.2875, to: 0.3965 };
 TurboChinaScenery.LANTERNS = { off: 14.7, every: 13 };

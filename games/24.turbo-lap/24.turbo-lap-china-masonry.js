@@ -149,7 +149,7 @@ class TurboMasonryModel {
             uv.setXY(k, uv.getX(k) / this.tileM, uv.getY(k) / this.tileM);
         return this.add(geometry.rotateY(yaw).translate(x, y, z), tint);
     }
-    run(edge, outward, profile, tints) {
+    run(edge, outward, profile, tints, footing) {
         const spots = [], uvs = [], colors = [], index = [], color = new this.three.Color(), count = edge.length;
         let up = 0;
         for (let face = 0; face < profile.length - 1; face++) {
@@ -160,7 +160,8 @@ class TurboMasonryModel {
                 const back = edge[Math.max(0, k - 1)], ahead = edge[Math.min(count - 1, k + 1)], dx = ahead.x - back.x, dz = ahead.z - back.z, size = (Math.hypot(dx, dz) || 1) * outward, ox = dz / size, oz = -dx / size;
                 if (k)
                     walked += Math.hypot(spot.x - back.x, spot.z - back.z);
-                [[x0, y0, up], [x1, y1, up + long]].forEach(([out, y, v]) => { spots.push(spot.x + ox * out, spot.y + y, spot.z + oz * out); uvs.push(walked / this.tileM, v / this.tileM); colors.push(color.r, color.g, color.b); });
+                const sunk = (y) => footing && y < 0 ? footing[k] : 0, sinkStart = sunk(y0), sinkEnd = sunk(y1);
+                [[x0, y0 - sinkStart, up - sinkStart], [x1, y1 - sinkEnd, up + long + sinkEnd]].forEach(([out, y, v]) => { spots.push(spot.x + ox * out, spot.y + y, spot.z + oz * out); uvs.push(walked / this.tileM, v / this.tileM); colors.push(color.r, color.g, color.b); });
                 if (k < count - 1) {
                     const a = first + k * 2;
                     if (outward > 0)

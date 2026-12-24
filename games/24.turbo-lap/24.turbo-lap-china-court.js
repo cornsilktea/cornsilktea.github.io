@@ -110,7 +110,7 @@ class TurboCourtPaving {
 TurboCourtPaving.AREA = { x0: 516, x1: 804, z0: 480, z1: 996 };
 TurboCourtPaving.CELL_M = 6;
 TurboCourtPaving.PICTURE_M = 5.2;
-TurboCourtPaving.ROAD_CLEAR_M = 12;
+TurboCourtPaving.ROAD_CLEAR_M = 8;
 TurboCourtPaving.LEVEL_M = 1.6;
 class TurboPitMuseum extends TurboRoadTunnel {
     static sign(tex) {
