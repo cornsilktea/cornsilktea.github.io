@@ -17,8 +17,11 @@ class TurboSunset {
         this.uniforms = { sunDirection: { value: new three.Vector3() }, dusk: { value: 0 }, skyPicture: { value: null }, dayHaze: { value: new three.Color(0xBCD0E4) } };
         this.settle(0);
     }
-    follow(plan) { this.hours = plan.hours; this.settle(this.phase); }
-    glideTo(phase, dt) { this.settle(this.phase + (phase - this.phase) * Math.min(1, dt * TurboSunset.GLIDE_PER_SEC)); }
+    follow(plan) { this.hours = plan.hours; this.settle(0); }
+    glideTo(phase, dt) {
+        const away = phase - this.phase, { GLIDE_PER_SEC, JUMP } = TurboSunset;
+        this.settle(Math.abs(away) > JUMP ? phase : this.phase + away * Math.min(1, dt * GLIDE_PER_SEC));
+    }
     settle(phase) {
         const now = this.phase = Math.max(0, Math.min(1, phase)), hours = this.hours;
         const next = Math.max(1, hours.findIndex(hour => hour.at >= now)), a = hours[next - 1], b = hours[next], k = (now - a.at) / (b.at - a.at);
@@ -43,6 +46,7 @@ TurboSunset.FINISH_AZIMUTH = 180.5 * Math.PI / 180;
 TurboSunset.PICTURE_SUN_AZIMUTH = 34 * Math.PI / 180;
 TurboSunset.LOWEST_SHADOW = 14 * Math.PI / 180;
 TurboSunset.GLIDE_PER_SEC = 2.4;
+TurboSunset.JUMP = 0.08;
 TurboSunset.SKY_GLSL = `
     uniform vec3 sunDirection;
     uniform float dusk;

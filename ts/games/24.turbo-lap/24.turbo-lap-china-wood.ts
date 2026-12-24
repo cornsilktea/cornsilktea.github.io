@@ -1,49 +1,23 @@
-class TurboAutumnWoodPictures {
-  static readonly TILE_M = 74;
-  static readonly SIZE = 1024;
-  static readonly CROWNS = ["#5C2C20", "#6B3823", "#744A2A", "#7A5C34", "#6E6038", "#575636", "#474D31", "#3A432D", "#323B2A", "#2C3527"];
-  private readonly crowns: Array<{ x: number; y: number; r: number; color: string; tall: number }> = [];
+class TurboChinaSoil {
+  constructor(private readonly tex: TurboTextureKit) {}
 
-  constructor(private readonly tex: TurboTextureKit) {
-    const { SIZE, CROWNS } = TurboAutumnWoodPictures, turn = Math.PI * 2 / SIZE, last = CROWNS.length - 1;
-    for (let k = 0; k < 2100; k++) {
-      const x = Math.random() * SIZE, y = Math.random() * SIZE, stand = Math.sin(x * turn * 2 + 1) * Math.cos(y * turn + 2) + 0.6 * Math.sin((x + y) * turn * 3), at = 0.6 + stand * 0.24 + TurboRandom.between(-0.28, 0.28);
-      this.crowns.push({ x, y, r: TurboRandom.between(12, 29), color: CROWNS[Math.round(Math.max(0, Math.min(1, at)) * last)], tall: Math.random() });
-    }
-    this.crowns.sort((a, b) => a.tall - b.tall);
-  }
-
-  private eachCrown(draw: (x: number, y: number, r: number, crown: { color: string; tall: number }) => void): void {
-    const size = TurboAutumnWoodPictures.SIZE;
-    this.crowns.forEach(crown => [-size, 0, size].forEach(dx => [-size, 0, size].forEach(dy => { const x = crown.x + dx, y = crown.y + dy; if (x > -crown.r && x < size + crown.r && y > -crown.r && y < size + crown.r) draw(x, y, crown.r, crown); })));
-  }
-
-  private disc(c: CanvasRenderingContext2D, x: number, y: number, r: number): void { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-
-  canopy(): TurboTexture {
-    const size = TurboAutumnWoodPictures.SIZE;
-    return this.tex.cityCanvas(size, size, c => {
-      c.fillStyle = "#2A2A1A"; c.fillRect(0, 0, size, size);
-      this.eachCrown((x, y, r, { color, tall }) => {
-        c.fillStyle = "rgba(14,14,8,0.5)"; this.disc(c, x + r * 0.16, y + r * 0.2, r); c.fillStyle = color; this.disc(c, x, y, r * 0.95);
-        for (let k = 0; k < 9; k++) { const angle = k * 2.4 + tall * 9, out = r * 0.62 * Math.sqrt((k + 1) / 9), light = Math.cos(angle + 2.3); c.fillStyle = light > 0 ? "rgba(255,232,190," + 0.1 * light + ")" : "rgba(10,10,6," + -0.24 * light + ")"; this.disc(c, x + Math.cos(angle) * out, y + Math.sin(angle) * out, r * 0.34); }
-      });
-    });
-  }
-
-  relief(): TurboTexture {
-    const small = 512, size = TurboAutumnWoodPictures.SIZE, canvas = document.createElement("canvas"); canvas.width = canvas.height = small;
-    const c = canvas.getContext("2d")!; c.fillStyle = "#000"; c.fillRect(0, 0, small, small); c.scale(small / size, small / size);
-    this.eachCrown((x, y, r, { tall }) => { [0.95, 0.75, 0.5, 0.25].forEach((share, k) => { const tone = Math.round(60 + 26 * k + 90 * tall); c.fillStyle = "rgb(" + tone + "," + tone + "," + tone + ")"; this.disc(c, x, y, r * share); }); });
-    const pixels = c.getImageData(0, 0, small, small).data;
-    return this.tex.heightNormal(small, small, (x, y) => pixels[(y * small + x) * 4] / 255, 1.8);
-  }
-
-  soil(): TurboTexture {
+  picture(): TurboTexture {
     return this.tex.cityCanvas(512, 512, (c, w, h) => {
       c.fillStyle = "#D8D8D4"; c.fillRect(0, 0, w, h);
       for (let k = 0; k < 5200; k++) { c.fillStyle = ["rgba(0,0,0,0.16)", "rgba(255,255,255,0.3)", "rgba(80,60,30,0.2)"][k % 3]; const r = TurboRandom.between(1, 5); c.fillRect(Math.random() * w, Math.random() * h, r, r * TurboRandom.between(0.5, 1.4)); }
     });
+  }
+}
+
+class TurboAutumnLeafPictures extends TurboBlossomPictures {
+  static readonly LAYERS = [["#5E5148", "#6E5F52"], ["#A39484", "#B5A592"], ["#F6EBDC", "#FFFFFF", "#E2D2BE"]];
+
+  protected haze(): string { return "rgba(190,172,150,0.02)"; }
+
+  protected flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, layer: number): void {
+    const colors = TurboAutumnLeafPictures.LAYERS[layer], turn = Math.random() * 6.28; c.fillStyle = colors[(Math.random() * colors.length) | 0]; c.beginPath();
+    for (let k = 0; k < 10; k++) { const a = turn + k * 0.6283, out = r * (k % 2 ? 0.38 : 1.05); c.lineTo(x + Math.cos(a) * out, y + Math.sin(a) * out); }
+    c.fill();
   }
 }
 
@@ -52,12 +26,11 @@ class TurboWoodLand implements TurboLandGrid {
   readonly cell: number;
   readonly columns: number;
   readonly rows: number;
+  readonly paintAt?: (x: number, z: number, height: number) => number[];
 
-  constructor(private readonly land: TurboChinaLand, private readonly wooded: boolean) { this.frame = land.frame; this.cell = land.cell; this.columns = land.columns; this.rows = land.rows; }
+  constructor(private readonly land: TurboChinaLand, private readonly wooded: boolean) { this.frame = land.frame; this.cell = land.cell; this.columns = land.columns; this.rows = land.rows; if (!wooded) this.paintAt = (x, z, height) => land.paintAt(x, z, height); }
 
   valueAt(column: number, row: number): number { return this.land.valueAt(column, row); }
-
-  paintAt(x: number, z: number, height: number): number[] { return this.wooded ? this.land.woodToneAt(x, z, height) : this.land.paintAt(x, z, height); }
 
   openAt(x: number, z: number): boolean { return this.land.openAt(x, z) || this.land.isWood(x, z) !== this.wooded || this.land.isStreet(x, z); }
 }

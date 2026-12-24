@@ -6,7 +6,7 @@ class TurboClayPictures {
 
   rammed(): TurboTexture {
     return this.tex.cityCanvas(1024, 1024, (c, w, h) => {
-      const layers = 11, tall = h / layers; c.fillStyle = "#A07C54"; c.fillRect(0, 0, w, h);
+      const layers = 11, tall = h / layers; c.fillStyle = "#A8703F"; c.fillRect(0, 0, w, h);
       for (let k = 0; k < layers; k++) { const y = k * tall, bed = c.createLinearGradient(0, y, 0, y + tall); bed.addColorStop(0, "rgba(58,38,22,0.34)"); bed.addColorStop(0.12, "rgba(236,200,150,0.14)"); bed.addColorStop(1, k % 2 ? "rgba(84,58,36,0.2)" : "rgba(210,170,118,0.12)"); c.fillStyle = bed; c.fillRect(0, y, w, tall); }
       for (let k = 0; k < 900; k++) { const x = Math.random() * w, y = Math.random() * h, r = TurboRandom.between(6, 26); c.fillStyle = ["rgba(70,46,28,0.12)", "rgba(228,190,140,0.12)", "rgba(120,84,52,0.14)"][k % 3]; c.beginPath(); for (let n = 0; n < 7; n++) { const turn = n * 0.9, far = r * TurboRandom.between(0.6, 1.1); c.lineTo(x + Math.cos(turn) * far, y + Math.sin(turn) * far * 0.8); } c.fill(); }
       this.stain(c, w, h, 60); this.grit(c, w, h, 9000);
@@ -17,18 +17,40 @@ class TurboClayPictures {
 
   ground(): TurboTexture {
     return this.tex.cityCanvas(512, 512, (c, w, h) => {
-      c.fillStyle = "#97744D"; c.fillRect(0, 0, w, h); this.stain(c, w, h, 50); this.grit(c, w, h, 5200);
+      c.fillStyle = "#8A5F3A"; c.fillRect(0, 0, w, h); this.stain(c, w, h, 50); this.grit(c, w, h, 5200);
       for (let k = 0; k < 90; k++) { const x = Math.random() * w, y = Math.random() * h, r = TurboRandom.between(2, 8); c.fillStyle = "rgba(48,30,16,0.45)"; c.beginPath(); c.ellipse(x + 2, y + 2, r, r * 0.7, k, 0, 7); c.fill(); c.fillStyle = k % 3 ? "#B08B60" : "#9A6A48"; c.beginPath(); c.ellipse(x, y, r, r * 0.7, k, 0, 7); c.fill(); }
     });
   }
 
-  vault(): TurboTexture {
+  roof(): TurboTexture {
+    return this.tex.cityCanvas(512, 1024, (c, w, h) => {
+      c.fillStyle = "#8A8780"; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 28; k++) { const x = k * w / 28, rib = c.createLinearGradient(x, 0, x + w / 28, 0); rib.addColorStop(0, "rgba(40,38,34,0.5)"); rib.addColorStop(0.3, "rgba(236,232,220,0.24)"); rib.addColorStop(1, "rgba(40,38,34,0.12)"); c.fillStyle = rib; c.fillRect(x, 0, w / 28, h); }
+      const dim = c.createLinearGradient(0, 0, 0, h); [[0, 0.34], [0.2, 0.12], [0.5, 0], [0.8, 0.12], [1, 0.34]].forEach(([at, dark]) => dim.addColorStop(at, "rgba(46,38,30," + dark + ")")); c.fillStyle = dim; c.fillRect(0, 0, w, h);
+      [[0.21, 0.06], [0.455, 0.09], [0.73, 0.06]].forEach(([top, tall]) => this.skylight(c, w, top * h, tall * h));
+      this.grit(c, w, h, 1500);
+    });
+  }
+
+  gallery(): TurboTexture {
+    return this.tex.cityCanvas(512, 512, (c, w, h) => {
+      const face = c.createLinearGradient(0, 0, 0, h); face.addColorStop(0, "#A79F90"); face.addColorStop(0.6, "#9A9080"); face.addColorStop(1, "#7D7060"); c.fillStyle = face; c.fillRect(0, 0, w, h); this.stain(c, w, h, 26);
+      this.skylight(c, w, h * 0.12, h * 0.24);
+      c.fillStyle = "#6A6052"; c.fillRect(0, h * 0.45, w, 7); c.fillStyle = "rgba(255,240,214,0.25)"; c.fillRect(0, h * 0.45 + 7, w, 3);
+      for (const x of [0, w / 2]) { c.fillStyle = "#8B8273"; c.fillRect(x, 0, 34, h); c.fillStyle = "rgba(36,28,20,0.4)"; c.fillRect(x + 34, 0, 7, h); c.fillStyle = "rgba(255,244,222,0.3)"; c.fillRect(x, 0, 4, h); }
+      this.grit(c, w, h, 2200);
+    });
+  }
+
+  logBeds(): TurboTexture {
     return this.tex.cityCanvas(1024, 512, (c, w, h) => {
-      c.fillStyle = "#4B4238"; c.fillRect(0, 0, w, h);
-      for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? "#544A3F" : "#463D34"; c.fillRect(k * w / 16, 0, w / 16, h); c.fillStyle = "#2B251F"; c.fillRect(k * w / 16, 0, 5, h); c.fillStyle = "#7A6A56"; c.fillRect(k * w / 16 + 5, 0, 4, h); }
-      [0.29, 0.6].forEach(x => { const glow = c.createLinearGradient(x * w - 40, 0, x * w + 150, 0); glow.addColorStop(0, "rgba(255,206,136,0)"); glow.addColorStop(0.5, "rgba(255,214,150,0.45)"); glow.addColorStop(1, "rgba(255,206,136,0)"); c.fillStyle = glow; c.fillRect(x * w - 40, 0, 190, h); });
-      for (const share of [0, 0.25, 0.75]) { const y = share * h; c.fillStyle = "#352D25"; c.fillRect(0, y, w, 6); c.fillStyle = "#8C7A62"; c.fillRect(0, y + 6, w, 3); }
-      this.grit(c, w, h, 2400);
+      const logs = 15, wide = w / logs; c.fillStyle = "#AD7544"; c.fillRect(0, 0, w, h); this.stain(c, w, h, 40);
+      for (let k = 0; k < logs; k++) {
+        const shift = TurboRandom.between(-6, 6), deep = TurboRandom.between(0.35, 0.75);
+        for (let y = 0; y < h; y += 4) { const x = k * wide + shift + Math.sin(y * 0.02 + k) * 5, bed = c.createLinearGradient(x, 0, x + wide, 0); bed.addColorStop(0, "rgba(46,28,15," + deep + ")"); bed.addColorStop(0.3, "rgba(92,60,34,0.25)"); bed.addColorStop(0.62, "rgba(244,204,150,0.32)"); bed.addColorStop(1, "rgba(60,38,20,0.2)"); c.fillStyle = bed; c.fillRect(x, y, wide, 4); }
+      }
+      c.strokeStyle = "rgba(44,26,12,0.5)"; for (let k = 0; k < 34; k++) { let x = Math.random() * w, y = Math.random() * h; c.lineWidth = TurboRandom.between(1, 3); c.beginPath(); c.moveTo(x, y); for (let n = 0; n < 6; n++) { x += TurboRandom.between(-22, 22); y += TurboRandom.between(-6, 26); c.lineTo(x, y); } c.stroke(); }
+      this.grit(c, w, h, 6000);
     });
   }
 
@@ -61,6 +83,11 @@ class TurboClayPictures {
     const x = w / 2, ink = "#3A2619"; c.fillStyle = ink; [-1, 1].forEach(side => { c.beginPath(); c.ellipse(x + side * w * 0.085, h * 0.5, w * 0.042, h * 0.024, 0, 0, 7); c.fill(); c.fillRect(x + side * w * 0.085 - w * 0.055, h * 0.43, w * 0.11, h * 0.022); });
     c.fillStyle = "rgba(58,38,25,0.55)"; c.fillRect(x - w * 0.03, h * 0.6, w * 0.06, h * 0.02); c.fillStyle = "#4E3423"; c.fillRect(x - w * 0.075, h * 0.645, w * 0.15, h * 0.02); c.fillStyle = "#7C4F3A"; c.fillRect(x - w * 0.045, h * 0.685, w * 0.09, h * 0.026);
     c.fillStyle = "rgba(255,226,184,0.35)"; c.fillRect(x - w * 0.014, h * 0.46, w * 0.028, h * 0.14);
+  }
+
+  private skylight(c: CanvasRenderingContext2D, w: number, top: number, tall: number): void {
+    const panes = 8, sky = c.createLinearGradient(0, top, 0, top + tall); sky.addColorStop(0, "#F4DDBE"); sky.addColorStop(0.5, "#FFF1D8"); sky.addColorStop(1, "#EED3B4"); c.fillStyle = "#4C473F"; c.fillRect(0, top - 6, w, tall + 12); c.fillStyle = sky; c.fillRect(0, top, w, tall);
+    c.fillStyle = "#6B655A"; for (let k = 0; k < panes; k++) c.fillRect(k * w / panes, top, 5, tall); c.fillRect(0, top + tall / 2 - 2, w, 4);
   }
 
   private stain(c: CanvasRenderingContext2D, w: number, h: number, count: number): void {
@@ -100,6 +127,13 @@ class TurboTerracottaWarrior extends TurboClayFigure {
 
   near(): TurboGeometry { return this.build(9, 5, 8, 6); }
   far(): TurboGeometry { return this.build(6, 3, 6, 4); }
+
+  tiny(): TurboGeometry {
+    const [low, high] = TurboTerracottaWarrior.SPAN, share = TurboClayPictures.BODY_SHARE;
+    this.add(new this.three.LatheGeometry([[0.34, 0], [0.33, 0.9], [0.44, 1.36], [0.1, 1.66]].map(([r, y]) => new this.three.Vector2(r, y)), 4, Math.PI).scale(1.05, 1, 0.8), 1, (u, _, y) => [u * share, Math.max(0, (y - low) / (high - low))]);
+    this.add(new this.three.SphereGeometry(0.17, 4, 3).rotateY(-Math.PI / 2).scale(0.92, 1.35, 1).translate(0, 1.85, 0.02), 1.02, (u, v) => [share + u * share, 0.5 + v * 0.5]);
+    return this.take();
+  }
 
   private build(round: number, sides: number, across: number, down: number): TurboGeometry {
     const [low, high] = TurboTerracottaWarrior.SPAN, share = TurboClayPictures.BODY_SHARE, body = round > 8 ? TurboTerracottaWarrior.BODY : TurboTerracottaWarrior.BODY.filter((_, k) => k !== 3);

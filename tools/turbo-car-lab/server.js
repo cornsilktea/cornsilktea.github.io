@@ -11,6 +11,8 @@ class TurboCarLabServer {
     { name: /^(land|far)_(color|light)\.jpg$/, to: "img/turbo/hawaii/" },
     { name: /^hawaii-heights\.ts$/, to: "ts/games/24.turbo-lap/24.turbo-lap-" },
     { name: /^fuji_(color|light)\.jpg$/, to: "img/turbo/japan/" },
+    { name: /^yan_(color|light)\.jpg$/, to: "img/turbo/china/" },
+    { name: /^yan-heights\.ts$/, to: "ts/games/24.turbo-lap/24.turbo-lap-" },
     { name: /^fuji-heights\.ts$/, to: "ts/games/24.turbo-lap/24.turbo-lap-" }
   ];
   static TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".glb": "model/gltf-binary" };

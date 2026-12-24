@@ -12,6 +12,7 @@ class TurboSunset {
   static readonly PICTURE_SUN_AZIMUTH = 34 * Math.PI / 180;
   static readonly LOWEST_SHADOW = 14 * Math.PI / 180;
   static readonly GLIDE_PER_SEC = 2.4;
+  static readonly JUMP = 0.08;
   static readonly SKY_GLSL = `
     uniform vec3 sunDirection;
     uniform float dusk;
@@ -51,9 +52,12 @@ class TurboSunset {
     this.settle(0);
   }
 
-  follow(plan: TurboDayPlan): void { this.hours = plan.hours; this.settle(this.phase); }
+  follow(plan: TurboDayPlan): void { this.hours = plan.hours; this.settle(0); }
 
-  glideTo(phase: number, dt: number): void { this.settle(this.phase + (phase - this.phase) * Math.min(1, dt * TurboSunset.GLIDE_PER_SEC)); }
+  glideTo(phase: number, dt: number): void {
+    const away = phase - this.phase, { GLIDE_PER_SEC, JUMP } = TurboSunset;
+    this.settle(Math.abs(away) > JUMP ? phase : this.phase + away * Math.min(1, dt * GLIDE_PER_SEC));
+  }
 
   settle(phase: number): void {
     const now = this.phase = Math.max(0, Math.min(1, phase)), hours = this.hours;

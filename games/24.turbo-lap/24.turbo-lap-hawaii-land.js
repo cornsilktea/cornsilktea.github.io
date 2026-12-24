@@ -99,6 +99,41 @@ class TurboLandMesh {
 }
 TurboLandMesh.CHUNK_CELLS = 24;
 TurboLandMesh.HIDDEN_BELOW = -3;
+class TurboBakedLand {
+    constructor(three, tex, directory, version, fallback) {
+        this.three = three;
+        this.tex = tex;
+        this.directory = directory;
+        this.version = version;
+        this.fallback = fallback;
+    }
+    static grain(tex) {
+        return tex.srgbCanvas(256, 256, (c, w, h) => {
+            c.fillStyle = "#D8D8D8";
+            c.fillRect(0, 0, w, h);
+            for (let i = 0; i < 5200; i++) {
+                const light = Math.random() < 0.5;
+                c.fillStyle = (light ? "rgba(255,255,255," : "rgba(70,70,70,") + TurboRandom.between(0.05, 0.22).toFixed(2) + ")";
+                const s = TurboRandom.between(1, 5);
+                c.fillRect(TurboRandom.between(0, w), TurboRandom.between(0, h), s, s);
+            }
+        }, [1, 1]);
+    }
+    material(name, grain, lay = () => { }, { scale, floor, gain } = TurboBakedLand.GRAIN) {
+        const picture = (kind, srgb, plain) => { const texture = this.tex.photo(name + "_" + kind + ".jpg?v=" + this.version, srgb, plain, this.directory); lay(texture); return texture; };
+        const material = new this.three.MeshStandardMaterial({ map: picture("color", true, this.fallback), normalMap: picture("light", false, "#80FF80"), normalMapType: this.three.ObjectSpaceNormalMap, roughness: 1 });
+        if (!grain)
+            return material;
+        material.onBeforeCompile = shader => {
+            shader.uniforms.grain = { value: grain };
+            shader.vertexShader = "varying vec2 vGrain;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n\tvGrain = (modelMatrix * vec4(position, 1.0)).xz * " + scale.toFixed(4) + ";");
+            shader.fragmentShader = "uniform sampler2D grain;\nvarying vec2 vGrain;\n" + shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n\tdiffuseColor.rgb *= " + floor.toFixed(3) + " + " + gain.toFixed(3) + " * texture2D(grain, vGrain).r;");
+        };
+        material.customProgramCacheKey = () => "bakedLand" + scale + "/" + floor + "/" + gain;
+        return material;
+    }
+}
+TurboBakedLand.GRAIN = { scale: 0.17, floor: 0.1, gain: 1.28 };
 class TurboIslandSea {
     constructor(three, tex, land, sunset) {
         this.clock = { value: 0 };

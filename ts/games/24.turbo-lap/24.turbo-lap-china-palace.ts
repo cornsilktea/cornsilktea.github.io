@@ -96,6 +96,15 @@ class TurboPalace {
     return this.taken(new this.three.Matrix4().makeRotationY(yaw).setPosition(x, y, z));
   }
 
+  wallGate(): TurboPalaceParts {
+    const { red, gold, ridge, green } = TurboPalace.COLORS, m = this.hall.model, studs = [0.35, 0.75, 1.15];
+    [1, -1].forEach(side => { this.plaster.box(1.7, 6.2, 2.6, side * 2.95, -1.4, 0, 0xFFFFFF); this.terrace.box(2.1, 1.6, 3, side * 2.95, -1.4, 0, 0xFFFFFF); m.box(1.2, 1.2, 0.2, side * 2.95, 2, 1.32, green); m.box(0.7, 0.7, 0.26, side * 2.95, 2.25, 1.34, gold); });
+    this.plaster.box(4.4, 1.5, 2.6, 0, 3.6, 0, 0xFFFFFF); m.box(7.8, 0.5, 2.9, 0, 4.9, 0, green); m.box(4.2, 0.3, 2.8, 0, 3.5, 0, gold);
+    [1, -1].forEach(side => { m.box(2.06, 4.3, 0.3, side * 1.05, -0.8, 0.5, red); studs.forEach(x => studs.forEach(y => m.box(0.17, 0.17, 0.14, side * (x + 0.25), y * 2.2 - 0.3, 0.68, gold))); });
+    this.hall.roof({ w: 10.6, d: 5.8, h: 2.3, ridge: 7.6, lift: 0.5, y: 5.4, tile: gold, trim: ridge, fine: 6 });
+    return this.taken(new this.three.Matrix4());
+  }
+
   sideHall(double: boolean): TurboPalaceParts {
     if (double) { this.terrace.box(32, 1.5, 20, 0, -0.5, 0, 0xFFFFFF); this.great(26, 13, 5.2, 0.9, 7, 6); }
     else { this.terrace.box(27, 1.3, 15.5, 0, -0.5, 0, 0xFFFFFF); this.columns(22, 10.4, 4.6, 0.7, 5); this.hall.roof({ w: 26.5, d: 15, h: 5, ridge: 15, lift: 1.1, y: 5.3, tile: TurboPalace.COLORS.gold, trim: TurboPalace.COLORS.ridge, fine: 4 }); }
