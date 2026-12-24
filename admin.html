@@ -878,7 +878,7 @@
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-record-sheet.js?v=20261221a"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261224a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-stats.js?v=20261224b"></script>
 <script charset="utf-8" src="games/25.fps-survival/25.fps-survival-stats.js?v=20261028c"></script>
 <script charset="utf-8" src="games/31.zombie-outbreak/31.zombie-outbreak-stats.js?v=20261104a"></script>
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-headcount.js?v=20261218a"></script>
@@ -1090,7 +1090,7 @@ const REC_GAMES = {
   timeguess:    { title: "5초 타이머 맞히기",   lower: true, unit: "백만분의 1초 (0.000001초)", fmt: (v) => "오차 " + (v / 1000000).toFixed(6) + "초" },
   turbolap:     { title: "터보 랩",             lower: true, unit: "밀리초(ms)", fmt: (v) => clock(v), keyed: "코스",
                   // 기록 키는 코스를 바꿀 때마다 새로 만들어서(예전 기록과 섞이지 않게) 화면에는 도시 이름으로 바꿔 보여 준다
-                  keyNames: { hongkongwide: "홍콩", singaporewide: "싱가포르", seoulwide: "서울", hawaii: "하와이", japan: "도쿄–오사카", hkpeak: "홍콩(이전 코스)", hkcircuit: "홍콩(이전 코스)", hard: "싱가포르(이전 코스)", seoulcity: "서울(이전 코스)", hongkong: "홍콩(이전 코스)", easy: "이전 코스", expert: "이전 코스", seoul: "이전 코스" } },
+                  keyNames: { hongkongwide: "홍콩", singaporewide: "싱가포르", seoulwide: "서울", hawaii: "하와이", japan: "도쿄–오사카", china: "베이징–상하이", hkpeak: "홍콩(이전 코스)", hkcircuit: "홍콩(이전 코스)", hard: "싱가포르(이전 코스)", seoulcity: "서울(이전 코스)", hongkong: "홍콩(이전 코스)", easy: "이전 코스", expert: "이전 코스", seoul: "이전 코스" } },
   fpssurvival:  { title: "FPS 서바이벌",        unit: "처치×10000+초", fmt: (v) => Math.floor(v / 10000) + "명 · " + clock((v % 10000) * 1000) },
   blockblast:   { title: "블록 블라스트",        unit: "점", fmt: (v) => v.toLocaleString("ko-KR") + "점" },
   freekick:     { title: "프리킥 챌린지",        unit: "단계×1000+km/h", fmt: (v) => Math.floor(v / 1000) + "단계 · " + (v % 1000) + " km/h" }

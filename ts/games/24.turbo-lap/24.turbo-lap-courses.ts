@@ -111,9 +111,9 @@ class TurboCourseCatalog {
     }
   };
 
-  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii", "japan"];
+  static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii", "japan", "china"];
 
-  static readonly TRIAL_KEYS: readonly string[] = ["china"];
+  static readonly TRIAL_KEYS: readonly string[] = [];
   static readonly TRIAL_MARK = "newcourse";
 
   static keysFor(search: string): string[] { return TurboCourseCatalog.KEYS.concat(new URLSearchParams(search).has(TurboCourseCatalog.TRIAL_MARK) ? TurboCourseCatalog.TRIAL_KEYS : []); }

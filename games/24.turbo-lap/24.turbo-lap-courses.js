@@ -120,8 +120,8 @@ TurboCourseCatalog.ALL = {
         ]
     }
 };
-TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii", "japan"];
-TurboCourseCatalog.TRIAL_KEYS = ["china"];
+TurboCourseCatalog.KEYS = ["seoul", "singapore", "hongkong", "hawaii", "japan", "china"];
+TurboCourseCatalog.TRIAL_KEYS = [];
 TurboCourseCatalog.TRIAL_MARK = "newcourse";
 class TurboMinimapFrame {
     constructor(line) {
