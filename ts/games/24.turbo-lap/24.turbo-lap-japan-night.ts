@@ -110,6 +110,7 @@ class TurboOsakaTown extends TurboJapaneseTown {
   static readonly PLACES: Record<string, TurboKeptPlace> = { castle: { x: TurboJapanPlan.CASTLE.x, z: TurboJapanPlan.CASTLE.z, radius: 50 }, viewA: { x: -632, z: 30, radius: 24 }, viewB: { x: -650, z: 60, radius: 26 }, tower: { x: -962, z: 158, radius: 24 }, viewE: { x: -938, z: 204, radius: 22 }, sky: { x: -836, z: 34, radius: 36 }, runner: { x: TurboJapanPlan.RUNNER.x, z: TurboJapanPlan.RUNNER.z - 8, radius: 27 } };
   static readonly NEON_ROW = 456;
   static readonly LAMP_EVERY = 12;
+  static readonly SIGN_OUT_M = 1.75;
   private readonly glow: TurboGlowModel;
   private readonly neon: TurboAtlasBoards;
   private readonly marks: TurboOsakaLandmarks;
@@ -125,7 +126,7 @@ class TurboOsakaTown extends TurboJapaneseTown {
 
   build(): void {
     this.neonQuarter();
-    this.front.lineStreet(this.line.indexAt(TurboOsakaTown.STREET.from), Math.min(this.line.count - 2, this.line.indexAt(TurboOsakaTown.STREET.to))); this.front.fill(-1580, -590, 40, 660);
+    this.front.lineStreet(this.line.indexAt(TurboOsakaTown.STREET.from), Math.min(this.line.count - 2, this.line.indexAt(TurboOsakaTown.STREET.to))); this.front.fill(-1580, -590, 40, 660); this.front.fillPockets(-1580, -590, 40, 660);
     this.raiseBuildings(); this.openShops(); this.hangNeon(); this.placeMarks(); this.lightStreet(); this.lineCanal();
     this.glows.forEach(parts => this.show(this.kit.mergeGeometries(parts), this.shelf.glow, false));
   }
@@ -135,8 +136,8 @@ class TurboOsakaTown extends TurboJapaneseTown {
     for (let z = 336; z < 470;) { const w = TurboRandom.between(16, 24); this.front.stand(-1452, z + w / 2, w, TurboRandom.between(26, 44), 16, Math.PI / 2); z += w + 0.6; }
   }
 
-  private hang(stand: Three<"Matrix4">, x: number, y: number, z: number, wide: number, cell: number): void {
-    const { three } = this.kit; this.neon.add(new three.PlaneGeometry(wide, wide / 2).translate(x, y + wide / 4, z), cell % 16, 1, stand); this.glow.box(wide + 0.5, wide / 2 + 0.5, 0.5, x, y - 0.25, z - 0.35, 0x1B1E2C); this.keepGlow(stand);
+  private hang(stand: Three<"Matrix4">, x: number, y: number, z: number, wide: number, cell: number, thick = 0.5): void {
+    const { three } = this.kit; this.neon.add(new three.PlaneGeometry(wide, wide / 2).translate(x, y + wide / 4, z), cell % 16, 1, stand); this.glow.box(wide + 0.5, wide / 2 + 0.5, thick, x, y - 0.25, z - 0.1 - thick / 2, 0x1B1E2C); this.keepGlow(stand);
   }
 
   private keepGlow(stand: Three<"Matrix4">): void { const at = new this.kit.three.Vector3().setFromMatrixPosition(stand), key = Math.floor(at.x / TurboJapaneseTown.CELL_M) + "," + Math.floor(at.z / TurboJapaneseTown.CELL_M); this.glows.set(key, (this.glows.get(key) || []).concat([this.glow.shine(stand)])); }
@@ -144,8 +145,8 @@ class TurboOsakaTown extends TurboJapaneseTown {
   private hangNeon(): void {
     this.front.lots.filter(lot => lot.front).forEach((lot, k) => {
       const busy = lot.x < -1040 || lot.x > -1010 && lot.x < -880; if (!busy && k % 3) return;
-      const stand = this.standing(lot.x, lot.y, lot.z, lot.turn), wide = Math.min(lot.w - 1.2, 15), z = lot.d / 2 + 1.75;
-      this.hang(stand, 0, 7.2, z, wide, this.turn++ * 5); if (lot.h > 26 && busy) this.hang(stand, 0, 8.6 + wide / 2, z, wide * 0.9, this.turn++ * 5 + 3);
+      const stand = this.standing(lot.x, lot.y, lot.z, lot.turn), wide = Math.min(lot.w - 1.2, 15), out = TurboOsakaTown.SIGN_OUT_M, z = lot.d / 2 + out;
+      this.hang(stand, 0, 7.2, z, wide, this.turn++ * 5, out); if (lot.h > 26 && busy) this.hang(stand, 0, 8.6 + wide / 2, z, wide * 0.9, this.turn++ * 5 + 3, out);
     });
   }
 

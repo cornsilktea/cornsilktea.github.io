@@ -195,7 +195,38 @@ class TurboPhotoShelf {
   }
 }
 
+type TurboCurbLook = { readonly blocks: readonly string[]; readonly joint: string; readonly grain: number; readonly mark?: string };
+
+class TurboCurbStones {
+  static readonly STEEL: TurboCurbLook = { blocks: ["#7E8790", "#747D86"], joint: "#3F464D", grain: 0.1, mark: "#E8B23A" };
+  static readonly CORAL: TurboCurbLook = { blocks: ["#D8CDB4", "#C9BCA0"], joint: "#8A7C64", grain: 0.18 };
+  static readonly BASALT: TurboCurbLook = { blocks: ["#5C534D", "#4C4540"], joint: "#241F1C", grain: 0.3 };
+  static readonly GRANITE: TurboCurbLook = { blocks: ["#A9ABA6", "#989B95"], joint: "#5C625A", grain: 0.22 };
+  static readonly TUNNEL: TurboCurbLook = { blocks: ["#C9CCCB", "#BEC2C1"], joint: "#6B7070", grain: 0.12, mark: "#F2C230" };
+  private readonly made = new Map<TurboCurbLook, TurboMaterial>();
+
+  constructor(private readonly three: ThreeModule, private readonly textures: TurboTextureKit, private readonly normalMap: Three<"Texture">) {}
+
+  get(look: TurboCurbLook): TurboMaterial {
+    const ready = this.made.get(look); if (ready) return ready;
+    const stone = new this.three.MeshStandardMaterial({ map: this.paint(look), normalMap: this.normalMap, normalScale: new this.three.Vector2(0.5, 0.5), roughness: 0.8 });
+    this.made.set(look, stone); return stone;
+  }
+
+  all(): TurboMaterial[] { return [...this.made.values()]; }
+
+  private paint(look: TurboCurbLook): Three<"Texture"> {
+    return this.textures.srgbCanvas(64, 128, (c, w, h) => {
+      look.blocks.forEach((hex, k) => { c.fillStyle = hex; c.fillRect(0, k * h / 2, w, h / 2); });
+      for (let i = 0; i < 420; i++) { c.fillStyle = (i % 3 ? "rgba(20,18,16," : "rgba(255,255,250,") + TurboRandom.between(0.02, look.grain).toFixed(2) + ")"; c.fillRect(TurboRandom.between(0, w), TurboRandom.between(0, h), TurboRandom.between(1, 4), TurboRandom.between(1, 4)); }
+      c.fillStyle = look.joint; look.blocks.forEach((_, k) => c.fillRect(0, k * h / 2, w, 3));
+      if (look.mark) { c.fillStyle = look.mark; c.fillRect(w * 0.3, h * 0.2, w * 0.4, h * 0.09); }
+    }, [1, 1]);
+  }
+}
+
 class TurboCommonMaterials {
+  readonly curbStones: TurboCurbStones;
   readonly grass: TurboMaterial;
   readonly asphalt: TurboMaterial;
   readonly line: TurboMaterial;
@@ -213,6 +244,7 @@ class TurboCommonMaterials {
 
   constructor(three: ThreeModule, textures: TurboTextureKit) {
     const asphaltNormal = textures.photo("asphalt_normal.jpg");
+    this.curbStones = new TurboCurbStones(three, textures, asphaltNormal);
     this.grass = textures.worldUvMaterial({ map: textures.photo("grass_color.jpg", true, "#5E8C3A"), normalMap: textures.photo("grass_normal.jpg"), roughness: 0.95, color: 0xE8F0DC }, 3.4, true);
     this.asphalt = textures.worldUvMaterial({ map: textures.photo("asphalt_color.jpg", true, "#2E3034"), normalMap: asphaltNormal, roughnessMap: textures.photo("asphalt_rough.jpg", false, "#E6E6E6"), roughness: 1, color: new three.Color(2.1, 2.1, 2.15) }, 4.5, false);
     this.line = new three.MeshStandardMaterial({ color: 0xEDEDE8, roughness: 0.7 });

@@ -23,6 +23,23 @@ class TurboStreetFront {
             for (let z = z0; z < z1; z += size)
                 this.place({ x: x + TurboRandom.between(-3, 3), y: 0, z: z + TurboRandom.between(-3, 3), w: TurboRandom.between(18, 27), h: 12 + 62 * Math.pow(Math.random(), 2.1), d: TurboRandom.between(18, 27), turn: 0, low: false, front: false, builder: this.builders.back });
     }
+    fillPockets(x0, x1, z0, z1) {
+        const size = TurboStreetFront.POCKET_M;
+        for (let x = x0; x < x1; x += size)
+            for (let z = z0; z < z1; z += size) {
+                if (!this.line.near(x, z, TurboStreetFront.POCKET_REACH_M))
+                    continue;
+                const road = this.line.points.reduce((best, s) => (s.p.x - x) ** 2 + (s.p.z - z) ** 2 < (best.p.x - x) ** 2 + (best.p.z - z) ** 2 ? s : best).p;
+                const builder = this.builders.onStreet(this.lots.length), turn = Math.atan2(road.x - x, road.z - z);
+                [[14, 11], [10, 9], [8, 7]].some(([w, d]) => this.place({ x, y: 0, z, w, h: TurboRandom.between(9, 17), d, turn, low: false, front: true, builder }));
+            }
+    }
+    covers(x, z, reach) {
+        return this.lots.some(lot => {
+            const dx = x - lot.x, dz = z - lot.z, c = Math.cos(lot.turn), s = Math.sin(lot.turn);
+            return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - lot.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - lot.d / 2)) < reach;
+        });
+    }
     stand(x, z, w, h, d, turn) { this.place({ x, y: 0, z, w, h, d, turn, low: false, front: true, builder: this.builders.onStreet(this.lots.length) }, true); }
     place(lot, chosen = false) {
         const ground = this.groundAt(lot.x, lot.z), c = Math.cos(lot.turn), s = Math.sin(lot.turn), clear = this.line.width / 2 + TurboCourseLine.SHOULDER + (lot.low ? 3 : 5);
@@ -52,6 +69,8 @@ class TurboStreetFront {
 TurboStreetFront.SETBACK_M = 7.6;
 TurboStreetFront.OLD_TOWN_UNTIL = 0.056;
 TurboStreetFront.BLOCK_M = 34;
+TurboStreetFront.POCKET_M = 5;
+TurboStreetFront.POCKET_REACH_M = 34;
 class TurboAtlasBoards {
     constructor(three, mergeGeometries, columns, rows) {
         this.three = three;
@@ -76,6 +95,7 @@ class TurboJapaneseTown {
         this.look = look;
         this.group = group;
         this.groundAt = groundAt;
+        this.kept = kept;
         this.facade = facade;
         const { three, mergeGeometries } = kit;
         this.model = new TurboRodModel(three, mergeGeometries);
@@ -83,6 +103,7 @@ class TurboJapaneseTown {
         this.screens = new TurboAtlasBoards(three, mergeGeometries, 2, 2);
         this.front = new TurboStreetFront(line, groundAt, kept, new TurboTokyoBuilders({ three, facade, model: this.model, signs: this.signs, screens: this.screens }));
     }
+    crowds(x, z, reach) { return this.front.covers(x, z, reach) || this.kept.some(place => Math.hypot(place.x - x, place.z - z) < place.radius + reach); }
     standing(x, y, z, turn) { return new this.kit.three.Matrix4().makeRotationY(turn).setPosition(x, y, z); }
     show(geometry, material, shaded = true) {
         const mesh = new this.kit.three.Mesh(geometry, material);
@@ -145,7 +166,6 @@ class TurboTokyoTown extends TurboJapaneseTown {
         this.placeLandmarks();
         this.stringWires();
     }
-    blocks(x, z, pad) { return this.front.lots.some(lot => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.w, lot.d) / 2 + pad) || Object.values(TurboTokyoTown.PLACES).some(place => Math.hypot(place.x - x, place.z - z) < place.radius); }
     paveCrossing() {
         const three = this.kit.three, stripes = [], { x, z, long } = TurboTokyoTown.CROSSING, half = this.line.width / 2 - 1.2;
         const stripe = (sx, sz, w, d, turn) => stripes.push(new three.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn).translate(sx, 4.066, sz));

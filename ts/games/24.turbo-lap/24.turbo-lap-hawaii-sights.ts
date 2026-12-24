@@ -33,12 +33,26 @@ class TurboRockSurface {
 
 class TurboRockVault {
   static readonly RING = 30;
+  static readonly HALF = 13.4;
+  static readonly PROUD_M = 0.12;
   private readonly surface: TurboRockSurface;
 
   constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly shapes: TurboShapes) { this.surface = new TurboRockSurface(three, shapes); }
 
+  private wallSpot(i: number, k: number, height: number): number[] {
+    const angle = -0.1 + (Math.PI + 0.2) * k / TurboRockVault.RING, s = this.line.points[i], lump = this.surface.rough(i * 0.2, k * 0.34, 0) - 0.5, out = Math.cos(angle) * (TurboRockVault.HALF + lump * 1.6 + 0.5);
+    return [s.p.x + s.n.x * out, s.p.y - 0.6 + Math.max(-0.4, Math.sin(angle)) * (height + lump * 1.9), s.p.z + s.n.z * out];
+  }
+
+  private onWall(i: number, side: number, up: number, height: number): number[] {
+    const { RING, PROUD_M } = TurboRockVault, s = this.line.points[i], column = (n: number) => this.wallSpot(i, side > 0 ? n : RING - n, height), wanted = s.p.y + up;
+    let n = 1; while (n < RING / 2 && column(n)[1] < wanted) n++;
+    const a = column(n - 1), b = column(n), t = Math.max(0, Math.min(1, (wanted - a[1]) / (b[1] - a[1] || 1)));
+    return [0, 1, 2].map(axis => a[axis] + (b[axis] - a[axis]) * t - side * PROUD_M * [s.n.x, 0, s.n.z][axis]);
+  }
+
   build(from: number, to: number, thickness: number, height: number, rough: number): TurboGeometry[] {
-    const ring = TurboRockVault.RING, half = 13.4;
+    const ring = TurboRockVault.RING, half = TurboRockVault.HALF;
     const place = (i: number, k: number, layer: number) => {
       const angle = -0.1 + (Math.PI + 0.2) * k / ring, s = this.line.points[i], c = Math.cos(angle), up = Math.max(-0.4, Math.sin(angle)), swell = Math.min(1, 0.55 + Math.min(i - from, to - i) / 9);
       const lump = this.surface.rough(i * 0.2 + layer * 9, k * 0.34, layer * 3) - 0.5, thick = layer * thickness * swell, wide = half + thick + lump * (layer ? rough * 2.6 : 1.6) + (layer ? 0 : 0.5), tall = height + thick + lump * (layer ? rough * 2.6 : 1.9);
@@ -63,13 +77,13 @@ class TurboRockVault {
     return geometry.setIndex(index);
   }
 
-  lava(from: number, to: number): TurboGeometry {
+  lava(from: number, to: number, height: number): TurboGeometry {
     const positions: number[] = [];
     [1, -1].forEach(side => { for (let lane = 0; lane < 2; lane++) for (let i = from + 3; i < to - 3; i++) {
       if (this.shapes.hash3(Math.floor(i / 5), lane, side) < 0.3) continue;
-      const spot = (n: number, up: number) => { const s = this.line.points[n], y = 0.7 + lane * 2.1 + Math.sin(n * 0.9 + lane * 2 + side) * 0.6 + up, out = 12.55 - y * 0.05; return [s.p.x + s.n.x * side * out, s.p.y + y, s.p.z + s.n.z * side * out]; };
+      const spot = (n: number, up: number) => this.onWall(n, side, 0.9 + lane * 2.1 + Math.sin(n * 0.9 + lane * 2 + side) * 0.6 + up, height);
       const thin = 0.1 + 0.16 * this.shapes.hash3(i, lane, side), next = 0.1 + 0.16 * this.shapes.hash3(i + 1, lane, side), a = spot(i, -thin), b = spot(i + 1, -next), c = spot(i + 1, next), d = spot(i, thin);
-      [a, b, c, a, c, d].forEach(p => positions.push(...p));
+      (side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]).forEach(p => positions.push(...p));
     } });
     const geometry = new this.three.BufferGeometry(); geometry.setAttribute("position", new this.three.Float32BufferAttribute(positions, 3)); geometry.computeVertexNormals();
     return geometry;

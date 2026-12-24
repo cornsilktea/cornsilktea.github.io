@@ -195,8 +195,10 @@ class TurboSeoulScenery extends TurboScenery {
     namsanTreeSpots() {
         const n = TurboSeoulScenery.PLAN.namsan, spots = [];
         for (let k = 0; k < 190; k++) {
-            const th = TurboRandom.between(0, Math.PI * 2), f = TurboRandom.between(0.16, 0.92), q = this.shapes.hillPoint(n, th, f);
-            spots.push({ x: n.x + q[0], y: q[1] - 0.4, z: n.z + q[2], sc: TurboRandom.between(1.0, 1.6), rot: TurboRandom.between(0, 6.28) });
+            const th = TurboRandom.between(0, Math.PI * 2), f = TurboRandom.between(0.16, 0.92), q = this.shapes.hillPoint(n, th, f), sc = TurboRandom.between(1.0, 1.6);
+            if (Math.hypot(q[0], q[2]) < TurboSeoulScenery.NAMSAN_TOWER_FOOT_M + 4 * sc)
+                continue;
+            spots.push({ x: n.x + q[0], y: q[1] - 0.4, z: n.z + q[2], sc, rot: TurboRandom.between(0, 6.28) });
         }
         for (let k = 0; k < 40; k++) {
             const x = TurboRandom.between(n.x - 105, n.x + 105), z = TurboRandom.between(n.z + n.r * 0.9, -58);
@@ -373,3 +375,4 @@ TurboSeoulScenery.GWANGHWAMUN = {
     floor2: { w: 19, d: 7.2, h: 3.4, bays: 5, sideBays: 2 }, roof2: { w: 30, d: 15.5, h: 5.4, curl: 1.2, flare: 0.08 },
     plaque: "plaqueG", walls: 0, scale: 1.15
 };
+TurboSeoulScenery.NAMSAN_TOWER_FOOT_M = 18;

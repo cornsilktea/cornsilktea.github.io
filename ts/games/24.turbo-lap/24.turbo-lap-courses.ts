@@ -1,7 +1,7 @@
 class TurboCourseCatalog {
   static readonly ALL: Record<string, TurboCourseDefinition> = {
     china: {
-      key: "china", recKey: "china", name: "베이징–상하이", width: 15, laps: 1, open: true, samples: 1900, botPace: 1.1, menuOnStreet: true, roundM: 5, detail: 3, bodyClear: true,
+      key: "china", recKey: "china", name: "베이징–상하이", width: 15, laps: 1, open: true, samples: 1900, botPace: 1.1, menuOnStreet: true, roundM: 5, detail: 3,
       finish: [1619, 1725],
       narrow: { from: -0.01, to: 0.2366, half: 6.8, widenM: 45, keep: 0.9 },
       ledge: { from: 0.4785, to: 0.5414 },

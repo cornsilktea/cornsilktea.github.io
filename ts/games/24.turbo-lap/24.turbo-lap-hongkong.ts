@@ -6,6 +6,10 @@ class TurboHongKongScenery extends TurboScenery {
     this.materials = materialShelf.get();
   }
 
+  static readonly CROWN_CLEAR_M = 3;
+  static readonly LAND = { z1: -270, step: 6 };
+  private readonly bridgeFeet: number[][] = [];
+
   static readonly PLAN = {
     harbour: { z0: -160, z1: 160, water: -2.2 },
     hills: [
@@ -86,21 +90,26 @@ class TurboHongKongScenery extends TurboScenery {
     });
   }
 
-  private buildTerrain() {
-    const o = TurboHongKongScenery.PLAN.slope, x0 = o.x0, x1 = o.x3, z0 = o.zEnd, z1 = -270, step = 6, isl = this.line.points.filter(s => s.p.z < -262), few = isl.filter((s, i) => i % 4 === 0);
+  private landShape(): (x: number, z: number) => number {
+    const z1 = TurboHongKongScenery.LAND.z1, cell = TurboHongKongScenery.LAND.step * Math.SQRT2, isl = this.line.points.filter(s => s.p.z < -262), few = isl.filter((s, i) => i % 4 === 0);
     const edge = this.line.width / 2 + TurboCourseLine.SHOULDER + 2, s = this.three.MathUtils.smoothstep, lerp = this.three.MathUtils.lerp, slopeFromM = 45, slopeOnlyM = 230, idwReachM = 220;
     const islGrid = new TurboPointGrid(isl.map(q => q.p), 40), fewGrid = new TurboPointGrid(few.map(q => q.p), 60);
-    const terrainAt = (x: number, z: number) => {
+    return (x: number, z: number) => {
       if (z > z1) return 0;
       const nearest = islGrid.nearestWithin(x, z, slopeOnlyM);
       if (!nearest) return this.islandSlope(x, z);
       const bd = Math.sqrt(nearest.d2), ty = nearest.p.y;
-      if (bd < edge) return ty - 0.3;
+      let lowest = ty; islGrid.sumWithin(x, z, edge + cell, p => { lowest = Math.min(lowest, p.y); });
+      if (bd < edge + cell) return lowest - 0.3;
       let sw = 0, sy = 0;
       fewGrid.sumWithin(x, z, idwReachM, (p, d) => { const w = 1 / (d + 100); sw += w; sy += w * p.y; });
-      const idw = sw > 0 ? sy / sw : ty, near = lerp(ty - 0.3, idw, s(bd, edge, edge + 22));
+      const idw = sw > 0 ? sy / sw : ty, near = lerp(lowest - 0.3, idw, s(bd, edge + cell, edge + cell + 22));
       return lerp(near, this.islandSlope(x, z), s(bd, slopeFromM, slopeOnlyM));
     };
+  }
+
+  private buildTerrain(terrainAt: (x: number, z: number) => number): void {
+    const { x0, x3: x1, zEnd: z0 } = TurboHongKongScenery.PLAN.slope, { z1, step } = TurboHongKongScenery.LAND;
     const g = new this.three.PlaneGeometry(x1 - x0, z1 - z0, Math.round((x1 - x0) / step), Math.round((z1 - z0) / step)).rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = [], green = new this.three.Color(0x2E5231), tmp = new this.three.Color(), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     for (let i = 0; i < p.count; i++) {
@@ -110,7 +119,6 @@ class TurboHongKongScenery extends TurboScenery {
     }
     g.setAttribute("color", new this.three.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
     const mesh = new this.three.Mesh(g, this.materials.hill); mesh.position.set(cx, 0, cz); mesh.receiveShadow = true; this.group.add(mesh);
-    return terrainAt;
   }
 
   private buildGround() {
@@ -145,7 +153,7 @@ class TurboHongKongScenery extends TurboScenery {
       [1, -1].forEach(sg => {
         const e = this.line.edgeAt(i, sg * legLat, 0), c = this.line.edgeAt(i, sg * (gOut + legLat) / 2, 0);
         this.mesh(this.group, new this.three.CylinderGeometry(1.7, 2.7, hLeg, 4).rotateY(Math.PI / 4), this.materials.bridgeLit, e.x, baseY + hLeg / 2, e.z).rotation.y = yaw;
-        this.mesh(this.group, new this.three.CylinderGeometry(7, 8, 7, 28), this.materials.concrete, e.x, R.water + 1.5, e.z);
+        this.mesh(this.group, new this.three.CylinderGeometry(7, 8, 7, 28), this.materials.concrete, e.x, R.water + 1.5, e.z); this.bridgeFeet.push([e.x, e.z, 8]);
         this.mesh(this.group, new this.three.BoxGeometry(legLat - gOut + 3.2, 2.6, 5), this.materials.bridgeLit, c.x, topY + 0.6, c.z).rotation.y = yaw + Math.PI / 2;
         lights.push([e.x, topY + 2.4, e.z]);
       });
@@ -164,16 +172,20 @@ class TurboHongKongScenery extends TurboScenery {
       }
       if (pts.length < 4) return;
       this.mesh(this.group, new this.three.TubeGeometry(new this.three.CatmullRomCurve3(pts), pts.length * 2, 0.8, 10), this.materials.cable, 0, 0, 0);
-      [pts[0], pts[pts.length - 1]].forEach(p => this.mesh(this.group, new this.three.BoxGeometry(11, 9, 15), this.materials.concrete, p.x, p.y - 3, p.z));
+      [pts[0], pts[pts.length - 1]].forEach(p => { this.mesh(this.group, new this.three.BoxGeometry(11, 9, 15), this.materials.concrete, p.x, p.y - 3, p.z); this.bridgeFeet.push([p.x, p.z, 9.5]); });
     });
     this.rods(this.group, this.materials.cable, hangers, 0.08, 4);
     const reds = new this.three.InstancedMesh(new this.three.IcosahedronGeometry(0.8, 0), this.materials.redLight, lights.length), mtx = new this.three.Matrix4();
     lights.forEach(([x, y, z], k) => reds.setMatrixAt(k, mtx.makeTranslation(x, y, z))); reds.frustumCulled = false; this.group.add(reds);
   }
 
+  private onBridge(i: number): boolean { const R = TurboHongKongScenery.PLAN.harbour, { y, z } = this.line.points[i].p; return z > R.z0 - 60 && z < R.z1 + 60 && y > 2; }
+
+  protected curbAt(index: number): TurboMaterial { return this.onBridge(index) ? this.common.curbStones.get(TurboCurbStones.STEEL) : this.common.curb; }
+
   private buildBridges() {
-    const R = TurboHongKongScenery.PLAN.harbour, off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5;
-    this.line.ranges(i => { const z = this.line.points[i].p.z; return z > R.z0 - 60 && z < R.z1 + 60 && this.line.points[i].p.y > 2; }).forEach(([a, b]) => this.suspensionBridge(a, b, off));
+    const off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5;
+    this.line.ranges(i => this.onBridge(i)).forEach(([a, b]) => this.suspensionBridge(a, b, off));
   }
 
   private buildIFC(o: TurboSpot & { a: number; H: number }) {
@@ -542,8 +554,8 @@ class TurboHongKongScenery extends TurboScenery {
       const s = this.line.points[i]; if (s.p.y < 3 || s.p.z > -200) continue;
       [1, -1].forEach(sg => {
         if (Math.random() < 0.3) return;
-        const off = side + TurboRandom.between(0, 12), x = s.p.x + s.n.x * off * sg, z = s.p.z + s.n.z * off * sg;
-        if (this.line.near(x, z, side - 1) || this.keepOut(x, z, 2)) return;
+        const off = side + TurboRandom.between(TurboHongKongScenery.CROWN_CLEAR_M, 12 + TurboHongKongScenery.CROWN_CLEAR_M), x = s.p.x + s.n.x * off * sg, z = s.p.z + s.n.z * off * sg;
+        if (this.onBridge(i) || this.line.near(x, z, side - 1 + TurboHongKongScenery.CROWN_CLEAR_M) || this.keepOut(x, z, 2)) return;
         spots.push({ x, y: terrainAt(x, z) - 0.4, z, sc: TurboRandom.between(0.8, 1.2), rot: TurboRandom.between(0, 6.28), kind: 1, tint: green[i % 3] });
       });
     }
@@ -597,11 +609,11 @@ class TurboHongKongScenery extends TurboScenery {
     this.hills = this.fitHillsToTrack(TurboHongKongScenery.PLAN.hills);
     const escalatorZone = this.setupEscalatorLanes();
     this.buildRoadSurface(escalatorZone ? [escalatorZone] : []);
-    const o = TurboHongKongScenery.PLAN.slope, onHillTerrain = (p: TurboPoint) => p.x > o.x0 && p.x < o.x3 && p.z > o.zEnd && p.z < -270;
-    this.buildRiverRoadside(TurboHongKongScenery.PLAN.harbour, true, i => onHillTerrain(this.line.points[i].p) ? Math.min(this.line.points[i].p.y, 3) : this.line.points[i].p.y);
+    const o = TurboHongKongScenery.PLAN.slope, terrainAt = this.landShape(), brink = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5, footing = (i: number) => Math.min(...[1, -1].map(side => { const e = this.line.edgeAt(i, side * brink, 0); return terrainAt(e.x, e.z); })), onHillTerrain = (p: TurboPoint) => p.x > o.x0 && p.x < o.x3 && p.z > o.zEnd && p.z < -270;
+    this.buildRiverRoadside(TurboHongKongScenery.PLAN.harbour, true, i => onHillTerrain(this.line.points[i].p) ? Math.min(this.line.points[i].p.y, Math.max(3, this.line.points[i].p.y - footing(i) + 1.5)) : this.line.points[i].p.y);
     this.buildStreetDetails(false);
     this.buildGround();
-    const terrainAt = this.terrain = this.buildTerrain();
+    this.terrain = terrainAt; this.buildTerrain(terrainAt);
     this.buildBridges();
     this.buildIFC(TurboHongKongScenery.PLAN.ifc2); this.buildIFC(TurboHongKongScenery.PLAN.ifc1);
     this.buildJardine(TurboHongKongScenery.PLAN.jardine);
@@ -625,8 +637,8 @@ class TurboHongKongScenery extends TurboScenery {
     this.buildPeakTower();
     this.buildHarbourBoats();
     this.buildMidLevelsEscalator(escalatorZone);
-    const hitsBuilding = this.footprintLookup(this.buildCity()), canopy = (s: TurboTreePlan) => 3.5 * s.sc;
-    const clearOfBuildings = (s: TurboTreePlan) => !hitsBuilding(s.x, s.z, canopy(s)) && !TurboHongKongScenery.PLAN.reserve.some(([rx, rz, rr]) => Math.hypot(s.x - rx, s.z - rz) < rr + canopy(s));
+    const hitsBuilding = this.footprintLookup(this.buildCity()), canopy = (s: TurboTreePlan) => 3.5 * s.sc, lamps = this.lampSpots().map(([e]) => [e.x, e.z, 0.6]), clearOf = (s: TurboTreePlan, posts: number[][]) => !posts.some(([px, pz, reach]) => Math.hypot(s.x - px, s.z - pz) < reach + canopy(s));
+    const clearOfBuildings = (s: TurboTreePlan) => clearOf(s, lamps) && clearOf(s, this.bridgeFeet) && !hitsBuilding(s.x, s.z, canopy(s)) && !TurboHongKongScenery.PLAN.reserve.some(([rx, rz, rr]) => Math.hypot(s.x - rx, s.z - rz) < rr + canopy(s));
     this.buildPhotoAccents();
     this.buildSkyBeams();
     this.buildHarbourGlow();
