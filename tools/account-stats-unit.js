@@ -288,12 +288,12 @@ const turboReport = (extra) => Object.assign({ matchId: "m24", course: "seoul", 
   check("24번 누적: 같은 열쇠는 무시", K.TurboLapStatsMath.apply(b.node, turboReport(), new K.TurboLapPlan(turboReport()), "k1", 3) === null);
   const placeOf = (extra) => new K.TurboLapPlan(fourReport(extra)).place;
   check("24번 등수: 1등 1, 진 사람은 줄 순서, 나가면 맨 끝", [placeOf(), placeOf({ myIndex: 1, result: "lose" }), placeOf({ myIndex: 3, result: "lose" }), placeOf({ myIndex: 0, result: "lose", left: true })].join() === "1,2,4,4");
-  check("24번 평균 등수: 합계 ÷ 판", b.node.rs === 3 && b.node.c.seoul.rs === 3 && K.TurboLapStatsMath.averagePlace(b.node) === "1.5위" && K.TurboLapStatsMath.averagePlace(K.TurboLapStatsMath.empty()) === "—", b.node);
+  check("24번 평균 등수: 합계 ÷ 판", b.node.rs === 3 && b.node.c.seoul.rs === 3 && K.TurboLapStatsMath.averagePlace(b.node) === "1.50위" && K.TurboLapStatsMath.averagePlace(K.TurboLapStatsMath.empty()) === "—", b.node);
   check("24번 새 집계: 1대1 때 판(두 줄)은 누적에 넣지 않음", !new K.TurboLapPlan(turboReport({ rows: turboReport().rows.slice(0, 2) })).countsStats);
   check("24번 새 집계: 통계는 turbolapfour, 최근 매치는 turbolap", new K.TurboLapProfile().statsPath === "stats/turbolapfour" && new K.TurboLapProfile().recentPath === "recent/turbolap");
   const summary = new K.TurboLapProfile().rankFields(b.node);
   check("24번 반 별 요약: 등수 합계와 판 수", summary.extra.rs === 3 && summary.extra.rn === 2, summary);
-  check("24번 통계 창: 평균 등수 칸", new K.TurboLapStatsView((id) => id).statsHtml(b.node).includes("1.5위"));
+  check("24번 통계 창: 평균 등수 칸", new K.TurboLapStatsView((id) => id).statsHtml(b.node).includes("1.50위"));
 }
 
 const fps = new GameCase("25번", new K.FpsProfile(), K.FpsCodec, "fpsbattle");
@@ -527,7 +527,7 @@ const randomReport = (extra) => Object.assign({ matchId: "rm1", result: "win", r
   const rankedChange = rankedProfile.applyStats(null, randomReport({ rank: 3 }), rankedProfile.planOf(randomReport({ rank: 3 })), "k9", 9), plainChange = plainProfile.applyStats(null, randomReport({ rank: 3 }), plainProfile.planOf(randomReport({ rank: 3 })), "k9", 9);
   check("랜덤 매칭 승패(32번): 저장 항목에 rs·rn 은 순위전만, 교사 요약에도 담김", rankedChange.patch.rs === 3 && rankedChange.patch.rn === 1 && !("rs" in plainChange.patch) && rankedProfile.rankFields(rankedChange.node).extra.rs === 3 && !plainProfile.rankFields(plainChange.node).extra);
   const rankedView = new K.RandomMatchView("제목", true).statsHtml(r2.node);
-  check("랜덤 매칭 승패(32번): 통계 창에 우승 확률·평균 등수", rankedView.indexOf("우승 확률") >= 0 && rankedView.indexOf("2.5위") >= 0 && new K.RandomMatchView("제목", false).statsHtml(r2.node).indexOf("평균 등수") < 0);
+  check("랜덤 매칭 승패(32번): 통계 창에 우승 확률·평균 등수", rankedView.indexOf("우승 확률") >= 0 && rankedView.indexOf("2.50위") >= 0 && new K.RandomMatchView("제목", false).statsHtml(r2.node).indexOf("평균 등수") < 0);
   const ticket = { matchId: "t1", room: "12345", side: 0, host: "h", expect: 2, rivals: ["표상대"], map: "해변" };
   const fromTicket = K.RandomMatchCodec.fromOutcome(ticket, { result: "lose", rank: 3, of: 4 });
   check("랜덤 매칭 승패: 표·결과에서 보고서 만들기(상대 없으면 표의 상대)", fromTicket.matchId === "t1" && fromTicket.rivals[0] === "표상대" && fromTicket.map === "해변" && fromTicket.rank === 3, fromTicket);

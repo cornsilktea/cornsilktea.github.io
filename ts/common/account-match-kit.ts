@@ -1063,7 +1063,7 @@ class RandomMatchView implements AccountDialogView<RandomMatchStatsNode, RandomM
     const cells: Array<[string, string]> = [["판 수", String(node.g)], [this.ranked ? "우승 확률" : "승률", AccountHtml.percent(node.w, node.g)]];
     if (this.ranked) {
       const average = RandomMatchMath.averageRank(node);
-      cells.push(["평균 등수", average === null ? "-" : average.toFixed(1) + "위"]);
+      cells.push(["평균 등수", average === null ? "-" : average.toFixed(2) + "위"]);
       cells.push(["3위 안", node.t + "번"]);
     }
     return AccountHtml.record(node.g, node.w, node.l) + AccountHtml.grid(cells)
