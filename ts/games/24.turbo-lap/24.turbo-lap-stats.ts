@@ -160,7 +160,7 @@ class TurboLapStatsMath {
   }
 
   static averagePlace(pair: { g: number; rs: number }): string {
-    return pair.g > 0 && pair.rs > 0 ? (pair.rs / pair.g).toFixed(1) + "위" : "—";
+    return pair.g > 0 && pair.rs > 0 ? (pair.rs / pair.g).toFixed(2) + "위" : "—";
   }
 
   static apply(raw: unknown, report: TurboLapReport, plan: TurboLapPlan, key: string, at: number): { node: TurboLapStatsNode; evicted: string[] } | null {

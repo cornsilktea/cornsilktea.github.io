@@ -205,7 +205,7 @@ class SnAccountView implements AccountDialogView<SnAccountStatsNode, SnAccountRe
     ];
     return AccountHtml.record(s.g, s.w, s.l)
       + AccountHtml.grid([
-        ["평균 순위", s.g ? AccountHtml.average(s.rk, s.g, 1) + "위" : "—"],
+        ["평균 순위", s.g ? AccountHtml.average(s.rk, s.g, 2) + "위" : "—"],
         ["평균 생존 시간", s.g ? AccountHtml.minutes(s.sv / s.g) : "—"],
         ["3위 안", s.t3 + "번 (" + AccountHtml.percent(s.t3, s.g) + ")"],
         ["한 판 최다 처치", String(s.mk)],

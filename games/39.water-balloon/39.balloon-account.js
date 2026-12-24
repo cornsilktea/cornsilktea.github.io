@@ -172,7 +172,7 @@ class WbAccountView {
         ];
         return AccountHtml.record(s.g, s.w, s.l)
             + AccountHtml.grid([
-                ["평균 순위", s.g ? AccountHtml.average(s.rk, s.g, 1) + "위" : "—"],
+                ["평균 순위", s.g ? AccountHtml.average(s.rk, s.g, 2) + "위" : "—"],
                 ["평균 생존 시간", s.g ? AccountHtml.minutes(s.sv / s.g) : "—"],
                 ["한 판 최다 처치", String(s.mk)],
                 ["개인전 / 팀전", s.gs + "판 / " + s.gt + "판"]

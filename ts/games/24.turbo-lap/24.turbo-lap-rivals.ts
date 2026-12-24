@@ -72,6 +72,7 @@ class TurboRemoteCar {
   rkx = 0; rkz = 0;
   hitAt = 0; hitSentAt = 0; hitSeq = -1;
   steerVis = 0;
+  readonly fall = new TurboLedgeFall();
   private rx = 0; private rz = 0; private rh = 0; private rv = 0; private rw = 0;
   private sentAt = 0; private steer = 0;
   private guess: TurboMotionGuess | null = null; private nextGuess: TurboMotionGuess | null = null;
@@ -83,7 +84,7 @@ class TurboRemoteCar {
 
   get road(): TurboRoad { return this.roadNow(); }
   get progressNow(): number { return this.road.currentProgress(this.prog, this.ci); }
-  get offRoad(): boolean { return this.road.isOff(this.ci, this.road.lateral(this.ci, this.x, this.z)); }
+  get offRoad(): boolean { return !this.fall.active && this.road.isOff(this.ci, this.road.lateral(this.ci, this.x, this.z)); }
 
   receive(text: string, now: number, keepSnapshots: boolean): boolean {
     const a = String(text).split(",");
@@ -104,18 +105,28 @@ class TurboRemoteCar {
   update(dt: number, now: number, spectating: boolean): boolean {
     const ease = 1 - Math.exp(-10 * dt), jumped = spectating && this.snaps.length ? this.replay(dt, now) : this.predict(dt, now, ease);
     this.ci = this.road.nearest(this.x, this.z, this.ci);
-    this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z));
+    if (spectating) this.followLedge(this.x, this.z); else this.followLedge(this.rx, this.rz);
+    this.fall.step(dt);
+    this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z)) - this.fall.drop;
     this.steerVis += (this.steer - this.steerVis) * ease;
     return jumped;
   }
 
   private jumpTo(x: number, z: number, h: number): void { this.x = x; this.z = z; this.h = h; this.ci = this.road.locate(x, z, this.prog); }
 
+  private followLedge(x: number, z: number): void {
+    if (!this.fall.active && !this.road.onLedge(this.ci)) return;
+    const at = this.road.nearest(x, z, this.ci), past = this.road.isPastLedge(at, x, z);
+    if (past && !this.fall.active) this.fall.begin(at, this.road.lateral(at, x, z)); else if (!past) this.fall.end();
+  }
+
+  private get backOnRoad(): boolean { return this.fall.active && !this.road.isPastLedge(this.road.nearest(this.rx, this.rz, this.ci), this.rx, this.rz); }
+
   private predict(dt: number, now: number, ease: number): boolean {
     const keep = Math.exp(-TurboRemoteCar.CATCH_UP_RATE * dt);
     this.ex *= keep; this.ez *= keep; this.eh *= keep;
     if (this.nextGuess) this.takeNextGuess(this.nextGuess, now);
-    const target = this.guess!.poseAt(now), jumped = Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
+    const target = this.guess!.poseAt(now), jumped = this.backOnRoad || Math.hypot(this.ex, this.ez) > TurboRemoteCar.JUMP_M;
     if (jumped) { this.ex = this.ez = this.eh = 0; this.jumpTo(target.x, target.z, target.h); }
     this.x = target.x + this.ex; this.z = target.z + this.ez; this.h = target.h + this.eh;
     this.v += (this.rv - this.v) * ease;
@@ -180,7 +191,7 @@ class TurboRemoteCar {
 class TurboCarContact {
   constructor(private readonly notify: (id: string, nx: number, nz: number, impulse: number) => void) {}
 
-  resolve(me: TurboDriver, rivals: TurboRemoteCar[]): void { rivals.forEach(rival => { if (rival.seen && !rival.fin && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M) this.touch(me, rival); }); }
+  resolve(me: TurboDriver, rivals: TurboRemoteCar[]): void { rivals.forEach(rival => { if (rival.seen && !rival.fin && !rival.fall.active && Math.abs(me.y - rival.y) < TurboCourseLine.STACKED_M) this.touch(me, rival); }); }
 
   receive(me: TurboDriver, rival: TurboRemoteCar | undefined, notice: TurboHitNotice, now: number): void {
     const nowMs = performance.now();

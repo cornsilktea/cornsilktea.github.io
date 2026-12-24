@@ -2,7 +2,7 @@ class TurboTunnelMouths {
   static readonly FINE = 8;
   static readonly SLOPE_M = 6;
 
-  constructor(private readonly three: ThreeModule, private readonly land: TurboJapanLand) {}
+  constructor(private readonly three: ThreeModule, private readonly land: TurboRoadLand) {}
 
   private blocksWay(x: number, z: number, size: number): boolean {
     if (this.land.hollowAt(x + size / 2, z + size / 2)) return true;

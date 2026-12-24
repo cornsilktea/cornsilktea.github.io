@@ -115,7 +115,7 @@ class TurboHeldText {
   }
 }
 
-interface TurboCameraSubject { x: number; y: number; z: number; h: number; v: number }
+interface TurboCameraSubject { x: number; y: number; z: number; h: number; v: number; fall?: TurboLedgeFall }
 
 class TurboChaseCamera {
   static readonly BACK = 8.5;
@@ -150,9 +150,9 @@ class TurboChaseCamera {
   }
 
   follow(car: TurboCameraSubject, surge: number, dt: number): void {
-    const fx = -Math.sin(car.h), fz = -Math.cos(car.h), ratio = Math.min(1, Math.abs(car.v) / TurboDriveRules.MAX_SPEED), position = this.camera.position;
+    const fx = -Math.sin(car.h), fz = -Math.cos(car.h), ratio = Math.min(1, Math.abs(car.v) / TurboDriveRules.MAX_SPEED), position = this.camera.position, roadY = car.y + (car.fall ? car.fall.drop : 0);
     const back = TurboChaseCamera.BACK - ratio * 0.8 + surge * 1.2, up = TurboChaseCamera.UP - ratio * 0.8 - surge * 0.3;
-    this.target.set(car.x - fx * back, car.y + up, car.z - fz * back);
+    this.target.set(car.x - fx * back, roadY + up, car.z - fz * back);
     if (this.target.distanceTo(position) > TurboChaseCamera.CUT_M) position.copy(this.target);
     position.lerp(this.target, 1 - Math.exp(-TurboChaseCamera.LERP * dt));
     if (this.shake > 0) { this.shake -= dt; this.jolt(0.3, this.shake * 3); }

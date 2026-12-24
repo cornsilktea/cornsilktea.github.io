@@ -111,7 +111,7 @@ class TurboLapStatsMath {
         return node;
     }
     static averagePlace(pair) {
-        return pair.g > 0 && pair.rs > 0 ? (pair.rs / pair.g).toFixed(1) + "위" : "—";
+        return pair.g > 0 && pair.rs > 0 ? (pair.rs / pair.g).toFixed(2) + "위" : "—";
     }
     static apply(raw, report, plan, key, at) {
         const before = TurboLapStatsMath.normalize(raw);

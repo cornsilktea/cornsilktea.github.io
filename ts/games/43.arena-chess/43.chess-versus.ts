@@ -14,7 +14,7 @@ class ChessRankTally {
   get empty(): boolean { return this.games <= 0; }
   get average(): number { return this.games ? this.rankSum / this.games : 0; }
   get firstRate(): number { return this.games ? this.firsts / this.games : 0; }
-  get averageText(): string { return this.empty ? "-" : this.average.toFixed(1) + "등"; }
+  get averageText(): string { return this.empty ? "-" : this.average.toFixed(2) + "등"; }
   get firstRateText(): string { return this.empty ? "-" : Math.round(this.firstRate * 100) + "%"; }
 
   add(rank: number): void {

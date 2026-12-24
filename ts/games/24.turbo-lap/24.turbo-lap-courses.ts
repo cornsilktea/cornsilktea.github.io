@@ -1,5 +1,32 @@
 class TurboCourseCatalog {
   static readonly ALL: Record<string, TurboCourseDefinition> = {
+    china: {
+      key: "china", recKey: "china", name: "베이징–상하이", width: 15, laps: 1, open: true, samples: 1900, botPace: 1.1, menuOnStreet: true, roundM: 5, detail: 3,
+      finish: [1619, 1725],
+      narrow: { from: -0.01, to: 0.2366, half: 6.8, widenM: 45, keep: 0.9 },
+      ledge: { from: 0.4785, to: 0.5414 },
+      points: [
+        [0, 92, 0], [21, 92, 8], [41, 92, 15], [62, 90.1, 23], [83, 85.6, 30], [103, 81.2, 38], [125, 76.7, 40], [146, 75, 32], [165, 78.5, 21], [184, 83, 11],
+        [206, 84.9, 13], [223, 81.8, 28], [239, 77.2, 43], [258, 72.7, 52], [277, 68.2, 43], [294, 66, 29], [314, 68.8, 20], [334, 73.2, 25], [348, 76, 42], [361, 73.1, 60],
+        [373, 68.2, 78], [388, 63.4, 95], [406, 60.1, 106], [427, 62.3, 112], [449, 66.7, 118], [470, 70, 125], [480, 68.3, 143], [472, 63.8, 163], [459, 59.1, 181], [455, 54.5, 202],
+        [469, 51.2, 218], [490, 52.6, 227], [510, 56.7, 237], [526, 60, 251], [532, 58.5, 272], [543, 54.1, 291], [560, 49.8, 306], [577, 45.4, 320], [593, 43, 334], [606, 45.3, 352],
+        [612, 48.7, 373], [612, 48.5, 395], [612, 46.3, 417], [612, 43.2, 439], [612, 40.1, 461], [612, 37, 483], [612, 33.9, 505], [612, 31.1, 527], [612, 30, 549], [612, 30, 571],
+        [612, 30, 593], [612, 30, 615], [612, 30, 638], [612, 30, 660], [618, 30, 681], [639, 30, 685], [661, 30, 685], [683, 30, 685], [705, 30, 685], [727, 30, 687],
+        [738, 30, 704], [738, 30, 726], [738, 30, 748], [738, 30, 770], [738, 30, 792], [738, 30, 814], [725, 30, 831], [703, 30, 831], [681, 30, 831], [659, 30, 831],
+        [637, 30, 831], [615, 30, 831], [595, 30, 840], [592, 30, 861], [592, 30, 883], [592, 30, 905], [592, 30, 927], [592, 30, 949], [592, 29.9, 971], [592, 29.3, 993],
+        [589, 28, 1015], [582, 26.3, 1036], [570, 24.6, 1055], [557, 22.8, 1072], [548, 21.1, 1092], [543, 19.3, 1113], [543, 17.6, 1135], [548, 15.8, 1157], [557, 14.1, 1176], [571, 12.8, 1194],
+        [588, 12.1, 1208], [607, 12, 1219], [626, 11.8, 1230], [646, 11.3, 1241], [663, 10.8, 1254], [678, 10.2, 1270], [691, 9.7, 1288], [699, 9.2, 1309], [704, 8.6, 1330], [704, 8.2, 1352],
+        [702, 8, 1374], [703, 7.8, 1396], [709, 7.1, 1417], [720, 6.2, 1436], [735, 5.3, 1452], [752, 4.5, 1466], [769, 4, 1480], [781, 4, 1498], [786, 4, 1520], [786, 4, 1542],
+        [786, 4, 1564], [786, 4, 1586], [785, 4, 1608], [776, 4, 1628], [758, 4, 1641], [739, 4, 1652], [720, 4, 1663], [705, 4, 1678], [701, 4, 1700], [706, 4.1, 1721],
+        [712, 5.4, 1742], [718, 7.6, 1763], [724, 9.9, 1785], [729, 12.2, 1806], [735, 14.5, 1827], [741, 16.4, 1848], [746, 17, 1870], [752, 17, 1891], [758, 17, 1912], [764, 17, 1933],
+        [773, 17, 1953], [785, 17, 1971], [801, 17, 1987], [820, 17, 2000], [840, 17, 2009], [861, 17, 2013], [883, 17, 2014], [905, 17, 2011], [926, 17, 2005], [946, 16.4, 1997],
+        [967, 14.4, 1990], [988, 12.1, 1982], [1008, 9.8, 1974], [1029, 7.5, 1967], [1050, 5.3, 1959], [1070, 4.1, 1952], [1091, 4, 1944], [1112, 4, 1937], [1133, 4, 1931], [1155, 4, 1935],
+        [1174, 4, 1946], [1193, 4, 1956], [1215, 4, 1954], [1232, 4, 1940], [1248, 4, 1924], [1265, 4, 1911], [1286, 4, 1908], [1306, 4, 1917], [1318, 4, 1936], [1327, 4, 1955],
+        [1337, 4, 1975], [1351, 4, 1992], [1369, 4, 2004], [1390, 4, 2011], [1412, 4, 2013], [1433, 4, 2008], [1453, 4, 1998], [1469, 4, 1983], [1481, 4, 1965], [1487, 4, 1944],
+        [1488, 4, 1922], [1488, 4, 1900], [1492, 4, 1878], [1506, 4, 1862], [1526, 4, 1851], [1545, 4, 1840], [1561, 4, 1825], [1572, 4, 1807], [1583, 4, 1788], [1594, 4, 1768],
+        [1605, 4, 1749], [1616, 4, 1730], [1627, 4, 1711], [1638, 4, 1692], [1649, 4, 1673]
+      ]
+    },
     japan: {
       key: "japan", recKey: "japan", name: "도쿄–오사카", width: 15, laps: 1, open: true, samples: 1950, botPace: 1.1, menuOnStreet: true, roundM: 5, detail: 3,
       finish: [-1279, 401],
@@ -67,7 +94,7 @@ class TurboCourseCatalog {
 
   static readonly KEYS: readonly string[] = ["seoul", "singapore", "hongkong", "hawaii", "japan"];
 
-  static readonly TRIAL_KEYS: readonly string[] = [];
+  static readonly TRIAL_KEYS: readonly string[] = ["china"];
   static readonly TRIAL_MARK = "newcourse";
 
   static keysFor(search: string): string[] { return TurboCourseCatalog.KEYS.concat(new URLSearchParams(search).has(TurboCourseCatalog.TRIAL_MARK) ? TurboCourseCatalog.TRIAL_KEYS : []); }
@@ -105,8 +132,9 @@ class TurboCityFactory {
   constructor(three: ThreeModule, mergeGeometries: TurboGeometryMerge, tex: TurboTextureKit, common: TurboCommonMaterials, sunset: TurboSunset) {
     const shapes = new TurboShapes(three, mergeGeometries), kit = this.kit = { three, mergeGeometries, tex, shapes, common, trees: new TurboTreeKindMaker(three, shapes, common, mergeGeometries) };
     const seoul = new TurboSeoulMaterials(three, tex, common), hongkong = new TurboHongKongMaterials(three, tex, common, seoul), singapore = new TurboSingaporeMaterials(three, tex, common, seoul);
-    const hawaii = new TurboHawaiiMaterials(three, tex, common), japan = new TurboJapanMaterials(three, tex, common);
+    const hawaii = new TurboHawaiiMaterials(three, tex, common), japan = new TurboJapanMaterials(three, tex, common), china = new TurboChinaMaterials(three, tex, common);
     this.makers = {
+      china: line => new TurboChinaScenery(kit, line, china, sunset),
       japan: line => new TurboJapanScenery(kit, line, japan, sunset),
       hawaii: line => new TurboHawaiiScenery(kit, line, hawaii, sunset),
       seoul: line => new TurboSeoulScenery(kit, line, seoul),

@@ -642,7 +642,7 @@ class WordTerritoryVersusCurtain {
         stats.appendChild(box);
       };
       stat("1위", Math.round(rec.f / rec.g * 100) + "%");
-      stat("평균 순위", (rec.s / rec.g).toFixed(1) + "위");
+      stat("평균 순위", (rec.s / rec.g).toFixed(2) + "위");
       stat("평균 타수", Math.round(rec.k / rec.g) + "타");
       stat("판 수", rec.g + "판");
     }

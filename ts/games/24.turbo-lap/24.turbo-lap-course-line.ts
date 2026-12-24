@@ -1,8 +1,12 @@
 type TurboPoint = Three<"Vector3">;
 
-interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number }
+interface TurboCoursePoint { p: TurboPoint; t: TurboPoint; n: TurboPoint; lim?: number; keep?: number; ledge?: boolean }
 
-interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; points: number[][] }
+interface TurboNarrowPart { from: number; to: number; half: number; widenM: number; keep: number }
+
+interface TurboLedgePart { from: number; to: number }
+
+interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; ledge?: TurboLedgePart; points: number[][] }
 
 class TurboPointGrid {
   private readonly cells = new Map<number, TurboPoint[]>();
@@ -94,6 +98,7 @@ class TurboCourseLine {
   static readonly GRID_SLOTS = 4;
   static readonly GRID_ROW_M = 9;
   static readonly SHOULDER = 4.5;
+  static readonly WALL_GAP_M = 1.3;
   static readonly GRID_CELL_M = 40;
   static readonly STACKED_M = 5;
   static readonly CENTER_LANE_M = 0.42;
@@ -121,6 +126,16 @@ class TurboCourseLine {
     this.grid = new TurboPointGrid(this.points.filter((_, i) => i % 2 === 0).map(s => s.p), TurboCourseLine.GRID_CELL_M);
     this.start = this.open ? 7 : this.count - 14;
     this.finish = def.finish ? this.closestTo(def.finish[0], def.finish[1]) : 0;
+    if (def.narrow) this.narrowDown(def.narrow);
+    if (def.ledge) for (let i = this.indexAt(def.ledge.from); i <= this.indexAt(def.ledge.to); i++) this.points[i].ledge = true;
+  }
+
+  private narrowDown({ from, to, half, widenM, keep }: TurboNarrowPart): void {
+    const last = this.indexAt(to), wide = this.width / 2 + TurboCourseLine.SHOULDER - 1;
+    for (let i = this.indexAt(from); i <= last; i++) {
+      const left = Math.min(1, (last - i) * this.step / widenM), point = this.points[i];
+      point.lim = wide + (half - wide) * left * left * (3 - 2 * left); point.keep = keep;
+    }
   }
 
   private closestTo(x: number, z: number): number {
@@ -162,6 +177,8 @@ class TurboCourseLine {
   indexAt(progress: number): number { return this.wrap(Math.round(this.start + progress * (this.finish - this.start))); }
 
   near(x: number, z: number, dist: number) { return this.grid.anyWithin(x, z, dist); }
+
+  nearestDistance(x: number, z: number, within: number): number { const hit = this.grid.nearestWithin(x, z, within); return hit ? Math.sqrt(hit.d2) : within; }
 
   ranges(pred: (index: number) => unknown) {
     const out: number[][] = [];
