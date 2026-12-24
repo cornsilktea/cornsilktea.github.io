@@ -164,9 +164,9 @@ class TurboMasonryModel {
                 if (k < count - 1) {
                     const a = first + k * 2;
                     if (outward > 0)
-                        index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-                    else
                         index.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+                    else
+                        index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
                 }
             });
             up += long;

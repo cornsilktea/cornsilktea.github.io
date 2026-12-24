@@ -7,18 +7,6 @@ class TurboHawaiiMaterials {
         this.made = null;
     }
     get() { return this.made || (this.made = this.make()); }
-    baked(name, grain) {
-        const material = new this.three.MeshStandardMaterial({ map: this.tex.photo(name + "_color.jpg?v=" + TurboHawaiiMaterials.BAKE, true, "#5E7C40", TurboHawaiiMaterials.DIRECTORY), normalMap: this.tex.photo(name + "_light.jpg?v=" + TurboHawaiiMaterials.BAKE, false, "#80FF80", TurboHawaiiMaterials.DIRECTORY), normalMapType: this.three.ObjectSpaceNormalMap, roughness: 1 });
-        if (!grain)
-            return material;
-        material.onBeforeCompile = shader => {
-            shader.uniforms.grain = { value: grain };
-            shader.vertexShader = "varying vec2 vGrain;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n\tvGrain = (modelMatrix * vec4(position, 1.0)).xz * 0.17;");
-            shader.fragmentShader = "uniform sampler2D grain;\nvarying vec2 vGrain;\n" + shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n\tdiffuseColor.rgb *= 0.1 + 1.28 * texture2D(grain, vGrain).r;");
-        };
-        material.customProgramCacheKey = () => "bakedLand";
-        return material;
-    }
     rooms() {
         const map = this.tex.cityCanvas(512, 512, (c, w, h) => {
             const cw = w / 4, ch = h / 4;
@@ -75,19 +63,10 @@ class TurboHawaiiMaterials {
     }
     make() {
         const std = (params) => new this.three.MeshStandardMaterial(params), both = this.three.DoubleSide;
-        const grain = this.tex.srgbCanvas(256, 256, (c, w, h) => {
-            c.fillStyle = "#D8D8D8";
-            c.fillRect(0, 0, w, h);
-            for (let i = 0; i < 5200; i++) {
-                const light = Math.random() < 0.5;
-                c.fillStyle = (light ? "rgba(255,255,255," : "rgba(70,70,70,") + TurboRandom.between(0.05, 0.22).toFixed(2) + ")";
-                const s = TurboRandom.between(1, 5);
-                c.fillRect(TurboRandom.between(0, w), TurboRandom.between(0, h), s, s);
-            }
-        }, [1, 1]);
+        const grain = TurboBakedLand.grain(this.tex), baked = new TurboBakedLand(this.three, this.tex, TurboHawaiiMaterials.DIRECTORY, TurboHawaiiMaterials.BAKE, "#5E7C40");
         return {
-            land: this.baked("land", grain),
-            farLand: this.baked("far", null),
+            land: baked.material("land", grain),
+            farLand: baked.material("far", null),
             painted: std({ vertexColors: true, roughness: 0.9 }),
             rooms: std({ map: this.rooms(), roughness: 0.7 }),
             rainbow: std({ map: this.rainbow(), roughness: 0.8 }),

@@ -10,11 +10,6 @@ class TurboJapanMaterials {
     lampPicture() {
         return this.tex.cityCanvas(128, 128, (c, w, h) => { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); const light = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); light.addColorStop(0, "#6B5534"); light.addColorStop(0.4, "#3A2D1C"); light.addColorStop(1, "#000000"); c.fillStyle = light; c.fillRect(0, 0, w, h); });
     }
-    evenlyLit(material) {
-        material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 flatNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\n\tif (abs(dot(flatNormal, normalize(vViewPosition))) < 0.24) discard;\n\tvec3 normal = normalize(vNormal);\n\tvec3 nonPerturbedNormal = normal;"); };
-        material.customProgramCacheKey = () => "evenlyLit";
-        return material;
-    }
     grainy(material) {
         material.onBeforeCompile = shader => {
             shader.vertexShader = "varying vec2 vGround;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n\tvGround = position.xz;");
@@ -35,10 +30,10 @@ class TurboJapanMaterials {
             screens: new this.three.MeshBasicMaterial({ map: screenPicture }),
             lantern: std({ map: once(() => signs.lantern()), emissive: 0x5A0E08, emissiveIntensity: 0.5, roughness: 0.75, side: both }),
             wire: new this.three.LineBasicMaterial({ color: 0x24262B }),
-            blossom: this.evenlyLit(std({ map: flowerPicture, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
+            blossom: TurboBlossomTree.evenlyLit(std({ map: flowerPicture, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
             cherryBark: std({ color: 0x54423D, roughness: 0.95 }),
             fallen: TurboFallenPetals.scattered(std({ map: once(() => flowers.fallen()), color: 0xC4C4C4, transparent: true, depthWrite: false, roughness: 0.95 })),
-            tea: this.evenlyLit(std({ map: once(() => flowers.hedge(false)), vertexColors: true, side: both, roughness: 0.95 })),
+            tea: TurboBlossomTree.evenlyLit(std({ map: once(() => flowers.hedge(false)), vertexColors: true, side: both, roughness: 0.95 })),
             train: std({ map: once(() => TurboBulletTrain.picture(this.tex)), roughness: 0.45 }),
             land: this.grainy(std({ map: this.common.grass.map, vertexColors: true, roughness: 0.95 })),
             hedge: std({ map: once(() => flowers.hedge()), side: both, roughness: 0.95 }),
@@ -50,7 +45,7 @@ class TurboJapanMaterials {
             neon: glowing({ map: once(() => new TurboNeonPictures(this.tex).picture()), color: new this.three.Color(0.95, 0.88, 0.95) }),
             glow: glowing({ vertexColors: true, side: both, color: new this.three.Color(0.85, 0.85, 0.85) }),
             lampPool: new this.three.MeshBasicMaterial({ map: this.lampPicture(), transparent: true, depthWrite: false, blending: this.three.AdditiveBlending, side: both }),
-            nightBlossom: this.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
+            nightBlossom: TurboBlossomTree.evenlyLit(std({ map: flowerPicture, emissiveMap: flowerPicture, emissive: 0xFFB4CF, emissiveIntensity: 0.3, vertexColors: true, alphaTest: 0.45, side: both, roughness: 0.9 })),
             runner: glowing({ map: once(() => new TurboRunnerPicture(this.tex).picture()), color: new this.three.Color(0.92, 0.92, 0.92) }),
             castle: glowing({ map: once(() => new TurboCastlePictures(this.tex).picture()), vertexColors: true, side: both }),
             farm: std({ map: once(() => new TurboFarmPictures(this.tex).picture()), vertexColors: true, side: both, roughness: 0.95 }),

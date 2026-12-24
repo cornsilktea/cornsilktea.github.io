@@ -63,7 +63,7 @@ class TurboRoadTunnel {
   static readonly HEAD = { inner: 14.5, half: 27, top: 14.6, wing: 6.8, thick: 2.2 };
   static readonly STONE = { wide: 2.6, tall: 1.3 };
 
-  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly from: number, private readonly to: number) {}
+  constructor(protected readonly three: ThreeModule, protected readonly line: TurboCourseLine, private readonly from: number, private readonly to: number) {}
 
   lining(): TurboGeometry {
     const outline = this.outline(0), along = this.reached(outline), positions: number[] = [], uvs: number[] = [], colors: number[] = [];
@@ -114,13 +114,13 @@ class TurboRoadTunnel {
 
   private crest(x: number): number { const { inner, half, top, wing } = TurboRoadTunnel.HEAD, t = Math.max(0, Math.min(1, (Math.abs(x) - inner - 3.5) / (half - inner - 3.5))); return top + (wing - top) * t; }
 
-  private standing(i: number, facing: number): Three<"Matrix4"> { const s = this.line.points[i]; return new this.three.Matrix4().makeRotationY(Math.atan2(s.t.x * facing, s.t.z * facing)).setPosition(s.p.x, s.p.y, s.p.z); }
+  protected standing(i: number, facing: number): Three<"Matrix4"> { const s = this.line.points[i]; return new this.three.Matrix4().makeRotationY(Math.atan2(s.t.x * facing, s.t.z * facing)).setPosition(s.p.x, s.p.y, s.p.z); }
 
   private ringColor(i: number, color: Three<"Color">): void { const { RING_COLORS } = TurboRoadTunnel, at = Math.max(0, Math.min(0.999, (i - this.from) / (this.to - this.from))) * (RING_COLORS.length - 1), k = Math.floor(at); color.setHex(RING_COLORS[k]).lerp(new this.three.Color(RING_COLORS[k + 1]), at - k); }
 
   private glowAt(i: number): number[] { const { RING_EVERY } = TurboRoadTunnel, color = new this.three.Color(), away = Math.abs((i - this.from - 3 + RING_EVERY * 1.5) % RING_EVERY - RING_EVERY / 2), near = Math.exp(-away * away / 5); this.ringColor(i, color); return [color.r, color.g, color.b].map(value => 0.62 + value * 0.18 + value * near * 0.75); }
 
-  private outline(inset: number): number[][] {
+  protected outline(inset: number): number[][] {
     const { HALF, WALL, RISE, ARCH } = TurboRoadTunnel, half = HALF - inset, points = [[half, -0.4], [half, WALL]];
     for (let k = 1; k < ARCH; k++) { const angle = Math.PI * k / ARCH; points.push([Math.cos(angle) * half, WALL + Math.sin(angle) * (RISE - inset)]); }
     return points.concat([[-half, WALL], [-half, -0.4]]);

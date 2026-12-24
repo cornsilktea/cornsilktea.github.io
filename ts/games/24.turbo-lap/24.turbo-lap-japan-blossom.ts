@@ -1,11 +1,13 @@
 class TurboBlossomPictures {
   static readonly SOLID = 0.012;
 
-  constructor(private readonly tex: TurboTextureKit) {}
+  constructor(protected readonly tex: TurboTextureKit) {}
+
+  protected haze(): string { return "rgba(246,190,212,0.02)"; }
 
   clusters(): TurboTexture {
     return this.tex.scaledCanvas(1024, 1024, 0.75, (c, w) => {
-      c.fillStyle = "rgba(246,190,212,0.02)"; c.fillRect(0, 0, w, w);
+      c.fillStyle = this.haze(); c.fillRect(0, 0, w, w);
       for (let k = 0; k < 4; k++) { c.save(); c.translate((k % 2) * 512 + 256, Math.floor(k / 2) * 512 + 256); this.cluster(c, 236); c.restore(); }
       c.fillStyle = "#FFFFFF"; c.fillRect(0, 0, 26, 26);
     });
@@ -20,7 +22,7 @@ class TurboBlossomPictures {
     }));
   }
 
-  private flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, layer: number): void {
+  protected flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, layer: number): void {
     const colors = [["#CC86A6", "#D795B2"], ["#EFB2CA", "#F3C0D4"], ["#FFE3EC", "#FFF3F7", "#FBD3E0"]][layer], turn = Math.random() * 6.28; c.fillStyle = colors[(Math.random() * colors.length) | 0];
     for (let k = 0; k < 5; k++) { const a = turn + k * 1.2566; c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.38, a, 0, 6.28); c.fill(); }
     if (layer) { c.fillStyle = layer === 2 ? "#E27C9F" : "#C96A8E"; c.beginPath(); c.arc(x, y, r * 0.17, 0, 6.28); c.fill(); }
@@ -57,7 +59,13 @@ class TurboBlossomTree {
   private readonly colors: number[] = [];
   private readonly tips: number[][] = [];
 
-  constructor(private readonly three: ThreeModule, private readonly mergeGeometries: TurboGeometryMerge) {}
+  constructor(private readonly three: ThreeModule, private readonly mergeGeometries: TurboGeometryMerge, private readonly coreTint = 0xDDA0B8) {}
+
+  static evenlyLit(material: TurboMaterial): TurboMaterial {
+    material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 flatNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\n\tif (abs(dot(flatNormal, normalize(vViewPosition))) < 0.24) discard;\n\tvec3 normal = normalize(vNormal);\n\tvec3 nonPerturbedNormal = normal;"); };
+    material.customProgramCacheKey = () => "evenlyLit";
+    return material;
+  }
 
   kind(blossom: TurboMaterial, bark: Three<"Material">, tints: number[]): TurboPlantableKind {
     const trunk = this.wood();
@@ -100,7 +108,7 @@ class TurboBlossomTree {
     return geometry;
   }
 
-  private core(detail: number): TurboGeometry { return this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), 0xDDA0B8); }
+  private core(detail: number): TurboGeometry { return this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), this.coreTint); }
 
   private solid(source: TurboGeometry, hex: number): TurboGeometry {
     const geometry = source.index ? source.toNonIndexed() : source, count = geometry.attributes.position.count, color = new this.three.Color(hex), colors: number[] = [], uvs: number[] = [];

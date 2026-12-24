@@ -3,9 +3,10 @@ class TurboBlossomPictures {
     constructor(tex) {
         this.tex = tex;
     }
+    haze() { return "rgba(246,190,212,0.02)"; }
     clusters() {
         return this.tex.scaledCanvas(1024, 1024, 0.75, (c, w) => {
-            c.fillStyle = "rgba(246,190,212,0.02)";
+            c.fillStyle = this.haze();
             c.fillRect(0, 0, w, w);
             for (let k = 0; k < 4; k++) {
                 c.save();
@@ -84,14 +85,20 @@ class TurboBlossomPictures {
 }
 TurboBlossomPictures.SOLID = 0.012;
 class TurboBlossomTree {
-    constructor(three, mergeGeometries) {
+    constructor(three, mergeGeometries, coreTint = 0xDDA0B8) {
         this.three = three;
         this.mergeGeometries = mergeGeometries;
+        this.coreTint = coreTint;
         this.spots = [];
         this.normals = [];
         this.uvs = [];
         this.colors = [];
         this.tips = [];
+    }
+    static evenlyLit(material) {
+        material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 flatNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\n\tif (abs(dot(flatNormal, normalize(vViewPosition))) < 0.24) discard;\n\tvec3 normal = normalize(vNormal);\n\tvec3 nonPerturbedNormal = normal;"); };
+        material.customProgramCacheKey = () => "evenlyLit";
+        return material;
     }
     kind(blossom, bark, tints) {
         const trunk = this.wood();
@@ -138,7 +145,7 @@ class TurboBlossomTree {
         put("color", this.colors, 3);
         return geometry;
     }
-    core(detail) { return this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), 0xDDA0B8); }
+    core(detail) { return this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), this.coreTint); }
     solid(source, hex) {
         const geometry = source.index ? source.toNonIndexed() : source, count = geometry.attributes.position.count, color = new this.three.Color(hex), colors = [], uvs = [];
         for (let k = 0; k < count; k++) {
