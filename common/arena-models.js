@@ -350,6 +350,115 @@ class ArenaModelDresser {
         }
     }
 }
+class ArenaImageBytes {
+    constructor() {
+        this.known = [];
+        this.byUrl = new Map();
+    }
+    idOf(parser, image) {
+        if (image.bufferView !== undefined)
+            return parser.getDependency("bufferView", image.bufferView).then((bytes) => this.numberOf(new Uint8Array(bytes)));
+        const url = new URL(image.uri || "", new URL(parser.options.path, document.baseURI)).href;
+        const asked = this.byUrl.get(url);
+        if (asked)
+            return asked;
+        const asking = this.fetchBytes(url).then((bytes) => this.numberOf(bytes));
+        this.byUrl.set(url, asking);
+        asking.catch(() => { this.byUrl.delete(url); });
+        return asking;
+    }
+    async fetchBytes(url) {
+        const answer = await fetch(url);
+        if (!answer.ok)
+            throw new Error("그림을 받지 못함: " + answer.status);
+        return new Uint8Array(await answer.arrayBuffer());
+    }
+    numberOf(bytes) {
+        const found = this.known.findIndex((other) => ArenaImageBytes.same(other, bytes));
+        return found >= 0 ? found : this.known.push(bytes) - 1;
+    }
+    static same(a, b) {
+        return a.length === b.length && a.every((value, i) => value === b[i]);
+    }
+}
+class ArenaTextureShrinker {
+    constructor(active) {
+        this.active = active;
+        this.halved = new WeakMap();
+    }
+    static forDevice() {
+        const touch = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        return new ArenaTextureShrinker(touch && Math.min(screen.width, screen.height) < ArenaTextureShrinker.BOARD_SHORT_SIDE);
+    }
+    async shrink(texture) {
+        if (!this.active)
+            return;
+        const asked = this.halved.get(texture.source);
+        if (asked)
+            return asked;
+        const work = this.halve(texture);
+        this.halved.set(texture.source, work);
+        return work;
+    }
+    async halve(texture) {
+        const image = texture.image;
+        if (typeof ImageBitmap === "undefined" || !(image instanceof ImageBitmap) || Math.max(image.width, image.height) < ArenaTextureShrinker.BIG_SIDE)
+            return;
+        try {
+            texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / 2), resizeHeight: Math.round(image.height / 2), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+            image.close();
+        }
+        catch {
+            return;
+        }
+    }
+}
+ArenaTextureShrinker.BIG_SIDE = 1024;
+ArenaTextureShrinker.BOARD_SHORT_SIDE = 1080;
+class ArenaTexturePool {
+    constructor(shrinker = ArenaTextureShrinker.forDevice()) {
+        this.shrinker = shrinker;
+        this.bytes = new ArenaImageBytes();
+        this.shared = new Map();
+    }
+    attach(loader) {
+        loader.register((parser) => ({ name: ArenaTexturePool.PLUGIN, loadTexture: (index) => this.take(parser, index) }));
+        return loader;
+    }
+    take(parser, index) {
+        const json = parser.json, def = json.textures[index];
+        if (def.source === undefined)
+            return null;
+        return this.pick(parser, index, def.source, json);
+    }
+    async pick(parser, index, source, json) {
+        const sampler = json.textures[index].sampler;
+        let key;
+        try {
+            key = await this.bytes.idOf(parser, json.images[source]) + ":" + JSON.stringify(sampler === undefined || !json.samplers ? {} : json.samplers[sampler]);
+        }
+        catch {
+            return this.decode(parser, index, source);
+        }
+        const ready = this.shared.get(key);
+        if (ready)
+            return ready;
+        const making = this.decode(parser, index, source).then((texture) => {
+            if (!texture)
+                this.shared.delete(key);
+            return texture;
+        });
+        this.shared.set(key, making);
+        return making;
+    }
+    async decode(parser, index, source) {
+        const texture = await parser.loadTextureImage(index, source, parser.textureLoader);
+        if (texture)
+            await this.shrinker.shrink(texture);
+        return texture;
+    }
+}
+ArenaTexturePool.PLUGIN = "ARENA_TEXTURE_POOL";
 class ArenaFighterLoader {
     constructor(style, load) {
         this.style = style;

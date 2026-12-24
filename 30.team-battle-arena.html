@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122401">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122402">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -322,7 +322,7 @@
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-spectator-draft.js?v=20261222a"></script>
 <script charset="utf-8" src="common/arena-fx.js?v=20261207noise"></script>
-<script charset="utf-8" src="common/arena-models.js?v=20261214weapons"></script>
+<script charset="utf-8" src="common/arena-models.js?v=20261224texture"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script type="module">
 import * as THREE from "three";
@@ -2001,7 +2001,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122401;
+    static NUMBER = 2026122402;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -13390,7 +13390,7 @@ SinglePassMaterials.enable(THREE);
     static GRIP_FORWARD = 0.05;
     static PLANT_MAX_K = 1.5;
     static PLANT_LEAN = 0.12;
-    constructor(services) { this.services = services; this.tmpV = new THREE.Vector3(); this.yUp = new THREE.Vector3(0, 1, 0); this.kit = { ready: false, chars: {}, weapons: {}, clips: {}, largeClips: {}, props: {}, muzzle: {} }; }
+    constructor(services) { this.services = services; this.texturePool = new ArenaTexturePool(); this.tmpV = new THREE.Vector3(); this.yUp = new THREE.Vector3(0, 1, 0); this.kit = { ready: false, chars: {}, weapons: {}, clips: {}, largeClips: {}, props: {}, muzzle: {} }; }
     glslVec3(v) { return "vec3(" + v.x.toFixed(4) + ", " + v.y.toFixed(4) + ", " + v.z.toFixed(4) + ")"; }
     mergedHullMat() {
       var mat = new THREE.MeshBasicMaterial({ color: MeMarker.COLOR, side: THREE.BackSide }), name = SkinnedBodyMerge.OUTLINE_ATTRIBUTE;
@@ -13470,7 +13470,7 @@ SinglePassMaterials.enable(THREE);
     }
     loadKit() { var services = this.services;
       if (services.kitNote.busy()) return;
-      var files = new KitFileLoader(function () { services.kitNote.render(); });
+      var files = new KitFileLoader(function () { services.kitNote.render(); }, this.texturePool);
       if (!this.kit.ready) this.loadFighters(files);
       if (!this.kit.propsReady) this.loadProps(files);
       services.kitNote.track(files);
@@ -19355,7 +19355,7 @@ SinglePassMaterials.enable(THREE);
   }
   class KitFileLoader {
     static RETRY_WAIT_MS = [1500, 4000];
-    constructor(onChange) { this.loader = new GLTFLoader(); this.onChange = onChange; this.total = 0; this.done = 0; this.failed = []; this.startedAt = performance.now(); }
+    constructor(onChange, texturePool) { this.loader = texturePool.attach(new GLTFLoader()); this.onChange = onChange; this.total = 0; this.done = 0; this.failed = []; this.startedAt = performance.now(); }
     pending() { return this.total - this.done - this.failed.length; }
     load(url) { var self = this;
       self.total++;
