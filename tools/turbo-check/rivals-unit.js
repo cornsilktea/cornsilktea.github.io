@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 
 class RivalsCheck {
   static FRAME_MS = 1000 / 60;
-  static ROAD = { currentProgress: x => x, isOff: () => false, lateral: () => 0, nearest: () => 0, nearestAnywhere: () => 0, locate: () => 0, along: () => 0, heightAt: () => 0, onLedge: () => false, isPastLedge: () => false };
+  static ROAD = { currentProgress: x => x, isOff: () => false, lateral: () => 0, nearest: () => 0, nearestAnywhere: () => 0, locate: () => 0, along: () => 0, heightAt: () => 0, onLedge: () => false, isPastLedge: () => false, keptInside: (i, x, z) => ({ x, z }) };
   constructor() {
     const read = name => fs.readFileSync(path.join(__dirname, "../../games/24.turbo-lap/24.turbo-lap-" + name + ".js"), "utf8");
     [this.RemoteCar, this.Clock] = vm.runInNewContext(["lan", "course-line", "drive", "rivals"].map(read).join("\n") + ";[TurboRemoteCar, TurboFrameClock]", { performance });

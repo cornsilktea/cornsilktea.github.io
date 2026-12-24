@@ -6,7 +6,7 @@ interface TurboNarrowPart { from: number; to: number; half: number; widenM: numb
 
 interface TurboLedgePart { from: number; to: number }
 
-interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; ledge?: TurboLedgePart; points: number[][] }
+interface TurboCourseDefinition { key: string; recKey: string; name: string; width: number; laps: number; open?: boolean; samples: number; finish?: number[]; botPace?: number; menuOnStreet?: boolean; roundM?: number; detail?: number; narrow?: TurboNarrowPart; bodyClear?: boolean; ledge?: TurboLedgePart; points: number[][] }
 
 class TurboPointGrid {
   private readonly cells = new Map<number, TurboPoint[]>();

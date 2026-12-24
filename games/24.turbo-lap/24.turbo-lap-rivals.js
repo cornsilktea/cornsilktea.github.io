@@ -131,6 +131,8 @@ class TurboRemoteCar {
             this.followLedge(this.x, this.z);
         else
             this.followLedge(this.rx, this.rz);
+        if (!this.fall.active)
+            ({ x: this.x, z: this.z } = this.road.keptInside(this.ci, this.x, this.z, this.h));
         this.fall.step(dt);
         this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z)) - this.fall.drop;
         this.steerVis += (this.steer - this.steerVis) * ease;

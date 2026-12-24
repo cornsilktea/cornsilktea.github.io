@@ -105,6 +105,12 @@ class TurboLedgeFall {
 }
 
 class TurboRoad {
+  static readonly CAR_HALF = { long: 1.98, wide: 0.95 };
+  static readonly NARROW_FACE_M = 0.62;
+  static readonly RAIL_ROOM_M = 0.35;
+  static readonly CORNERS: ReadonlyArray<readonly [number, number]> = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  static readonly TUCK_PASSES = 3;
+  static readonly CORNER_SEARCH = 6;
   static readonly SEARCH = 40;
   static readonly SLOPE_SPAN = 5;
   static readonly EDGE_SLACK_M = 0.8;
@@ -117,9 +123,9 @@ class TurboRoad {
 
   point(i: number): TurboCoursePoint { return this.line.points[this.line.wrap(i)]; }
 
-  nearest(x: number, z: number, from: number): number {
+  nearest(x: number, z: number, from: number, span = TurboRoad.SEARCH): number {
     let found = from, best = Infinity;
-    for (let k = -TurboRoad.SEARCH; k <= TurboRoad.SEARCH; k++) {
+    for (let k = -span; k <= span; k++) {
       const i = this.line.wrap(from + k), s = this.line.points[i], dx = s.p.x - x, dz = s.p.z - z, d = dx * dx + dz * dz;
       if (d < best) { best = d; found = i; }
     }
@@ -162,7 +168,29 @@ class TurboRoad {
 
   ledgeSoon(i: number): boolean { return this.onLedge(i) || this.onLedge(this.line.wrap(i + Math.round(TurboRoad.LEDGE_NOTICE_M / this.line.step))); }
 
-  wallAt(i: number): number { return this.line.points[i].lim || this.line.width / 2 + TurboCourseLine.SHOULDER - 1.0; }
+  wallAt(i: number, heading: number): number { return this.line.def.bodyClear ? this.bodyClearAt(i, heading) : this.line.points[i].lim || this.line.width / 2 + TurboCourseLine.SHOULDER - 1.0; }
+
+  keptInside(i: number, x: number, z: number, heading: number): { x: number; z: number } {
+    const at = { x, z };
+    if (!this.line.def.bodyClear) return at;
+    const { long, wide } = TurboRoad.CAR_HALF, fx = -Math.sin(heading), fz = -Math.cos(heading);
+    for (let pass = 0; pass < TurboRoad.TUCK_PASSES; pass++) for (const [ahead, aside] of TurboRoad.CORNERS) this.tuckCorner(at, i, fx * long * ahead - fz * wide * aside, fz * long * ahead + fx * wide * aside);
+    return at;
+  }
+
+  private tuckCorner(at: { x: number; z: number }, from: number, cornerX: number, cornerZ: number): void {
+    const x = at.x + cornerX, z = at.z + cornerZ, i = this.nearest(x, z, from, TurboRoad.CORNER_SEARCH), lat = this.lateral(i, x, z), over = Math.abs(lat) - this.faceAt(i);
+    if (over <= 0 || this.onLedge(i)) return;
+    const { n } = this.line.points[i], back = lat > 0 ? over : -over;
+    at.x -= n.x * back; at.z -= n.z * back;
+  }
+
+  private faceAt(i: number): number { const { lim } = this.line.points[i]; return lim ? lim + TurboRoad.NARROW_FACE_M : this.line.width / 2 + TurboCourseLine.SHOULDER - TurboRoad.RAIL_ROOM_M; }
+
+  private bodyClearAt(i: number, heading: number): number {
+    const { n, t } = this.line.points[i], fx = -Math.sin(heading), fz = -Math.cos(heading);
+    return this.faceAt(i) - TurboRoad.CAR_HALF.long * Math.abs(fx * n.x + fz * n.z) - TurboRoad.CAR_HALF.wide * Math.abs(fx * t.x + fz * t.z);
+  }
 
   progressOf(i: number, laps: number): number {
     return this.line.open ? (i - this.line.start) / Math.max(1, this.line.finish - this.line.start) : laps + i / this.line.count;
@@ -392,7 +420,8 @@ class TurboDriver extends TurboBooster {
     if (this.road.isPastLedge(this.ci, this.x, this.z)) { this.dropOff(lat); return; }
     this.off = this.road.isOff(this.ci, lat);
     this.wallT = Math.max(0, this.wallT - dt);
-    if (Math.abs(lat) > this.road.wallAt(this.ci)) this.hitWall(lat > 0 ? 1 : -1, along, dt);
+    if (Math.abs(lat) > this.road.wallAt(this.ci, this.h)) this.hitWall(lat > 0 ? 1 : -1, along, dt);
+    ({ x: this.x, z: this.z } = this.road.keptInside(this.ci, this.x, this.z, this.h));
     this.stopAtRoadEnd(along);
   }
 
@@ -415,7 +444,7 @@ class TurboDriver extends TurboBooster {
   }
 
   private hitWall(side: number, along: number, dt: number): void {
-    const s = this.road.line.points[this.ci], limit = this.road.wallAt(this.ci);
+    const s = this.road.line.points[this.ci], limit = this.road.wallAt(this.ci, this.h);
     this.x = s.p.x + s.n.x * limit * side + s.t.x * along; this.z = s.p.z + s.n.z * limit * side + s.t.z * along;
     const wallX = this.x + s.n.x * side * 0.9, wallZ = this.z + s.n.z * side * 0.9;
     if (this.wallT === 0 && Math.abs(this.v) > 6) {

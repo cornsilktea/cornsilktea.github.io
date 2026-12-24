@@ -56,4 +56,4 @@ TurboChinaLand.COVER_M = 20;
 TurboChinaLand.COLORS = { stone: [0.33, 0.31, 0.27], street: [0.075, 0.078, 0.088], earth: [0.12, 0.095, 0.055], grass: [0.095, 0.11, 0.045], litter: [0.2, 0.105, 0.04] };
 TurboChinaLand.STREET = { x: 560, z: 1300, reach: 130 };
 TurboChinaLand.WOOD_FROM_Y = 32.5;
-TurboChinaLand.WOOD_CLEAR_M = 20;
+TurboChinaLand.WOOD_CLEAR_M = 3;

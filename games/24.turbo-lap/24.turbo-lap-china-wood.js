@@ -51,18 +51,18 @@ class TurboFarWall {
         this.model = model;
     }
     build(x0, x1, z0, z1) {
-        const spots = this.crest(x0, x1, z0, z1), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts = [];
+        const spots = this.seated(this.crest(x0, x1, z0, z1)), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts = [];
         for (let first = 0; first < spots.length - 1; first += SPAN) {
             const run = spots.slice(first, first + SPAN + 1);
-            this.model.run(run, 1, PROFILE, PROFILE.map(() => TINT));
-            run.slice(0, -1).forEach((spot, k) => { this.teeth(spot, run[k + 1]); if ((first + k) % TOWER_EVERY === 4)
-                this.tower(spot, run[k + 1]); });
+            this.model.run(run.map(({ spot }) => spot), 1, PROFILE, PROFILE.map(() => TINT), run.map(({ deeper }) => deeper));
+            run.slice(0, -1).forEach(({ spot }, k) => { this.tooth(spot, run[k + 1].spot); if ((first + k) % TOWER_EVERY === 8)
+                this.tower(spot, run[k + 1].spot); });
             parts.push(this.model.take());
         }
         return parts;
     }
     crest(x0, x1, z0, z1) {
-        const { STEP_M, REACH, BEND_COST, ROAD_CLEAR_M } = TurboFarWall, columns = Math.floor((x1 - x0) / STEP_M), rows = Math.floor((z1 - z0) / STEP_M), worth = [], came = [];
+        const { STEP_M, REACH, BEND_COST, ROAD_CLEAR_M, SPLITS } = TurboFarWall, columns = Math.floor((x1 - x0) / STEP_M), rows = Math.floor((z1 - z0) / STEP_M), worth = [], came = [];
         for (let column = 0; column <= columns; column++) {
             worth.push([]);
             came.push([]);
@@ -84,19 +84,34 @@ class TurboFarWall {
         let row = worth[columns].indexOf(Math.max(...worth[columns]));
         const spots = [];
         for (let column = columns; column >= 0; column--) {
-            const x = x0 + column * STEP_M, z = z0 + row * STEP_M;
-            spots.push(new this.three.Vector3(x, this.land.heightAt(x, z) + 2, z));
+            spots.push(new this.three.Vector3(x0 + column * STEP_M, 0, z0 + row * STEP_M));
             row = came[column][row];
         }
-        return new this.three.CatmullRomCurve3(spots.reverse()).getPoints(columns * 2);
+        return this.eased(new this.three.CatmullRomCurve3(spots.reverse()).getPoints(columns * SPLITS));
     }
-    teeth(a, b) {
+    eased(path) {
+        const { EASE } = TurboFarWall, last = path.length - 1;
+        const once = (from) => from.map((_, k) => { const reach = Math.min(EASE, k, last - k), sum = new this.three.Vector3(); for (let n = -reach; n <= reach; n++)
+            sum.add(from[k + n]); return sum.divideScalar(reach * 2 + 1); });
+        return once(once(path));
+    }
+    seated(path) {
+        const { LIFT, HALF_M, BURIED_M, PROFILE } = TurboFarWall, last = path.length - 1, window = (k) => Array.from({ length: LIFT.reach * 2 + 1 }, (_, n) => Math.max(0, Math.min(last, k + n - LIFT.reach)));
+        const ground = path.map(({ x, z }, k) => {
+            const back = path[Math.max(0, k - 1)], ahead = path[Math.min(last, k + 1)], long = Math.hypot(ahead.x - back.x, ahead.z - back.z) || 1, ox = (ahead.z - back.z) / long, oz = -(ahead.x - back.x) / long;
+            return [-1, -0.5, 0, 0.5, 1].map(share => this.land.heightAt(x + ox * share * HALF_M, z + oz * share * HALF_M));
+        });
+        const peak = ground.map((_, k) => Math.max(...window(k).flatMap(n => ground[n]))), crown = peak.map((_, k) => window(k).reduce((sum, n) => sum + peak[n], 0) / (LIFT.reach * 2 + 1) + LIFT.over);
+        return path.map(({ x, z }, k) => ({ spot: new this.three.Vector3(x, crown[k], z), deeper: Math.max(0, crown[k] - Math.min(...window(k).slice(1, -1).flatMap(n => ground[n])) + BURIED_M + PROFILE[0][1]) }));
+    }
+    tooth(a, b) {
         const yaw = Math.atan2(b.x - a.x, b.z - a.z), c = Math.cos(yaw), s = Math.sin(yaw);
-        [0.25, 0.75].forEach(t => [1, -1].forEach(side => { this.model.box(0.7, 1.5, 1.9, 0, 0, 0, TurboFarWall.TINT).rotateY(yaw).translate(a.x + (b.x - a.x) * t + c * side * 2.85, a.y + (b.y - a.y) * t + 5.2, a.z + (b.z - a.z) * t - s * side * 2.85); }));
+        [1, -1].forEach(side => { this.model.box(0.7, 1.5, 1.9, 0, 0, 0, TurboFarWall.TINT).rotateY(yaw).translate((a.x + b.x) / 2 + c * side * 2.85, (a.y + b.y) / 2 + 5.2, (a.z + b.z) / 2 - s * side * 2.85); });
     }
     tower(a, b) {
-        const yaw = Math.atan2(b.x - a.x, b.z - a.z), { TINT } = TurboFarWall, stand = (geometry) => geometry.rotateY(yaw).translate(a.x, a.y, a.z);
-        stand(this.model.box(10.5, 21, 10.5, 0, -8, 0, TINT));
+        const yaw = Math.atan2(b.x - a.x, b.z - a.z), c = Math.cos(yaw), s = Math.sin(yaw), { TINT, TOWER_HALF_M, BURIED_M } = TurboFarWall, stand = (geometry) => geometry.rotateY(yaw).translate(a.x, a.y, a.z);
+        const reach = [-1, 0, 1].flatMap(p => [-1, 0, 1].map(q => this.land.heightAt(a.x + (c * p + s * q) * TOWER_HALF_M, a.z + (c * q - s * p) * TOWER_HALF_M))), sunk = a.y - Math.min(...reach) + BURIED_M;
+        stand(this.model.box(10.5, 13 + sunk, 10.5, 0, -sunk, 0, TINT));
         stand(this.model.box(11.4, 0.7, 11.4, 0, 12.4, 0, 0xF4ECDC));
         [1, -1].forEach(side => [-1, 0, 1].forEach(k => {
             stand(this.model.box(1.7, 1.5, 0.8, k * 4.2, 13, side * 5.1, TINT));
@@ -107,10 +122,16 @@ class TurboFarWall {
     }
 }
 TurboFarWall.STEP_M = 14;
-TurboFarWall.REACH = 3;
-TurboFarWall.BEND_COST = 5;
-TurboFarWall.SPAN = 16;
-TurboFarWall.TOWER_EVERY = 11;
+TurboFarWall.REACH = 2;
+TurboFarWall.BEND_COST = 9;
+TurboFarWall.SPLITS = 4;
+TurboFarWall.EASE = 5;
+TurboFarWall.LIFT = { reach: 2, over: 0.6 };
+TurboFarWall.HALF_M = 3.9;
+TurboFarWall.BURIED_M = 5;
+TurboFarWall.SPAN = 32;
+TurboFarWall.TOWER_EVERY = 22;
+TurboFarWall.TOWER_HALF_M = 5.3;
 TurboFarWall.ROAD_CLEAR_M = 120;
 TurboFarWall.PROFILE = [[-3.4, -6], [-3.1, 5.4], [-2.6, 5.4], [-2.6, 4.3], [2.6, 4.3], [2.6, 5.4], [3.1, 5.4], [3.4, -6]];
 TurboFarWall.TINT = 0xE4DBC8;

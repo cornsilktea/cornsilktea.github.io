@@ -106,6 +106,7 @@ class TurboRemoteCar {
     const ease = 1 - Math.exp(-10 * dt), jumped = spectating && this.snaps.length ? this.replay(dt, now) : this.predict(dt, now, ease);
     this.ci = this.road.nearest(this.x, this.z, this.ci);
     if (spectating) this.followLedge(this.x, this.z); else this.followLedge(this.rx, this.rz);
+    if (!this.fall.active) ({ x: this.x, z: this.z } = this.road.keptInside(this.ci, this.x, this.z, this.h));
     this.fall.step(dt);
     this.y = this.road.heightAt(this.ci, this.road.along(this.ci, this.x, this.z)) - this.fall.drop;
     this.steerVis += (this.steer - this.steerVis) * ease;

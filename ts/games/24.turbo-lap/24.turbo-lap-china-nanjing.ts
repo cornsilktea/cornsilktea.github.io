@@ -27,33 +27,72 @@ class TurboNanjingPictures {
   private tube(c: CanvasRenderingContext2D, color: string, width: number, draw: () => void): void { c.save(); c.lineJoin = "round"; c.strokeStyle = color; c.shadowColor = color; c.shadowBlur = 16; c.lineWidth = width; draw(); draw(); c.restore(); }
 }
 
+interface TurboSignSpot { front: TurboBundFront; across: number; low: number; wall: number }
+
+class TurboFrontHangers {
+  static readonly SIGN = { wide: 2.6, tall: 10.4, lows: [8.4, 7.9, 7.4, 6.9], gap: 0.3, edge: 2, uneven: 1.6, apart: 9, brackets: [1.2, 5.2, 9.2] };
+  static readonly CORD = { high: 14, from: 16, to: 34, step: 0.25, aside: 2.2, bite: 0.15 };
+  readonly signs: TurboSignSpot[];
+
+  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly fronts: TurboBundFront[]) { this.signs = fronts.flatMap((front, k) => this.signsOn(front, k)); }
+
+  private signsOn(front: TurboBundFront, order: number): TurboSignSpot[] {
+    const { edge, apart } = TurboFrontHangers.SIGN, half = front.relief.wide / 2 - edge, found: TurboSignSpot[] = [];
+    [-1, 1].forEach(side => { for (let across = side * half; across * side > 0.5; across -= side * 0.5) { const spot = this.fit(front, across, order); if (spot && found.every(other => Math.abs(other.across - across) > apart)) { found.push(spot); return; } } });
+    return found;
+  }
+
+  private fit(front: TurboBundFront, across: number, order: number): TurboSignSpot | undefined {
+    const { tall, lows, uneven, brackets } = TurboFrontHangers.SIGN;
+    return lows.map((_, k) => lows[(k + order) % lows.length]).map(low => ({ front, across, low, wall: front.relief.reach(across, low - 0.25, low + tall + 0.25).near }))
+      .find(({ low, wall }) => brackets.every(at => wall - front.relief.reach(across, low + at, low + at).near < uneven) && !this.line.near(...this.out(front, across, wall + 3.2), 15.5));
+  }
+
+  out(front: TurboBundFront, across: number, away: number): [number, number] { const c = Math.cos(front.yaw), s = Math.sin(front.yaw); return [front.x + across * c + away * s, front.z - across * s + away * c]; }
+
+  cord(i: number, side: number): number[] | undefined {
+    const { high, from, to, step, aside, bite } = TurboFrontHangers.CORD;
+    for (let off = from; off < to; off += step) {
+      const spot = this.line.edgeAt(i, side * off, 0), y = spot.y + high, front = this.fronts.find(({ x, z, yaw, relief, y: base }) => { const c = Math.cos(yaw), s = Math.sin(yaw), dx = spot.x - x, dz = spot.z - z, across = dx * c - dz * s, away = dx * s + dz * c; return Math.abs(across) < relief.wide / 2 - 0.6 && away > 0 && relief.depthAt(across, y - base) >= away + bite; });
+      if (!front) continue;
+      const across = (spot.x - front.x) * Math.cos(front.yaw) - (spot.z - front.z) * Math.sin(front.yaw); return this.signs.some(sign => sign.front === front && Math.abs(sign.across - across) < aside) ? undefined : [spot.x, y, spot.z];
+    }
+    return undefined;
+  }
+
+  at({ front, across, low, wall }: TurboSignSpot): Three<"Matrix4"> { const { wide, gap } = TurboFrontHangers.SIGN, [x, z] = this.out(front, across, wall + gap + wide / 2); return new this.three.Matrix4().makeRotationY(front.yaw - Math.PI / 2).setPosition(x, front.y + low, z); }
+
+  brackets(model: TurboRodModel): void {
+    const { wide, gap, brackets } = TurboFrontHangers.SIGN;
+    this.signs.forEach(({ front, across, low, wall }) => brackets.forEach(at => {
+      const inner = front.relief.reach(across, low + at, low + at).near - 0.3, y = front.y + low + at, [x0, z0] = this.out(front, across, inner), [x1, z1] = this.out(front, across, wall + gap + wide); model.rod([x0, y, z0], [x1, y, z1], 0.09, 0x2A2430, 4);
+    }));
+  }
+}
+
 class TurboNanjingRoad {
-  static readonly SIGN = { every: 7, off: 19.6, wide: 2.6, tall: 10.4, low: 7.4 };
-  static readonly LANTERNS = { every: 17, reach: 19.4, high: 14, sag: 3, count: 11 };
+  static readonly LANTERNS = { every: 17, tries: 8, sag: 3, apart: 3.4 };
   static readonly POOL = { wide: 13, long: 5, lift: 0.09 };
   static readonly TREE_LIGHTS = 46;
   static readonly BEAMS = [[1575, 1215, 0.16, 0.1], [1486, 1238, -0.2, 0.05], [1716, 1420, 0.3, -0.1], [1965, 1330, -0.24, 0.12], [2080, 1300, 0.18, -0.08]];
   static readonly BEAM = { low: 120, long: 330, foot: 2, head: 20 };
   private readonly from: number;
   private readonly to: number;
+  private readonly hangers: TurboFrontHangers;
 
-  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly merge: TurboShanghaiMerge, private readonly city: TurboShanghaiCity) { this.from = line.indexAt(TurboChinaPlan.TUNNEL.to) + 16; this.to = line.count - 6; }
+  constructor(private readonly three: ThreeModule, private readonly line: TurboCourseLine, private readonly merge: TurboShanghaiMerge, city: TurboShanghaiCity) { this.hangers = new TurboFrontHangers(three, line, city.fronts); this.from = line.indexAt(TurboChinaPlan.TUNNEL.to) + 16; this.to = line.count - 6; }
 
   signs(): TurboGeometry {
-    const { every, off, wide, tall, low } = TurboNanjingRoad.SIGN, boards = new TurboAtlasBoards(this.three, parts => this.merge(parts)!, 8, 1); let turn = 0;
-    for (let i = this.from; i < this.to; i += every) [1, -1].forEach(side => {
-      const spot = this.line.edgeAt(i + (side > 0 ? 0 : 3), side * off, 0); if (!this.wallNear(spot.x, spot.z)) return;
-      const { t } = this.line.points[i], yaw = Math.atan2(-t.x, -t.z), stand = new this.three.Matrix4().makeRotationY(yaw).setPosition(spot.x, spot.y + low + (turn % 3) * 1.3, spot.z), cell = turn++ * 3 % 8;
-      [0, Math.PI].forEach(back => boards.add(new this.three.PlaneGeometry(wide, tall).translate(0, tall / 2, 0.16).rotateY(back), cell, 1, stand));
-    });
+    const { wide, tall } = TurboFrontHangers.SIGN, boards = new TurboAtlasBoards(this.three, parts => this.merge(parts)!, 8, 1);
+    this.hangers.signs.forEach((sign, turn) => { const stand = this.hangers.at(sign); [0, Math.PI].forEach(back => boards.add(new this.three.PlaneGeometry(wide, tall).translate(0, tall / 2, 0.16).rotateY(back), turn * 3 % 8, 1, stand)); });
     return boards.take();
   }
 
   lanterns(model: TurboRodModel): TurboGeometry {
-    const { every, reach, high, sag, count } = TurboNanjingRoad.LANTERNS;
-    for (let i = this.from + 10; i < this.to; i += every) {
-      const left = this.line.edgeAt(i, -reach, 0), right = this.line.edgeAt(i, reach, 0); if (!this.wallNear(left.x, left.z) || !this.wallNear(right.x, right.z)) continue;
-      const at = (n: number) => { const f = n / (count + 1); return [left.x + (right.x - left.x) * f, left.y + (right.y - left.y) * f + high - sag * 4 * f * (1 - f), left.z + (right.z - left.z) * f]; };
+    const { every, tries, sag, apart } = TurboNanjingRoad.LANTERNS; this.hangers.brackets(model);
+    for (let i = this.from + 10; i < this.to - tries; i += every) {
+      const ends = Array.from({ length: tries }, (_, n) => [this.hangers.cord(i + n, -1), this.hangers.cord(i + n, 1)]).find(pair => pair.every(Boolean)) as number[][] | undefined; if (!ends) continue;
+      const [left, right] = ends, count = Math.round(Math.hypot(right[0] - left[0], right[2] - left[2]) / apart) - 1, at = (n: number) => { const f = n / (count + 1); return left.map((from, axis) => from + (right[axis] - from) * f - (axis === 1 ? sag * 4 * f * (1 - f) : 0)); };
       for (let n = 0; n <= count; n++) model.rod(at(n), at(n + 1), 0.05, 0x3A2018, 3);
       for (let n = 1; n <= count; n++) { const [x, y, z] = at(n); model.add(new this.three.SphereGeometry(0.72, 8, 5).scale(1, 0.8, 1).translate(x, y - 0.8, z), n % 2 ? 0xFF3A20 : 0xFF6A22); model.pillar(0.3, 0.3, 0.14, x, y - 0.26, z, 0xFFD66A, 6); model.pillar(0.3, 0.3, 0.14, x, y - 1.46, z, 0xFFD66A, 6); model.pillar(0.06, 0.12, 0.7, x, y - 2.1, z, 0xFFB840, 4); }
     }
@@ -88,6 +127,4 @@ class TurboNanjingRoad {
     });
     return this.merge(parts)!;
   }
-
-  private wallNear(x: number, z: number): boolean { return this.city.facadeAway(x, z) < 6 && !this.line.near(x, z, 16); }
 }

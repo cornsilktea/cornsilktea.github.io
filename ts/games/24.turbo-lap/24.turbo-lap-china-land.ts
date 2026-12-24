@@ -23,7 +23,7 @@ class TurboChinaLand extends TurboRoadLand {
   static readonly COLORS = { stone: [0.33, 0.31, 0.27], street: [0.075, 0.078, 0.088], earth: [0.12, 0.095, 0.055], grass: [0.095, 0.11, 0.045], litter: [0.2, 0.105, 0.04] };
   static readonly STREET = { x: 560, z: 1300, reach: 130 };
   static readonly WOOD_FROM_Y = 32.5;
-  static readonly WOOD_CLEAR_M = 20;
+  static readonly WOOD_CLEAR_M = 3;
 
   private mountains?: TurboYanMountains;
 
