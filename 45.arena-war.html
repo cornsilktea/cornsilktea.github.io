@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122302">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122401">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
 </head>
 <body>
@@ -1126,7 +1126,9 @@ SinglePassMaterials.enable(THREE);
       return Promise.all(["createdAt", "status", "endedAt", "players"].map(function (k) { return r.child(k).once("value"); }))
         .then(function (a) {
           var age = t - (a[0].val() || 0), status = a[1].val(), endedAt = a[2].val() || 0, hs = services.session.humans(a[3].val() || {});
-          return (!hs.length && age > 60000) || (status === "ended" && t - endedAt > 300000) || age > 6 * 3600000;
+          if ((status === "ended" && t - endedAt > 300000) || age > 6 * 3600000) return true;
+          if (hs.length || age <= 60000) return false;
+          return services.seats.readRoom(r).then(function (info) { return !services.shelter.keeps(info, t); });
         });
     }
     sweep() { var services = this.services;
@@ -1169,11 +1171,10 @@ SinglePassMaterials.enable(THREE);
       if (!services.backend.db) { services.lobby.startMsg("온라인 연결을 할 수 없어요."); return; }
       Dom.$("btnJoin").disabled = true; services.lobby.startMsg("");
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
-      Promise.all(["players", "status", "mode", "roster", "draft", "trial"].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
+      services.seats.readRoom(ref).then(function (r) {
         Dom.$("btnJoin").disabled = false;
-        var r = { players: a[0].val(), status: a[1].val(), mode: a[2].val(), roster: a[3].val(), draft: a[4].val() };
-        if (!r.players || !services.session.humans(r.players).length) { services.lobby.startMsg("그런 방이 없어요. 코드를 확인해 주세요."); return; }
-        if (!TrialServer.fitsHere(a[5].val())) { services.lobby.startMsg(TrialServer.wrongRoomText()); return; }
+        if (!services.session.humans(r.players).length && !services.shelter.keeps(r, services.clock.now())) { services.lobby.startMsg("그런 방이 없어요. 코드를 확인해 주세요."); return; }
+        if (!TrialServer.fitsHere(r.trial)) { services.lobby.startMsg(TrialServer.wrongRoomText()); return; }
         if (r.mode === "practice") { services.lobby.startMsg("혼자 연습 중인 방이라 들어갈 수 없어요."); return; }
         if (services.seats.claimIfOpen(ref, code, r)) return;
         var cnt = function (tm) { return Object.keys(r.players || {}).filter(function (id) { return r.players[id] && r.players[id].team === tm; }).length; };
@@ -1198,10 +1199,14 @@ SinglePassMaterials.enable(THREE);
       var r = services.session.room;
       tries = tries || 0;
       if (!r || !last || tries >= RoomSession.REJOIN_TRIES) { if (r && !services.session.leaving) services.session.exitToStart("연결이 끊겨 방에서 나왔어요."); return; }
-      r.ref.child("status").once("value").then(function (st) {
-        if (services.session.room !== r || services.session.leaving) return;
-        if (st.val() === null) { services.session.exitToStart("방이 종료되었어요."); return; }
-        return r.ref.child("players/" + services.session.myId).set(services.seats.returnRecord(Object.assign({}, r, { status: st.val() }), services.session.myId, last)).then(function () { services.session.armDisconnect(r.ref); });
+      function stillHere() { return services.session.room === r && !services.session.leaving; }
+      services.seats.readRoom(r.ref).then(function (info) {
+        if (!stillHere()) return;
+        if (info.status === null) { services.session.exitToStart("방이 종료되었어요."); return; }
+        return services.seats.returnTo(r.ref, info, services.session.myId, last).then(function (record) {
+          if (!stillHere()) return;
+          return r.ref.child("players/" + services.session.myId).set(record).then(function () { services.session.armDisconnect(r.ref); });
+        });
       }).catch(function () { if (services.session.room === r && !services.session.leaving) setTimeout(function () { services.session.rejoinAfterDrop(last, tries + 1); }, 1000); });
     }
     leaveIfWrongServer(room) { var services = this.services;
@@ -1216,7 +1221,7 @@ SinglePassMaterials.enable(THREE);
       Dom.setText(Dom.$("dfRoomCode"), "방 코드 " + code);
       services.session.leaving = false;
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + code);
-      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null, matchId: null };
+      services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, lineup: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null, matchId: null };
       TeamNameSet.shared().reset();
       services.fxView.clear3d();
       services.session.players = {}; services.match.leave();
@@ -1253,6 +1258,7 @@ SinglePassMaterials.enable(THREE);
       services.session.sub(ref.child("bans"), "value", function (s) { services.session.room.bans = s.val(); });
       services.session.sub(ref.child("endedAt"), "value", function (s) { services.session.room.endedAt = s.val() || 0; });
       services.session.sub(ref.child("final"), "value", function (s) { services.session.room.final = s.val(); });
+      services.session.sub(ref.child(StartLineup.PATH), "value", function (s) { services.session.room.lineup = s.val(); });
       services.session.sub(ref.child("roster"), "value", function (s) { services.session.room.roster = s.val(); });
       services.session.sub(ref.child("statsNote"), "value", function (s) { services.session.room.statsNote = s.val(); });
       services.session.sub(ref.child("draft"), "value", function (s) { services.session.room.draft = s.val(); services.draftView.renderDraft(); });
@@ -1319,12 +1325,13 @@ SinglePassMaterials.enable(THREE);
       services.clock.stopBurst();
       r.ref.child("ping/" + services.session.myId).remove(); r.ref.child("pong/" + services.session.myId).remove();
       if (r.status === "draft") r.ref.child("draft/gone/" + services.session.myId).set(true);
+      services.lineup.markLeft(r, services.session.myId);
       services.lobby.keepJoinCode(r.code);
       myRef.remove().then(function () {
         return r.ref.child("players").once("value");
       }).then(function (s) {
         var ps = s.val() || {}, hs = services.session.humans(ps);
-        if (!hs.length) return r.ref.remove();
+        if (!hs.length) return services.shelter.someoneMayReturn(r, ps, services.session.myId) ? undefined : r.ref.remove();
         return r.ref.child("hostPlayerId").once("value").then(function (h) {
           var hid = h.val(), nx = services.session.nextHost(ps);
           if (!hid || !ps[hid] || ps[hid].isAI) return r.ref.update({ hostPlayerId: nx });
@@ -1374,8 +1381,8 @@ SinglePassMaterials.enable(THREE);
       if (!s || !services.backend.db) { services.resume.clearResume(); services.seats.reclaimSaved(); return; }
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + s.code);
       services.lobby.startMsg("이전 방(" + s.code + ")으로 다시 들어가는 중…");
-      Promise.all(["status", "players", "mode", "roster"].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
-        var status = a[0].val(), ps = a[1].val() || {}, info = { status: status, mode: a[2].val(), roster: a[3].val() };
+      services.seats.readRoom(ref).then(function (info) {
+        var status = info.status, ps = info.players;
         if (services.session.room) return;
         if (status === null) { services.resume.clearResume(); services.lobby.startMsg(""); return; }
         services.session.myId = s.id;
@@ -1383,8 +1390,9 @@ SinglePassMaterials.enable(THREE);
         var team = services.resume.resumeTeam(me, ps, status);
         if (!team) { services.resume.clearResume(); services.lobby.startMsg("이전 방이 가득 차서 다시 들어가지 못했어요."); return; }
         me.team = team;
-        me = services.seats.returnRecord(info, services.session.myId, me);
-        return ref.child("players/" + services.session.myId).set(me).then(function () { services.lobby.startMsg(""); services.session.enterRoom(s.code); });
+        return services.seats.returnTo(ref, info, services.session.myId, me).then(function (record) {
+          return ref.child("players/" + services.session.myId).set(record);
+        }).then(function () { services.lobby.startMsg(""); services.session.enterRoom(s.code); });
       }).catch(function () { services.resume.clearResume(); services.lobby.startMsg(""); });
     }
   }
@@ -1393,6 +1401,7 @@ SinglePassMaterials.enable(THREE);
     static SEAT_MS = 900000;
     static LIVE = { countdown: true, playing: true };
     static SEAT_MODES = { pvp: true, cup: true };
+    static ROOM_FIELDS = ["status", "mode", "players", "roster", "draft", "lineup", "startAt", "pauseAt", "pausedMs", "trial"];
     constructor(services) { this.services = services; }
     remember() { var services = this.services, r = services.session.room;
       var inDraft = !!r && r.status === "draft" && !!r.draft && !!services.draft.draftSideOf(r.draft, services.session.myId);
@@ -1404,26 +1413,36 @@ SinglePassMaterials.enable(THREE);
       if (lobbyTeam) seat.team = lobbyTeam;
       try { localStorage.setItem(SeatReclaim.SEAT_KEY, JSON.stringify(seat)); } catch (e) {}
     }
-    lateDraftSeat(info, saved) { var services = this.services;
-      if (!saved || !info.draft || info.status !== "draft" || !SeatReclaim.SEAT_MODES[info.mode] || (saved.team !== "blue" && saved.team !== "red")) return null;
-      if (services.draft.draftSideOf(info.draft, saved.id) || (info.players || {})[saved.id]) return null;
-      var key = services.draft.lateSeatKey(info.draft, saved.team);
-      return key ? { id: saved.id, team: saved.team } : null;
+    lateDraftSeat(info, saved, nick) { var services = this.services;
+      if (!info.draft || info.status !== "draft" || !SeatReclaim.SEAT_MODES[info.mode]) return null;
+      var late = saved && services.roster.isPlayingTeam(saved.team) ? { id: saved.id, team: saved.team } : services.lineup.seatOf(info, nick);
+      if (!late || services.draft.draftSideOf(info.draft, late.id)) return null;
+      return services.draft.lateSeatKey(info.draft, late.team) ? late : null;
     }
-    claimLate(ref, code, late, info) { var services = this.services, nick = services.nick.name || "";
-      services.session.myId = late.id;
+    enterDraft(ref, late, nick) { var services = this.services, seated = false;
       return ref.child("draft").transaction(function (cur) {
-        cur = cur || JSON.parse(JSON.stringify(info.draft));
+        seated = false;
+        if (!cur) return null;
+        if (services.draft.draftSideOf(cur, late.id)) { seated = true; return; }
         var key = services.draft.lateSeatKey(cur, late.team);
-        if (services.draft.draftSideOf(cur, late.id) || !key) return;
+        if (!key) return;
         cur.seq = cur.seq || {}; cur.seq[key] = late.id;
-        cur.names = cur.names || {}; cur.names[late.id] = nick;
+        cur.names = cur.names || {}; cur.names[late.id] = nick || "";
         if (cur.gone) delete cur.gone[late.id];
+        seated = true;
         return cur;
-      }).then(function (res) {
-        if (!res.committed) throw new Error("late seat taken");
-        return ref.child("players/" + late.id).set({ nickname: nick, isAI: false, team: late.team, joinedAt: services.clock.now() });
+      }).then(function () { return seated; });
+    }
+    claimLate(ref, code, late) { var services = this.services, nick = services.nick.name || "";
+      services.session.myId = late.id;
+      return this.enterDraft(ref, late, nick).then(function (seated) {
+        return ref.child("players/" + late.id).set({ nickname: nick, isAI: false, team: seated ? late.team : "spec", joinedAt: services.clock.now() });
       }).then(function () { services.lobby.startMsg(""); services.session.enterRoom(code); });
+    }
+    returnTo(ref, info, id, last) { var services = this.services;
+      var seatless = info.status === "draft" && !!info.draft && services.roster.isPlayingTeam(last.team) && !services.draft.draftSideOf(info.draft, id);
+      if (!seatless) return Promise.resolve(this.returnRecord(info, id, last));
+      return this.enterDraft(ref, { id: id, team: last.team }, last.nickname).then(function (seated) { return seated ? last : Object.assign({}, last, { team: "spec", slot: null }); });
     }
     forget() { try { localStorage.removeItem(SeatReclaim.SEAT_KEY); } catch (e) {} }
     saved() {
@@ -1464,8 +1483,11 @@ SinglePassMaterials.enable(THREE);
       return { nickname: nick || r.n || "", isAI: false, team: r.team, slot: r.s, characterType: r.c, joinedAt: services.clock.now() };
     }
     readRoom(ref) {
-      return Promise.all(["status", "mode", "players", "roster", "draft"].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
-        return { status: a[0].val(), mode: a[1].val(), players: a[2].val() || {}, roster: a[3].val(), draft: a[4].val() };
+      return Promise.all(SeatReclaim.ROOM_FIELDS.map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
+        var info = {};
+        SeatReclaim.ROOM_FIELDS.forEach(function (k, i) { info[k] = a[i].val(); });
+        info.players = info.players || {};
+        return info;
       });
     }
     draftRecord(info, id, nick) { var services = this.services;
@@ -1479,35 +1501,80 @@ SinglePassMaterials.enable(THREE);
       if (inDraft) u["draft/gone/" + id] = null;
       return ref.update(u).then(function () { services.lobby.startMsg(""); services.session.enterRoom(code); });
     }
+    seatToEnter(code, info) { var nick = this.services.nick.name, saved = this.saved();
+      var id = this.seatFor(code, info, nick);
+      if (id) return { id: id, late: null };
+      var late = this.lateDraftSeat(info, saved && saved.code === code ? saved : null, nick);
+      return late ? { id: late.id, late: late } : null;
+    }
+    enterSeat(ref, code, info, seat) {
+      return seat.late ? this.claimLate(ref, code, seat.late) : this.claim(ref, code, seat.id, info);
+    }
     claimIfOpen(ref, code, info) { var services = this.services;
-      var id = services.seats.seatFor(code, info, services.nick.name);
-      if (!id) {
-        var saved = services.seats.saved(), late = saved && saved.code === code ? services.seats.lateDraftSeat(info, saved) : null;
-        if (!late) return false;
-        services.lobby.startMsg("밴픽 자리로 다시 들어가는 중…");
-        services.seats.claimLate(ref, code, late, info).catch(function () { services.lobby.startMsg("입장하지 못했어요."); });
-        return true;
-      }
-      services.lobby.startMsg(info.status === "draft" ? "나갔던 밴픽 자리로 다시 들어가는 중…" : "나갔던 경기 자리로 다시 들어가는 중…");
-      services.seats.claim(ref, code, id, info).catch(function () { services.lobby.startMsg("입장하지 못했어요."); });
+      var seat = this.seatToEnter(code, info);
+      if (!seat) return false;
+      services.lobby.startMsg(info.status === "draft" ? "밴픽 자리로 다시 들어가는 중…" : "나갔던 경기 자리로 다시 들어가는 중…");
+      this.enterSeat(ref, code, info, seat).catch(function () { services.lobby.startMsg("입장하지 못했어요."); });
       return true;
     }
-    reclaimSaved() { var services = this.services;
-      var s = services.seats.saved();
-      if (!s || !services.backend.db) { services.seats.forget(); return; }
+    reclaimSaved() { var services = this.services, seats = this;
+      var s = seats.saved();
+      if (!s || !services.backend.db) { seats.forget(); return; }
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + s.code);
-      services.seats.readRoom(ref).then(function (info) {
+      seats.readRoom(ref).then(function (info) {
         if (services.session.room) return;
-        if (!services.seats.isLive(info)) { services.seats.forget(); return; }
-        if (!services.seats.isOpen(info, s.id, true)) {
-          var late = services.seats.lateDraftSeat(info, s);
-          if (!late) { services.seats.forget(); return; }
-          services.lobby.startMsg("밴픽 자리로 다시 들어가는 중…");
-          return services.seats.claimLate(ref, s.code, late, info);
-        }
+        var seat = seats.isLive(info) ? seats.seatToEnter(s.code, info) : null;
+        if (!seat) { seats.forget(); return; }
         services.lobby.startMsg("이전 경기(" + s.code + ")로 다시 들어가는 중…");
-        return services.seats.claim(ref, s.code, s.id, info);
+        return seats.enterSeat(ref, s.code, info, seat);
       }).catch(function () { services.lobby.startMsg(""); });
+    }
+  }
+  class StartLineup {
+    static PATH = "lineup";
+    constructor(services) { this.services = services; }
+    static accountOf(player) { return (player && player.acct && player.acct.u) || null; }
+    static samePerson(entry, account, nick) {
+      return entry.u && account ? entry.u === account : !!nick && entry.n === nick;
+    }
+    entries() { var services = this.services, ps = services.session.players, list = {};
+      services.session.humans(ps).filter(function (id) { return services.roster.isPlayingTeam(ps[id].team); }).forEach(function (id) {
+        list[id] = { t: ps[id].team, n: ps[id].nickname || "", c: ps[id].characterType || null, u: StartLineup.accountOf(ps[id]) };
+      });
+      return list;
+    }
+    absent(team) { var services = this.services, ps = services.session.players, list = (services.session.room && services.session.room.lineup) || {};
+      if (services.session.practiceMode()) return [];
+      var here = services.session.humans(ps);
+      return Object.keys(list).filter(function (id) { var entry = list[id];
+        return entry.t === team && !entry.x && !ps[id] && !here.some(function (h) { return StartLineup.samePerson(entry, StartLineup.accountOf(ps[h]), ps[h].nickname); });
+      }).map(function (id) { return { id: id, team: team, n: list[id].n || "", c: list[id].c || null }; });
+    }
+    absentAll() { return this.absent("blue").concat(this.absent("red")); }
+    markLeft(room, id) { if (room.lineup && room.lineup[id]) room.ref.child(StartLineup.PATH + "/" + id + "/x").set(true); }
+    seatOf(info, nick) { var user = window.PORTAL_USER, account = user ? user.uid : null, list = info.lineup || {};
+      var id = Object.keys(list).filter(function (k) {
+        return StartLineup.samePerson(list[k], account, nick) && (!(info.players || {})[k] || !!user);
+      })[0];
+      return id ? { id: id, team: list[id].t } : null;
+    }
+  }
+  class RoomShelter {
+    static KEEP_MS = 300000;
+    constructor(services) { this.services = services; }
+    busyUntil(info) {
+      if (!SeatReclaim.SEAT_MODES[info.mode]) return 0;
+      if (info.status === "draft") return info.draft ? Math.max(info.draft.stepAt || 0, info.draft.waitFrom || 0) : 0;
+      if (!SeatReclaim.LIVE[info.status] || !info.startAt) return 0;
+      return Math.max(info.startAt + (info.pausedMs || 0) + this.services.timescale.matchMs, info.pauseAt || 0);
+    }
+    keeps(info, t) { var until = this.busyUntil(info); return until > 0 && t < until + RoomShelter.KEEP_MS; }
+    someoneMayReturn(room, ps, leaverId) {
+      if (!SeatReclaim.SEAT_MODES[room.mode]) return false;
+      var draft = room.draft || {}, seq = draft.seq || {}, roster = room.roster || {}, ids = [];
+      if (room.status === "draft") ids = Object.keys(seq).map(function (k) { return seq[k]; }).filter(function (id) { return !(draft.gone && draft.gone[id]); });
+      else if (SeatReclaim.LIVE[room.status]) ids = Object.keys(roster).filter(function (id) { return !roster[id].ai; });
+      return ids.some(function (id) { return id !== leaverId && !ps[id]; });
     }
   }
   class RenderContextGuard {
@@ -1950,7 +2017,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122302;
+    static NUMBER = 2026122401;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -2125,7 +2192,10 @@ SinglePassMaterials.enable(THREE);
       if (!services.session.isHost() || services.session.room.status !== "lobby" || services.builds.blockText()) return;
       services.sound.audio();
       if (services.session.room.mode === "cup") { services.draft.startDraft(); return; }
-      services.launcher.launchMatch(function (id) { return services.session.players[id].characterType; }, MatchRules.COUNT_MS, services.arenaMap.arenaForStart(services.session.room));
+      var away = services.lineup.absentAll();
+      services.launcher.launchMatch(function (id) {
+        return (services.session.players[id] || {}).characterType || away.filter(function (a) { return a.id === id; }).map(function (a) { return a.c; })[0];
+      }, MatchRules.COUNT_MS, services.arenaMap.arenaForStart(services.session.room), null, away);
     }
     launchMatch(charOf, countMs, arena, bans, away) { var services = this.services;
       var u = {}, roster = {}, st = {};
@@ -2296,15 +2366,15 @@ SinglePassMaterials.enable(THREE);
       return d;
     }
     startDraft() { var services = this.services;
-      var seq = {}, t = services.clock.now();
+      var seq = {}, names = {}, t = services.clock.now();
       services.draftBan.prepare();
       ["blue", "red"].forEach(function (team) {
         var ids = services.session.teamIds(team);
         if (services.randomMatch.ticket()) ids = ids.filter(function (id) { return !services.session.players[id].isAI; }).concat(ids.filter(function (id) { return services.session.players[id].isAI; }));
+        services.lineup.absent(team).forEach(function (away) { ids.push(away.id); names[away.id] = away.n; });
         ids.slice(0, MatchRules.TEAM_MAX).forEach(function (id, i) { seq[(team === "blue" ? "b" : "r") + (i + 1)] = id; });
       });
-      var names = {};
-      Object.keys(seq).forEach(function (k) { names[seq[k]] = String(services.session.players[seq[k]].nickname || ""); });
+      Object.keys(seq).forEach(function (k) { var p = services.session.players[seq[k]]; if (p) names[seq[k]] = String(p.nickname || ""); });
       var d = services.draft.draftSettle({ seq: seq, names: names, step: 0, stepAt: t }, t);
       services.session.room.ref.update({ draft: d, arena: services.arenaMap.arenaForStart(services.session.room), status: "draft", roster: null, st: null, winner: null, overtimeAt: null, final: null, statsNote: null, endedAt: null, startAt: null, pauseAt: null, resumeAt: null, pausedMs: null,
                         shots: null, meleeHits: null, hits: null, effects: null, kills: null, projectiles: null });
@@ -7643,7 +7713,7 @@ SinglePassMaterials.enable(THREE);
       return !pressedHere && prevStatus === "ended" && this.services.screens.now === "game" && this.isSpec();
     }
     backToLobby() { var services = this.services;
-      var u = { status: "lobby", winner: null, overtimeAt: null, final: null, statsNote: null, startAt: null, endedAt: null, pauseAt: null, resumeAt: null, pausedMs: null, roster: null, draft: null, bans: null,
+      var u = { status: "lobby", winner: null, overtimeAt: null, final: null, statsNote: null, startAt: null, endedAt: null, pauseAt: null, resumeAt: null, pausedMs: null, roster: null, draft: null, lineup: null, bans: null,
                 st: null, done: null, shots: null, meleeHits: null, hits: null, effects: null, kills: null, projectiles: null };
       PracticeMode.BOTS.forEach(function (b) { if (services.session.players[b.id]) u["players/" + b.id] = null; });
       services.session.room.ref.update(u);
@@ -20145,7 +20215,7 @@ SinglePassMaterials.enable(THREE);
     hostStart(start) { var services = this.services, room = services.session.room, self = this;
       if (!room || room.mode === "practice" || this.matched()) { start(); return; }
       if (this.roomLeftMs() > 0) return;
-      var announce = { vsAt: services.clock.now() };
+      var announce = { vsAt: services.clock.now(), lineup: services.lineup.entries() };
       if (!MapCatalog.of(room.map)) announce.arena = services.arenaMap.resolveArena(room.map);
       room.ref.update(announce);
       clearTimeout(this.hostTimer);
@@ -20171,6 +20241,8 @@ SinglePassMaterials.enable(THREE);
       services.session = new RoomSession(services);
       services.resume = new RoomResume(services);
       services.seats = new SeatReclaim(services);
+      services.lineup = new StartLineup(services);
+      services.shelter = new RoomShelter(services);
       services.gpuGuard = new RenderContextGuard(services);
       services.lobby = new LobbyView(services);
       services.screens = new ScreenRouter(services);
