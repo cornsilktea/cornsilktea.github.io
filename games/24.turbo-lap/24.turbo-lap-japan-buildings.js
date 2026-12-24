@@ -5,24 +5,27 @@ class TurboTokyoFacades {
         this.size = size;
     }
     picture() {
-        const cell = TurboTokyoFacades.CELL, size = this.size;
-        return this.tex.cityCanvas(size, size, (c, w) => {
-            const s = w / 4, at = (index, draw) => { c.save(); c.translate((index % 4) * s, Math.floor(index / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); c.scale(s / 512, s / 512); draw(); c.restore(); };
-            at(cell.office, () => this.floors(c, "#D9D8D2", (x, y) => { this.pane(c, x, y + 30, 128, 74, 0.5); this.mullions(c, x, y + 30, 128, 74, 2, "#8E9296"); this.shade(c, x, y + 104, 128, 5); }));
-            at(cell.stone, () => { this.tiles(c, "#D8CBB4", "#C9BAA0", 32, 16); this.floors(c, null, (x, y) => { this.pane(c, x + 24, y + 26, 80, 78, 0.45); this.frame(c, x + 24, y + 26, 80, 78, "#5E5A54"); this.mullions(c, x + 24, y + 26, 80, 78, 2, "#5E5A54"); c.fillStyle = "#EDE4D2"; c.fillRect(x + 18, y + 104, 92, 6); this.shade(c, x + 18, y + 110, 92, 5); }); });
-            at(cell.blueGlass, () => this.curtainWall(c, ["#C3DDEE", "#6F9DBC", "#3D6684"], "#DCE6EC", "#58788E"));
-            at(cell.darkGlass, () => this.curtainWall(c, ["#A9BAC4", "#566874", "#2B3942"], "#8B8D8E", "#33404A"));
-            at(cell.mansion, () => this.floors(c, "#EEEAE0", (x, y) => this.balconyDoor(c, x, y, "#A9A498")));
-            at(cell.tileMansion, () => { this.tiles(c, "#B79A7E", "#A6886C", 24, 12); this.floors(c, null, (x, y) => this.balconyDoor(c, x, y, "#6C5E50")); });
-            at(cell.bars, () => this.floors(c, "#CFCBC2", (x, y, column, row) => this.barWindow(c, x, y, column, row, "#4B4F54")));
-            at(cell.bricks, () => { this.tiles(c, "#8E5A46", "#7C4C3B", 26, 11); this.floors(c, null, (x, y, column, row) => this.barWindow(c, x, y, column, row, "#EFE9DC")); });
-            at(cell.sideGray, () => this.blindWall(c, "#C2BFB7"));
-            at(cell.sideTile, () => { this.tiles(c, "#C9BCA8", "#BDAF9A", 24, 12); this.blindWall(c, null); });
-            at(cell.kawara, () => this.roofTiles(c));
-            at(cell.lattice, () => this.woodWall(c));
-            at(cell.plaster, () => { c.fillStyle = "#EFE8D8"; c.fillRect(0, 0, 512, 512); this.woodWindows(c); });
-            at(cell.terracotta, () => { this.tiles(c, "#C4A088", "#B39078", 40, 14); this.floors(c, null, (x, y) => { this.pane(c, x + 14, y + 22, 44, 84, 0.4); this.pane(c, x + 70, y + 22, 44, 84, 0.4); this.frame(c, x + 14, y + 22, 44, 84, "#F0E6D6"); this.frame(c, x + 70, y + 22, 44, 84, "#F0E6D6"); }); });
-            at(cell.fins, () => { this.floors(c, "#3B4045", (x, y) => this.pane(c, x, y + 14, 128, 104, 0.6)); for (let x = 0; x < 512; x += 21.33) {
+        return this.developed(this.size, (c, w) => { const s = w / 4; this.cells(c).forEach((draw, index) => { c.save(); c.translate((index % 4) * s, Math.floor(index / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); c.scale(s / 512, s / 512); draw(); c.restore(); }); });
+    }
+    tile(cell, size = 384) { return this.developed(size, c => { c.save(); c.scale(size / 512, size / 512); this.cells(c)[cell](); c.restore(); }); }
+    developed(size, draw) { return this.tex.cityCanvas(size, size, draw); }
+    cells(c) {
+        return [
+            () => this.floors(c, "#D9D8D2", (x, y) => { this.pane(c, x, y + 30, 128, 74, 0.5); this.mullions(c, x, y + 30, 128, 74, 2, "#8E9296"); this.shade(c, x, y + 104, 128, 5); }),
+            () => { this.tiles(c, "#D8CBB4", "#C9BAA0", 32, 16); this.floors(c, null, (x, y) => { this.pane(c, x + 24, y + 26, 80, 78, 0.45); this.frame(c, x + 24, y + 26, 80, 78, "#5E5A54"); this.mullions(c, x + 24, y + 26, 80, 78, 2, "#5E5A54"); c.fillStyle = "#EDE4D2"; c.fillRect(x + 18, y + 104, 92, 6); this.shade(c, x + 18, y + 110, 92, 5); }); },
+            () => this.curtainWall(c, ["#C3DDEE", "#6F9DBC", "#3D6684"], "#DCE6EC", "#58788E"),
+            () => this.curtainWall(c, ["#A9BAC4", "#566874", "#2B3942"], "#8B8D8E", "#33404A"),
+            () => this.floors(c, "#EEEAE0", (x, y) => this.balconyDoor(c, x, y, "#A9A498")),
+            () => { this.tiles(c, "#B79A7E", "#A6886C", 24, 12); this.floors(c, null, (x, y) => this.balconyDoor(c, x, y, "#6C5E50")); },
+            () => this.floors(c, "#CFCBC2", (x, y, column, row) => this.barWindow(c, x, y, column, row, "#4B4F54")),
+            () => { this.tiles(c, "#8E5A46", "#7C4C3B", 26, 11); this.floors(c, null, (x, y, column, row) => this.barWindow(c, x, y, column, row, "#EFE9DC")); },
+            () => this.blindWall(c, "#C2BFB7"),
+            () => { this.tiles(c, "#C9BCA8", "#BDAF9A", 24, 12); this.blindWall(c, null); },
+            () => this.roofTiles(c),
+            () => this.woodWall(c),
+            () => { c.fillStyle = "#EFE8D8"; c.fillRect(0, 0, 512, 512); this.woodWindows(c); },
+            () => { this.tiles(c, "#C4A088", "#B39078", 40, 14); this.floors(c, null, (x, y) => { this.pane(c, x + 14, y + 22, 44, 84, 0.4); this.pane(c, x + 70, y + 22, 44, 84, 0.4); this.frame(c, x + 14, y + 22, 44, 84, "#F0E6D6"); this.frame(c, x + 70, y + 22, 44, 84, "#F0E6D6"); }); },
+            () => { this.floors(c, "#3B4045", (x, y) => this.pane(c, x, y + 14, 128, 104, 0.6)); for (let x = 0; x < 512; x += 21.33) {
                 c.fillStyle = "#E8E2D4";
                 c.fillRect(x, 0, 8, 512);
                 c.fillStyle = "rgba(30,30,34,0.45)";
@@ -30,12 +33,12 @@ class TurboTokyoFacades {
             } for (let y = 0; y < 512; y += 128) {
                 c.fillStyle = "#D8D1C2";
                 c.fillRect(0, y + 118, 512, 10);
-            } });
-            at(cell.rooftop, () => { c.fillStyle = "#A4A69F"; c.fillRect(0, 0, 512, 512); this.stains(c, 90, 0.08); c.strokeStyle = "rgba(70,72,70,0.4)"; c.lineWidth = 3; for (let k = 0; k <= 512; k += 128) {
+            } },
+            () => { c.fillStyle = "#A4A69F"; c.fillRect(0, 0, 512, 512); this.stains(c, 90, 0.08); c.strokeStyle = "rgba(70,72,70,0.4)"; c.lineWidth = 3; for (let k = 0; k <= 512; k += 128) {
                 c.strokeRect(k, -4, 128, 520);
                 c.strokeRect(-4, k, 520, 128);
-            } });
-        });
+            } }
+        ];
     }
     floors(c, wall, draw) {
         if (wall) {
@@ -293,6 +296,7 @@ class TurboTokyoBuilding {
         this.kit = kit;
         this.depth = [13, 18];
         this.closer = 0;
+        this.arcade = 0;
     }
     raise(lot, stand, order) { this.shape(lot, stand, order); }
     pick(from) { return from[Math.floor(Math.random() * from.length)]; }

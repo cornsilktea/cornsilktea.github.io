@@ -67,6 +67,7 @@ class TurboAtlasBoards {
         this.parts.push(geometry.applyMatrix4(matrix));
     }
     take() { return this.mergeGeometries(this.parts); }
+    get empty() { return !this.parts.length; }
 }
 class TurboJapaneseTown {
     constructor(kit, line, look, group, groundAt, kept, facade) {

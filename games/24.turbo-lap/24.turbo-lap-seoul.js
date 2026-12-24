@@ -211,7 +211,6 @@ class TurboSeoulScenery extends TurboScenery {
         this.mesh(this.group, this.shapes.loftGeometry(H, 80, 96, size, 4, 8), this.materials.lotte, L.x, 0, L.z);
         const top = size(1).a;
         this.mesh(this.group, this.shapes.loftGeometry(78, 24, 96, t => { const a = top * (1 - t) + 0.8 * t; return { a, b: a, n: 3.5 }; }, 8, 12), this.materials.lotteCrown, L.x, H, L.z);
-        this.mesh(this.group, new this.three.BoxGeometry(170, 30, 110), this.materials.glass, L.x + 30, 15, L.z + 95);
         this.mesh(this.group, new this.three.BoxGeometry(96, 1.2, 96), this.materials.stoneLight, L.x, 0.6, L.z);
     }
     buildSixtyThree() {
@@ -220,8 +219,6 @@ class TurboSeoulScenery extends TurboScenery {
         t.rotation.y = s.rot;
         const crown = this.mesh(this.group, new this.three.BoxGeometry(14, 9, 7), this.materials.gold, s.x, 254, s.z);
         crown.rotation.y = s.rot;
-        const pod = this.mesh(this.group, new this.three.BoxGeometry(80, 14, 46), this.materials.glass, s.x + 12, 7, s.z + 52);
-        pod.rotation.y = s.rot;
     }
     buildGround() {
         const R = TurboSeoulScenery.PLAN.river, X = 4500;
@@ -284,62 +281,44 @@ class TurboSeoulScenery extends TurboScenery {
         return spots;
     }
     buildCity() {
-        const sets = { glass: [], office: [], concreteFacade: [], brickFacade: [], apartment: [], shop0: [], shop1: [], shop2: [], shop3: [], roof: [] }, placed = [];
-        const facadeKind = (glassShare) => Math.random() < glassShare ? "glass" : ["office", "concreteFacade", "brickFacade"][(Math.random() * 3) | 0];
-        const addBuilding = (kind, x, z, w, h, d, r) => {
-            if (h > 55 && Math.random() < 0.55) {
-                const baseH = h * TurboRandom.between(0.3, 0.55), k2 = Math.random() < 0.5 ? kind : facadeKind(0.5), s = TurboRandom.between(0.62, 0.82);
-                sets[kind].push([x, z, w, baseH, d, r, 0]);
-                sets[k2].push([x, z, w * s, h - baseH, d * s, r, baseH]);
-                if (Math.random() < 0.5)
-                    sets.roof.push([x, z, w * s * 0.4, TurboRandom.between(3, 7), d * s * 0.4, r, h]);
-            }
-            else {
-                sets[kind].push([x, z, w, h, d, r, 0]);
-                if (Math.random() < 0.6)
-                    sets.roof.push([x + TurboRandom.between(-w, w) * 0.2, z + TurboRandom.between(-d, d) * 0.2, w * TurboRandom.between(0.2, 0.4), TurboRandom.between(2.5, 5), d * TurboRandom.between(0.2, 0.4), r, h]);
-            }
+        const rules = {
+            blocked: (x, z, pad) => this.keepOut(x, z, pad),
+            street: ({ p }) => p.y > 0.4 ? null : { y: 0, district: this.homeSide(p.x, p.z) ? 1 : 0 },
+            behind: (x, z) => ({ y: 0, district: this.homeSide(x, z) ? 1 : 0 })
         };
-        const offBase = this.line.width / 2 + TurboCourseLine.SHOULDER + 6;
-        [1, -1].forEach(sg => {
-            let i = 0;
-            while (i < this.line.count) {
-                const len = TurboRandom.between(16, 34), gap = TurboRandom.between(3, 9), steps = Math.max(1, Math.round(len / this.line.step)), s = this.line.points[(i + Math.round(steps / 2)) % this.line.count];
-                i += steps + Math.max(1, Math.round(gap / this.line.step));
-                if (s.p.y > 0.4)
-                    continue;
-                const depth = TurboRandom.between(16, 30), off = offBase + depth / 2, rot = Math.atan2(-s.t.z, s.t.x), c = Math.cos(rot), sn = Math.sin(rot);
-                const x = s.p.x + s.n.x * off * sg, z = s.p.z + s.n.z * off * sg, hw = len / 2, hd = depth / 2;
-                const corners = [[hw, hd], [hw, -hd], [-hw, hd], [-hw, -hd]].map(([a, b]) => [x + a * c + b * sn, z - a * sn + b * c]);
-                if (corners.some(([cx, cz]) => this.line.near(cx, cz, offBase - 1.5) || this.keepOut(cx, cz, 0)))
-                    continue;
-                const rad = Math.hypot(hw, hd) * 0.8;
-                if (placed.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + rad))
-                    continue;
-                placed.push([x, z, rad]);
-                const h = Math.random() < 0.18 ? TurboRandom.between(90, 170) : TurboRandom.between(22, 70);
-                addBuilding(facadeKind(z > TurboSeoulScenery.PLAN.river.z1 ? 0.5 : 0.35), x, z, len, h, depth, rot);
-                sets["shop" + ((Math.random() * 4) | 0)].push([x, z, len + 0.3, TurboRandom.between(4.6, 5.4), depth + 0.3, rot, 0]);
-            }
-        });
+        const { lotte: L, sixtythree: S } = TurboSeoulScenery.PLAN, shelf = new TurboSeoulTownMaterials(this.three, this.tex).make(), town = new TurboSeoulTown(this.kit, this.line, shelf, this.group), glass = TurboTokyoFacades.CELL.blueGlass;
+        this.buildFarCity(town.raise(rules, [town.podium(L.x + 30, L.z + 95, 170, 30, 110, 0, glass, 0xE4E8EA), town.podium(S.x + 12, S.z + 52, 80, 14, 46, S.rot, glass, 0xD8B878)]), shelf);
+    }
+    homeSide(x, z) { return z > 420 && Math.abs(x) < 1250; }
+    buildFarCity(lots, shelf) {
+        const sets = { farGlass: [], farOffice: [], farGranite: [], farVilla: [], farApartment: [], roof: [] }, placed = lots.map(({ x, z, w, d }) => [x, z, Math.hypot(w, d) / 2]);
+        const facadeKind = (glassShare) => Math.random() < glassShare ? "farGlass" : ["farOffice", "farGranite", "farVilla"][(Math.random() * 3) | 0];
+        const addBuilding = (kind, x, z, w, h, d, r) => {
+            const stepped = h > 55 && Math.random() < 0.55, baseH = h * (stepped ? TurboRandom.between(0.3, 0.55) : 1), s = stepped ? TurboRandom.between(0.62, 0.82) : 1;
+            sets[kind].push([x, z, w, baseH, d, r, 0]);
+            if (stepped)
+                sets[kind === "farVilla" ? "farOffice" : kind].push([x, z, w * s, h - baseH, d * s, r, baseH]);
+            if (Math.random() < 0.6)
+                sets.roof.push([x, z, w * s * 0.36, TurboRandom.between(2.5, 6), d * s * 0.36, r, h]);
+        };
         for (let x = -1500; x <= 1500; x += 46)
             for (let z = -1400; z <= 1500; z += 46) {
                 if (Math.random() < 0.18)
                     continue;
                 const bx = x + TurboRandom.between(-9, 9), bz = z + TurboRandom.between(-9, 9), apt = bz > 560 && Math.abs(bx) < 1200 && Math.random() < 0.55;
                 const w = apt ? 58 : TurboRandom.between(18, 34), d = apt ? 14 : TurboRandom.between(18, 34), rad = Math.hypot(w, d) / 2;
-                if (this.keepOut(bx, bz, rad) || this.line.near(bx, bz, 58 + rad))
-                    continue;
-                if (placed.some(p => Math.hypot(p[0] - bx, p[1] - bz) < p[2] + rad))
+                if (this.keepOut(bx, bz, rad) || this.line.near(bx, bz, TurboCityLots.NEAR_M + rad * 0.4) || placed.some(p => Math.hypot(p[0] - bx, p[1] - bz) < p[2] + rad))
                     continue;
                 placed.push([bx, bz, rad]);
                 if (apt)
-                    sets.apartment.push([bx, bz, w, TurboRandom.between(40, 75), d, 0, 0]);
-                else
-                    addBuilding(facadeKind(0.45), bx, bz, w, Math.random() < 0.14 ? TurboRandom.between(110, 210) : TurboRandom.between(25, 95), d, TurboRandom.between(-0.1, 0.1));
+                    sets.farApartment.push([bx, bz, w, TurboRandom.between(40, 75), d, 0, 0]);
+                else {
+                    const tall = Math.random() < 0.14;
+                    addBuilding(tall ? facadeKind(1) : facadeKind(0.35), bx, bz, w, tall ? TurboRandom.between(110, 210) : TurboRandom.between(25, 95), d, TurboRandom.between(-0.1, 0.1));
+                }
             }
         const box = new this.three.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), tint = new this.three.Color();
-        const M = this.materials, mats = { glass: M.glass, office: M.office, concreteFacade: M.concreteFacade, brickFacade: M.brickFacade, apartment: M.apartment, shop0: M.shops[0], shop1: M.shops[1], shop2: M.shops[2], shop3: M.shops[3], roof: M.concrete };
+        const { farGlass, farOffice, farGranite, farVilla, farApartment } = shelf, mats = { farGlass, farOffice, farGranite, farVilla, farApartment, roof: this.materials.concrete };
         Object.keys(sets).forEach(k => {
             const list = sets[k];
             if (!list.length)
@@ -347,11 +326,10 @@ class TurboSeoulScenery extends TurboScenery {
             const mesh = new this.three.InstancedMesh(box, mats[k], list.length);
             list.forEach(([x, z, w, h, d, r, y], i) => {
                 q.setFromAxisAngle(this.up, r);
-                mtx.compose(new this.three.Vector3(x, y || 0, z), q, new this.three.Vector3(w, h, d));
+                mtx.compose(new this.three.Vector3(x, y, z), q, new this.three.Vector3(w, h, d));
                 mesh.setMatrixAt(i, mtx);
-                mesh.setColorAt(i, k.startsWith("shop") ? tint.setRGB(1, 1, 1) : tint.setRGB(TurboRandom.between(0.84, 1), TurboRandom.between(0.86, 1), TurboRandom.between(0.88, 1)));
+                mesh.setColorAt(i, tint.setRGB(TurboRandom.between(0.84, 1), TurboRandom.between(0.86, 1), TurboRandom.between(0.88, 1)));
             });
-            mesh.castShadow = true;
             mesh.receiveShadow = true;
             mesh.frustumCulled = false;
             this.group.add(mesh);

@@ -6,34 +6,40 @@ class TurboTokyoFacades {
   constructor(private readonly tex: TurboTextureKit, private readonly size = TurboTokyoFacades.SIZE) {}
 
   picture(): TurboTexture {
-    const cell = TurboTokyoFacades.CELL, size = this.size;
-    return this.tex.cityCanvas(size, size, (c, w) => {
-      const s = w / 4, at = (index: number, draw: () => void) => { c.save(); c.translate((index % 4) * s, Math.floor(index / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); c.scale(s / 512, s / 512); draw(); c.restore(); };
-      at(cell.office, () => this.floors(c, "#D9D8D2", (x, y) => { this.pane(c, x, y + 30, 128, 74, 0.5); this.mullions(c, x, y + 30, 128, 74, 2, "#8E9296"); this.shade(c, x, y + 104, 128, 5); }));
-      at(cell.stone, () => { this.tiles(c, "#D8CBB4", "#C9BAA0", 32, 16); this.floors(c, null, (x, y) => { this.pane(c, x + 24, y + 26, 80, 78, 0.45); this.frame(c, x + 24, y + 26, 80, 78, "#5E5A54"); this.mullions(c, x + 24, y + 26, 80, 78, 2, "#5E5A54"); c.fillStyle = "#EDE4D2"; c.fillRect(x + 18, y + 104, 92, 6); this.shade(c, x + 18, y + 110, 92, 5); }); });
-      at(cell.blueGlass, () => this.curtainWall(c, ["#C3DDEE", "#6F9DBC", "#3D6684"], "#DCE6EC", "#58788E"));
-      at(cell.darkGlass, () => this.curtainWall(c, ["#A9BAC4", "#566874", "#2B3942"], "#8B8D8E", "#33404A"));
-      at(cell.mansion, () => this.floors(c, "#EEEAE0", (x, y) => this.balconyDoor(c, x, y, "#A9A498")));
-      at(cell.tileMansion, () => { this.tiles(c, "#B79A7E", "#A6886C", 24, 12); this.floors(c, null, (x, y) => this.balconyDoor(c, x, y, "#6C5E50")); });
-      at(cell.bars, () => this.floors(c, "#CFCBC2", (x, y, column, row) => this.barWindow(c, x, y, column, row, "#4B4F54")));
-      at(cell.bricks, () => { this.tiles(c, "#8E5A46", "#7C4C3B", 26, 11); this.floors(c, null, (x, y, column, row) => this.barWindow(c, x, y, column, row, "#EFE9DC")); });
-      at(cell.sideGray, () => this.blindWall(c, "#C2BFB7"));
-      at(cell.sideTile, () => { this.tiles(c, "#C9BCA8", "#BDAF9A", 24, 12); this.blindWall(c, null); });
-      at(cell.kawara, () => this.roofTiles(c));
-      at(cell.lattice, () => this.woodWall(c));
-      at(cell.plaster, () => { c.fillStyle = "#EFE8D8"; c.fillRect(0, 0, 512, 512); this.woodWindows(c); });
-      at(cell.terracotta, () => { this.tiles(c, "#C4A088", "#B39078", 40, 14); this.floors(c, null, (x, y) => { this.pane(c, x + 14, y + 22, 44, 84, 0.4); this.pane(c, x + 70, y + 22, 44, 84, 0.4); this.frame(c, x + 14, y + 22, 44, 84, "#F0E6D6"); this.frame(c, x + 70, y + 22, 44, 84, "#F0E6D6"); }); });
-      at(cell.fins, () => { this.floors(c, "#3B4045", (x, y) => this.pane(c, x, y + 14, 128, 104, 0.6)); for (let x = 0; x < 512; x += 21.33) { c.fillStyle = "#E8E2D4"; c.fillRect(x, 0, 8, 512); c.fillStyle = "rgba(30,30,34,0.45)"; c.fillRect(x + 8, 0, 4, 512); } for (let y = 0; y < 512; y += 128) { c.fillStyle = "#D8D1C2"; c.fillRect(0, y + 118, 512, 10); } });
-      at(cell.rooftop, () => { c.fillStyle = "#A4A69F"; c.fillRect(0, 0, 512, 512); this.stains(c, 90, 0.08); c.strokeStyle = "rgba(70,72,70,0.4)"; c.lineWidth = 3; for (let k = 0; k <= 512; k += 128) { c.strokeRect(k, -4, 128, 520); c.strokeRect(-4, k, 520, 128); } });
-    });
+    return this.developed(this.size, (c, w) => { const s = w / 4; this.cells(c).forEach((draw, index) => { c.save(); c.translate((index % 4) * s, Math.floor(index / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); c.scale(s / 512, s / 512); draw(); c.restore(); }); });
   }
 
-  private floors(c: CanvasRenderingContext2D, wall: string | null, draw: (x: number, y: number, column: number, row: number) => void): void {
+  tile(cell: number, size = 384): TurboTexture { return this.developed(size, c => { c.save(); c.scale(size / 512, size / 512); this.cells(c)[cell](); c.restore(); }); }
+
+  protected developed(size: number, draw: TurboDraw): TurboTexture { return this.tex.cityCanvas(size, size, draw); }
+
+  protected cells(c: CanvasRenderingContext2D): Array<() => void> {
+    return [
+      () => this.floors(c, "#D9D8D2", (x, y) => { this.pane(c, x, y + 30, 128, 74, 0.5); this.mullions(c, x, y + 30, 128, 74, 2, "#8E9296"); this.shade(c, x, y + 104, 128, 5); }),
+      () => { this.tiles(c, "#D8CBB4", "#C9BAA0", 32, 16); this.floors(c, null, (x, y) => { this.pane(c, x + 24, y + 26, 80, 78, 0.45); this.frame(c, x + 24, y + 26, 80, 78, "#5E5A54"); this.mullions(c, x + 24, y + 26, 80, 78, 2, "#5E5A54"); c.fillStyle = "#EDE4D2"; c.fillRect(x + 18, y + 104, 92, 6); this.shade(c, x + 18, y + 110, 92, 5); }); },
+      () => this.curtainWall(c, ["#C3DDEE", "#6F9DBC", "#3D6684"], "#DCE6EC", "#58788E"),
+      () => this.curtainWall(c, ["#A9BAC4", "#566874", "#2B3942"], "#8B8D8E", "#33404A"),
+      () => this.floors(c, "#EEEAE0", (x, y) => this.balconyDoor(c, x, y, "#A9A498")),
+      () => { this.tiles(c, "#B79A7E", "#A6886C", 24, 12); this.floors(c, null, (x, y) => this.balconyDoor(c, x, y, "#6C5E50")); },
+      () => this.floors(c, "#CFCBC2", (x, y, column, row) => this.barWindow(c, x, y, column, row, "#4B4F54")),
+      () => { this.tiles(c, "#8E5A46", "#7C4C3B", 26, 11); this.floors(c, null, (x, y, column, row) => this.barWindow(c, x, y, column, row, "#EFE9DC")); },
+      () => this.blindWall(c, "#C2BFB7"),
+      () => { this.tiles(c, "#C9BCA8", "#BDAF9A", 24, 12); this.blindWall(c, null); },
+      () => this.roofTiles(c),
+      () => this.woodWall(c),
+      () => { c.fillStyle = "#EFE8D8"; c.fillRect(0, 0, 512, 512); this.woodWindows(c); },
+      () => { this.tiles(c, "#C4A088", "#B39078", 40, 14); this.floors(c, null, (x, y) => { this.pane(c, x + 14, y + 22, 44, 84, 0.4); this.pane(c, x + 70, y + 22, 44, 84, 0.4); this.frame(c, x + 14, y + 22, 44, 84, "#F0E6D6"); this.frame(c, x + 70, y + 22, 44, 84, "#F0E6D6"); }); },
+      () => { this.floors(c, "#3B4045", (x, y) => this.pane(c, x, y + 14, 128, 104, 0.6)); for (let x = 0; x < 512; x += 21.33) { c.fillStyle = "#E8E2D4"; c.fillRect(x, 0, 8, 512); c.fillStyle = "rgba(30,30,34,0.45)"; c.fillRect(x + 8, 0, 4, 512); } for (let y = 0; y < 512; y += 128) { c.fillStyle = "#D8D1C2"; c.fillRect(0, y + 118, 512, 10); } },
+      () => { c.fillStyle = "#A4A69F"; c.fillRect(0, 0, 512, 512); this.stains(c, 90, 0.08); c.strokeStyle = "rgba(70,72,70,0.4)"; c.lineWidth = 3; for (let k = 0; k <= 512; k += 128) { c.strokeRect(k, -4, 128, 520); c.strokeRect(-4, k, 520, 128); } }
+    ];
+  }
+
+  protected floors(c: CanvasRenderingContext2D, wall: string | null, draw: (x: number, y: number, column: number, row: number) => void): void {
     if (wall) { c.fillStyle = wall; c.fillRect(0, 0, 512, 512); this.stains(c, 26, 0.05); }
     for (let row = 0; row < 4; row++) for (let column = 0; column < 4; column++) draw(column * 128, row * 128, column, row);
   }
 
-  private pane(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, blinds: number): void {
+  protected pane(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, blinds: number): void {
     const glass = c.createLinearGradient(x, y, x + w * 0.35, y + h), tone = TurboRandom.between(-10, 14), rgb = (r: number, g: number, b: number) => `rgb(${r + tone},${g + tone},${b + tone})`;
     glass.addColorStop(0, rgb(150, 178, 196)); glass.addColorStop(0.45, rgb(84, 106, 122)); glass.addColorStop(1, rgb(44, 56, 66)); c.fillStyle = glass; c.fillRect(x, y, w, h);
     if (Math.random() < 0.28) { c.fillStyle = "rgba(255,226,170,0.45)"; c.fillRect(x, y + h * 0.12, w, h * 0.14); }
@@ -44,21 +50,21 @@ class TurboTokyoFacades {
 
   protected glazed(_c: CanvasRenderingContext2D, _x: number, _y: number, _w: number, _h: number): void {}
 
-  private shade(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void { c.fillStyle = "rgba(24,26,30,0.38)"; c.fillRect(x, y, w, h); }
+  protected shade(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void { c.fillStyle = "rgba(24,26,30,0.38)"; c.fillRect(x, y, w, h); }
 
-  private frame(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void { c.strokeStyle = color; c.lineWidth = 4; c.strokeRect(x, y, w, h); }
+  protected frame(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void { c.strokeStyle = color; c.lineWidth = 4; c.strokeRect(x, y, w, h); }
 
-  private mullions(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, count: number, color: string): void { c.fillStyle = color; for (let k = 0; k <= count; k++) c.fillRect(x + k * w / count - 2, y, 4, h); }
+  protected mullions(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, count: number, color: string): void { c.fillStyle = color; for (let k = 0; k <= count; k++) c.fillRect(x + k * w / count - 2, y, 4, h); }
 
-  private tiles(c: CanvasRenderingContext2D, light: string, dark: string, w: number, h: number): void {
+  protected tiles(c: CanvasRenderingContext2D, light: string, dark: string, w: number, h: number): void {
     c.fillStyle = light; c.fillRect(0, 0, 512, 512);
     for (let y = 0, row = 0; y < 512; y += h, row++) for (let x = -(row % 2) * w / 2; x < 512; x += w) { c.fillStyle = Math.random() < 0.4 ? dark : "rgba(255,255,255," + (Math.random() * 0.1).toFixed(3) + ")"; c.globalAlpha = 0.6; c.fillRect(x + 0.7, y + 0.7, w - 1.4, h - 1.4); c.globalAlpha = 1; }
     c.fillStyle = "rgba(60,48,38,0.16)"; for (let y = 0; y < 512; y += h) c.fillRect(0, y, 512, 1.2);
   }
 
-  private stains(c: CanvasRenderingContext2D, count: number, strength: number): void { for (let k = 0; k < count; k++) { c.fillStyle = "rgba(50,46,40," + (Math.random() * strength).toFixed(3) + ")"; c.fillRect(Math.random() * 512, Math.random() * 512, TurboRandom.between(4, 26), TurboRandom.between(30, 150)); } }
+  protected stains(c: CanvasRenderingContext2D, count: number, strength: number): void { for (let k = 0; k < count; k++) { c.fillStyle = "rgba(50,46,40," + (Math.random() * strength).toFixed(3) + ")"; c.fillRect(Math.random() * 512, Math.random() * 512, TurboRandom.between(4, 26), TurboRandom.between(30, 150)); } }
 
-  private curtainWall(c: CanvasRenderingContext2D, sky: string[], bar: string, spandrel: string): void {
+  protected curtainWall(c: CanvasRenderingContext2D, sky: string[], bar: string, spandrel: string): void {
     this.floors(c, spandrel, (x, y) => [0, 64].forEach(half => {
       const glass = c.createLinearGradient(x + half, y, x + half + TurboRandom.between(10, 50), y + 100); glass.addColorStop(0, sky[0]); glass.addColorStop(TurboRandom.between(0.35, 0.6), sky[1]); glass.addColorStop(1, sky[2]); c.fillStyle = glass; c.fillRect(x + half, y, 64, 98);
       if (Math.random() < 0.22) { c.fillStyle = "rgba(240,240,232,0.42)"; c.fillRect(x + half, y, 64, TurboRandom.between(18, 60)); }
@@ -66,7 +72,7 @@ class TurboTokyoFacades {
     }));
   }
 
-  private balconyDoor(c: CanvasRenderingContext2D, x: number, y: number, frame: string): void {
+  protected balconyDoor(c: CanvasRenderingContext2D, x: number, y: number, frame: string): void {
     this.pane(c, x + 14, y + 18, 100, 104, 0); const curtain = TurboTokyoFacades.CURTAINS[(Math.random() * 5) | 0], open = Math.random();
     c.globalAlpha = 0.86; c.fillStyle = curtain; if (open < 0.75) c.fillRect(x + 16, y + 20, open < 0.35 ? 96 : 34, 100); if (open > 0.55) c.fillRect(x + 84, y + 20, 28, 100); c.globalAlpha = 1;
     c.fillStyle = "rgba(90,84,74,0.2)"; for (let fold = 20; fold < 112; fold += 9) c.fillRect(x + fold, y + 20, 2, 100);
@@ -80,7 +86,7 @@ class TurboTokyoFacades {
     const word = TurboTokyoSigns.SHOPS[(column * 5 + row * 7) % 16]; c.fillStyle = TurboTokyoSigns.COLORS[(column + row * 3) % 8]; c.fillRect(x + 12, y + 72, 104, 23); c.fillStyle = "#FFFFFF"; c.font = "bold 19px " + TurboTokyoSigns.FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(word, x + 64, y + 84);
   }
 
-  private blindWall(c: CanvasRenderingContext2D, wall: string | null): void {
+  protected blindWall(c: CanvasRenderingContext2D, wall: string | null): void {
     this.floors(c, wall, (x, y, column) => { if (column === 1) { this.pane(c, x + 44, y + 34, 40, 50, 0.5); this.frame(c, x + 44, y + 34, 40, 50, "#777A7C"); } });
     this.stains(c, 40, 0.09); c.fillStyle = "rgba(120,118,112,0.9)"; c.fillRect(330, 0, 9, 512); c.fillRect(352, 0, 6, 512); c.fillStyle = "rgba(30,30,30,0.25)"; c.fillRect(339, 0, 4, 512); c.fillStyle = "rgba(70,68,64,0.28)"; for (let y = 124; y < 512; y += 128) c.fillRect(0, y, 512, 4);
   }
@@ -164,6 +170,7 @@ abstract class TurboTokyoBuilding {
   abstract readonly heights: readonly [number, number];
   readonly depth: readonly [number, number] = [13, 18];
   readonly closer: number = 0;
+  readonly arcade: number = 0;
 
   raise(lot: TurboLot, stand: Three<"Matrix4">, order: number): void { this.shape(lot, stand, order); }
 

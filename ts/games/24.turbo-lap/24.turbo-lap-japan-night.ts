@@ -3,8 +3,8 @@ class TurboNightFacades extends TurboTokyoFacades {
   static readonly WARM = [["#FFE7B0", "#E8A24E"], ["#FFD694", "#C9762E"], ["#F2F4FF", "#9FB4E0"], ["#FFEFD0", "#D9A868"], ["#FFC890", "#B8562E"]];
   private readonly glass: Array<{ x: number; y: number; w: number; h: number }> = [];
 
-  picture(): TurboTexture {
-    const day = super.picture(), canvas = day.image as HTMLCanvasElement, c = canvas.getContext("2d")!;
+  protected developed(size: number, draw: TurboDraw): TurboTexture {
+    this.glass.length = 0; const day = super.developed(size, draw), canvas = day.image as HTMLCanvasElement, c = canvas.getContext("2d")!;
     c.globalCompositeOperation = "multiply"; c.fillStyle = "#2A2C44"; c.fillRect(0, 0, canvas.width, canvas.height); c.globalCompositeOperation = "source-over";
     this.glass.forEach(({ x, y, w, h }) => {
       if (Math.random() > TurboNightFacades.LIT) return;
@@ -48,15 +48,17 @@ class TurboNeonPictures {
     ["酒場", "SAKABA", "#FFB13C", "#FFEFD2"], ["喫茶", "COFFEE", "#FF9F6B", "#FFF3D6"], ["カラオケ", "KARAOKE", "#FF54D0", "#8FF6FF"], ["満開", "SAKURA NIGHT", "#FF7FB5", "#FFE3EF"]
   ];
 
-  constructor(private readonly tex: TurboTextureKit) {}
+  protected readonly boards = TurboNeonPictures.BOARDS;
+
+  constructor(protected readonly tex: TurboTextureKit) {}
 
   picture(): TurboTexture {
-    return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => TurboNeonPictures.BOARDS.forEach((board, k) => {
+    return this.tex.scaledCanvas(2048, 1024, 0.75, (c, w, h) => this.boards.forEach((board, k) => {
       c.save(); c.translate((k % 4) * w / 4, Math.floor(k / 4) * h / 4); c.beginPath(); c.rect(0, 0, w / 4, h / 4); c.clip(); this.board(c, board, k); c.restore();
     }));
   }
 
-  private board(c: CanvasRenderingContext2D, [word, small, main, accent]: [string, string, string, string], k: number): void {
+  protected board(c: CanvasRenderingContext2D, [word, small, main, accent]: [string, string, string, string], k: number): void {
     const back = c.createLinearGradient(0, 0, 512, 256); back.addColorStop(0, "#0A0A18"); back.addColorStop(1, k % 2 ? "#1C0C24" : "#0B1830"); c.fillStyle = back; c.fillRect(0, 0, 512, 256);
     if (k % 3 === 0) { c.save(); c.translate(256, 128); for (let ray = 0; ray < 24; ray++) { c.rotate(Math.PI / 12); c.fillStyle = ray % 2 ? main : "#1A1024"; c.globalAlpha = 0.5; c.beginPath(); c.moveTo(0, 0); c.lineTo(420, -55); c.lineTo(420, 55); c.fill(); } c.restore(); c.globalAlpha = 1; c.fillStyle = "rgba(8,6,20,0.72)"; c.fillRect(38, 44, 436, 172); }
     if (k % 3 === 1) for (let y = 150; y < 250; y += 14) { c.strokeStyle = main; c.globalAlpha = 0.55; c.lineWidth = 4; c.beginPath(); for (let x = 0; x <= 512; x += 16) c.lineTo(x, y + Math.sin(x / 32 + y) * 6); c.stroke(); c.globalAlpha = 1; }
@@ -67,7 +69,7 @@ class TurboNeonPictures {
     c.font = "bold 34px " + TurboTokyoSigns.FONT; this.tube(c, accent, 5, () => c.strokeText(small, 256, 200)); c.fillStyle = "#FFFFFF"; c.fillText(small, 256, 200);
   }
 
-  private tube(c: CanvasRenderingContext2D, color: string, width: number, draw: () => void): void { c.save(); c.lineJoin = "round"; c.strokeStyle = color; c.shadowColor = color; c.shadowBlur = 26; c.lineWidth = width; draw(); draw(); c.restore(); }
+  protected tube(c: CanvasRenderingContext2D, color: string, width: number, draw: () => void): void { c.save(); c.lineJoin = "round"; c.strokeStyle = color; c.shadowColor = color; c.shadowBlur = 26; c.lineWidth = width; draw(); draw(); c.restore(); }
 }
 
 class TurboOsakaLandmarks {

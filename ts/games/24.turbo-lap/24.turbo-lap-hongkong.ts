@@ -315,8 +315,6 @@ class TurboHongKongScenery extends TurboScenery {
     const e = 31 - 4.5, e2 = 28 - 4;
     this.rods(g, this.materials.iccEdge, [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) => [new this.three.Vector3(sx * e, 30, sz * e), new this.three.Vector3(sx * e, H, sz * e)]).concat(
       [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) => [new this.three.Vector3(sx * e2, H, sz * e2), new this.three.Vector3(sx * e2, H + 12, sz * e2)])), 0.4, 6);
-    this.mesh(this.group, new this.three.BoxGeometry(120, 24, 80).translate(0, 12, 0), this.materials.glass, -350, 0, 295);
-    [[-450, 330], [-470, 250]].forEach(([x, z]) => this.mesh(this.group, new this.three.BoxGeometry(30, 262, 54).translate(0, 131, 0), this.materials.glass, x, 0, z));
   }
 
   private buildOneIslandEast(o: TurboSpot) {
@@ -467,92 +465,64 @@ class TurboHongKongScenery extends TurboScenery {
     });
   }
 
-  private neonGeometries() {
-    return [0, 1, 2, 3, 4, 5, 6, 7].map(k => {
-      const vertical = k < 4, u0 = vertical ? k * 0.125 : 0.5, u1 = vertical ? u0 + 0.125 : 1, v1 = vertical ? 1 : 1 - (k - 4) * 0.25, v0 = vertical ? 0 : v1 - 0.25;
-      const front = new this.three.PlaneGeometry(1, 1), uv = front.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-      const back = front.clone().rotateY(Math.PI).translate(0, 0, -0.05);
-      return this.mergeGeometries([front.translate(0, 0, 0.05), back]);
-    });
+  private inViewCorridor(x: number, z: number): boolean { const v = TurboHongKongScenery.PLAN.viewCorridor; return x > v.x0 && x < v.x1 && z > v.z0 && z < v.z1; }
+
+  private townRules(): TurboCityRules {
+    const { kowloon, escalator, central, slope } = TurboHongKongTown.DISTRICT;
+    return {
+      blocked: (x, z, pad) => this.keepOut(x, z, pad),
+      street: ({ p, n, t }, side) => {
+        const hill = p.z < -300; if (p.y > 0.4 && !hill || hill && Math.abs(t.z) < 0.7 && n.z * side > 0 || this.inViewCorridor(p.x + n.x * side * 20, p.z + n.z * side * 20)) return null;
+        if (hill) return this.inEscalator(p.z) ? { y: p.y, footing: 6, district: escalator } : { y: p.y, footing: 6, district: slope, heights: [20, 58] };
+        return p.z > 0 ? { y: 0, district: kowloon } : { y: 0, district: central, heights: Math.random() < 0.4 ? [100, 180] : [50, 100] };
+      },
+      behind: (x, z) => {
+        const base = this.groundAt(x, z), north = z > 0, steep = base > 4; if (base > (north ? 45 : 170)) return null;
+        const ground = steep ? { y: base, footing: 9 } : { y: 0 }; if (this.inViewCorridor(x, z)) return { ...ground, district: slope, heights: [14, 30] };
+        return steep ? { ...ground, district: slope, heights: z < -600 ? [16, 40] : [36, 95] } : { ...ground, district: north ? kowloon : central };
+      }
+    };
   }
 
   private buildCity() {
-    const sets: Record<string, TurboBox[]> = { resi: [], monster: [], glass: [], office: [], shop: [], roof: [] }, signs = [0, 1, 2, 3, 4, 5, 6, 7].map((): number[][] => []), placed: number[][] = [], redLights: number[][] = [];
-    const offBase = this.line.width / 2 + TurboCourseLine.SHOULDER + 6, pastel = [0xF4E9DC, 0xF2D9D2, 0xDCE7F0, 0xDDEBDD, 0xF3EDC9, 0xFFFFFF, 0xE9E2F0];
+    const shelf = new TurboHongKongTownMaterials(this.three, this.tex).make(), town = new TurboHongKongTown(this.kit, this.line, shelf, this.group), glass = TurboTokyoFacades.CELL.blueGlass, { bayTower } = TurboHongKongFacades.SKIN;
+    const lots = town.raise(this.townRules(), [town.podium(-120, -258, 80, 16, 24, 0, glass, 0xC9D2D8), town.podium(-350, 295, 120, 24, 80, 0, glass, 0xC9D2D8)].concat([[-450, 330], [-470, 250]].map(([x, z]) => town.podium(x, z, 30, 262, 54, 0, bayTower, 0xB8C0C8))));
+    const boxes = lots.map(({ x, y, z, w, h, d, turn }): TurboBox => [x, y, z, w, h + 3, d, turn, -1]).concat(this.buildFarCity(lots, shelf));
+    this.buildShadowCasterCells(boxes, new this.three.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.materials.concrete);
+    return boxes;
+  }
+
+  private buildFarCity(lots: readonly TurboCityLot[], shelf: TurboHongKongTownMaterialSet): TurboBox[] {
+    const sets: Record<string, TurboBox[]> = { farHomes: [], farMonster: [], farGlass: [], farOffice: [], roof: [] }, placed = lots.map(({ x, z, w, d }) => [x, z, Math.hypot(w, d) / 2]), redLights: number[][] = [], pastel = [0xF4E9DC, 0xF2D9D2, 0xDCE7F0, 0xDDEBDD, 0xF3EDC9, 0xFFFFFF, 0xE9E2F0];
     const pick = (kinds: Array<[string, number]>) => { let r = Math.random(); for (const [k, p] of kinds) { r -= p; if (r < 0) return k; } return kinds[0][0]; };
-    const push = (k: string, x: number, y: number, z: number, w: number, h: number, d: number, rot: number) => sets[k].push([x, y, z, w, h, d, rot, k === "resi" ? pastel[(Math.random() * pastel.length) | 0] : -1]);
-    [1, -1].forEach(sg => {
-      let i = 0;
-      while (i < this.line.count) {
-        const len = TurboRandom.between(12, 22), gap = TurboRandom.between(1.5, 4), steps = Math.max(1, Math.round(len / this.line.step)), s = this.line.points[(i + Math.round(steps / 2)) % this.line.count];
-        i += steps + Math.max(1, Math.round(gap / this.line.step));
-        const hill = s.p.z < -300;
-        if (s.p.y > 0.4 && !hill) continue;
-        if (hill && Math.abs(s.t.z) < 0.7 && s.n.z * sg > 0) continue;
-        const kowloon = s.p.z > 0, depth = TurboRandom.between(14, 22), off = offBase + depth / 2, rot = Math.atan2(-s.t.z, s.t.x), c = Math.cos(rot), sn = Math.sin(rot);
-        const x = s.p.x + s.n.x * off * sg, z = s.p.z + s.n.z * off * sg, hw = len / 2, hd = depth / 2;
-        const corners = [[hw, hd], [hw, -hd], [-hw, hd], [-hw, -hd]].map(([a, b]) => [x + a * c + b * sn, z - a * sn + b * c]);
-        const vc = TurboHongKongScenery.PLAN.viewCorridor;
-        if (corners.some(([cx, cz]) => this.line.near(cx, cz, offBase - 1.5) || this.keepOut(cx, cz, 0) || (cx > vc.x0 && cx < vc.x1 && cz > vc.z0 && cz < vc.z1))) continue;
-        const rad = Math.hypot(hw, hd) * 0.8;
-        if (placed.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + rad)) continue;
-        placed.push([x, z, rad]);
-        const esc = this.inEscalator(s.p.z), y0 = hill ? s.p.y - 3 : 0;
-        const h = kowloon ? (Math.random() < 0.3 ? TurboRandom.between(80, 140) : TurboRandom.between(34, 80)) : hill ? (esc ? TurboRandom.between(45, 100) : TurboRandom.between(22, 60)) : (Math.random() < 0.45 ? TurboRandom.between(120, 210) : TurboRandom.between(55, 120));
-        push(pick(kowloon ? [["resi", 0.5], ["monster", 0.22], ["office", 0.28]] : hill ? [["resi", 0.7], ["office", 0.3]] : [["glass", 0.5], ["office", 0.3], ["resi", 0.2]]), x, y0, z, len, h + 3, depth, rot);
-        sets.shop.push([x, y0, z, len + 0.3, 8, depth + 0.3, rot, -1]);
-        if (!kowloon && !(esc && Math.random() < 0.6) && (hill || Math.random() > 0.35)) continue;
-        for (let a = -hw + 2; a < hw - 1; a += TurboRandom.between(3.5, 6)) {
-          const type = Math.random() < 0.5 ? (Math.random() * 4) | 0 : 4 + ((Math.random() * 4) | 0), vertical = type < 4;
-          const out = vertical ? 2.3 : TurboRandom.between(4.2, 5.6), hgt = vertical ? TurboRandom.between(6, 10) : out * TurboRandom.between(0.34, 0.42), bottom = TurboRandom.between(5.5, vertical ? 12 : 17);
-          if (bottom + hgt > h - 2) continue;
-          const lat = offBase - out / 2 - 0.3;
-          signs[type].push([s.p.x + s.n.x * lat * sg + s.t.x * a, y0 + (hill ? 3 : 0) + bottom + hgt / 2, s.p.z + s.n.z * lat * sg + s.t.z * a, out, hgt, rot + Math.PI / 2]);
-        }
-      }
-    });
     for (let gx = -1650; gx <= 1650; gx += 34) for (let gz = -1400; gz <= 1500; gz += 34) {
       if (Math.random() < 0.1) continue;
       const x = gx + TurboRandom.between(-7, 7), z = gz + TurboRandom.between(-7, 7), kowloon = z > 0, w = TurboRandom.between(12, 23), d = TurboRandom.between(12, 23), rad = Math.hypot(w, d) / 2;
-      if (this.keepOut(x, z, rad) || this.line.near(x, z, 36 + rad)) continue;
-      if (placed.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + rad)) continue;
+      if (this.keepOut(x, z, rad) || this.line.near(x, z, TurboCityLots.NEAR_M + rad * 0.4) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + rad)) continue;
       const base = this.groundAt(x, z); if (base > (kowloon ? 45 : 170)) continue;
       const slope = base > 4, core = !kowloon && z > -520 && Math.abs(x) < 700;
-      const vc = TurboHongKongScenery.PLAN.viewCorridor, inView = x > vc.x0 && x < vc.x1 && z > vc.z0 && z < vc.z1;
-      const h = inView ? TurboRandom.between(14, 30) : kowloon ? (Math.random() < 0.16 ? TurboRandom.between(95, 170) : TurboRandom.between(32, 90)) : slope ? (z < -600 ? TurboRandom.between(14, 40) : TurboRandom.between(40, 100)) : core ? (Math.random() < 0.3 ? TurboRandom.between(120, 185) : TurboRandom.between(55, 125)) : TurboRandom.between(50, 130);
-      const kind = pick(kowloon ? [["resi", 0.58], ["monster", 0.14], ["office", 0.18], ["glass", 0.1]] : slope ? [["resi", 0.8], ["glass", 0.2]] : core ? [["glass", 0.5], ["office", 0.3], ["resi", 0.2]] : [["resi", 0.55], ["office", 0.25], ["glass", 0.2]]);
-      const y0 = slope ? base - 4 : 0, hh = h + (slope ? 4 : 0), rot = TurboRandom.between(-0.08, 0.08);
-      push(kind, x, y0, z, w, hh, d, rot);
-      if (Math.random() < 0.5) sets.roof.push([x, y0 + hh, z, w * TurboRandom.between(0.25, 0.45), TurboRandom.between(2.5, 5), d * TurboRandom.between(0.25, 0.45), rot, -1]);
-      if (h > 110) redLights.push([x, y0 + hh + 1.2, z]);
+      const h = this.inViewCorridor(x, z) ? TurboRandom.between(14, 30) : kowloon ? (Math.random() < 0.16 ? TurboRandom.between(95, 170) : TurboRandom.between(32, 90)) : slope ? (z < -600 ? TurboRandom.between(14, 40) : TurboRandom.between(40, 100)) : core ? (Math.random() < 0.3 ? TurboRandom.between(120, 185) : TurboRandom.between(55, 125)) : TurboRandom.between(50, 130);
+      const kind = pick(kowloon ? [["farHomes", 0.58], ["farMonster", 0.14], ["farOffice", 0.18], ["farGlass", 0.1]] : slope ? [["farHomes", 0.8], ["farGlass", 0.2]] : core ? [["farGlass", 0.5], ["farOffice", 0.3], ["farHomes", 0.2]] : [["farHomes", 0.55], ["farOffice", 0.25], ["farGlass", 0.2]]);
+      const y0 = slope ? base - 4 : 0, hh = h + (slope ? 4 : 0), rot = TurboRandom.between(-0.08, 0.08); sets[kind].push([x, y0, z, w, hh, d, rot, kind === "farHomes" ? pastel[(Math.random() * pastel.length) | 0] : -1]);
+      if (Math.random() < 0.5) sets.roof.push([x, y0 + hh, z, w * TurboRandom.between(0.25, 0.45), TurboRandom.between(2.5, 5), d * TurboRandom.between(0.25, 0.45), rot, -1]); if (h > 110) redLights.push([x, y0 + hh + 1.2, z]);
     }
-    const box = new this.three.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), tint = new this.three.Color(), v = new this.three.Vector3(), sc = new this.three.Vector3();
-    const mats: Record<string, TurboMaterial> = { resi: this.materials.resi, monster: this.materials.monster, glass: this.materials.glass, office: this.materials.office, shop: this.materials.hkShop, roof: this.materials.concrete };
+    this.showFarCity(sets, shelf); this.lightRoofs(redLights); return Object.values(sets).flat();
+  }
+
+  private showFarCity(sets: Record<string, TurboBox[]>, shelf: TurboHongKongTownMaterialSet) {
+    const box = new this.three.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), tint = new this.three.Color(), v = new this.three.Vector3(), sc = new this.three.Vector3(), { farHomes, farMonster, farGlass, farOffice } = shelf, mats: Record<string, TurboMaterial> = { farHomes, farMonster, farGlass, farOffice, roof: this.materials.concrete };
     Object.keys(sets).forEach(k => {
       const list = sets[k]; if (!list.length) return;
       const mesh = new this.three.InstancedMesh(box, mats[k], list.length);
-      list.forEach(([x, y, z, w, h, d, r, col], i) => {
-        q.setFromAxisAngle(this.up, r); mesh.setMatrixAt(i, mtx.compose(v.set(x, y, z), q, sc.set(w, h, d)));
-        mesh.setColorAt(i, col >= 0 ? tint.setHex(col) : k === "shop" ? tint.setRGB(1, 1, 1) : tint.setRGB(TurboRandom.between(0.86, 1), TurboRandom.between(0.88, 1), TurboRandom.between(0.9, 1)));
-      });
+      list.forEach(([x, y, z, w, h, d, r, col], i) => { q.setFromAxisAngle(this.up, r); mesh.setMatrixAt(i, mtx.compose(v.set(x, y, z), q, sc.set(w, h, d))); mesh.setColorAt(i, col >= 0 ? tint.setHex(col) : tint.setRGB(TurboRandom.between(0.86, 1), TurboRandom.between(0.88, 1), TurboRandom.between(0.9, 1))); });
       mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh);
     });
-    this.buildShadowCasterCells(Object.values(sets).flat(), box, this.materials.concrete);
-    if (redLights.length) {
-      const reds = new this.three.InstancedMesh(new this.three.IcosahedronGeometry(0.9, 0), this.materials.redLight, redLights.length);
-      redLights.forEach(([x, y, z], i) => reds.setMatrixAt(i, mtx.makeTranslation(x, y, z)));
-      reds.frustumCulled = false; this.group.add(reds);
-      this.animations.push(t => { this.materials.redLight.color.setRGB(Math.sin(t * 2.2) > 0 ? 1.6 : 0.35, 0.08, 0.06); });
-    }
-    const neonGeos = this.neonGeometries();
-    signs.forEach((list, k) => {
-      if (!list.length) return;
-      const mesh = new this.three.InstancedMesh(neonGeos[k], this.materials.neon, list.length);
-      list.forEach(([x, y, z, w, h, r], i) => { q.setFromAxisAngle(this.up, r); mesh.setMatrixAt(i, mtx.compose(v.set(x, y, z), q, sc.set(w, h, 1))); });
-      mesh.frustumCulled = false; this.group.add(mesh);
-    });
-    return Object.values(sets).flat();
+  }
+
+  private lightRoofs(spots: number[][]) {
+    if (!spots.length) return;
+    const reds = new this.three.InstancedMesh(new this.three.IcosahedronGeometry(0.9, 0), this.materials.redLight, spots.length), mtx = new this.three.Matrix4(); spots.forEach(([x, y, z], i) => reds.setMatrixAt(i, mtx.makeTranslation(x, y, z)));
+    reds.frustumCulled = false; this.group.add(reds); this.animations.push(t => { this.materials.redLight.color.setRGB(Math.sin(t * 2.2) > 0 ? 1.6 : 0.35, 0.08, 0.06); });
   }
 
   private harbourTreeSpots() {
@@ -634,7 +604,6 @@ class TurboHongKongScenery extends TurboScenery {
     const terrainAt = this.terrain = this.buildTerrain();
     this.buildBridges();
     this.buildIFC(TurboHongKongScenery.PLAN.ifc2); this.buildIFC(TurboHongKongScenery.PLAN.ifc1);
-    this.mesh(this.group, new this.three.BoxGeometry(80, 16, 24).translate(0, 8, 0), this.materials.glass, -120, 0, -258);
     this.buildJardine(TurboHongKongScenery.PLAN.jardine);
     this.buildBOC(TurboHongKongScenery.PLAN.boc);
     this.buildHSBC(TurboHongKongScenery.PLAN.hsbc);

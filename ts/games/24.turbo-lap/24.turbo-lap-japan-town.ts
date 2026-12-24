@@ -59,6 +59,8 @@ class TurboAtlasBoards {
   }
 
   take(): TurboGeometry { return this.mergeGeometries(this.parts); }
+
+  get empty(): boolean { return !this.parts.length; }
 }
 
 interface TurboTownLook { walls: TurboMaterialSlot; details: TurboMaterialSlot; shops: TurboMaterialSlot; boards: TurboMaterialSlot; screens: TurboMaterialSlot }
