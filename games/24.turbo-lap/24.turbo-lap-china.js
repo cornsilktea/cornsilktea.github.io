@@ -177,7 +177,7 @@ class TurboChinaScenery extends TurboScenery {
     }
     buildFarWall() {
         const model = new TurboMasonryModel(this.three, this.shapes, this.mergeGeometries, TurboGreatWallPictures.FACE_M * 2);
-        new TurboFarWall(this.three, this.land, this.line, model).build(...TurboChinaScenery.FAR_WALL).forEach(part => { this.place(this.byDay, part, this.materials.brick).castShadow = false; });
+        new TurboFarWall(this.three, this.land, model).build().forEach(part => { this.place(this.byDay, part, this.materials.brick).castShadow = false; });
     }
     buildPalace(from) {
         const palace = new TurboPalace(this.three, this.line, this.hallModel(), this.shapes, this.mergeGeometries), { off, step } = TurboPalace.WALL, to = this.line.indexAt(TurboChinaPlan.CITY.to) - 24, { x, z } = TurboChinaScenery.THRONE;
@@ -392,7 +392,6 @@ TurboChinaScenery.ROOM = { warriors: 72, horses: 8, changes: [26, 56], seenM: 25
 TurboChinaScenery.BOATS = [[1130, 1690, 1.5], [1390, 1720, 1.7], [1010, 1600, 0.4], [1880, 1590, 1.4], [1300, 1560, -1.5]];
 TurboChinaScenery.CLAY = [0xE8F0F4, 0xD4E0E8, 0xF0E4D4, 0xC8D4DC, 0xE4DCD0, 0xDCE8EC];
 TurboChinaScenery.GATES = [0.249, 0.2791];
-TurboChinaScenery.FAR_WALL = [-230, 1500, -260, 420];
 TurboChinaScenery.THRONE = { x: 612, z: 756 };
 TurboChinaScenery.OPEN_COURT = { side: -1, from: 0.2875, to: 0.3965 };
 TurboChinaScenery.LANTERNS = { off: 14.7, every: 13 };

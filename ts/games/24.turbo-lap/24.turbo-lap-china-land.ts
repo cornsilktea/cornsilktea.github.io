@@ -15,6 +15,62 @@ class TurboChinaPlan {
   static readonly PEARL = { x: 1812, z: 1396 };
 }
 
+class TurboWallRidge {
+  static readonly AREA = { x0: -230, x1: 1500, z0: -260, z1: 420 };
+  static readonly STEP_M = 14;
+  static readonly REACH = 2;
+  static readonly BEND_COST = 9;
+  static readonly SPLITS = 4;
+  static readonly EASE = 5;
+  static readonly LEVEL = { reach: 6, aside: 6 };
+  static readonly SHOULDER = { flat: 9, gentle: 0.6, steep: 1.25, fade: 50, blend: 100 };
+  static readonly ROAD_CLEAR_M = 120;
+  readonly spots: TurboPoint[];
+  private readonly near: TurboPointGrid;
+
+  constructor(private readonly land: TurboSeaBed, private readonly line: TurboCourseLine) {
+    this.spots = this.levelled(this.eased(this.crest()));
+    this.near = new TurboPointGrid(this.spots, 30);
+  }
+
+  shoulderAt(x: number, z: number, natural: number): number {
+    const { flat, gentle, steep, fade, blend } = TurboWallRidge.SHOULDER, found = this.near.nearestWithin(x, z, blend); if (!found) return natural;
+    const far = Math.sqrt(found.d2), down = Math.max(0, far - flat), held = Math.max(found.p.y - down * steep, Math.min(found.p.y - down * gentle, natural));
+    return natural + (held - natural) * (1 - TurboIslandLand.smooth(far, fade, blend));
+  }
+
+  private crest(): TurboPoint[] {
+    const { AREA: { x0, x1, z0, z1 }, STEP_M, REACH, BEND_COST, ROAD_CLEAR_M, SPLITS } = TurboWallRidge, columns = Math.floor((x1 - x0) / STEP_M), rows = Math.floor((z1 - z0) / STEP_M), worth: number[][] = [], came: number[][] = [];
+    for (let column = 0; column <= columns; column++) {
+      worth.push([]); came.push([]);
+      for (let row = 0; row <= rows; row++) {
+        const x = x0 + column * STEP_M, z = z0 + row * STEP_M, own = this.line.near(x, z, ROAD_CLEAR_M) ? -4000 : this.land.heightAt(x, z); let best = column ? -Infinity : 0, from = row;
+        if (column) for (let bend = -REACH; bend <= REACH; bend++) { const before = worth[column - 1][row + bend]; if (before !== undefined && before - bend * bend * BEND_COST > best) { best = before - bend * bend * BEND_COST; from = row + bend; } }
+        worth[column].push(best + own); came[column].push(from);
+      }
+    }
+    let row = worth[columns].indexOf(Math.max(...worth[columns])); const lanes: number[] = [];
+    for (let column = columns; column >= 0; column--) { lanes.unshift(z0 + row * STEP_M); row = came[column][row]; }
+    return Array.from({ length: columns * SPLITS + 1 }, (_, k) => { const column = Math.min(columns - 1, Math.floor(k / SPLITS)), t = k / SPLITS - column; return this.point(x0 + k * STEP_M / SPLITS, 0, lanes[column] + (lanes[column + 1] - lanes[column]) * t); });
+  }
+
+  private eased(path: TurboPoint[]): TurboPoint[] {
+    const x = this.averaged(this.averaged(path.map(p => p.x), TurboWallRidge.EASE), TurboWallRidge.EASE), z = this.averaged(this.averaged(path.map(p => p.z), TurboWallRidge.EASE), TurboWallRidge.EASE);
+    return path.map((_, k) => this.point(x[k], 0, z[k]));
+  }
+
+  private levelled(path: TurboPoint[]): TurboPoint[] {
+    const { reach, aside } = TurboWallRidge.LEVEL, tops = path.map(({ x, z }) => Math.max(...[-aside, 0, aside].map(off => this.land.heightAt(x, z + off)))), levels = this.averaged(this.averaged(tops, reach), reach);
+    return path.map(({ x, z }, k) => this.point(x, levels[k], z));
+  }
+
+  private averaged(values: number[], widest: number): number[] {
+    return values.map((_, k) => { const reach = Math.min(widest, k, values.length - 1 - k); return values.slice(k - reach, k + reach + 1).reduce((sum, value) => sum + value, 0) / (reach * 2 + 1); });
+  }
+
+  private point(x: number, y: number, z: number): TurboPoint { return this.line.points[0].p.clone().set(x, y, z); }
+}
+
 class TurboChinaLand extends TurboRoadLand {
   static readonly WALL_TALL_M = 8;
   static readonly WALL_BLEND_M = 80;
@@ -25,12 +81,17 @@ class TurboChinaLand extends TurboRoadLand {
   static readonly WOOD_FROM_Y = 32.5;
   static readonly WOOD_CLEAR_M = 3;
 
+  private ridge?: TurboWallRidge;
   private mountains?: TurboYanMountains;
 
   constructor(line: TurboCourseLine, private readonly noise: TurboLandNoise) {
     super(TurboChinaPlan.LAND, line, TurboChinaPlan.BRIDGE, TurboChinaPlan.TUNNEL);
     this.settle();
+    this.ridge = new TurboWallRidge(this, line);
+    this.settle();
   }
+
+  wallPath(): TurboPoint[] { return this.ridge ? this.ridge.spots : []; }
 
   static intoRiver(x: number, z: number): number {
     const shore = TurboChinaPlan.SHORE; let inside = false, closest = Infinity;
@@ -61,8 +122,10 @@ class TurboChinaLand extends TurboRoadLand {
 
   protected natural(x: number, z: number): number {
     const smooth = TurboIslandLand.smooth, { NORTH, SOUTH, RIVER } = TurboChinaPlan, plain = NORTH + (SOUTH - NORTH) * this.southAt(x, z);
-    return z > RIVER.z && x > RIVER.x ? plain - RIVER.deep * smooth(TurboChinaLand.intoRiver(x, z), 0, RIVER.shore) : plain + this.riseAt(x, z);
+    return z > RIVER.z && x > RIVER.x ? plain - RIVER.deep * smooth(TurboChinaLand.intoRiver(x, z), 0, RIVER.shore) : this.shouldered(x, z, plain + this.riseAt(x, z));
   }
+
+  private shouldered(x: number, z: number, height: number): number { return this.ridge ? this.ridge.shoulderAt(x, z, height) : height; }
 
   protected riseAt(x: number, z: number): number { return (this.mountains || (this.mountains = new TurboYanMountains())).riseAt(x, z); }
 

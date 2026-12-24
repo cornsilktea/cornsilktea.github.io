@@ -44,14 +44,13 @@ class TurboWoodLand {
     openAt(x, z) { return this.land.openAt(x, z) || this.land.isWood(x, z) !== this.wooded || this.land.isStreet(x, z); }
 }
 class TurboFarWall {
-    constructor(three, land, line, model) {
+    constructor(three, land, model) {
         this.three = three;
         this.land = land;
-        this.line = line;
         this.model = model;
     }
-    build(x0, x1, z0, z1) {
-        const spots = this.seated(this.crest(x0, x1, z0, z1)), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts = [];
+    build() {
+        const spots = this.seated(this.land.wallPath()), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts = [];
         for (let first = 0; first < spots.length - 1; first += SPAN) {
             const run = spots.slice(first, first + SPAN + 1);
             this.model.run(run.map(({ spot }) => spot), 1, PROFILE, PROFILE.map(() => TINT), run.map(({ deeper }) => deeper));
@@ -60,40 +59,6 @@ class TurboFarWall {
             parts.push(this.model.take());
         }
         return parts;
-    }
-    crest(x0, x1, z0, z1) {
-        const { STEP_M, REACH, BEND_COST, ROAD_CLEAR_M, SPLITS } = TurboFarWall, columns = Math.floor((x1 - x0) / STEP_M), rows = Math.floor((z1 - z0) / STEP_M), worth = [], came = [];
-        for (let column = 0; column <= columns; column++) {
-            worth.push([]);
-            came.push([]);
-            for (let row = 0; row <= rows; row++) {
-                const x = x0 + column * STEP_M, z = z0 + row * STEP_M, own = this.line.near(x, z, ROAD_CLEAR_M) ? -4000 : this.land.heightAt(x, z);
-                let best = column ? -Infinity : 0, from = row;
-                if (column)
-                    for (let bend = -REACH; bend <= REACH; bend++) {
-                        const before = worth[column - 1][row + bend];
-                        if (before !== undefined && before - bend * bend * BEND_COST > best) {
-                            best = before - bend * bend * BEND_COST;
-                            from = row + bend;
-                        }
-                    }
-                worth[column].push(best + own);
-                came[column].push(from);
-            }
-        }
-        let row = worth[columns].indexOf(Math.max(...worth[columns]));
-        const spots = [];
-        for (let column = columns; column >= 0; column--) {
-            spots.push(new this.three.Vector3(x0 + column * STEP_M, 0, z0 + row * STEP_M));
-            row = came[column][row];
-        }
-        return this.eased(new this.three.CatmullRomCurve3(spots.reverse()).getPoints(columns * SPLITS));
-    }
-    eased(path) {
-        const { EASE } = TurboFarWall, last = path.length - 1;
-        const once = (from) => from.map((_, k) => { const reach = Math.min(EASE, k, last - k), sum = new this.three.Vector3(); for (let n = -reach; n <= reach; n++)
-            sum.add(from[k + n]); return sum.divideScalar(reach * 2 + 1); });
-        return once(once(path));
     }
     seated(path) {
         const { LIFT, HALF_M, BURIED_M, PROFILE } = TurboFarWall, last = path.length - 1, window = (k) => Array.from({ length: LIFT.reach * 2 + 1 }, (_, n) => Math.max(0, Math.min(last, k + n - LIFT.reach)));
@@ -121,17 +86,11 @@ class TurboFarWall {
         }));
     }
 }
-TurboFarWall.STEP_M = 14;
-TurboFarWall.REACH = 2;
-TurboFarWall.BEND_COST = 9;
-TurboFarWall.SPLITS = 4;
-TurboFarWall.EASE = 5;
 TurboFarWall.LIFT = { reach: 2, over: 0.6 };
 TurboFarWall.HALF_M = 3.9;
 TurboFarWall.BURIED_M = 5;
 TurboFarWall.SPAN = 32;
 TurboFarWall.TOWER_EVERY = 22;
 TurboFarWall.TOWER_HALF_M = 5.3;
-TurboFarWall.ROAD_CLEAR_M = 120;
 TurboFarWall.PROFILE = [[-3.4, -6], [-3.1, 5.4], [-2.6, 5.4], [-2.6, 4.3], [2.6, 4.3], [2.6, 5.4], [3.1, 5.4], [3.4, -6]];
 TurboFarWall.TINT = 0xE4DBC8;

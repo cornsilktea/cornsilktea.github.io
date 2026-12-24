@@ -38,52 +38,25 @@ class TurboWoodLand implements TurboLandGrid {
 interface TurboFarWallSpot { spot: TurboPoint; deeper: number }
 
 class TurboFarWall {
-  static readonly STEP_M = 14;
-  static readonly REACH = 2;
-  static readonly BEND_COST = 9;
-  static readonly SPLITS = 4;
-  static readonly EASE = 5;
   static readonly LIFT = { reach: 2, over: 0.6 };
   static readonly HALF_M = 3.9;
   static readonly BURIED_M = 5;
   static readonly SPAN = 32;
   static readonly TOWER_EVERY = 22;
   static readonly TOWER_HALF_M = 5.3;
-  static readonly ROAD_CLEAR_M = 120;
   static readonly PROFILE = [[-3.4, -6], [-3.1, 5.4], [-2.6, 5.4], [-2.6, 4.3], [2.6, 4.3], [2.6, 5.4], [3.1, 5.4], [3.4, -6]];
   static readonly TINT = 0xE4DBC8;
 
-  constructor(private readonly three: ThreeModule, private readonly land: TurboChinaLand, private readonly line: TurboCourseLine, private readonly model: TurboMasonryModel) {}
+  constructor(private readonly three: ThreeModule, private readonly land: TurboChinaLand, private readonly model: TurboMasonryModel) {}
 
-  build(x0: number, x1: number, z0: number, z1: number): TurboGeometry[] {
-    const spots = this.seated(this.crest(x0, x1, z0, z1)), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts: TurboGeometry[] = [];
+  build(): TurboGeometry[] {
+    const spots = this.seated(this.land.wallPath()), { SPAN, TOWER_EVERY, PROFILE, TINT } = TurboFarWall, parts: TurboGeometry[] = [];
     for (let first = 0; first < spots.length - 1; first += SPAN) {
       const run = spots.slice(first, first + SPAN + 1); this.model.run(run.map(({ spot }) => spot), 1, PROFILE, PROFILE.map(() => TINT), run.map(({ deeper }) => deeper));
       run.slice(0, -1).forEach(({ spot }, k) => { this.tooth(spot, run[k + 1].spot); if ((first + k) % TOWER_EVERY === 8) this.tower(spot, run[k + 1].spot); });
       parts.push(this.model.take());
     }
     return parts;
-  }
-
-  private crest(x0: number, x1: number, z0: number, z1: number): TurboPoint[] {
-    const { STEP_M, REACH, BEND_COST, ROAD_CLEAR_M, SPLITS } = TurboFarWall, columns = Math.floor((x1 - x0) / STEP_M), rows = Math.floor((z1 - z0) / STEP_M), worth: number[][] = [], came: number[][] = [];
-    for (let column = 0; column <= columns; column++) {
-      worth.push([]); came.push([]);
-      for (let row = 0; row <= rows; row++) {
-        const x = x0 + column * STEP_M, z = z0 + row * STEP_M, own = this.line.near(x, z, ROAD_CLEAR_M) ? -4000 : this.land.heightAt(x, z); let best = column ? -Infinity : 0, from = row;
-        if (column) for (let bend = -REACH; bend <= REACH; bend++) { const before = worth[column - 1][row + bend]; if (before !== undefined && before - bend * bend * BEND_COST > best) { best = before - bend * bend * BEND_COST; from = row + bend; } }
-        worth[column].push(best + own); came[column].push(from);
-      }
-    }
-    let row = worth[columns].indexOf(Math.max(...worth[columns])); const spots: TurboPoint[] = [];
-    for (let column = columns; column >= 0; column--) { spots.push(new this.three.Vector3(x0 + column * STEP_M, 0, z0 + row * STEP_M)); row = came[column][row]; }
-    return this.eased(new this.three.CatmullRomCurve3(spots.reverse()).getPoints(columns * SPLITS));
-  }
-
-  private eased(path: TurboPoint[]): TurboPoint[] {
-    const { EASE } = TurboFarWall, last = path.length - 1;
-    const once = (from: TurboPoint[]) => from.map((_, k) => { const reach = Math.min(EASE, k, last - k), sum = new this.three.Vector3(); for (let n = -reach; n <= reach; n++) sum.add(from[k + n]); return sum.divideScalar(reach * 2 + 1); });
-    return once(once(path));
   }
 
   private seated(path: TurboPoint[]): TurboFarWallSpot[] {
