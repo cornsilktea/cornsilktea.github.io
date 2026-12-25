@@ -260,6 +260,7 @@ class ArenaWarBuilder {
     this.rep('    static ROOT = "teambattle/rooms";', '    static ROOT = "arenawar/rooms";');
     this.rep('    static RESUME_KEY = TrialServer.storageKey("tba_resume_v1");', '    static RESUME_KEY = "arw_resume_v1";');
     this.rep('    static SEAT_KEY = TrialServer.storageKey("tba_seat_v1");', '    static SEAT_KEY = "arw_seat_v1";');
+    this.rep('    static NOTE_KEY = TrialServer.storageKey("tba_return_v1");', '    static NOTE_KEY = "arw_return_v1";');
     this.rep('    static RELOAD_KEY = "tba_gl_reload_v1";', '    static RELOAD_KEY = "arw_gl_reload_v1";');
     this.rep('    static FILE = "games/30.team-battle/build.json";', '    static FILE = "games/45.arena-war/build.json";');
     this.rep('    static MEMO_KEY = "tba_build_v1";', '    static MEMO_KEY = "arw_build_v1";');

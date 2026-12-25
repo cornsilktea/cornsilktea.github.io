@@ -1345,6 +1345,7 @@ SinglePassMaterials.enable(THREE);
     static RESUME_SAVE_MS = 20000;
     saveResume() { var services = this.services;
       if (services.replay && services.replay.active()) return;
+      services.matchReturn.save();
       if (!services.session.room || services.session.leaving || !services.session.players[services.session.myId]) return;
       try { sessionStorage.setItem(RoomResume.RESUME_KEY, JSON.stringify({ code: services.session.room.code, id: services.session.myId, me: services.session.players[services.session.myId], at: Date.now() })); } catch (e) {}
       services.seats.remember();
@@ -1360,7 +1361,10 @@ SinglePassMaterials.enable(THREE);
       if (services.roster.countIn(ps, me.team, services.session.myId) < MatchRules.TEAM_MAX) return me.team;
       return services.roster.countIn(ps, "spec", services.session.myId) < MatchRules.SPEC_MAX ? "spec" : null;
     }
-    tryResume() { var services = this.services;
+    tryResume() { var resume = this;
+      this.services.matchReturn.auto(function () { resume.resumeRoom(); });
+    }
+    resumeRoom() { var services = this.services;
       var s = services.resume.readResume();
       if (!s || !services.backend.db) { services.resume.clearResume(); services.seats.reclaimSaved(); return; }
       var ref = services.backend.db.ref(RoomSession.ROOT + "/" + s.code);
@@ -1384,6 +1388,7 @@ SinglePassMaterials.enable(THREE);
     static SEAT_KEY = TrialServer.storageKey("tba_seat_v1");
     static SEAT_MS = 900000;
     static LIVE = { countdown: true, playing: true };
+    static SEATED = { countdown: true, playing: true, ended: true };
     static SEAT_MODES = { pvp: true, cup: true };
     static ROOM_FIELDS = ["status", "mode", "players", "roster", "draft", "lineup", "startAt", "pauseAt", "pausedMs", "trial"];
     constructor(services) { this.services = services; }
@@ -1452,7 +1457,7 @@ SinglePassMaterials.enable(THREE);
     }
     returnRecord(info, id, last) { var services = this.services;
       var r = info.roster && info.roster[id];
-      if (!SeatReclaim.LIVE[info.status]) return last;
+      if (!SeatReclaim.SEATED[info.status] || !info.roster) return last;
       if (r && !r.ai && r.s) return Object.assign({}, last, { team: r.team, slot: r.s, characterType: r.c });
       return Object.assign({}, last, { team: "spec", slot: null });
     }
@@ -1514,12 +1519,59 @@ SinglePassMaterials.enable(THREE);
       }).catch(function () { services.lobby.startMsg(""); });
     }
   }
+  class MatchReturn {
+    static NOTE_KEY = TrialServer.storageKey("tba_return_v1");
+    static TAB_MS = 180000;
+    static DEVICE_MS = 900000;
+    constructor(services) { this.services = services; this.busy = false; }
+    save() { var flow = this.services.randomMatch.flow, note = flow && flow.returnNote();
+      if (!note) return;
+      var text = JSON.stringify({ note: note, at: Date.now() });
+      this.write(sessionStorage, text); this.write(localStorage, text);
+    }
+    write(storage, text) { try { storage.setItem(MatchReturn.NOTE_KEY, text); } catch (e) {} }
+    forget() { [sessionStorage, localStorage].forEach(function (storage) { try { storage.removeItem(MatchReturn.NOTE_KEY); } catch (e) {} }); }
+    read(storage, keepMs) {
+      var saved = null;
+      try { saved = JSON.parse(storage.getItem(MatchReturn.NOTE_KEY) || "null"); } catch (e) { saved = null; }
+      var fresh = !!saved && !!saved.note && !!saved.note.member && Date.now() - saved.at < keepMs;
+      return fresh && saved.note.member.nick === this.services.randomMatch.nick() ? saved.note : null;
+    }
+    tabNote() { return this.read(sessionStorage, MatchReturn.TAB_MS); }
+    deviceNote() { return this.read(localStorage, MatchReturn.DEVICE_MS); }
+    autoNote() { var tab = this.tabNote(), device = tab ? null : this.deviceNote();
+      return tab || (device && device.ticket ? device : null);
+    }
+    noteFor(code) { var note = this.tabNote() || this.deviceNote();
+      return note && (note.code === code || (!!note.ticket && note.ticket.room === code)) ? note : null;
+    }
+    auto(otherwise) { this.go(this.autoNote(), otherwise); }
+    byCode(code, otherwise) { this.go(this.noteFor(code), otherwise); }
+    go(note, otherwise) { var services = this.services, self = this, flow = note && !this.busy ? services.randomMatch.ready() : null;
+      if (!flow || flow.inParty() || services.session.room) { otherwise(); return; }
+      var idBefore = services.session.myId;
+      this.busy = true;
+      services.session.myId = note.id;
+      services.lobby.startMsg(note.ticket ? "하던 경기로 다시 들어가는 중…" : "팀 대기실로 다시 들어가는 중…");
+      flow.resume(note).catch(function () { return flow.inParty(); }).then(function (back) {
+        self.busy = false;
+        services.lobby.startMsg("");
+        if (back) { if (!services.session.room) { services.resume.clearResume(); services.seats.forget(); } return; }
+        services.session.myId = idBefore;
+        self.forget();
+        otherwise();
+      });
+    }
+  }
   class StartLineup {
     static PATH = "lineup";
     constructor(services) { this.services = services; }
     static accountOf(player) { return (player && player.acct && player.acct.u) || null; }
     static samePerson(entry, account, nick) {
       return entry.u && account ? entry.u === account : !!nick && entry.n === nick;
+    }
+    signIn(ref, id, player) { var user = window.PORTAL_USER;
+      ref.child(StartLineup.PATH + "/" + id).set({ t: player.team, n: player.nickname || "", c: player.characterType || null, u: user ? user.uid : null }).catch(function () { return undefined; });
     }
     entries() { var services = this.services, ps = services.session.players, list = {};
       services.session.humans(ps).filter(function (id) { return services.roster.isPlayingTeam(ps[id].team); }).forEach(function (id) {
@@ -7664,7 +7716,7 @@ SinglePassMaterials.enable(THREE);
       if (services.replay.active()) return;
       this.endStep("banner", function () { services.bannerLedger.flush(); });
       this.endStep("match", function () { services.randomMatch.matchEnded(); });
-      if (!enteredAlreadyEnded) this.endStep("account", function () { services.accountRecorder.matchEnded(); });
+      this.endStep("account", function () { if (!enteredAlreadyEnded) services.accountRecorder.matchEnded(); else if (services.randomMatch.ticket()) services.accountRecorder.returnedAfterEnd(AccountMatchRecorder.RETURN_TRIES); });
       if (!services.match.game) return;
       services.perf.matchEnded();
       services.match.game.forceNet = true;
@@ -18268,6 +18320,8 @@ SinglePassMaterials.enable(THREE);
   }
   class AccountMatchRecorder {
     static SETTLE_MS = 2500;
+    static RETURN_TRIES = 20;
+    static RETURN_RETRY_MS = 300;
     constructor(services) { var self = this; this.services = services; this.sender = new AccountMatchSender(function () { return AccountStatsStore.open(); }); this.guard = new AccountPendingGuard(this.sender, function () { return self.forfeitReport(); }); this.leftoverSettled = false; }
     loggedIn() { return !Environment.SILENT_RUN && !!window.PORTAL_USER; }
     matchEnded() { var services = this.services, self = this;
@@ -18280,6 +18334,11 @@ SinglePassMaterials.enable(THREE);
         if (room && room.winner && !snap.winner) { snap.winner = room.winner; snap.final = room.final; }
         self.send(services.accountReport.build(snap, false, 1));
       }, AccountMatchRecorder.SETTLE_MS);
+    }
+    returnedAfterEnd(triesLeft) { var services = this.services, self = this, room = services.session.room;
+      if (!room || room.status !== "ended") return;
+      if (room.roster && services.resultBoard.roster.entries[services.session.myId]) { this.matchEnded(); return; }
+      if (triesLeft > 0) setTimeout(function () { self.returnedAfterEnd(triesLeft - 1); }, AccountMatchRecorder.RETURN_RETRY_MS);
     }
     forfeitApplies() { var services = this.services, room = services.session.room;
       return this.loggedIn() && !!room && room.mode === TeamBattlePlan.CUP_MODE && room.status === "playing" && !!room.roster && !!room.roster[services.session.myId]
@@ -18297,8 +18356,9 @@ SinglePassMaterials.enable(THREE);
     stash(report) { if (report && report.myIndex >= 0) this.sender.stash(report); }
     settleLeftover() {
       if (this.leftoverSettled || !this.loggedIn() || !AccountStatsStore.open()) return;
+      var ticket = this.services.randomMatch.ticket();
       this.leftoverSettled = true;
-      this.sender.settle();
+      this.sender.settle(ticket ? ticket.matchId : undefined);
     }
     send(report) {
       if (!report || report.myIndex < 0) return;
@@ -19911,6 +19971,7 @@ SinglePassMaterials.enable(THREE);
     static PLAYED_STATUS = ["countdown", "playing", "ended"];
     constructor(services) { this.services = services; this.flow = null; this.quiet = false; this.startGuard = 0; this.matchedAt = 0; }
     ready() { var services = this.services;
+      if (this.flow) this.flow.useId(services.session.myId);
       if (this.flow || !services.backend.db) return this.flow;
       var options = { gameRoot: "teambattle", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "teambattle", clientVersion: ArenaBuild.NUMBER, newerBuild: function (build) { services.builds.catchUp(build); }, playedOnly: true, partyLimit: ArenaRandomMatch.PARTY_LIMIT, matcher: new MkVersusMatcher(ArenaRandomMatch.PARTY_LIMIT, ArenaRandomMatch.MATCHER_TIMING), allowBots: true, aiFallbackMs: ArenaRandomMatch.AI_FALLBACK_MS, actionsMount: Dom.$("partyActions"), stats: new AccountStatsOpener(function () { services.myStats.open(); }, new AccountLazyGuard(function () { return services.accountRecorder.guard; })),
         intro: "팀을 짜고(빈 자리는 🤖 AI 추가) 매칭 시작을 누르면 아무 팀과 3대3 대회모드로 만나요. 맵은 무작위예요." };
@@ -19928,9 +19989,12 @@ SinglePassMaterials.enable(THREE);
       flow.create().then(function (msg) { services.lobby.startMsg(msg); }, function () { services.lobby.startMsg("랜덤 매칭 방을 만들지 못했어요. (데이터베이스 규칙을 확인해 주세요)"); })
         .then(function () { Dom.$("btnRandom").disabled = false; });
     }
-    joinByCode() { var services = this.services, flow = this.ready();
+    joinByCode() { var services = this.services, self = this, flow = this.ready();
       var code = Dom.$("joinCode").value.replace(/\D/g, "");
       if (!flow || code.length !== 5) { services.session.joinRoom(); return; }
+      services.matchReturn.byCode(code, function () { self.joinParty(code); });
+    }
+    joinParty(code) { var services = this.services, flow = this.ready();
       Dom.$("btnJoin").disabled = true;
       flow.tryJoin(code).then(function (r) {
         Dom.$("btnJoin").disabled = false;
@@ -19939,7 +20003,8 @@ SinglePassMaterials.enable(THREE);
     }
     codeTaken(code) { var flow = this.ready(); return flow ? flow.codeTaken(code).catch(function () { return false; }) : Promise.resolve(false); }
     updateMe() { if (this.flow) this.flow.updateMe(); }
-    member() { var services = this.services; return { nick: services.nick.name || "학생", joinedAt: services.clock.now(), look: null }; }
+    nick() { return this.services.nick.name || "학생"; }
+    member() { var services = this.services; return { nick: this.nick(), joinedAt: services.clock.now(), look: null }; }
     create(plan) { var services = this.services, myId = services.session.myId;
       var t = services.clock.now(), arena = MapCatalog.IDS[plan.seed % MapCatalog.IDS.length], assign = {}, players = {};
       [0, 1].forEach(function (side) {
@@ -19968,16 +20033,19 @@ SinglePassMaterials.enable(THREE);
       });
     }
     discard(made) { return this.services.backend.db.ref(RoomSession.ROOT + "/" + made.room).remove(); }
-    enterRoom(ticket, hosting) { var services = this.services, myId = services.session.myId;
-      var ref = services.backend.db.ref(RoomSession.ROOT + "/" + ticket.room), self = this;
-      function enter() { document.body.classList.add("mkMatched"); services.session.enterRoom(ticket.room); self.watchStart(); return true; }
-      if (hosting) return Promise.resolve(enter());
-      return Promise.all(["players", "status", "assign/" + myId].map(function (k) { return ref.child(k).once("value"); })).then(function (a) {
-        var players = a[0].val(), team = a[2].val();
-        if (!players || a[1].val() !== "lobby" || !team) return false;
-        return ref.child("players/" + myId).set(Object.assign(services.session.newPlayer(team, services.clock.now(), players), services.versus.seatExtra())).then(enter);
+    enterRoom(ticket, hosting, returning) { var services = this.services, myId = services.session.myId, self = this;
+      var ref = services.backend.db.ref(RoomSession.ROOT + "/" + ticket.room), team = ArenaRandomMatch.SIDE_TEAMS[ticket.side];
+      function enter(player) { document.body.classList.add("mkMatched"); services.session.enterRoom(ticket.room); services.lineup.signIn(ref, myId, player); self.watchStart(); return true; }
+      if (hosting && !returning) return Promise.resolve(enter(this.seatOn(team, {})));
+      return services.seats.readRoom(ref).then(function (info) {
+        if (info.status === null || (info.status === "lobby" && services.roster.countIn(info.players, team, myId) >= MatchRules.TEAM_MAX)) return false;
+        return services.seats.returnTo(ref, info, myId, info.players[myId] || self.seatOn(team, info.players)).then(function (record) {
+          if (!returning && !services.roster.isPlayingTeam(record.team)) return false;
+          return ref.child("players/" + myId).set(record).then(function () { return enter(record); });
+        });
       });
     }
+    seatOn(team, players) { var services = this.services; return Object.assign(services.session.newPlayer(team, services.clock.now(), players), services.versus.seatExtra()); }
     leaveRoom() { var services = this.services;
       if (!services.session.room) return;
       this.quiet = true;
@@ -19991,8 +20059,9 @@ SinglePassMaterials.enable(THREE);
       services.screens.showScreen("start"); services.lobby.startMsg(msg);
     }
     startMatch() { var services = this.services; services.versus.startAfterShow(function () { services.launcher.startGame(); }); }
-    showParty() { var services = this.services; services.screens.showScreen("party"); services.nick.refreshNick(); services.versus.loadMine(); }
-    showStart(message) { var services = this.services; services.screens.showScreen("start"); services.lobby.startMsg(message); }
+    noteChanged() { this.services.matchReturn.save(); }
+    showParty() { var services = this.services; services.matchReturn.save(); services.screens.showScreen("party"); services.nick.refreshNick(); services.versus.loadMine(); }
+    showStart(message) { var services = this.services; services.matchReturn.forget(); services.screens.showScreen("start"); services.lobby.startMsg(message); }
     presentIds() { var services = this.services; return services.session.room ? services.session.humans(services.session.players) : []; }
     progress() { var services = this.services, room = services.session.room;
       if (!room || room.status !== "playing" || !room.startAt) return 0;
@@ -20148,6 +20217,7 @@ SinglePassMaterials.enable(THREE);
       services.resume = new RoomResume(services);
       services.seats = new SeatReclaim(services);
       services.lineup = new StartLineup(services);
+      services.matchReturn = new MatchReturn(services);
       services.shelter = new RoomShelter(services);
       services.gpuGuard = new RenderContextGuard(services);
       services.lobby = new LobbyView(services);

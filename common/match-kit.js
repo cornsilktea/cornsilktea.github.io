@@ -734,6 +734,29 @@ class MkPartyDirectory {
         }).catch(() => undefined);
         return reclaimed;
     }
+    // 튕겨서 비었던 내 자리(id)에 다시 앉는다. 팀 전체 상태(찾기·표·팀장)는 남은 친구들이 쓰는 중이라 건드리지 않는다.
+    // reclaim 은 혼자 쓰던 대기실만 되찾고, join 은 새 사람으로 들어가서 찾는 중이면 막히므로 돌아오는 길로는 못 쓴다.
+    async reseat(code, id, member) {
+        let seated = false;
+        await this.database.ref(this.paths.party(code)).transaction((current) => {
+            seated = false;
+            const record = current;
+            if (record === null)
+                return null;
+            if (!record.leaderId)
+                return undefined;
+            const members = record.members || {};
+            if (!members[id] && Object.keys(members).length >= this.limit)
+                return undefined;
+            members[id] = member;
+            record.members = members;
+            record.bots = Math.max(0, Math.min(record.bots || 0, this.limit - Object.keys(members).length));
+            record.leftAt = null;
+            seated = true;
+            return record;
+        }).catch(() => undefined);
+        return seated;
+    }
     async exists(code) {
         const snapshot = await this.database.ref(this.paths.party(code) + "/members").once("value");
         return snapshot.exists();
@@ -822,6 +845,14 @@ class MkParty {
     connect() {
         this.ref.child("members/" + this.myId).onDisconnect().remove();
         this.listener = this.ref.on("value", (snapshot) => this.apply(snapshot.val()));
+    }
+    // 돌아온 학생에게는 이미 아는 판이라 표 알림(onTicket)을 다시 내지 않는다.
+    skipTicket(matchId) {
+        if (matchId)
+            this.handled.add(matchId);
+    }
+    me() {
+        return this.lastMe;
     }
     isLeader() {
         return !!this.record && this.record.leaderId === this.myId;
@@ -1574,6 +1605,7 @@ class MkRandomFlow {
         this.streakArmedFor = "";
         this.statsArmedFor = "";
         this.playedFor = "";
+        this.seenMatch = "";
         this.seenRivals = new Set();
         this.paths = MkPaths.forGame(options.gameRoot, options.queue);
         this.directory = new MkPartyDirectory(database, clock, this.paths, options.partyLimit);
@@ -1628,6 +1660,27 @@ class MkRandomFlow {
         if (outcome.ok)
             this.attach(code);
         return { handled: true, message: outcome.message };
+    }
+    // 게임이 예전 자리를 되찾으면서 내 아이디를 바꾸면 여기도 맞춘다. 팀에 있는 동안은 그 팀의 자리 아이디를 지켜야 하므로 바꾸지 않는다.
+    useId(id) {
+        if (!this.party)
+            this.myId = id;
+    }
+    // 지금 튕기면 돌아올 때 필요한 것. 팀 대기실에 없으면 null.
+    returnNote() {
+        const member = this.party && this.party.me();
+        return this.party && member ? { code: this.party.code, id: this.myId, member, ticket: this.current, seen: this.seenMatch } : null;
+    }
+    // 튕기기 전 팀 대기실(하던 판이 있으면 그 판까지)로 돌아간다. 팀이 사라졌거나 자리가 찼으면 false.
+    async resume(note) {
+        if (this.party || !(await this.directory.reseat(note.code, note.id, note.member)))
+            return false;
+        this.myId = note.id;
+        this.seenMatch = note.seen;
+        this.attach(note.code, note.ticket);
+        if (note.ticket)
+            await this.receiveTicket(note.ticket, true);
+        return true;
     }
     async codeTaken(code) {
         return this.directory.exists(code);
@@ -1758,23 +1811,38 @@ class MkRandomFlow {
         else
             this.hooks.showStart(note);
     }
-    attach(code) {
+    // returnTo: 돌아가는 판. 있으면 대기실 화면을 거치지 않고, 그 판은 아직 하는 중이라 패배로 정산하지 않는다.
+    attach(code, returnTo = null) {
         const party = new MkParty(this.database, this.clock, this.paths, code, this.myId, this.options.partyLimit);
         this.party = party;
         party.onChange = () => {
+            this.tellNote();
             this.render();
             this.tickSeconds(!!party.searching());
         };
-        party.onTicket = (ticket) => this.receiveTicket(ticket);
+        // 내가 방장인데 이 화면에 대기열이 없으면, 방을 만들자마자 튕겼다가 돌아온 것이다. 새로 만들지 않고 그 방에 다시 앉는다.
+        party.onTicket = (ticket) => this.receiveTicket(ticket, ticket.host === this.myId && !this.queue);
         party.onClosed = (message) => this.dropParty(message);
+        party.skipTicket(this.seenMatch);
+        if (returnTo)
+            party.skipTicket(returnTo.matchId);
         party.connect();
         this.panel.setNotice("");
         this.panel.setStreak(this.streak.current());
-        this.streak.load().then(() => { this.panel.setStreak(this.streak.current()); this.render(); });
+        this.settleLost(returnTo ? returnTo.matchId : "");
+        if (!returnTo)
+            this.hooks.showParty();
+    }
+    tellNote() {
+        if (this.hooks.noteChanged)
+            this.hooks.noteChanged();
+    }
+    // 결과 없이 사라진 판을 패배로 정산한다(연승·계정 전적). keepMatchId 는 지금 돌아가는 판이라 남겨 둔다.
+    settleLost(keepMatchId = "") {
+        this.streak.load(keepMatchId).then(() => { this.panel.setStreak(this.streak.current()); this.render(); });
         const guard = this.guard();
         if (guard)
-            guard.settle();
-        this.hooks.showParty();
+            guard.settle(keepMatchId || undefined);
     }
     async toggleSearch() {
         const party = this.party;
@@ -1804,24 +1872,28 @@ class MkRandomFlow {
         }
         this.render();
     }
-    async receiveTicket(ticket) {
+    async receiveTicket(ticket, returning = false) {
         if (this.queue)
             this.queue.stop();
         this.tickSeconds(false);
         this.hooks.leaveRoom();
         this.current = ticket;
+        this.seenMatch = ticket.matchId;
+        this.tellNote();
         this.reported = false;
         this.seenRivals.clear();
         if (this.party)
             this.sign.put(this.party, this.options.matcher.busyMs, !(ticket.rivals || []).length);
         const hosting = ticket.host === this.myId;
-        const entered = await this.hooks.enterRoom(ticket, hosting).catch(() => false);
+        const entered = await this.hooks.enterRoom(ticket, hosting, returning).catch(() => false);
         if (!entered) {
             this.current = null;
             if (this.party)
                 this.party.clearTicket(ticket.matchId);
+            if (returning)
+                this.settleLost();
             this.hooks.showParty();
-            this.panel.setNotice("경기장에 들어가지 못했어요. 다시 매칭해 주세요.");
+            this.panel.setNotice(returning ? "하던 경기가 이미 끝났어요." : "경기장에 들어가지 못했어요. 다시 매칭해 주세요.");
             return;
         }
         this.armMatch();
@@ -2013,9 +2085,14 @@ class MkPersonalStreak {
         return MkStreakMath.label(this.value.n);
     }
     // 읽었을 때 결과 없는 판이 남아 있으면 그 판은 이 화면에서 진행 중이 아니니(새로 연 화면) 패배로 정산해 둔다.
-    load() {
+    // keepMatchId 는 튕겼다가 지금 돌아가는 판이라 남겨 둔다.
+    load(keepMatchId = "") {
         this.pending = this.pending.then(() => this.read()).then((raw) => {
             const stored = MkStreakMath.normalize(raw);
+            if (stored.p && keepMatchId && stored.p === MkStreakMath.key(keepMatchId)) {
+                this.value = stored;
+                return undefined;
+            }
             this.value = MkStreakMath.settle(stored);
             return stored.p ? this.save(this.value).catch(() => undefined) : undefined;
         }, () => undefined);
