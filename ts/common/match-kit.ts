@@ -950,7 +950,8 @@ class MkPartyDirectory {
 
   // 튕겨서 비었던 내 자리(id)에 다시 앉는다. 팀 전체 상태(찾기·표·팀장)는 남은 친구들이 쓰는 중이라 건드리지 않는다.
   // reclaim 은 혼자 쓰던 대기실만 되찾고, join 은 새 사람으로 들어가서 찾는 중이면 막히므로 돌아오는 길로는 못 쓴다.
-  async reseat(code: string, id: string, member: MkMember): Promise<boolean> {
+  // aloneOk 가 false 면(튕긴 지 오래됐으면) 친구가 아직 남아 있는 팀에만 앉는다. 연결 오류는 던져서 부른 쪽이 다시 시도하게 한다.
+  async reseat(code: string, id: string, member: MkMember, aloneOk: boolean = true): Promise<boolean> {
     let seated = false;
     await this.database.ref(this.paths.party(code)).transaction((current) => {
       seated = false;
@@ -959,13 +960,14 @@ class MkPartyDirectory {
       if (!record.leaderId) return undefined;
       const members = record.members || {};
       if (!members[id] && Object.keys(members).length >= this.limit) return undefined;
+      if (!aloneOk && !Object.keys(members).some((other) => other !== id)) return undefined;
       members[id] = member;
       record.members = members;
       record.bots = Math.max(0, Math.min(record.bots || 0, this.limit - Object.keys(members).length));
       record.leftAt = null;
       seated = true;
       return record;
-    }).catch(() => undefined);
+    });
     return seated;
   }
 
@@ -1062,6 +1064,11 @@ class MkParty {
   // 돌아온 학생에게는 이미 아는 판이라 표 알림(onTicket)을 다시 내지 않는다.
   skipTicket(matchId: string): void {
     if (matchId) this.handled.add(matchId);
+  }
+
+  // 돌아온 학생의 자리는 첫 자료가 오기 전에도 이전 연결의 늦은 onDisconnect 가 지울 수 있다. 내 자리를 미리 알아야 나가지 않고 되살린다.
+  expectSeat(member: MkMember): void {
+    this.lastMe = member;
   }
 
   me(): MkMember | null {
@@ -1832,6 +1839,8 @@ class MkRandomFlow {
   private fallbackFor = 0;
   private streakArmedFor = "";
   private statsArmedFor = "";
+  // 돌아가는 방에 들어가다 연결 오류가 나면 이만큼씩 쉬고 다시 시도한다. 방이 없는 것(false)과 달라서 바로 졌다고 정산하면 안 된다.
+  private static readonly RETURN_WAITS_MS = [1000, 2000, 4000, 8000];
   private playedFor = "";
   private seenMatch = "";
   private readonly seenRivals = new Set<string>();
@@ -1914,11 +1923,11 @@ class MkRandomFlow {
   }
 
   // 튕기기 전 팀 대기실(하던 판이 있으면 그 판까지)로 돌아간다. 팀이 사라졌거나 자리가 찼으면 false.
-  async resume(note: MkReturnNote): Promise<boolean> {
-    if (this.party || !(await this.directory.reseat(note.code, note.id, note.member))) return false;
+  async resume(note: MkReturnNote, aloneOk: boolean = true): Promise<boolean> {
+    if (this.party || !(await this.directory.reseat(note.code, note.id, note.member, aloneOk))) return false;
     this.myId = note.id;
     this.seenMatch = note.seen;
-    this.attach(note.code, note.ticket);
+    this.attach(note.code, note.ticket, note.member);
     if (note.ticket) await this.receiveTicket(note.ticket, true);
     return true;
   }
@@ -2049,7 +2058,7 @@ class MkRandomFlow {
   }
 
   // returnTo: 돌아가는 판. 있으면 대기실 화면을 거치지 않고, 그 판은 아직 하는 중이라 패배로 정산하지 않는다.
-  private attach(code: string, returnTo: MkTicket | null = null): void {
+  private attach(code: string, returnTo: MkTicket | null = null, seat: MkMember | null = null): void {
     const party = new MkParty(this.database, this.clock, this.paths, code, this.myId, this.options.partyLimit);
     this.party = party;
     party.onChange = () => {
@@ -2062,6 +2071,7 @@ class MkRandomFlow {
     party.onClosed = (message) => this.dropParty(message);
     party.skipTicket(this.seenMatch);
     if (returnTo) party.skipTicket(returnTo.matchId);
+    if (seat) party.expectSeat(seat);
     party.connect();
     this.panel.setNotice("");
     this.panel.setStreak(this.streak.current());
@@ -2114,7 +2124,8 @@ class MkRandomFlow {
     this.seenRivals.clear();
     if (this.party) this.sign.put(this.party, this.options.matcher.busyMs, !(ticket.rivals || []).length);
     const hosting = ticket.host === this.myId;
-    const entered = await this.hooks.enterRoom(ticket, hosting, returning).catch(() => false);
+    const entered = await this.enterMatchRoom(ticket, hosting, returning ? MkRandomFlow.RETURN_WAITS_MS : []);
+    if (returning && this.current !== ticket) return;
     if (!entered) {
       this.current = null;
       if (this.party) this.party.clearTicket(ticket.matchId);
@@ -2127,6 +2138,15 @@ class MkRandomFlow {
     if (hosting) {
       this.clearStartTimer();
       this.startTimer = setTimeout(() => this.startNow(), this.options.startWaitMs || MkRandomFlow.START_WAIT_MS);
+    }
+  }
+
+  private async enterMatchRoom(ticket: MkTicket, hosting: boolean, waits: readonly number[]): Promise<boolean> {
+    for (let tries = 0; ; tries++) {
+      try { return await this.hooks.enterRoom(ticket, hosting, waits.length > 0); } catch { /* 연결 오류 */ }
+      if (tries >= waits.length) return false;
+      await new Promise((resolve) => setTimeout(resolve, waits[tries]));
+      if (this.current !== ticket) return false;
     }
   }
 

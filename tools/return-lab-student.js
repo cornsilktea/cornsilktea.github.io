@@ -12,11 +12,17 @@ class LabLine extends EventTarget {
     this.incoming = [];
     this.outgoing = [];
     this.onmessage = null;
+    // 진짜 Firebase 는 서버 자료가 올 때까지 읽기를 기다린다. fbmock 은 바로 "비어 있음"으로 답하므로 처음 자료(tree)가 온 뒤에 읽게 한다.
+    this.synced = false;
+    this.whenSynced = new Promise((resolve) => { this.markSynced = resolve; });
     this.channel.onmessage = (event) => { if (this.offline) this.incoming.push(event.data); else this.deliver(event.data); };
     LabLine.current = this;
   }
 
-  deliver(data) { if (this.onmessage && !this.dead) this.onmessage({ data }); }
+  deliver(data) {
+    if (this.onmessage && !this.dead) this.onmessage({ data });
+    if (data.t === "tree" && !this.synced) { this.synced = true; this.markSynced(); }
+  }
   postMessage(data) {
     if (this.dead) return;
     if (this.offline) this.outgoing.push(data); else this.channel.postMessage(data);
@@ -88,6 +94,11 @@ class LabStudent {
   attachDatabase() {
     const student = this, prototype = Object.getPrototypeOf(firebase.database().ref("x"));
     const plainOn = prototype.on;
+    ["once", "transaction"].forEach((name) => {
+      const plain = prototype[name];
+      prototype[name] = function (...args) { return LabLine.current.synced ? plain.apply(this, args) : LabLine.current.whenSynced.then(() => plain.apply(this, args)); };
+    });
+    const early = new Set();
     prototype.onDisconnect = function () {
       const path = this.path;
       return {
@@ -97,7 +108,12 @@ class LabStudent {
       };
     };
     prototype.on = function (event, listener) {
-      if (this.path !== ".info/connected") return plainOn.call(this, event, listener);
+      if (this.path !== ".info/connected") {
+        if (LabLine.current.synced) return plainOn.call(this, event, listener);
+        early.add(listener);
+        LabLine.current.whenSynced.then(() => { if (early.delete(listener)) plainOn.call(this, event, listener); });
+        return listener;
+      }
       student.connectedListeners.push(listener);
       setTimeout(() => listener(student.connectedSnapshot()), 0);
       return listener;
@@ -105,7 +121,7 @@ class LabStudent {
     const plainOff = prototype.off;
     prototype.off = function (event, listener) {
       if (this.path === ".info/connected") student.connectedListeners = student.connectedListeners.filter((other) => other !== listener);
-      else plainOff.call(this, event, listener);
+      else if (!early.delete(listener)) plainOff.call(this, event, listener);
     };
     firebase.apps = [];
   }

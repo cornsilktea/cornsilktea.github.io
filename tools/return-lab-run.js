@@ -73,7 +73,7 @@ class ReturnLabRun {
     await Promise.all(Array.from({ length: this.lanes }, (_, lane) => this.lane(port, lane)));
     files.close();
     console.log("통과 " + this.passed + " / 실패 " + this.failed);
-    process.exitCode = this.failed ? 1 : 0;
+    process.exit(this.failed ? 1 : 0);
   }
 }
 

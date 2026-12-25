@@ -703,6 +703,8 @@
           <div id="lagGaps" class="stats-box"></div>
           <p class="msg" id="lagStudentMsg"></p>
           <div id="lagStudents" class="stats-box"></div>
+          <p class="msg" id="lagCrashMsg"></p>
+          <div id="lagCrashes" class="stats-box"></div>
         </div>
 
         <!-- 30번 캐릭터별 MVP율(2026-11-09 선생님 요청): 불러오기를 누를 때 classStats 한 번 + 판 기록이 있는 학생마다 users/<uid>/stats/teambattle/c 를 한 번씩 읽어
@@ -2113,7 +2115,7 @@ class LagDiagPanel {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
-  constructor() { this.loadedDay = null; this.rows = []; }
+  constructor() { this.loadedDay = null; this.rows = []; this.crashes = []; }
 
   bind() {
     $("lagDate").value = LagDiagPanel.today();
@@ -2135,14 +2137,18 @@ class LagDiagPanel {
     $("lagGapMsg").textContent = "";
     $("lagStudents").textContent = "";
     $("lagStudentMsg").textContent = "";
+    $("lagCrashes").textContent = "";
+    $("lagCrashMsg").textContent = "";
     say("lagMsg", "불러오는 중…");
     try {
       const r = await fetch(await authedUrl("perfDiag/teambattle/" + day), { cache: "no-store" });
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "읽기 권한이 없습니다. 데이터베이스 규칙(perfDiag)을 콘솔에 게시했는지 확인해 주세요." : "불러오지 못했습니다 (" + r.status + ")");
       const data = (await r.json()) || {};
       if (this.loadedDay !== day) return;
-      this.rows = Object.keys(data).map((k) => data[k] || {});
-      this.names = this.rows.some((row) => row.uid) ? await this.loadNames() : new Map();
+      const all = Object.keys(data).map((k) => data[k] || {});
+      this.crashes = all.filter((row) => row.mode === LagCrashReport.MODE);
+      this.rows = all.filter((row) => row.mode !== LagCrashReport.MODE);
+      this.names = all.some((row) => row.uid) ? await this.loadNames() : new Map();
       if (this.loadedDay !== day) return;
       this.render();
     } catch (e) {
@@ -2175,6 +2181,7 @@ class LagDiagPanel {
     const box = $("lagTable");
     box.textContent = "";
     say("lagMsg", this.rows.length + "개 기록" + (this.rows.length ? "" : " — 이 날짜에는 기록이 없습니다."));
+    new LagCrashReport(this.crashes, this.names || new Map()).render($("lagCrashes"), $("lagCrashMsg"));
     if (!this.rows.length) return;
     const table = el("table"), head = el("tr");
     LagDiagPanel.COLUMNS.forEach(([title]) => head.appendChild(el("th", null, title)));
@@ -2187,6 +2194,30 @@ class LagDiagPanel {
     box.appendChild(table);
     new LagGapReport(this.rows).render($("lagGaps"), $("lagGapMsg"));
     new LagStudentReport(this.rows, this.names || new Map()).render($("lagStudents"), $("lagStudentMsg"));
+  }
+}
+
+/* 튕김 기록(30번 BreakLog): 정상으로 닫히지 않은 화면을 다음에 열 때 한 줄 남긴 것. err 는 "원인|다시 열기까지 초|돌아온 화면", map 은 튕긴 단계, dur 은 켜고 튕기기까지 초.
+   게임 빠르기 표의 평균에 섞이지 않게 mode "crash" 로 따로 둔다. */
+class LagCrashReport {
+  static MODE = "crash";
+  static COLUMNS = ["시각", "학생", "반", "기기", "튕긴 단계", "원인", "켜고 튕기기까지", "다시 열기까지", "돌아온 화면"];
+  constructor(rows, names) { this.rows = rows.slice().sort((a, b) => (b.at || 0) - (a.at || 0)); this.names = names; }
+
+  static span(seconds) { const s = Math.max(0, Math.round(+seconds || 0)); return s < 60 ? s + "초" : Math.floor(s / 60) + "분 " + (s % 60) + "초"; }
+  cells(row) {
+    const [cause, away, back] = String(row.err || "").split("|");
+    return [new Date(row.at || 0).toLocaleTimeString("ko-KR", { hour12: false }), row.uid ? this.names.get(row.uid) || row.uid.slice(0, 6) : "?", row.cls || "-", row.dev || "?", row.map || "?", cause || "?",
+      LagCrashReport.span(row.dur), LagCrashReport.span(away), back || "?"];
+  }
+  render(box, msg) {
+    msg.textContent = this.rows.length ? "튕김 " + this.rows.length + "번" : "튕김 기록이 없습니다.";
+    if (!this.rows.length) return;
+    const table = el("table"), head = el("tr");
+    LagCrashReport.COLUMNS.forEach((title) => head.appendChild(el("th", null, title)));
+    table.appendChild(head);
+    this.rows.forEach((row) => { const tr = el("tr"); this.cells(row).forEach((text) => tr.appendChild(el("td", null, text))); table.appendChild(tr); });
+    box.appendChild(table);
   }
 }
 

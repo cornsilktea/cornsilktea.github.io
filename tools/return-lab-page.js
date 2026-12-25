@@ -80,6 +80,14 @@ class NewTabBreak extends LabBreak {
     if (!seat.session.room && !seat.services.randomMatch.inParty()) seat.typeCode(code);
   }
 }
+// 크롬이 통째로 꺼졌다가 다시 열림: 탭 저장소는 사라지고 기기 저장소만 남으며, 코드는 입력하지 않는다.
+class BrowserBreak extends LabBreak {
+  async act(seat) {
+    seat.student.dieSuddenly();
+    seat.lab.clearTab(seat.who);
+    await seat.reopened(() => seat.window.location.reload());
+  }
+}
 class LeaveBreak extends LabBreak {
   async act(seat) {
     if (seat.session.room) seat.session.leaveRoom(); else seat.element("btnLeaveParty").click();
@@ -91,6 +99,12 @@ class LeaveBreak extends LabBreak {
 // 튕기는 단계. reach 는 앞 단계에서 이 단계까지 데려간다.
 class LabStage {
   constructor(name, reach, inMatch, holdReady) { this.name = name; this.reach = reach; this.inMatch = inMatch; this.holdReady = !!holdReady; }
+  prepare(lab) { return lab.makeParties(); }
+}
+// 랜덤 매칭이 아니라 "게임 만들기"로 연 방. 팀 대기실 없이 바로 방에 들어간다.
+class PlainRoomStage extends LabStage {
+  constructor(name, mateTeam) { super(name, (lab) => lab.openPlainRoom(mateTeam), false); }
+  prepare() { return Promise.resolve(); }
 }
 
 class ReturnLab {
@@ -103,10 +117,12 @@ class ReturnLab {
     new LabStage("밴픽", (lab) => lab.toRoom("draft"), true),
     new LabStage("준비", (lab) => lab.toPicked(), true, true),
     new LabStage("경기", (lab) => lab.toRoom("playing"), true),
-    new LabStage("결과", (lab) => lab.toResult(), true)
+    new LabStage("결과", (lab) => lab.toResult(), true),
+    new PlainRoomStage("일반 방 대기", "red"),
+    new PlainRoomStage("일반 방 관전", "spec")
   ];
   static BREAKS = [new ReloadBreak("새로고침"), new SuddenBreak("갑자기 꺼짐"), new SuddenBreak("늦게 끊김", { dropMs: 9000 }), new LineBreak("인터넷 끊김", { dropMs: 800 }),
-    new GraphicsBreak("3D 꺼짐"), new NewTabBreak("새 탭에서 코드"), new LeaveBreak("직접 나가기")];
+    new GraphicsBreak("3D 꺼짐"), new NewTabBreak("새 탭에서 코드"), new BrowserBreak("크롬 껐다 켬"), new LeaveBreak("직접 나가기")];
   static ROLES = [["H", "팀장"], ["M", "팀원"]];
 
   constructor(query) {
@@ -145,7 +161,7 @@ class ReturnLab {
     }
   }
 
-  async setUp() {
+  async setUp(stage) {
     Object.values(this.seats).forEach((seat) => seat.close());
     this.seats = {}; this.dropDelay = 200; this.holdReady = false;
     await this.sleep(700);
@@ -157,6 +173,9 @@ class ReturnLab {
       this.seats[who] = new LabSeat(this, who);
     });
     for (const seat of Object.values(this.seats)) await seat.ready();
+    await stage.prepare(this);
+  }
+  async makeParties() {
     this.H.services.randomMatch.open();
     this.O.services.randomMatch.open();
     await this.until("팀 대기실 만들기", () => this.H.party && this.O.party && this.H.party.code && this.H.party.members().length === 1);
@@ -165,6 +184,17 @@ class ReturnLab {
     await this.until("친구 입장", () => this.H.party.members().length === 2 && this.M.party && this.M.party.members().length === 2);
     this.H.party.setBots(1); this.O.party.setBots(2);
     await this.sleep(300);
+  }
+
+  async openPlainRoom(mateTeam) {
+    this.H.session.createRoom();
+    await this.until("방 만들기", () => this.H.session.room && this.H.session.players[this.H.id]);
+    this.roomCode = this.H.session.room.code;
+    for (const seat of [this.M, this.O]) { seat.typeCode(this.roomCode); await this.until("방 입장", () => seat.session.room && seat.session.players[seat.id]); }
+    if (mateTeam === "spec") this.M.element("btnSpec").click();
+    await this.until("자리", () => this.H.session.players[this.M.id].team === mateTeam);
+    await this.sleep(400);
+    this.plainTeams = { H: this.H.session.players[this.H.id].team, M: mateTeam };
   }
 
   async search(seat) {
@@ -207,7 +237,8 @@ class ReturnLab {
       if (seat.session.room) wrong.push("직접 나갔는데 방으로 끌려감");
       return wrong;
     }
-    if (!stage.inMatch) { await this.checkParty(expect, seat, mate); return wrong; }
+    if (stage instanceof PlainRoomStage) { await this.checkPlainRoom(expect, seat, who); return wrong; }
+    if (!stage.inMatch) { await this.checkParty(expect, seat, mate, wrong); return wrong; }
     if (stage.name !== "결과") {
       const seated = await expect("원래 방의 원래 팀 자리로 못 돌아감", () => {
         const me = seat.session.room && seat.session.room.code === this.roomCode && seat.session.players[seat.id];
@@ -229,12 +260,20 @@ class ReturnLab {
     this.checkRecords(wrong, who);
     this.checkRecords(wrong, who === "H" ? "M" : "H");
     [mate, seat].forEach((one) => { if (one.session.room) one.element("btnLeaveEnd").click(); });
-    await this.checkParty(expect, seat, mate);
+    await this.checkParty(expect, seat, mate, wrong);
     return wrong;
   }
-  async checkParty(expect, seat, mate) {
-    const good = await expect("팀 대기실로 못 돌아감", () => seat.screen === "party" && seat.party && seat.party.code === this.partyCode);
+  async checkPlainRoom(expect, seat, who) {
+    const good = await expect("방으로 못 돌아감", () => seat.screen === "lobby" && seat.session.room && seat.session.room.code === this.roomCode && !!seat.session.players[seat.id]);
     if (!good) return;
+    await this.sleep(this.dropDelay > 5000 ? 5000 : 500);
+    await expect("원래 팀이 아님", () => this.room().players[seat.id].team === this.plainTeams[who]);
+    await expect("세 명이 아님", () => { const names = Object.values(this.room().players).map((player) => player.nickname).sort(); return names.length === 3 && new Set(names).size === 3; });
+    await expect("방장이 없음", () => !!this.room().players[this.room().hostPlayerId]);
+  }
+  async checkParty(expect, seat, mate, wrong) {
+    const good = await expect("팀 대기실로 못 돌아감", () => seat.screen === "party" && seat.party && seat.party.code === this.partyCode);
+    if (!good) { wrong.push("(지금 화면 " + seat.screen + ", 방 " + (seat.session.room ? seat.session.room.code + " " + seat.session.room.status : "없음") + ", 안내 \"" + seat.message() + "\")"); return; }
     await expect("팀 대기실에 둘이 함께 있지 않음", () => { const people = Object.values(this.tree(seat.flow.paths.parties + "/" + this.partyCode + "/members") || {}).map((member) => member.nick).sort(); return people.length === 2 && people[0] !== people[1]; });
     await expect("친구 화면이 팀 대기실이 아님", () => mate.screen === "party");
     await expect("팀장이 없음", () => { const record = this.tree(seat.flow.paths.parties + "/" + this.partyCode); return !!record.members[record.leaderId]; });
@@ -258,7 +297,7 @@ class ReturnLab {
     let wrong;
     try {
       this.say(name + " … 준비");
-      await this.setUp();
+      await this.setUp(stage);
       this.holdReady = stage.holdReady; this.poking = true;
       await stage.reach(this);
       this.say(name + " … 튕김");
