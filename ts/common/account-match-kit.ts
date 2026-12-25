@@ -399,8 +399,9 @@ class AccountMatchStore<R, P extends AccountMatchPlanBase, N, E extends AccountR
     if (pending && pending.id === key) await this.database.updateRoot({ [this.pendingAddress()]: null });
   }
 
-  async settlePending(): Promise<void> {
-    await this.settleOtherThan("");
+  // keepMatchId: 튕겼다가 지금 돌아가는 판. 그 판의 미리 적은 패배는 결과가 날 때까지 남겨 둔다.
+  async settlePending(keepMatchId?: string): Promise<void> {
+    await this.settleOtherThan(keepMatchId ? AccountMatchKey.of(keepMatchId) : "");
   }
 
   private readPending(): Promise<{ id: string; report: R | null } | null> {
@@ -622,9 +623,9 @@ class AccountMatchSender<R, P extends AccountMatchPlanBase, N, E extends Account
     this.enqueue(() => store.disarm(key));
   }
 
-  settle(): void {
+  settle(keepMatchId?: string): void {
     const store = this.storeOf();
-    if (store) this.enqueue(() => store.settlePending());
+    if (store) this.enqueue(() => store.settlePending(keepMatchId));
     this.flush();
   }
 
@@ -651,8 +652,8 @@ class AccountPendingGuard<R, P extends AccountMatchPlanBase, N, E extends Accoun
     this.sender.disarm(ticket.matchId);
   }
 
-  settle(): void {
-    this.sender.settle();
+  settle(keepMatchId?: string): void {
+    this.sender.settle(keepMatchId);
   }
 }
 
@@ -1208,8 +1209,8 @@ class AccountLazyGuard implements MkMatchGuard {
     this.guard().disarm(ticket);
   }
 
-  settle(): void {
-    this.guard().settle();
+  settle(keepMatchId?: string): void {
+    this.guard().settle(keepMatchId);
   }
 
   private guard(): MkMatchGuard {
