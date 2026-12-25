@@ -381,31 +381,43 @@ class ArenaImageBytes {
         return a.length === b.length && a.every((value, i) => value === b[i]);
     }
 }
+class ArenaColorSheets {
+    static includes(image) {
+        const file = (image.uri || "").split(/[?#]/)[0].split("/").pop() || "";
+        return ArenaColorSheets.NAMES.has(image.name || "") || ArenaColorSheets.NAMES.has(file.replace(/\.[^.]+$/, ""));
+    }
+}
+ArenaColorSheets.NAMES = new Set([
+    "knight_texture", "barbarian_texture", "monstrosity_texture_A", "tiefling_texture", "ranger_texture", "mage_texture", "rogue_texture",
+    "lorekeeper_texture", "cleric_texture", "engineer_texture", "druid_texture", "skeleton_texture", "skeleton_texture_A", "monstercostume_texture_A",
+    "paladin_texture_A", "marksman_texture", "halloweenbits_texture", "hexagons_medieval", "forest_texture", "holiday_bits_texture",
+    "weapons_bits_texture", "restaurantbits_texture", "dungeon_texture", "tools_bits_texture", "resource_bits_texture"
+]);
 class ArenaTextureShrinker {
     constructor(active) {
         this.active = active;
-        this.halved = new WeakMap();
+        this.shrunk = new WeakMap();
     }
     static forDevice() {
         const touch = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
         return new ArenaTextureShrinker(touch && Math.min(screen.width, screen.height) < ArenaTextureShrinker.BOARD_SHORT_SIDE);
     }
-    async shrink(texture) {
+    async shrink(texture, image) {
         if (!this.active)
             return;
-        const asked = this.halved.get(texture.source);
+        const asked = this.shrunk.get(texture.source);
         if (asked)
             return asked;
-        const work = this.halve(texture);
-        this.halved.set(texture.source, work);
+        const work = this.divide(texture, ArenaColorSheets.includes(image) ? ArenaTextureShrinker.SHEET_DIVISOR : ArenaTextureShrinker.DETAIL_DIVISOR);
+        this.shrunk.set(texture.source, work);
         return work;
     }
-    async halve(texture) {
+    async divide(texture, divisor) {
         const image = texture.image;
         if (typeof ImageBitmap === "undefined" || !(image instanceof ImageBitmap) || Math.max(image.width, image.height) < ArenaTextureShrinker.BIG_SIDE)
             return;
         try {
-            texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / 2), resizeHeight: Math.round(image.height / 2), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+            texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / divisor), resizeHeight: Math.round(image.height / divisor), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
             image.close();
         }
         catch {
@@ -415,6 +427,8 @@ class ArenaTextureShrinker {
 }
 ArenaTextureShrinker.BIG_SIDE = 1024;
 ArenaTextureShrinker.BOARD_SHORT_SIDE = 1080;
+ArenaTextureShrinker.DETAIL_DIVISOR = 2;
+ArenaTextureShrinker.SHEET_DIVISOR = 4;
 class ArenaTexturePool {
     constructor(shrinker = ArenaTextureShrinker.forDevice()) {
         this.shrinker = shrinker;
@@ -454,7 +468,7 @@ class ArenaTexturePool {
     async decode(parser, index, source) {
         const texture = await parser.loadTextureImage(index, source, parser.textureLoader);
         if (texture)
-            await this.shrinker.shrink(texture);
+            await this.shrinker.shrink(texture, parser.json.images[source]);
         return texture;
     }
 }
