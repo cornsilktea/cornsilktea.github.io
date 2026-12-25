@@ -369,7 +369,7 @@ class ArenaModelDresser {
 }
 
 interface ArenaTextureDef { readonly source?: number; readonly sampler?: number }
-interface ArenaImageDef { readonly uri?: string; readonly bufferView?: number }
+interface ArenaImageDef { readonly name?: string; readonly uri?: string; readonly bufferView?: number }
 interface ArenaTextureJson { readonly textures: readonly ArenaTextureDef[]; readonly images: readonly ArenaImageDef[]; readonly samplers?: readonly object[] }
 type ArenaGltfLoader = InstanceType<GLTFLoaderClass>;
 type ArenaGltfParser = Parameters<Parameters<ArenaGltfLoader["register"]>[0]>[0];
@@ -406,10 +406,26 @@ class ArenaImageBytes {
   }
 }
 
+class ArenaColorSheets {
+  static readonly NAMES: ReadonlySet<string> = new Set([
+    "knight_texture", "barbarian_texture", "monstrosity_texture_A", "tiefling_texture", "ranger_texture", "mage_texture", "rogue_texture",
+    "lorekeeper_texture", "cleric_texture", "engineer_texture", "druid_texture", "skeleton_texture", "skeleton_texture_A", "monstercostume_texture_A",
+    "paladin_texture_A", "marksman_texture", "halloweenbits_texture", "hexagons_medieval", "forest_texture", "holiday_bits_texture",
+    "weapons_bits_texture", "restaurantbits_texture", "dungeon_texture", "tools_bits_texture", "resource_bits_texture"
+  ]);
+
+  static includes(image: ArenaImageDef): boolean {
+    const file = (image.uri || "").split(/[?#]/)[0].split("/").pop() || "";
+    return ArenaColorSheets.NAMES.has(image.name || "") || ArenaColorSheets.NAMES.has(file.replace(/\.[^.]+$/, ""));
+  }
+}
+
 class ArenaTextureShrinker {
   static readonly BIG_SIDE = 1024;
   static readonly BOARD_SHORT_SIDE = 1080;
-  private readonly halved = new WeakMap<object, Promise<void>>();
+  static readonly DETAIL_DIVISOR = 2;
+  static readonly SHEET_DIVISOR = 4;
+  private readonly shrunk = new WeakMap<object, Promise<void>>();
 
   constructor(private readonly active: boolean) {}
 
@@ -418,20 +434,20 @@ class ArenaTextureShrinker {
     return new ArenaTextureShrinker(touch && Math.min(screen.width, screen.height) < ArenaTextureShrinker.BOARD_SHORT_SIDE);
   }
 
-  async shrink(texture: Three<"Texture">): Promise<void> {
+  async shrink(texture: Three<"Texture">, image: ArenaImageDef): Promise<void> {
     if (!this.active) return;
-    const asked = this.halved.get(texture.source);
+    const asked = this.shrunk.get(texture.source);
     if (asked) return asked;
-    const work = this.halve(texture);
-    this.halved.set(texture.source, work);
+    const work = this.divide(texture, ArenaColorSheets.includes(image) ? ArenaTextureShrinker.SHEET_DIVISOR : ArenaTextureShrinker.DETAIL_DIVISOR);
+    this.shrunk.set(texture.source, work);
     return work;
   }
 
-  private async halve(texture: Three<"Texture">): Promise<void> {
+  private async divide(texture: Three<"Texture">, divisor: number): Promise<void> {
     const image: unknown = texture.image;
     if (typeof ImageBitmap === "undefined" || !(image instanceof ImageBitmap) || Math.max(image.width, image.height) < ArenaTextureShrinker.BIG_SIDE) return;
     try {
-      texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / 2), resizeHeight: Math.round(image.height / 2), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      texture.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width / divisor), resizeHeight: Math.round(image.height / divisor), resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
       image.close();
     } catch { return; }
   }
@@ -473,7 +489,7 @@ class ArenaTexturePool {
 
   private async decode(parser: ArenaGltfParser, index: number, source: number): Promise<ArenaSharedTexture> {
     const texture = await parser.loadTextureImage(index, source, parser.textureLoader) as ArenaSharedTexture;
-    if (texture) await this.shrinker.shrink(texture);
+    if (texture) await this.shrinker.shrink(texture, (parser.json as ArenaTextureJson).images[source]);
     return texture;
   }
 }
