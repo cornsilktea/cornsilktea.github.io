@@ -27,7 +27,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122402">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122501">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
 </head>
 <body>
@@ -2017,7 +2017,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122402;
+    static NUMBER = 2026122501;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -14120,6 +14120,7 @@ SinglePassMaterials.enable(THREE);
     static LEAN_Z = -0.33;
     static SHADOW_COLOR = "#4E3320";
     static SHADOW_ALPHA = 0.34;
+    static SHADOW_BLUR = "blur(2px)";
     static BUSH_HEIGHT = 34;
     static WALL_HEIGHT = 36;
     constructor(services) { this.services = services; this.random = null; }
@@ -14181,7 +14182,6 @@ SinglePassMaterials.enable(THREE);
       layer.width = g2.canvas.width; layer.height = g2.canvas.height;
       var pen = layer.getContext("2d");
       pen.setTransform(g2.getTransform());
-      pen.filter = "blur(2px)";
       pen.fillStyle = pen.strokeStyle = DesertFloorPainter.SHADOW_COLOR;
       pen.lineCap = "round";
       this.castCacti(pen);
@@ -14190,6 +14190,7 @@ SinglePassMaterials.enable(THREE);
       g2.save();
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalAlpha = DesertFloorPainter.SHADOW_ALPHA;
+      g2.filter = DesertFloorPainter.SHADOW_BLUR;
       g2.drawImage(layer, 0, 0);
       g2.restore();
     }
