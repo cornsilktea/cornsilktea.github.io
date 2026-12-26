@@ -7,12 +7,12 @@ class TeamBattleBuild {
   static FILE = path.join(TeamBattleBuild.ROOT, "games", "30.team-battle", "build.json");
   static PATTERN = /(class ArenaBuild \{\s*static NUMBER = )(\d+)(;)/;
 
-  static STYLE_PATTERN = /(30\.team-battle-arena\.css\?v=)([^"]+)(")/;
+  static STYLE_PATTERN = /(30\.team-battle-(?:arena|phone)\.css\?v=)([^"]+)(")/g;
 
   styleVersion() {
-    const found = fs.readFileSync(TeamBattleBuild.GAME, "utf8").match(TeamBattleBuild.STYLE_PATTERN);
-    if (!found) throw new Error("30번 CSS 주소의 ?v= 를 찾지 못했습니다.");
-    return found[2];
+    const found = [...fs.readFileSync(TeamBattleBuild.GAME, "utf8").matchAll(TeamBattleBuild.STYLE_PATTERN)].map((match) => match[2]);
+    if (found.length !== 2) throw new Error("30번 CSS 주소 두 개(arena·phone)의 ?v= 를 찾지 못했습니다.");
+    return found[0] === found[1] ? found[0] : found.join(" · ");
   }
 
   inGame() {

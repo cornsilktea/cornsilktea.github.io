@@ -21,6 +21,11 @@
      30프레임에 고르게 묶여 있고 그보다 빠른 화면이 한 번도 없었으면(AppleFrameCap) 느린 것으로 세지 않는다.
      예전에 잘못 내려 저장된 단계가 남지 않게 애플 기기는 저장 이름도 따로 쓴다. 안드로이드·윈도우는 그대로다.
 
+   한 장 건너뛰기 확인(2026-12-26, 아이폰·아이패드만): 달리는 중 뜨거워지면 iOS 가 도중에 30프레임으로 묶기도 해서, 위 판별만으로는 부족하다.
+     게임이 매 프레임 update 다음에 QG.skipsDraw() 를 부르고 true 면 그 장은 그리지 않는다(부르는 게임만 이 확인을 쓴다).
+     그리지 않은 장 다음 간격이 짧아지면 정말 느린 것이라 화질을 내리고, 그대로 30프레임이면 기기가 묶은 것이라 화질을 지킨다.
+     QG.verdict 는 "" · "묶임" · "느림" — &fps 표시에 함께 나온다(PortalFpsMeter.linkNote).
+
    QualityGovernor.times(n, 함수)  — 함수를 최대 n 번만 적용하는 단계로 감싼다(한 번만이면 times(1, …))
    ===================================================================== */
 (function (root) {
@@ -59,10 +64,37 @@
     }
   }
 
+  class DrawSkipTrial {
+    static SKIPS = 5;
+    static NEEDED = 3;
+    static GAP_FRAMES = 12;
+    static FAST_SEC = 0.025;
+    static REST_FRAMES = 450;
+    constructor() { this.running = false; this.wait = 0; this.skipping = false; this.judging = false; this.tried = 0; this.fast = 0; this.rest = 0; this.verdict = ""; }
+    begin() { this.running = true; this.wait = 1; this.skipping = this.judging = false; this.tried = this.fast = 0; }
+    note(frameSec) {
+      if (this.rest > 0) this.rest--;
+      if (!this.running) return false;
+      if (this.judging) { this.judging = false; this.tried++; if (frameSec < DrawSkipTrial.FAST_SEC) this.fast++; }
+      if (this.tried >= DrawSkipTrial.SKIPS) return this.finish();
+      if (--this.wait <= 0) { this.wait = DrawSkipTrial.GAP_FRAMES; this.skipping = true; }
+      return false;
+    }
+    finish() {
+      var slow = this.fast >= DrawSkipTrial.NEEDED;
+      this.running = false;
+      this.verdict = slow ? "느림" : "묶임";
+      this.rest = slow ? 0 : DrawSkipTrial.REST_FRAMES;
+      return slow;
+    }
+    takeSkip() { if (!this.skipping) return false; this.skipping = false; this.judging = true; return true; }
+  }
+
   function QualityGovernor(options) {
     var steps = options.steps;
     var frameCap = new AppleFrameCap();
-    var storageKey = options.storageKey ? options.storageKey + (frameCap.enabled ? "_apple" : "") : null;
+    var trial = null;
+    var storageKey = options.storageKey ? options.storageKey + (frameCap.enabled ? "_apple2" : "") : null;
     var isPlaying = options.isPlaying || function () { return true; };
     var slowSec = options.slowSec;
     var slowLimit = options.slowLimit;
@@ -100,18 +132,29 @@
     function update(frameSec) {
       if (frameSec > MAX_FRAME_SEC) return;
       frameCap.note(frameSec);
+      if (trial && trial.note(frameSec)) { slowFrames = 0; if (!lower()) trial.rest = Infinity; return; }
       if (!isPlaying()) return;
-      if (frameSec > slowSec && !frameCap.holds()) slowFrames++;
+      if (trial && (trial.running || trial.rest > 0)) return;
+      if (frameSec > slowSec && (trial || !frameCap.holds())) slowFrames++;
       else if (slowFrames > 0) slowFrames--;
       if (slowFrames <= slowLimit) return;
       slowFrames = 0;
-      lower();
+      if (trial) trial.begin();
+      else lower();
+    }
+
+    function skipsDraw() {
+      if (!frameCap.enabled) return false;
+      if (!trial) trial = new DrawSkipTrial();
+      return trial.takeSkip();
     }
 
     return {
       update: update,
       lower: lower,
       restore: restore,
+      skipsDraw: skipsDraw,
+      get verdict() { return trial ? trial.verdict : ""; },
       get stepsTaken() { return stepsTaken; }
     };
   }

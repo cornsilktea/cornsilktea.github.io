@@ -4,11 +4,15 @@
 <meta name="darkreader-lock">
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="arenawar" data-lan></script>
-<script charset="utf-8" src="common/quality-governor.js"></script>
+<script charset="utf-8" src="common/quality-governor.js?v=20261226b"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-make-room="#hudRight, #practiceBar"></script>
+<script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
+<script charset="utf-8" src="common/phone-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261226back"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-512-maskable.png">
 <title>15대15 아레나</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
@@ -27,12 +31,14 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122603">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122604">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122604">
 </head>
 <body>
 <canvas id="cv"></canvas>
 <canvas id="ov"></canvas>
+<div id="turnPhone"><i></i>휴대폰을 가로로 돌려 주세요</div>
 <div id="glLostNote" hidden>화면을 다시 불러오는 중이에요. 계속 안 나오면 새로고침해 주세요. 같은 캐릭터로 이어서 할 수 있어요.</div>
 <div id="tourFade" hidden></div>
 <div id="versusCurtain" class="tbv-curtain" hidden>
@@ -74,6 +80,7 @@
     <div class="card">
       <div class="codeBar">
         <div class="codeBox"><span class="codeLab">방 코드</span><span id="lobbyCode" class="codeNum">-----</span></div>
+        <button id="btnPhoneChar" class="mini" type="button" hidden><span></span></button>
         <button id="btnLeaveLobby" class="mini danger" type="button">방 나가기</button>
       </div>
       <div class="lobbyTop">
@@ -530,7 +537,7 @@ SinglePassMaterials.enable(THREE);
     static LITE_MOTION = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
     static TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     static PIX_FORCED = (function () { var m = /[?&]pix=([0-9.]+)/.exec(location.search); return m ? Math.min(3, Math.max(0.5, parseFloat(m[1]))) : 0; })();
-    static PIX_START = Environment.PIX_FORCED || Math.min(window.devicePixelRatio || 1, Environment.TOUCH ? 1.5 : 1.75);
+    static PIX_START = Environment.PIX_FORCED || Math.min(window.devicePixelRatio || 1, Environment.TOUCH ? (PhoneScreen.isPhone() ? 2 : 1.5) : 1.75);
     static PIX_MIN = 0.75;
   }
   class MathKit {
@@ -1854,6 +1861,8 @@ SinglePassMaterials.enable(THREE);
       Dom.show(Dom.$("btnSpec"), !imSpec); Dom.$("btnSpec").disabled = practice || !services.roster.canMoveTo("spec");
       var cup = mode === "cup";
       Dom.show(Dom.$("charCardBox"), true);
+      Dom.show(Dom.$("btnPhoneChar"), !cup && !imSpec);
+      Dom.setText(Dom.$("btnPhoneChar").firstChild, "캐릭터: " + services.charTypes.statsOf(services.catalog.playable(me.characterType) ? me.characterType : services.charTypes.fallbackId).name);
       Dom.show(Dom.$("btnSwapTeams"), services.session.isHost() && services.session.room.status === "lobby");
       services.teamNamePicker.refresh();
 
@@ -2193,7 +2202,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122603;
+    static NUMBER = 2026122604;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -13222,6 +13231,22 @@ SinglePassMaterials.enable(THREE);
     static overlay = Dom.$("ov");
     static overlayCtx = Canvases.overlay.getContext("2d");
   }
+  class PhoneStickSpot {
+    static QUERY = "(max-height: 500px) and (orientation: landscape)";
+    static USED = true;
+    static RADIUS = 54;
+    static FRESH_MS = 1000;
+    constructor() { this.layout = window.matchMedia(PhoneStickSpot.QUERY); this.side = 12; this.bottom = 12; this.measuredAt = -Infinity; }
+    shown() { return PhoneStickSpot.USED && this.layout.matches; }
+    measure() {
+      var now = performance.now();
+      if (now - this.measuredAt < PhoneStickSpot.FRESH_MS) return;
+      this.measuredAt = now;
+      var edge = getComputedStyle(Dom.$("specL")), attack = getComputedStyle(Dom.$("btnAtk"));
+      this.side = parseFloat(edge.left) || 12; this.bottom = parseFloat(attack.bottom) || 12;
+    }
+    base(screenHeight) { this.measure(); return { x: this.side + PhoneStickSpot.RADIUS, y: screenHeight - this.bottom - PhoneStickSpot.RADIUS }; }
+  }
   class InputController {
     constructor(services) { this.services = services;
       this.keys = { up: false, down: false, left: false, right: false, atk: false };
@@ -13230,6 +13255,7 @@ SinglePassMaterials.enable(THREE);
       this.joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
       this.aim = { id: null, btn: null, ox: 0, oy: 0, dx: 0, dy: 0, drag: false, cancel: false };
       this.joyR = 60; this.dragMin = 14;
+      this.phoneSpot = new PhoneStickSpot();
       this.moveX = 0; this.moveY = 0;
     }
     bind(cv, atkButton, ultButton) { var services = this.services;
@@ -13288,6 +13314,7 @@ SinglePassMaterials.enable(THREE);
     flip() { var services = this.services; return services.match.me && services.match.me.team === "blue"; }
     screenToWorldAngle(a) { var services = this.services; return services.input.flip() ? a + Math.PI : a; }
     joyBase() { var services = this.services;
+      if (this.phoneSpot.shown()) { services.input.joyR = PhoneStickSpot.RADIUS; return this.phoneSpot.base(services.cameraRig.h); }
       var small = services.cameraRig.w <= 560;
       services.input.joyR = small ? 54 : 64;
       return { x: (small ? 16 : 26) + services.input.joyR + 8, y: services.cameraRig.h - (small ? 88 : 100) };
@@ -17973,7 +18000,8 @@ SinglePassMaterials.enable(THREE);
       this.view = { pitchPlay: 0.92, pitchSpec: 1.12, dist: 1400, look: new THREE.Vector3(ArenaSize.MW / 2, 0, ArenaSize.MH / 2), fitKey: "", snap: true, halfW: 0, specFitted: false };
     }
     resize() { var services = this.services;
-      services.cameraRig.w = window.innerWidth; services.cameraRig.h = window.innerHeight;
+      var shown = PhoneScreen.sizeOf(Canvases.three);
+      services.cameraRig.w = shown.width; services.cameraRig.h = shown.height;
       services.cameraRig.dpr = Math.min(services.cameraRig.overlayCap, window.devicePixelRatio || 1, services.cameraRig.overlayAreaCap());
       Canvases.overlay.width = Math.round(services.cameraRig.w * services.cameraRig.dpr); Canvases.overlay.height = Math.round(services.cameraRig.h * services.cameraRig.dpr);
       if (services.cameraRig.renderer) { services.cameraRig.renderer.setPixelRatio(services.cameraRig.pix); services.cameraRig.renderer.setSize(services.cameraRig.w, services.cameraRig.h, false); }
@@ -17984,7 +18012,7 @@ SinglePassMaterials.enable(THREE);
       if (!Environment.TOUCH || CameraRig.OVERLAY_FORCED) return Infinity;
       return Math.max(CameraRig.OVERLAY_TOUCH_FLOOR, Math.sqrt(CameraRig.OVERLAY_TOUCH_MAX_PIXELS / Math.max(1, rig.w * rig.h)));
     }
-    bindResize() { var services = this.services; window.addEventListener("resize", function () { services.cameraRig.resize(); }); }
+    bindResize() { var services = this.services; window.addEventListener("resize", function () { services.cameraRig.resize(); }); if (PhoneScreen.isPhone()) new PhoneScreen(Canvases.three, function () { services.cameraRig.resize(); }); }
     camBasis(fl) { return fl ? { fx: 0, fz: 1 } : { fx: 0, fz: -1 }; }
     placeCamera(lx, lz, dist, pitch, b) { var services = this.services;
       var h = Math.cos(pitch) * dist;
@@ -19591,6 +19619,7 @@ SinglePassMaterials.enable(THREE);
     }
     inMatch() { var services = this.services; return services.screens.now === "game" && !!services.session.room && services.session.room.status === "playing" && !!services.match.game; }
     update(frameMs) { if (this.inMatch()) this.count(frameMs); }
+    skipsDraw() { return !!this.governor && !!this.governor.skipsDraw && this.governor.skipsDraw(); }
     count(frameMs) { if (this.governor && frameMs <= Hud2D.STALL_MS) this.governor.update(frameMs / 1000); }
     restoreOnce() { if (this.restored || !this.governor || !this.services.cameraRig.renderer) return; this.restored = true; this.governor.restore(); }
     lowerPixels() { var rig = this.services.cameraRig;
@@ -19945,7 +19974,7 @@ SinglePassMaterials.enable(THREE);
       services.phases.mark("net");
       if (services.session.isHost()) { services.flow.hostJudge(); services.flow.hostCleanup(); }
       services.phases.mark("host");
-      services.frameRenderer.render(t, dt);
+      if (!services.quality.skipsDraw()) services.frameRenderer.render(t, dt);
       services.phases.mark("render");
       services.shaderWarmup.warmHiddenForms();
       services.hud.updateHud(t);
@@ -20650,6 +20679,7 @@ SinglePassMaterials.enable(THREE);
     bind() { var services = this.services;
     Dom.$("chars").onclick = function (e) { services.cards.onCardClick(e); };
     Dom.$("btnFlipAll").onclick = function () { services.cards.flipAll(); };
+    Dom.$("btnPhoneChar").onclick = function () { services.cards.setCharZoom(true); };
     Dom.$("btnZoomChars").onclick = function () { services.cards.setCharZoom(!Dom.$("charCardBox").classList.contains("zoomed")); };
     }
   }

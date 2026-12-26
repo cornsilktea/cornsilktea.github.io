@@ -47,13 +47,12 @@ class TurboStage {
         return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
     }
     static touchPixelRatio() {
-        if (!TurboPhoneScreen.isPhone())
+        if (!PhoneScreen.isPhone())
             return TurboStage.TOUCH_PIXEL_RATIO;
         return Math.min(TurboStage.PHONE_PIXEL_RATIO, Math.sqrt(TurboStage.PHONE_PIXELS / (screen.width * screen.height)));
     }
     get shownSize() {
-        const canvas = this.renderer.domElement;
-        return { width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight };
+        return PhoneScreen.sizeOf(this.renderer.domElement);
     }
     fitPixels(width, height) {
         if (this.tabletLook)
@@ -64,9 +63,10 @@ class TurboStage {
     sharpen(sharpness) { this.sharpness = sharpness; }
     lowerResolution() {
         const ratio = this.renderer.getPixelRatio();
-        if (ratio <= TurboStage.MIN_PIXEL_RATIO)
+        const lowest = /iPhone/.test(navigator.userAgent) ? TurboStage.IPHONE_MIN_PIXEL_RATIO : TurboStage.MIN_PIXEL_RATIO;
+        if (ratio <= lowest)
             return false;
-        this.renderer.setPixelRatio(Math.max(TurboStage.MIN_PIXEL_RATIO, ratio - 0.25));
+        this.renderer.setPixelRatio(Math.max(lowest, ratio - 0.25));
         return true;
     }
 }
@@ -75,6 +75,7 @@ TurboStage.MIN_PIXEL_RATIO = 0.75;
 TurboStage.TOUCH_PIXEL_RATIO = 1.25;
 TurboStage.PHONE_PIXEL_RATIO = 2;
 TurboStage.PHONE_PIXELS = 1600000;
+TurboStage.IPHONE_MIN_PIXEL_RATIO = 1.5;
 TurboStage.MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
 TurboStage.TABLET_LOOK_GPU = /apple/i;
 TurboStage.MODEST_PIXELS = 2100000;

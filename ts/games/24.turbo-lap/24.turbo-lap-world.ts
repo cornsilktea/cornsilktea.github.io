@@ -22,6 +22,7 @@ class TurboStage {
   static readonly TOUCH_PIXEL_RATIO = 1.25;
   static readonly PHONE_PIXEL_RATIO = 2;
   static readonly PHONE_PIXELS = 1600000;
+  static readonly IPHONE_MIN_PIXEL_RATIO = 1.5;
   readonly renderer: Three<"WebGLRenderer">;
   readonly scene: Three<"Scene">;
   readonly camera: Three<"PerspectiveCamera">;
@@ -77,13 +78,12 @@ class TurboStage {
   }
 
   private static touchPixelRatio(): number {
-    if (!TurboPhoneScreen.isPhone()) return TurboStage.TOUCH_PIXEL_RATIO;
+    if (!PhoneScreen.isPhone()) return TurboStage.TOUCH_PIXEL_RATIO;
     return Math.min(TurboStage.PHONE_PIXEL_RATIO, Math.sqrt(TurboStage.PHONE_PIXELS / (screen.width * screen.height)));
   }
 
   get shownSize(): { width: number; height: number } {
-    const canvas = this.renderer.domElement;
-    return { width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight };
+    return PhoneScreen.sizeOf(this.renderer.domElement);
   }
 
   fitPixels(width: number, height: number): void {
@@ -96,8 +96,9 @@ class TurboStage {
 
   lowerResolution(): boolean {
     const ratio = this.renderer.getPixelRatio();
-    if (ratio <= TurboStage.MIN_PIXEL_RATIO) return false;
-    this.renderer.setPixelRatio(Math.max(TurboStage.MIN_PIXEL_RATIO, ratio - 0.25));
+    const lowest = /iPhone/.test(navigator.userAgent) ? TurboStage.IPHONE_MIN_PIXEL_RATIO : TurboStage.MIN_PIXEL_RATIO;
+    if (ratio <= lowest) return false;
+    this.renderer.setPixelRatio(Math.max(lowest, ratio - 0.25));
     return true;
   }
 }

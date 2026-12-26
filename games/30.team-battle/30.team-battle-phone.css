@@ -1,0 +1,197 @@
+#btnPhoneChar { display: none; }
+:root { --sl: max(12px, env(safe-area-inset-left, 0px)); --sr: max(12px, env(safe-area-inset-right, 0px)); --sb: max(12px, env(safe-area-inset-bottom, 0px)); --st: calc(env(safe-area-inset-top, 0px) + 8px); --ico: 38px; }
+#turnPhone { position: fixed; inset: 0; z-index: 2147480000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #121A15; color: #fff; font: 800 20px var(--sg-font); }
+#turnPhone i { width: 110px; height: 58px; border: 3px solid #D97B4F; border-radius: 11px; }
+html.notchCleared { --sl: 12px; --sr: 12px; }
+@media (orientation: portrait) and (max-width: 500px) and (pointer: coarse) { #turnPhone { display: flex; } }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-fullscreen-button] { top: var(--st) !important; right: var(--sr) !important; width: var(--ico) !important; height: var(--ico) !important; border-radius: 8px !important; }
+  #btnLeaveGame, #btnLeaveLobby, #btnLeaveParty, #btnLeaveDraft { width: var(--ico); height: var(--ico) !important; padding: 0 !important; font-size: 0 !important; border-radius: 8px !important; border: 1px solid rgba(255,138,138,.6) !important; background: rgba(14,20,17,.7) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23FF9A9A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H4v14h4M9 10h8M14 7l3 3-3 3'/%3E%3C/svg%3E") center / 20px no-repeat !important; }
+
+  #hudTop, #hudTop.hasClassBlue, #hudTop.hasClassRed, #hudTop.hasClassBlue.hasClassRed { width: 156px; min-width: 0; height: 34px; min-height: 34px; padding: 0; transform: translateX(-50%) !important; }
+  #hudTop.hasClassBlue, #hudTop.hasClassRed { width: 190px; } #hudTop.hasClassBlue.hasClassRed { width: 224px; }
+  #hudTop .hdSide, #hudTop.hasClassBlue .hdSide, #hudTop.hasClassRed .hdSide { flex: 0 0 40px; min-width: 0; padding: 0; justify-content: center; }
+  #hudTop #hudMid { flex: 0 0 74px !important; padding: 0 4px !important; }
+  #hudTop .hdSide b, #hudTop #hudTimer, #hudTop #hudTimer:not(.ot) { position: static !important; font-size: 24px !important; line-height: 1 !important; }
+  #hudTop #hudTimer.ot { font-size: 18px !important; }
+  #hudCount { font-size: 10px; }
+  #hudTop .hdClass { flex: 0 0 34px !important; font-size: 14px !important; padding: 0 4px !important; }
+  #hudRight #hudRoomCode { position: fixed; top: var(--st); left: auto; right: calc(50% + 90px); transform: none; margin: 0; font-size: 11px; opacity: .8; }
+
+  #hudRight { top: var(--st); right: calc(var(--sr) + var(--ico) + 8px) !important; transform: none !important; margin: 0 !important; translate: none !important; gap: 8px; }
+  #btnPause, #btnSpecFollow { margin: 0; height: var(--ico); padding: 0 12px; border-radius: 8px; font-size: 13px; }
+
+  #liveBoard, #scrGame.spec #liveBoard { top: var(--st); left: var(--sl); width: auto; padding: 4px 6px; background: rgba(14,20,17,.5); border: 0; box-shadow: none; }
+  #liveBoard thead, #liveBoard .job, #liveBoard td:nth-child(7) { display: none !important; }
+  #liveBoard table, #scrGame.spec #liveBoard table { width: auto; font-size: 11px; }
+  #liveBoard td, #scrGame.spec #liveBoard td { padding: 0 3px; line-height: 14px; min-width: 13px; }
+  #liveBoard td.nm, #scrGame.spec #liveBoard td.nm { max-width: 62px; }
+  #liveBoard tr.teamSplit td, #scrGame.spec #liveBoard tr.teamSplit td { padding-top: 4px; }
+  #liveBoard .dot, #scrGame.spec #liveBoard .dot { width: 6px; height: 6px; }
+
+  #killFeed { top: calc(var(--st) + var(--ico) + 8px); right: var(--sr); row-gap: 3px; }
+  .kf, #scrGame.spec .kf { font-size: 12px; padding: 1px 7px; column-gap: 4px; border-width: 1px; }
+  .kf small { display: none; }
+  .kfArrow::after, #scrGame.spec .kfArrow::after { font-size: 11px !important; }
+  .kf:nth-last-child(n+4) { display: none; }
+  #streakBanner, #scrGame.spec #streakBanner, #myKillBanner { top: 60px; }
+
+  #btnAtk { width: 92px; height: 92px; right: var(--sr); bottom: var(--sb); font-size: 15px; border-width: 3px; }
+  #btnAtk .ic { font-size: 26px; }
+  #btnUlt { width: 70px; height: 70px; right: calc(var(--sr) + 100px); bottom: var(--sb); font-size: 13px; border-width: 3px; }
+  #btnUlt .readyFace { inset: -3px; }
+  #deadMsg, #protBadge { bottom: 16px; padding: 6px 14px; font-size: 15px; }
+  #countNum { font-size: 96px; }
+  #pauseOv b { font-size: 30px; }
+
+  #practiceInfo { display: none; }
+  #practiceBar { top: var(--st); right: calc(var(--sr) + var(--ico) + 8px) !important; transform: none !important; translate: none !important; margin: 0 !important; flex-direction: row; }
+  #practiceBar button { height: var(--ico); padding: 0 9px; font-size: 0; border-radius: 8px; border-bottom-width: 1px; }
+  #practiceBar button::after { font-size: 12px; }
+  #btnPracExit { order: 3; } #btnPracExit::after { content: "나가기"; } #btnPracChar::after { content: "캐릭터"; } #btnPracGauge::after { content: "게이지"; }
+
+  .specPanel { top: auto; bottom: 8px; width: 132px; gap: 4px; }
+  .specPanel.blue { left: var(--sl); } .specPanel.red { right: var(--sr); }
+  .spCard { flex: none; padding: 4px 6px 5px; border-width: 1px; border-radius: 7px; }
+  .spCard img { display: none; }
+  .spName { margin: 0; font-size: 12px; line-height: 15px; }
+  .spName small { display: inline; font-size: 10px; margin-left: 4px; }
+  .spBar { height: 13px; margin-top: 2px; border-radius: 4px; }
+  .spBar span { font-size: 10px; line-height: 13px; }
+
+  .screen { padding: 8px var(--sr) 8px var(--sl); scrollbar-gutter: auto; scrollbar-width: none; }
+  #hudTop.hasClassBlue ~ #hudRight #hudRoomCode { right: calc(50% + 122px); }
+  .screen .card { padding: 8px 10px; margin: 0; }
+  .screen .mini { height: 30px; padding: 0 9px; font-size: 13px; }
+
+  #scrStart .lobbyCols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 8px; align-items: start; height: calc(100dvh - 16px); }
+  #scrStart .wrap { margin: 0; max-width: none; height: 100%; }
+  #scrStart .wrap > .card { height: 100%; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; scrollbar-width: none; }
+  #scrStart .wrap > .card > * { flex: none; margin: 0 !important; }
+  .titleMain { font-size: 27px; }
+  #scrStart .hello { font-size: 15px; gap: 8px; flex-wrap: nowrap; }
+  #scrStart .big { height: 42px; font-size: 17px; }
+  #joinBox .row input, #joinBox .row button { height: 42px; min-width: 0; font-size: 15px; letter-spacing: 0; }
+  .quickKeys { display: none; }
+  #scrStart .charCol, #scrLobby .charCol { width: auto !important; max-width: none; margin: 0; }
+  #scrStart .charCol { height: 100%; overflow-y: auto; scrollbar-width: none; }
+  #scrStart .charHead { padding-right: 44px; }
+  .charHead > span:first-child { display: none; }
+  .charBtns { flex-wrap: wrap; gap: 5px; } .charBtns > :last-child { display: none; }
+
+  #btnPhoneChar { display: inline-flex; align-items: center; min-width: 0; max-width: 130px; height: var(--ico); margin-left: auto; padding: 0 9px; border-color: #D97B4F; color: #F4F1E8; background: rgba(217,123,79,.2); }
+  #btnPhoneChar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #scrLobby .charCol:not(.zoomed), #scrParty .charCol:not(.zoomed) { display: none; }
+  #charCardBox.zoomed { padding: 0 var(--sr) 12px var(--sl); }
+  #charCardBox.zoomed .charHead { min-height: 0; padding: 8px calc(var(--ico) + 14px) 8px 0; justify-content: flex-start; }
+  #scrLobby .lobbyCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto; gap: 8px; align-items: start; }
+  #scrLobby .wrap { display: contents; }
+  #scrLobby .wrap > .card:first-child { grid-area: 1 / 1; }
+  #scrLobby #teamCard { grid-area: 1 / 2 / 3 / 3; padding-right: 10px; margin-top: 46px; }
+  #scrLobby .wrap > .card:last-child { grid-area: 2 / 1; }
+  #scrParty .lobbyCols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 8px; align-items: start; }
+  #scrParty .wrap { display: contents; }
+  #scrParty .wrap > .card:first-child { grid-area: 1 / 1; } #scrParty .wrap > .card:nth-child(2) { grid-area: 1 / 2 / 3 / 3; margin-top: 46px; } #scrParty .wrap > .card:nth-child(3) { grid-area: 2 / 1; }
+  #scrParty .big { height: 42px; font-size: 16px; margin-bottom: 6px; }
+  .codeBar { align-items: center; }
+  .codeBox { gap: 8px; align-items: center; } .codeLab { font-size: 13px; } .codeNum { font-size: 30px; letter-spacing: 3px; }
+  .lobbyTop { margin-top: 6px; gap: 6px; }
+  .lobbyTop .hello { font-size: 14px; min-height: 0; gap: 8px; }
+  .optRows { padding: 6px; gap: 6px; }
+  .optRow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .optRow .optLab { display: none; }
+  .optRow .modeBtns { gap: 4px; }
+  .optRow .modeBtn { height: 30px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
+  .teams { gap: 8px; }
+  .team { padding: 6px 7px; border-width: 1px; }
+  .team h3 { font-size: 15px; margin-bottom: 5px; min-height: 26px !important; gap: 5px; }
+  .team .join { height: 26px; font-size: 12px; padding: 0 8px; }
+  #teamCard .slot { height: 38px; margin-bottom: 4px; padding: 0 7px; gap: 5px; font-size: 14px; }
+  #teamCard .slot .aiAdd, #teamCard .slot .ch { font-size: 11px; }
+  .specBox { margin-top: 4px; padding: 4px 8px; border-width: 1px; font-size: 13px; flex-wrap: nowrap; }
+  .startRow .big { height: 44px; font-size: 17px; margin: 0; }
+  .startHint { font-size: 12px; line-height: 1.35; margin-top: 4px; }
+
+  #scrDraft, #scrMockDraft { overflow: hidden; }
+  #scrDraft .draftCols, #scrMockDraft .draftCols { display: grid; grid-template-columns: 124px minmax(0, 1fr) 124px; grid-template-rows: var(--ico) minmax(0, 1fr); gap: 8px; height: calc(100dvh - 16px); margin: 0; }
+  .draftLeft, .dfTeamCard, .dfTeamCard .teams { display: contents !important; }
+  .dfTopCard { grid-area: 1 / 1 / 2 / 4; position: relative; display: flex; align-items: center; gap: 8px; padding: 0 !important; margin-right: calc(var(--ico) + 8px) !important; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dfTopCard .dfHead { display: contents; }
+  .dfTitle { font-size: 0; order: 4; } .dfTitle .dfRoomCode { margin: 0; font-size: 11px; white-space: nowrap; }
+  #btnLeaveDraft { order: 5; }
+  .dfMap { order: 3; font-size: 13px; } .dfMapLabel { display: none; }
+  .dfTimer { order: 1; width: 40px; justify-content: center; font-size: 28px; } .dfTimer small { display: none; }
+  .dfSteps { order: 2; flex: 1 1 0; min-width: 0; margin: 0; gap: 3px; }
+  .dfSteps span { padding: 6px 0; font-size: 11px; letter-spacing: -.04em; border-width: 1px; overflow: hidden; }
+  .dfBar { position: absolute; left: 0; right: 0; bottom: -5px; margin: 0; height: 3px; }
+  .dfTeamCard .team { grid-row: 2; min-height: 0; display: flex; flex-direction: column; background: rgba(16,24,19,.82); }
+  .dfTeamCard .team.blue { grid-column: 1; } .dfTeamCard .team.red { grid-column: 3; }
+  .dfTeamCard .team h3 { flex: none; font-size: 13px; }
+  .dfBan { gap: 3px; font-size: 11px; } .dfBan .banX { display: none; } .dfBan .pface { width: 26px; height: 26px; box-shadow: 0 0 0 2px #E0413A; } .dfBan.wait, .dfBan.now { font-size: 10px; }
+  .dfSlots { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+  .dfTeamCard .dfSlots .slot { flex: 1 1 0; height: auto; min-height: 0; margin: 0; }
+  .dfCharCol { grid-area: 2 / 2; height: auto !important; min-height: 0 !important; min-width: 0 !important; max-width: none !important; width: auto !important; margin: 0; padding: 6px !important; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 158px; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+  .dfCharCol > .secTitle { display: none; }
+  .dfCharCol .dfChars { grid-area: 1 / 1 / 3 / 2; width: auto; overflow-y: auto; gap: 6px; align-content: start; scrollbar-width: none; }
+  .dfCharCol .dfDetail { grid-area: 1 / 2; width: auto; min-width: 0; margin: 0; overflow-y: auto; scrollbar-width: none; }
+  .dfCharCol .dfReadyBar { grid-area: 2 / 2; position: static; margin: 0; padding: 0; background: none; }
+  .dfCharCol .dfReadyBar .big, .dfCharCol .dfReadyBtn { height: 42px !important; font-size: 15px !important; padding: 0 4px; width: 100%; }
+  .dfReadyHint { font-size: 10px; line-height: 1.25; }
+  .dfCharCol .roleRow { flex-direction: column; gap: 3px; width: auto !important; }
+  .dfCharCol .roleTag { flex: none !important; flex-direction: row; gap: 5px; padding: 1px 6px; border-radius: 5px; justify-content: flex-start; width: auto !important; height: auto !important; min-height: 0 !important; }
+  .dfCharCol .roleTag i { font-size: 12px; } .dfCharCol .roleTag b { font-size: 11px; } .dfCharCol .roleTag small { display: none; }
+  .dfCharCol .roleCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; padding: 1px; overflow: visible; width: auto !important; }
+  .dfCharCol .dfCard { width: auto !important; padding: 3px 1px 4px; border-width: 2px; border-radius: 6px; }
+  .dfCharCol .dfCard img { height: 36px !important; }
+  .dfCharCol .dfCard .nm { font-size: 11px !important; line-height: 13px; letter-spacing: -.04em; white-space: nowrap; }
+  .dfCard .tag { font-size: 9px; }
+  .dfDetail .dfName { font-size: 15px; } .dfDetail .dfName small { font-size: 11px; margin-left: 4px; }
+  .dfDetail .st { font-size: 11px; } .dfDetail .st tbody { column-gap: 6px; } .dfDetail .st th, .dfDetail .st td { padding: 1px 0; }
+  .dfRole { font-size: 11px; margin-bottom: 2px; } .dfDetail .ultDesc, .dfDetail .ultDesc b { font-size: 11px; line-height: 1.35; }
+  .dfTradeBox { grid-area: 2 / 2; z-index: 4; align-self: end; }
+
+  .tbv-curtain { padding: 6px var(--sr) 6px var(--sl); }
+  .tbv-head { display: inline-block; font-size: 17px; } .tbv-curtain-in { text-align: center; } .tbv { text-align: left; }
+  .tbv-map { margin: 0 0 5px; font-size: 14px; }
+  .tbv-side { gap: 5px; padding: 5px 7px; border-width: 2px; border-radius: 10px; } .tbv-row { padding: 4px 8px; }
+  .tbv-team { font-size: 12px; } .tbv-who { gap: 1px; } .tbv-who b { font-size: 18px; } .tbv-rate { font-size: 12px; }
+  .tbv-pick { --tbv-pic: 40px; gap: 0; } .tbv-picks { gap: 5px; } .tbv-pick-name, .tbv-pick span { font-size: 10px; margin: 0; }
+
+  #endOv { padding: 8px var(--sr) 8px var(--sl); }
+  .endBox { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 8px 12px; max-width: none; border-width: 1px; }
+  .endBox > * { grid-column: 1 / -1; margin: 0 !important; }
+  #endOv .endBox > .scoreRow { display: contents; }
+  #endOv #endTitle { grid-area: 1 / 2; font-size: 26px; white-space: nowrap; }
+  #endOv .scoreRow .sb { grid-area: 1 / 1; } #endOv .scoreRow .sr { grid-area: 1 / 3; }
+  .scoreRow div { padding: 2px 6px; font-size: 14px; gap: 8px; } .scoreRow b { font-size: 26px; }
+  .board { font-size: 12px; } .board th { font-size: 10px; padding: 1px 3px; border-bottom-width: 1px; } .board td { padding: 2px 3px; } .board td.job { font-size: 11px; } .board .dot { width: 8px; height: 8px; }
+  #endReason, #endStats { font-size: 11px; }
+  #endOv .mvpBox { grid-column: 1; padding: 3px 8px; border-width: 1px; height: 40px; overflow: hidden; } #endOv .mvpBox .mvpLab { font-size: 11px; } #endOv .mvpBox .mvpName { font-size: 17px; margin: 0; white-space: nowrap; } #endOv .mvpBox .mvpName small { font-size: 11px; }
+  #endOv .endBtns { grid-column: 2 / -1; } .endBtns button { height: 40px; font-size: 15px; border-width: 1px; }
+
+  .modal { padding: 8px var(--sr) 8px var(--sl) !important; }
+  .modalBox { padding: 10px 12px; max-height: calc(100dvh - 16px) !important; overflow-y: auto; }
+
+  .dfTeamCard .dfSlots { --face: 38px; --nick-size: 13px; --label-size: 10px; --line: 16px; --line-gap: 1px; }
+  .dfTeamCard .dfSlots .slot { padding: 0 5px; gap: 4px; }
+  .dfTeamCard .slot .me { display: none; }
+  .dfCharCol:has(.dfDetail:empty) .dfChars { grid-column: 1 / -1; }
+  .dfCharCol:has(.dfDetail:empty):has(.dfReadyBar:not([hidden])) .dfChars { grid-row: 1; }
+  .dfCharCol:has(.dfDetail:empty) .dfReadyBar { grid-column: 1 / -1; }
+  #scrStart .charHead { padding-right: calc(var(--ico) + 14px); }
+  #scrStart .charCard, #scrLobby .charCard { flex-basis: 84px; } #scrStart .cardIn, #scrLobby .cardIn { height: 112px !important; }
+  #scrStart .charCard.flip, #scrLobby .charCard.flip { flex-basis: 230px; } #scrStart .charCard.flip .cardIn, #scrLobby .charCard.flip .cardIn { height: 190px !important; }
+  #scrStart .charCard img, #scrLobby .charCard img { height: 74px !important; } .charCard .nm { font-size: 13px !important; }
+  #scrStart .roleTag, #scrLobby .roleTag { flex-basis: 58px !important; } .roleTag i { font-size: 18px; } .roleTag b { font-size: 12px; } .roleTag small { font-size: 9px; margin: 0; }
+}
+@media (max-height: 310px) and (orientation: landscape) { .spBar { height: 11px; } .spBar span { line-height: 11px; font-size: 9px; } .spCard { padding: 3px 6px; } .spName { line-height: 13px; } }
+@media (max-height: 325px) and (orientation: landscape) {
+  .screen .card { padding: 6px 10px; }
+  #scrLobby .lobbyTop .hello { display: none; }
+  .optRow .modeBtn { height: 28px; }
+  #scrLobby #teamCard { margin-top: 44px; }
+  #teamCard .slot { height: 34px; }
+  .startRow .big { height: 34px; }
+  .startHint { font-size: 11px; margin-top: 2px; min-height: 0; }
+}

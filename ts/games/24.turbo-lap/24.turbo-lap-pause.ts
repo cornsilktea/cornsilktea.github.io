@@ -52,37 +52,3 @@ class TurboPauseMenu {
     if (choice !== "resume") this.host.chosen(choice);
   }
 }
-
-interface TurboLockableOrientation { lock?(orientation: string): Promise<void> }
-
-class TurboPhoneScreen {
-  static readonly SHORT_SIDE_PX = 500;
-  static readonly NOTCH_PX = 50;
-  static readonly PHONE_CLASS = "phone";
-  static readonly NOTCH_CLEARED_CLASS = "notchCleared";
-
-  constructor(canvas: HTMLElement, private readonly onResize: () => void) {
-    const watcher = new ResizeObserver(() => { this.markNotch(); this.onResize(); });
-    watcher.observe(document.documentElement);
-    watcher.observe(canvas);
-    document.documentElement.classList.toggle(TurboPhoneScreen.PHONE_CLASS, TurboPhoneScreen.isPhone());
-    this.markNotch();
-    document.addEventListener("fullscreenchange", () => this.keepLandscape());
-  }
-
-  static isPhone(): boolean {
-    return navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < TurboPhoneScreen.SHORT_SIDE_PX;
-  }
-
-  private markNotch(): void {
-    const wide = document.documentElement.clientWidth, longSide = Math.max(screen.width, screen.height);
-    const cleared = TurboPhoneScreen.isPhone() && wide > TurboPhoneScreen.SHORT_SIDE_PX && wide <= longSide - TurboPhoneScreen.NOTCH_PX;
-    document.documentElement.classList.toggle(TurboPhoneScreen.NOTCH_CLEARED_CLASS, cleared);
-  }
-
-  private keepLandscape(): void {
-    if (!document.fullscreenElement || !TurboPhoneScreen.isPhone()) return;
-    const orientation = screen.orientation as unknown as TurboLockableOrientation | undefined;
-    orientation?.lock?.("landscape").catch(() => undefined);
-  }
-}
