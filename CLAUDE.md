@@ -51,7 +51,7 @@
    ```
    - 가드가 왼쪽 위에 `← 목록으로` 버튼(높이 32px, top 8px)을 붙이므로 화면 위쪽에
      고정(fixed) HUD 가 있으면 46px 아래로 내린다.
-   - 터치 기기에서 상태표시줄·주소창을 숨기는 전체화면은 `<script src="common/fullscreen-keeper.js" data-watch>` 한 줄(현재 24·25·31번, 30번은 직접 시작).
+   - 전체화면은 `<script charset="utf-8" src="common/fullscreen-keeper.js?v=…" data-watch data-make-room="…"></script>` 한 줄(현재 24·25·30~43·45·46번, 30·32·45번은 `data-watch` 없이 직접 시작). 오른쪽 위에 확대/축소 버튼(32px)이 저절로 붙으므로, 그 구석(오른쪽 8px·위 8px)에 두는 게임 버튼·HUD 는 `data-make-room` 에 적어 비켜 준다. 설명은 `docs/common/fullscreen.md`.
    - 잠금 없이 버튼만 필요한 화면(예: 투표 화면)은 `data-game` 없이 `common/access-guard.js` 한 줄만.
    - **링크는 반마다 다르다.** 목록은 `index.html?c=1-1`, 자료는 `6.snakegame.html?c=1-1` 처럼 `?c=<학년>-<반>` 이
      붙고, 잠금은 Firebase `portal/classes/<반>/<자료>` 를 본다(`games/<자료>/open` 은 더 이상 안 씀).

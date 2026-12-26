@@ -3904,22 +3904,26 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "1번 픽 모두 전사, 2번 픽 " + Object.keys(second).length + "개 직업군, 앞 전사 2명 " + twoFighters + "번 모두 원거리 딜러, 그 밖의 3번 픽 " + Object.keys(thirdMixed).length + "개 직업군");
   });
 
-  run(AIMG, "전체화면: 터치로 손을 뗄 때만 전체화면을 요청하고, 이미 전체화면이거나 실패가 거듭되면 그만 요청하는가", function (done) {
-    var asked = 0, rejected = false, onFlag = false, bad = [];
-    var doc = { documentElement: { requestFullscreen: function () { asked++; return rejected ? Promise.reject(new Error("no")) : Promise.resolve(); } }, get fullscreenElement() { return onFlag ? {} : null; } };
+  run(AIMG, "전체화면: 터치로 손을 뗄 때만 전체화면을 요청하고, 거듭 실패하면 쉬었다가 다시 요청하는가", function (done) {
+    var asked = 0, onFlag = false, bad = [], touch = { pointerType: "touch", target: null };
+    var doc = { documentElement: { requestFullscreen: function () { asked++; return Promise.resolve(); } }, get fullscreenElement() { return onFlag ? {} : null; } };
     var keeper = new api.FullscreenKeeper(doc);
-    keeper.onTouchRelease({ pointerType: "mouse" });
+    keeper.onRelease({ pointerType: "mouse", target: null });
     if (asked) bad.push("마우스인데 요청함");
-    keeper.onTouchRelease({ pointerType: "touch" });
+    keeper.onRelease(touch);
     if (asked !== 1) bad.push("터치인데 요청 안 함");
-    onFlag = true; keeper.onTouchRelease({ pointerType: "touch" });
+    onFlag = true; keeper.onRelease(touch);
     if (asked !== 1) bad.push("이미 전체화면인데 또 요청함");
-    onFlag = false; rejected = true;
-    var thrown = new api.FullscreenKeeper({ documentElement: { requestFullscreen: function () { throw new Error("no"); } }, fullscreenElement: null });
-    for (var i = 0; i < 6; i++) thrown.onTouchRelease({ pointerType: "touch" });
-    if (thrown.supported()) bad.push("실패가 거듭돼도 계속 요청함");
     if (new api.FullscreenKeeper({ documentElement: {}, fullscreenElement: null }).supported()) bad.push("전체화면을 모르는 기기인데 된다고 함");
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "터치만 요청·이미 켜졌으면 안 함·3번 실패하면 포기");
+    var refused = 0, failing = new api.FullscreenKeeper({ documentElement: { requestFullscreen: function () { refused++; throw new Error("no"); } }, fullscreenElement: null });
+    var release = function (left) {
+      if (left) { failing.onRelease(touch); setTimeout(function () { release(left - 1); }, 0); return; }
+      if (refused !== 3) bad.push("3번 실패한 뒤 쉬지 않음: " + refused);
+      failing.restUntil = 0; failing.onRelease(touch);
+      if (refused !== 4) bad.push("쉰 뒤 다시 요청하지 않음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "터치만 요청·이미 켜졌으면 안 함·3번 실패하면 쉬었다가 다시 요청");
+    };
+    release(6);
   });
 
   var CONNG = "방 연결", ROSTERG = "로비 규칙", LOBBYG = "로비 화면", MAPG = "맵 데이터";
