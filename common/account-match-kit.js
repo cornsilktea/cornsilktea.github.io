@@ -309,8 +309,9 @@ class AccountMatchStore {
         if (pending && pending.id === key)
             await this.database.updateRoot({ [this.pendingAddress()]: null });
     }
-    async settlePending() {
-        await this.settleOtherThan("");
+    // keepMatchId: 튕겼다가 지금 돌아가는 판. 그 판의 미리 적은 패배는 결과가 날 때까지 남겨 둔다.
+    async settlePending(keepMatchId) {
+        await this.settleOtherThan(keepMatchId ? AccountMatchKey.of(keepMatchId) : "");
     }
     readPending() {
         return this.database.read(this.profile.pendingPath).then((raw) => AccountPendingCodec.decode(raw));
@@ -526,10 +527,10 @@ class AccountMatchSender {
         this.armedKey = "";
         this.enqueue(() => store.disarm(key));
     }
-    settle() {
+    settle(keepMatchId) {
         const store = this.storeOf();
         if (store)
-            this.enqueue(() => store.settlePending());
+            this.enqueue(() => store.settlePending(keepMatchId));
         this.flush();
     }
     enqueue(task) {
@@ -553,8 +554,8 @@ class AccountPendingGuard {
     disarm(ticket) {
         this.sender.disarm(ticket.matchId);
     }
-    settle() {
-        this.sender.settle();
+    settle(keepMatchId) {
+        this.sender.settle(keepMatchId);
     }
 }
 class AccountHtml {
@@ -1045,8 +1046,8 @@ class AccountLazyGuard {
     disarm(ticket) {
         this.guard().disarm(ticket);
     }
-    settle() {
-        this.guard().settle();
+    settle(keepMatchId) {
+        this.guard().settle(keepMatchId);
     }
     guard() {
         if (!this.target)

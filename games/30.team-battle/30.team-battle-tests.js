@@ -4404,6 +4404,41 @@ class ResultCollector {
     });
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "복귀·없는 방·가득 참·연결 없음 4가지 처리");
   });
+  runAsync(CONNG, "오래 지나 이어하기: 남은 사람이 있으면 돌아가고, 빈 방이거나 다른 학생의 기록이면 들어가지 않는가", async function (done) {
+    var bad = [], mine = person("나", "red", 5, 1), past = Date.now() - 1800000;
+    function save(storage, code, extra) { storage.setItem(api.RESUME_KEY, JSON.stringify(Object.assign({ code: code, id: "resumeOld", me: mine, at: past }, extra))); }
+    function mineMark() { return window.PORTAL_USER && window.PORTAL_USER.uid ? "u:" + window.PORTAL_USER.uid : "n:" + api.nickName(); }
+    function clean() { [sessionStorage, localStorage].forEach(function (storage) { storage.removeItem(api.RESUME_KEY); }); }
+    try {
+      await withNet(roomTree("90021", { H: person("방장", "blue", 1, 0) }), async function (fake) {
+        save(sessionStorage, "90021"); api.tryResume();
+        await waitFor(function () { return api.room(); }, 500);
+        if (!api.room() || !playersIn(fake, "90021").resumeOld) bad.push("30분 뒤 돌아가지 못함");
+        api.leaveRoom();
+      });
+      clean();
+      await withNet(roomTree("90022", {}), async function () {
+        save(sessionStorage, "90022"); api.tryResume();
+        await waitFor(function () { return !sessionStorage.getItem(api.RESUME_KEY); }, 500);
+        if (api.room()) { bad.push("30분 지난 빈 방에 들어감"); api.leaveRoom(); }
+      });
+      clean();
+      await withNet(roomTree("90023", { H: person("방장", "blue", 1, 0) }), async function () {
+        save(localStorage, "90023", { who: "u:someoneElse" }); api.tryResume();
+        await waitFor(function () { return api.room(); }, 300);
+        if (api.room()) { bad.push("다른 학생의 기록으로 들어감"); api.leaveRoom(); }
+      });
+      clean();
+      await withNet(roomTree("90024", { H: person("방장", "blue", 1, 0) }), async function (fake) {
+        save(localStorage, "90024", { who: mineMark() }); api.tryResume();
+        await waitFor(function () { return api.room(); }, 500);
+        if (!api.room() || !playersIn(fake, "90024").resumeOld) bad.push("크롬을 다시 연 뒤 대기실로 못 돌아감");
+        api.leaveRoom();
+        if (localStorage.getItem(api.RESUME_KEY)) bad.push("방 나가기 뒤 기기 기록이 남음");
+      });
+    } finally { clean(); }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "남은 방 복귀·빈 방 거절·다른 학생 거절·기기 기록 복귀");
+  });
   runAsync(CONNG, "경기 자리 되찾기(SeatReclaim): 경기 중 나간 학생이 코드로 들어오거나 새 탭을 열면 관전이 아니라 원래 팀·자리·캐릭터로 돌아가는가", async function (done) {
     var bad = [], seatBefore = localStorage.getItem(api.SEAT_KEY);
     function seat(team, c, slot, nick) { return { team: team, c: HUMAN_CHARS[c], ai: false, s: slot, n: nick }; }
