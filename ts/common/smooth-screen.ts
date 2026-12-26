@@ -5,8 +5,18 @@
      smooth.surface  — WebGLRenderer 의 canvas 로 넘긴다(화면에 보이지 않음)
      smooth.view     — 화면에 넣을 canvas. 크기는 CSS 로 정한다
      smooth.present() — 한 장을 다 그린 뒤 부른다
+     smooth.addLayer() — 위에 겹치는 투명한 2D 캔버스를 하나 더 만든다(30번 이름표·체력 막대). present() 가 모든 층을 같은 순간에 올려서 서로 어긋나지 않는다
    start() 는 window.requestAnimationFrame 을 작업자 박자로 바꾸므로, 그리기 루프는 고치지 않아도 된다.
    글자·버튼(HTML)은 여전히 30번 갱신된다. 주소에 &smooth 를 붙이면 다른 기기에서도 켜고(시험용), &nosmooth 를 붙이면 끈다. */
+class SmoothLayer {
+  readonly view = document.createElement("canvas");
+  readonly surface = new OffscreenCanvas(300, 150);
+
+  constructor(readonly seeThrough: boolean) {}
+
+  get empty(): boolean { return !this.surface.width || !this.surface.height; }
+}
+
 class SmoothScreen {
   private static readonly FORCED = /[?&]smooth(?:[=&]|$)/;
   private static readonly REFUSED = /[?&]nosmooth(?:[=&]|$)/;
@@ -17,15 +27,19 @@ class SmoothScreen {
   private static readonly STUCK_MS = 500;
   private static readonly GIVE_UP_MS = 4000;
   private static readonly WORKER = `
-    let screen = null, next = performance.now();
+    let next = performance.now();
+    const screens = [];
     const beat = () => { postMessage("beat"); next = Math.max(next + 1000 / 60, performance.now()); setTimeout(beat, next - performance.now()); };
     onmessage = event => {
-      if (event.data.view) { screen = event.data.view.getContext("bitmaprenderer", { alpha: false }); beat(); return; }
-      screen.transferFromImageBitmap(event.data); postMessage("shown");
+      const { view, seeThrough, pictures } = event.data;
+      if (view) { screens.push(view.getContext("bitmaprenderer", { alpha: seeThrough })); if (screens.length === 1) beat(); return; }
+      pictures.forEach((picture, index) => screens[index].transferFromImageBitmap(picture)); postMessage("shown");
     };`;
 
-  readonly view = document.createElement("canvas");
-  readonly surface = new OffscreenCanvas(300, 150);
+  private readonly base = new SmoothLayer(false);
+  readonly view = this.base.view;
+  readonly surface = this.base.surface;
+  private readonly layers: SmoothLayer[] = [];
   private readonly worker = new Worker(URL.createObjectURL(new Blob([SmoothScreen.WORKER], { type: "text/javascript" })));
   private readonly callbacks = new Map<number, FrameRequestCallback>();
   private lastId = SmoothScreen.FIRST_ID;
@@ -54,20 +68,33 @@ class SmoothScreen {
     return !!probe;
   }
 
+  addLayer(): SmoothLayer {
+    const layer = new SmoothLayer(true);
+    this.attach(layer);
+    return layer;
+  }
+
   present(): void {
-    const picture = this.surface.transferToImageBitmap();
+    if (this.layers.some((layer) => layer.empty)) return;
+    const pictures = this.layers.map((layer) => layer.surface.transferToImageBitmap());
     this.waiting++;
     this.lastSent = performance.now();
-    this.worker.postMessage(picture, [picture]);
+    this.worker.postMessage({ pictures }, pictures);
     if (!this.everShown && !this.givingUp) this.givingUp = window.setTimeout(() => this.giveUp(), SmoothScreen.GIVE_UP_MS);
   }
 
   private connect(): void {
-    const view = this.view.transferControlToOffscreen(), pageCancel = window.cancelAnimationFrame.bind(window);
+    const pageCancel = window.cancelAnimationFrame.bind(window);
     this.worker.onmessage = (event: MessageEvent<string>) => { if (event.data === "shown") this.noteShown(); else this.beat(); };
-    this.worker.postMessage({ view }, [view]);
+    this.attach(this.base);
     window.requestAnimationFrame = (callback) => { this.callbacks.set(++this.lastId, callback); return this.lastId; };
     window.cancelAnimationFrame = (id) => { if (!this.callbacks.delete(id) && id < SmoothScreen.FIRST_ID) pageCancel(id); };
+  }
+
+  private attach(layer: SmoothLayer): void {
+    const view = layer.view.transferControlToOffscreen();
+    this.layers.push(layer);
+    this.worker.postMessage({ view, seeThrough: layer.seeThrough }, [view]);
   }
 
   private noteShown(): void {
