@@ -1145,7 +1145,6 @@ class ChessSoloApp {
         this.rank = new ChessRankScreen(() => this.match && this.match.fastForward(), () => this.match && this.match.director.exits.again(), () => this.match && this.match.director.exits.leave());
         new ChessPointerDesk(ChessDom.byId("view"), new ChessGroundPicker(this.libs.THREE, this.world.stage.camera, ChessDom.byId("view")), () => this.live);
         new ChessSoloKeys(() => this.live);
-        new ChessFullscreenDoor();
         ChessDom.byId("btnExit").addEventListener("click", () => {
             const match = this.match;
             if (match && confirm(match.director.exitQuestion))
@@ -1241,18 +1240,6 @@ ChessSoloApp.DOCK_LIFT = 0.8;
 ChessSoloApp.FIGHT_ZOOM = 1.2;
 ChessSoloApp.FIGHT_LIFT = 0.5;
 ChessSoloApp.CAMERA_EASE = 4;
-class ChessFullscreenDoor {
-    constructor() {
-        const Keeper = window.FullscreenKeeper;
-        if (!Keeper || !matchMedia("(pointer: coarse)").matches)
-            return;
-        document.addEventListener("click", (e) => {
-            if (e.target.closest(ChessFullscreenDoor.OPENERS))
-                new Keeper(document).enter();
-        }, true);
-    }
-}
-ChessFullscreenDoor.OPENERS = "#btnAgain, #btnCreate, #btnRandom, #btnJoin, #btnRoomStart";
 class ChessCommandRelay {
     constructor(match) {
         this.match = match;

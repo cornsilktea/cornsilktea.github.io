@@ -4,8 +4,8 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122603" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
-<script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122604" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#hudBtns, #btnMatchLeave"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -37,7 +37,7 @@
   #hudTime { font-size: 40px; font-weight: 800; line-height: 1.05; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; min-width: 170px; }
   #hudTime .off { display: block; font-size: 13px; font-weight: 800; letter-spacing: 0; color: #FFB08C; min-height: 17px; margin-top: 3px; }
   .lapBlock[style*="none"] + .timeBlock { padding-left: 0; border-left: 0; }
-  .hudRight { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; min-width: 0; }
+  .hudRight { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; min-width: 0; margin-top: 38px; }
   .chip { display: grid; grid-template-columns: auto 30px; grid-template-areas: "lab icon" "val icon"; column-gap: 8px; align-items: center; justify-items: end; }
   .chip .lab { grid-area: lab; letter-spacing: .02em !important; }
   .chip .chipIcon { grid-area: icon; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-style: normal; text-shadow: none; box-shadow: 0 1px 4px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.35); }

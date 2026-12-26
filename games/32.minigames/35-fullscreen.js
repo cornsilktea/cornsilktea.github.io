@@ -3,74 +3,42 @@ class CollectionFullscreen {
     constructor(doc, inGame) {
         this.doc = doc;
         this.inGame = inGame;
-        this.fails = 0;
         this.askedInThisGame = false;
+        this.lastPointer = "";
+        this.keeper = new FullscreenKeeper(doc);
     }
     watch() {
         if (/[?&](test|sim)(&|$)/.test(location.search))
             return;
-        this.doc.addEventListener("dblclick", (event) => this.onDoubleClick(event), true);
-        this.doc.addEventListener("click", (event) => this.onClick(event), true);
+        this.keeper.watch();
         this.doc.addEventListener("pointerup", (event) => this.onRelease(event), true);
-        this.doc.addEventListener("fullscreenerror", () => { this.fails++; });
+        this.doc.addEventListener("click", (event) => this.onClick(event), true);
+        this.doc.addEventListener("dblclick", (event) => this.onDoubleClick(event), true);
     }
-    supported() {
-        return !!this.doc.documentElement.requestFullscreen && this.fails < CollectionFullscreen.MAX_FAILS;
-    }
-    isOn() {
-        return !!this.doc.fullscreenElement;
-    }
-    enter() {
-        if (this.isOn() || !this.supported())
-            return;
-        try {
-            const asked = this.doc.documentElement.requestFullscreen({ navigationUI: "hide" });
-            if (asked && asked.catch)
-                asked.catch(() => { this.fails++; });
-        }
-        catch (error) {
-            this.fails++;
-        }
-    }
-    leave() {
-        if (this.isOn() && this.doc.exitFullscreen)
-            this.doc.exitFullscreen().catch(() => undefined);
-    }
-    isTextField(target) {
-        const element = target;
-        return !!element && !!element.tagName && CollectionFullscreen.TEXT_TAGS.indexOf(element.tagName) >= 0;
+    isOver(target, selector) {
+        return target instanceof Element && !!target.closest(selector);
     }
     onDoubleClick(event) {
-        if (this.isTextField(event.target))
-            return;
-        if (this.isOn())
-            this.leave();
-        else
-            this.enter();
+        if (this.lastPointer === "mouse" && !this.isOver(event.target, CollectionFullscreen.NOT_FOR_DOUBLE_CLICK))
+            this.keeper.toggle();
     }
     onClick(event) {
-        const element = event.target;
-        if (!element || !element.closest)
-            return;
-        const entering = CollectionFullscreen.ENTRY_BUTTON_IDS.some((id) => !!element.closest("#" + id));
-        if (entering)
-            this.enter();
+        if (this.lastPointer === "mouse" && this.isOver(event.target, CollectionFullscreen.ENTRY_BUTTONS))
+            this.keeper.enter();
     }
     onRelease(event) {
-        if (event.pointerType === "touch") {
-            this.enter();
+        this.lastPointer = event.pointerType;
+        if (event.pointerType !== "mouse")
             return;
-        }
         if (!this.inGame()) {
             this.askedInThisGame = false;
             return;
         }
-        if (this.askedInThisGame)
+        if (this.askedInThisGame || this.isOver(event.target, "[data-fullscreen-button]"))
             return;
         this.askedInThisGame = true;
-        this.enter();
+        this.keeper.enter();
     }
 }
-CollectionFullscreen.MAX_FAILS = 3;
-CollectionFullscreen.ENTRY_BUTTON_IDS = ["btnPractice", "btnCreate", "btnRandom", "btnJoin", "btnStart"];
-CollectionFullscreen.TEXT_TAGS = ["INPUT", "TEXTAREA", "SELECT"];
+CollectionFullscreen.ENTRY_BUTTONS = "#btnPractice, #btnCreate, #btnRandom, #btnJoin, #btnStart";
+CollectionFullscreen.NOT_FOR_DOUBLE_CLICK = "input, textarea, select, [data-fullscreen-button]";

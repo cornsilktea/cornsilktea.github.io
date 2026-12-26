@@ -4,8 +4,8 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="zombieoutbreak" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122601" data-file="games/31.zombie-outbreak/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart" data-code="#joinCode"></script>
-<script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122602" data-file="games/31.zombie-outbreak/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -175,7 +175,7 @@
   #specList .sFloor { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #E0293D; color: #fff; font-size: 13px; }
   #floorMap { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); width: min(460px, 58vw); display: block; border-radius: 6px; background: rgba(6, 9, 18, .62); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
   #hud.spec #floorMap { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); width: min(560px, calc(100vw - 244px)); }
-  #missionPanel { position: absolute; left: calc(50% + 92px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: min(250px, calc(50vw - 104px)); padding: 9px 12px 10px; border-radius: 4px; border-left: 4px solid #FFD23A; background: rgba(8, 10, 16, .72); text-shadow: none; }
+  #missionPanel { position: absolute; left: calc(50% + 92px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: min(250px, calc(50vw - 144px)); padding: 9px 12px 10px; border-radius: 4px; border-left: 4px solid #FFD23A; background: rgba(8, 10, 16, .72); text-shadow: none; }
   #missionPanel[hidden] { display: none; }
   .mpLab { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #FFD23A; }
   .mpLab i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #FFD23A; box-shadow: 0 0 8px #FFD23A; }
