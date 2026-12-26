@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122602" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122603" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js" data-watch></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
@@ -891,16 +891,16 @@ function renderLoadGate() {
 setTimeout(() => { HQ_LOAD.slow = true; renderLoadGate(); }, 15000);
 const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window;
 const stage = new TurboStage(THREE, IS_TOUCH);
-const { renderer, scene, camera } = stage;
+const { renderer, scene, camera, tabletLook } = stage;
 const textureKit = new TurboTextureKit(THREE, {
-  anisotropy: IS_TOUCH ? 2 : 8, maxAnisotropy: renderer.capabilities.getMaxAnisotropy(), manager: HQ_MANAGER,
+  anisotropy: tabletLook ? 2 : 8, maxAnisotropy: renderer.capabilities.getMaxAnisotropy(), manager: HQ_MANAGER,
   retry: (name, manager, attempt, giveUp) => LoadRetry.run(name, manager, attempt, giveUp)
 });
 const commonMaterials = new TurboCommonMaterials(THREE, textureKit);
 renderer.domElement.addEventListener("webglcontextrestored", () => { textureKit.drawAgain(); world.relight(); });
 class NightScreen {
   constructor(size) {
-    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: IS_TOUCH ? 0 : 4 }));
+    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: tabletLook ? 0 : 4 }));
     [new RenderPass(scene, camera), new UnrealBloomPass(size.clone(), 0.55, 0.4, 0.92), new OutputPass()].forEach(pass => this.composer.addPass(pass));
   }
   target() { return this.composer.renderTarget1; }
@@ -910,9 +910,9 @@ class NightScreen {
 const sunset = new TurboSunset(THREE);
 const world = new TurboWorld(THREE, stage, {
   sunset,
-  manager: HQ_MANAGER, textures: textureKit, grass: commonMaterials.grass, touch: IS_TOUCH,
+  manager: HQ_MANAGER, textures: textureKit, grass: commonMaterials.grass, tabletLook,
   loadHdr: (url, done, failed) => new RGBELoader(HQ_MANAGER).load(url, done, undefined, failed),
-  nightScreen: size => stage.modest && !IS_TOUCH ? new TurboSoftGlow(THREE, renderer, scene, camera) : new NightScreen(size),
+  nightScreen: size => stage.modest && !tabletLook ? new TurboSoftGlow(THREE, renderer, scene, camera) : new NightScreen(size),
   retry: (name, attempt) => LoadRetry.run(name, HQ_MANAGER, attempt),
   nightChanged: on => { carFactory.setNight(on); courseStage.showNight(on); }
 });
@@ -1299,7 +1299,7 @@ function updateGroundFx(dt) {
 }
 const dropGroundFx = () => { const had = groundFx.on; if (had) groundFx.turnOff(); return had; };
 const isRacing = () => state === "race";
-const QG = !IS_TOUCH ? new TurboDesktopQuality(stage, resize, isRacing, [() => courseStage.easeWeather(1), dropGroundFx, () => world.dropShadows(), () => world.dropBloom(), () => courseStage.easeWeather(2)]) : QualityGovernor({
+const QG = !tabletLook ? new TurboDesktopQuality(stage, resize, isRacing, [() => courseStage.easeWeather(1), dropGroundFx, () => world.dropShadows(), () => world.dropBloom(), () => courseStage.easeWeather(2)]) : QualityGovernor({
   storageKey: "turbolap_quality_v1",
   isPlaying: isRacing,
   slowSec: 0.022, slowLimit: 45, relaxOnRestore: 1,

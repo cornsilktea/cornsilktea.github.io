@@ -8,7 +8,7 @@ interface TurboWorldParts {
   manager: Three<"LoadingManager">;
   textures: TurboTextureKit;
   grass: Three<"Material">;
-  touch: boolean;
+  tabletLook: boolean;
   sunset: TurboSunset;
   loadHdr(url: string, done: (texture: Three<"DataTexture">) => void, failed: (error: unknown) => void): void;
   nightScreen(size: Three<"Vector2">): TurboNightScreen;
@@ -24,19 +24,22 @@ class TurboStage {
   readonly scene: Three<"Scene">;
   readonly camera: Three<"PerspectiveCamera">;
   static readonly MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
+  static readonly TABLET_LOOK_GPU = /apple/i;
   static readonly MODEST_PIXELS = 2100000;
   static readonly DESKTOP_PIXELS = 3700000;
   static readonly DESKTOP_PIXEL_RATIO = 2;
   static readonly SOFT_EDGE = { start: "#if defined( SHADOWMAP_TYPE_PCF )", end: "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )" };
   static readonly SHADOW_TAPS = [[0, 0], [-0.9, -0.4], [0.4, -0.9], [0.9, 0.4], [-0.4, 0.9]];
   readonly modest: boolean;
+  readonly tabletLook: boolean;
   private sharpness = 1;
 
   constructor(private readonly three: ThreeModule, readonly touch: boolean) {
-    this.renderer = this.makeRenderer({ antialias: !touch, powerPreference: "high-performance" });
-    this.modest = touch || this.sharesMemoryGpu();
+    this.tabletLook = touch || TurboStage.gpuNamed(TurboStage.TABLET_LOOK_GPU);
+    this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance" });
+    this.modest = this.tabletLook || this.sharesMemoryGpu();
     if (this.modest) this.readShadowsLightly();
-    if (touch) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
+    if (this.tabletLook) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
     else this.fitPixels(window.innerWidth, window.innerHeight);
     this.renderer.domElement.id = "gl";
     document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
@@ -57,13 +60,22 @@ class TurboStage {
     chunks[name] = whole.slice(0, from) + TurboStage.SOFT_EDGE.start + "\n vec2 texel = shadowRadius / shadowMapSize;\n shadow = ( " + taps.join(" + ") + " ) / " + taps.length.toFixed(1) + ";\n" + whole.slice(to);
   }
 
+  private static gpuNamed(pattern: RegExp): boolean {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return false;
+    const info = gl.getExtension("WEBGL_debug_renderer_info"), named = !!info && pattern.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+    const lose = gl.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+    return named;
+  }
+
   private sharesMemoryGpu(): boolean {
     const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
     return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
   }
 
   fitPixels(width: number, height: number): void {
-    if (this.touch) return;
+    if (this.tabletLook) return;
     const budget = Math.sqrt((this.modest ? TurboStage.MODEST_PIXELS : TurboStage.DESKTOP_PIXELS) / Math.max(1, width * height));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.DESKTOP_PIXEL_RATIO, budget) * this.sharpness);
   }
@@ -169,14 +181,14 @@ class TurboNightLights {
   readonly headlight: Three<"SpotLight">;
   readonly around: Three<"PointLight">;
 
-  constructor(three: ThreeModule, scene: Three<"Scene">, private readonly touch: boolean) {
+  constructor(three: ThreeModule, scene: Three<"Scene">, private readonly tabletLook: boolean) {
     this.headlight = new three.SpotLight(0xFFF1DC, 90, 90, 0.42, 0.55, 1.1);
     this.around = new three.PointLight(0xFFF4E6, 40, 16, 1.6);
     this.headlight.visible = this.around.visible = false;
     scene.add(this.headlight); scene.add(this.headlight.target); scene.add(this.around);
   }
 
-  turn(on: boolean): void { this.headlight.visible = on; this.around.visible = on && !this.touch; }
+  turn(on: boolean): void { this.headlight.visible = on; this.around.visible = on && !this.tabletLook; }
 
   follow(x: number, y: number, z: number, h: number): void {
     const fx = -Math.sin(h), fz = -Math.cos(h);
@@ -215,7 +227,7 @@ class TurboWorld {
 
   constructor(private readonly three: ThreeModule, private readonly stage: TurboStage, private readonly parts: TurboWorldParts) {
     const { scene, renderer } = stage;
-    this.bloom = !parts.touch;
+    this.bloom = !parts.tabletLook;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = stage.modest ? three.PCFShadowMap : three.PCFSoftShadowMap;
     scene.background = new three.Color(0xA9C6E2);
     scene.fog = this.fog = new three.Fog(0xC9D9E8, 280, 1600);
@@ -352,7 +364,7 @@ class TurboWorld {
     const size = new this.three.Vector2(); this.stage.renderer.getSize(size);
     this.nightScreen = this.parts.nightScreen(size);
     this.nightScreen.resize(size.x, size.y, this.stage.renderer.getPixelRatio());
-    this.nightLights = new TurboNightLights(this.three, this.stage.scene, this.parts.touch);
+    this.nightLights = new TurboNightLights(this.three, this.stage.scene, this.parts.tabletLook);
     this.nightSky = this.paintNightSky();
   }
 
