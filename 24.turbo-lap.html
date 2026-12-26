@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122605" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122606" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch></script>
 <script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
@@ -33,7 +33,6 @@
   @media (max-height: 500px), (max-width: 520px) { :root { --edgeL: max(12px, env(safe-area-inset-left, 0px)); --edgeR: max(12px, env(safe-area-inset-right, 0px)); --edgeB: max(12px, env(safe-area-inset-bottom, 0px));
     --hudIcon: 38px; --hudLapSize: 19px; --hudTimeSize: 23px; --kmhSize: 25px; --mapSize: clamp(48px, calc(100dvh - var(--hudTop) - var(--edgeB) - var(--hudIcon) - var(--arrowSize) - var(--brakeH) - 28px), 84px); --arrowSize: 90px; --brakeW: 58px; --brakeH: 42px; } }
   #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: none; padding: var(--hudTop) var(--edgeR) 18px var(--edgeL); pointer-events: none; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); background: linear-gradient(to bottom, rgba(16,18,28,.72) 0%, rgba(16,18,28,.42) 55%, rgba(16,18,28,0) 100%); }
-  #hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #D97B4F 0 18%, transparent 18% 82%, #D97B4F 82%); opacity: .85; }
   .hudLeft { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 800; line-height: var(--hudIcon); white-space: nowrap; font-variant-numeric: tabular-nums; }
   #hudLap { font-size: var(--hudLapSize); padding-right: 12px; border-right: 2px solid rgba(255,255,255,.2); }
   #hudTime { font-size: var(--hudTimeSize); letter-spacing: -.5px; }
@@ -58,7 +57,7 @@
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
   .laps { font-size: 13px; color: var(--sg-ink-mid); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
   .laps b { color: var(--sg-primary); }
-  #minimap { position: fixed; right: var(--edgeR); top: calc(var(--hudTop) + var(--hudIcon) + 8px); width: var(--mapSize); height: var(--mapSize); background: radial-gradient(circle at 50% 45%, rgba(58,64,84,.55), rgba(16,18,28,.72)); border: 1px solid rgba(255,255,255,.35); border-top: 2px solid #D97B4F; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; display: none; pointer-events: none; }
+  #minimap { position: fixed; right: var(--edgeR); top: calc(var(--hudTop) + var(--hudIcon) + 8px); width: var(--mapSize); height: var(--mapSize); background: radial-gradient(circle at 50% 45%, rgba(58,64,84,.55), rgba(16,18,28,.72)); border: 1px solid rgba(255,255,255,.35); border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; display: none; pointer-events: none; }
 
   #lapToast { position: fixed; top: min(138px, 17vh); left: 50%; transform: translateX(-50%); display: none; pointer-events: none; z-index: 6; text-align: center; white-space: nowrap; }
   #lapToast b { display: block; font-size: clamp(30px, 6vw, 48px); font-weight: 800; color: #fff; -webkit-text-stroke: 2px #1B1D28; text-shadow: 0 4px 0 rgba(16,18,28,.45), 0 0 18px rgba(217,123,79,.55); }
@@ -325,7 +324,7 @@
   #battleNote { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--edgeB) + var(--kmhSize) + 34px); z-index: 5; pointer-events: none; font-size: 16px; padding: 8px 16px; text-align: center; white-space: nowrap; border-left: 4px solid #D97B4F; }
   #btnMatchLeave { position: fixed; top: var(--hudTop); right: calc(env(safe-area-inset-right, 0px) + 48px); z-index: 8; }
   #raceBoard { position: fixed; top: calc(var(--hudTop) + var(--hudIcon) + 8px); left: var(--edgeL); z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
-  #raceBoard.spectating { top: var(--hudTop); width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
+  #raceBoard.spectating { top: var(--hudTop); width: 270px; padding: 8px 10px 10px; border-radius: 12px; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
   .rbTime { margin: 0 0 8px 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .rbList { position: relative; }
   .rbRow { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding-right: 9px; border-radius: 7px; overflow: hidden; background: rgba(16,18,28,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .45s cubic-bezier(.3, 1, .4, 1); }
@@ -580,7 +579,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261223a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261223f"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261225d"></script>
@@ -1252,7 +1251,8 @@ function updateCamera(dt) {
 }
 function minimapDots() {
   if (playMode !== "battle") return ghostRunner.spot ? [{ x: ghostRunner.spot.x, z: ghostRunner.spot.z, color: "#8FD3FF", alpha: 0.85 }] : [];
-  return Object.values(BT.ents).filter(e => e.seen && e.id !== BT.myId).map(e => ({ x: e.x, z: e.z, color: BT.mode === "team" ? TurboTeamPalette.of(raceLabels.teamOf(e.id)) : "#8FD3FF", alpha: 1 }));
+  const watched = BT.spec ? BT.viewId : null, seen = Object.values(BT.ents).filter(e => e.seen && e.id !== BT.myId);
+  return seen.sort((a, b) => (a.id === watched) - (b.id === watched)).map(e => ({ x: e.x, z: e.z, color: e.id === watched ? TurboMinimap.MINE : BT.mode === "team" ? TurboTeamPalette.of(raceLabels.teamOf(e.id)) : "#8FD3FF", alpha: 1 }));
 }
 
 function setText(el, text) {
@@ -1328,7 +1328,7 @@ function tick(now) {
   const V = viewTarget();
   sound.engineAt(Math.min(1, Math.abs(V.v) / TurboDriveRules.MAX_SPEED), state === "race" || state === "countdown" || (spectating && state === "done"));
 
-  if (spectating && state !== "menu") { if (state === "done") speedLines.clear(); else speedLines.draw(Math.abs(V.v) / TurboDriveRules.MAX_SPEED); }
+  if (spectating && state !== "menu") { minimap.draw(null, minimapDots()); if (state === "done") speedLines.clear(); else speedLines.draw(Math.abs(V.v) / TurboDriveRules.MAX_SPEED); }
   else if (state !== "menu") {
     if (battle && state === "done") elapsed = Math.max(0, -msToGo());
     hudTime.textContent = fmtTime(state === "done" && !battle ? finalMs : elapsed);
@@ -1730,6 +1730,7 @@ function setBattleHud(on) {
   pauseMenu.close(); pauseMenu.follow(on);
   $("btnMatchLeave").hidden = !spec;
   raceBoard.show(on, spec); $("viewBtns").hidden = !spec;
+  if (spec) mini.style.display = "block";
   $("battleNote").hidden = true;
 }
 function resetMatchLocal() {

@@ -58,14 +58,14 @@ class TurboMinimap {
 
   showCourse(line: TurboCourseLine): void { this.frame = new TurboMinimapFrame(line); this.drawTrack(line, this.frame); }
 
-  draw(me: { x: number; z: number; h: number }, dots: TurboMapDot[]): void {
+  draw(me: { x: number; z: number; h: number } | null, dots: TurboMapDot[]): void {
     const c = this.context;
     if (!this.frame) return;
     c.clearRect(0, 0, TurboMinimap.SIZE, TurboMinimap.SIZE);
     c.lineCap = c.lineJoin = "round";
     c.drawImage(this.track, 0, 0);
     dots.forEach(dot => this.dot(this.frame!, dot));
-    this.arrow(this.frame, me);
+    if (me) this.arrow(this.frame, me);
   }
 
   private drawTrack(line: TurboCourseLine, frame: TurboMinimapFrame): void {
