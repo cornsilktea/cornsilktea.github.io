@@ -4,6 +4,7 @@ class PortalFpsMeter {
         this.meter = document.createElement("div");
         this.tail = null;
         this.pingSource = null;
+        this.noteSource = null;
         this.frames = 0;
         this.worst = 0;
         this.last = 0;
@@ -15,6 +16,9 @@ class PortalFpsMeter {
     }
     static askedByAddress(search) {
         return /[?&]fps(?:[=&]|$)/.test(search) || /^\?c=test(?:server)?(?:&|$)/.test(search);
+    }
+    linkNote(source) {
+        this.noteSource = source;
     }
     linkPing(source) {
         this.pingSource = source;
@@ -55,7 +59,7 @@ class PortalFpsMeter {
     }
     paint(now) {
         const fps = Math.round((this.frames * 1000) / (now - this.windowStart));
-        this.meter.textContent = this.pingSource ? "FPS " + fps + ", PING " + (this.pingSource() ?? "--") : "FPS " + fps + " · 최저 " + Math.round(1000 / this.worst);
+        this.meter.textContent = this.pingSource ? "FPS " + fps + ", PING " + (this.pingSource() ?? "--") : "FPS " + fps + " · 최저 " + Math.round(1000 / this.worst) + (this.noteSource ? this.noteSource() : "");
         this.meter.style.color = fps >= 50 ? "#7CFC9A" : fps >= 30 ? "#FFE27A" : "#FF7A7A";
         this.placeTail();
         this.frames = 0;

@@ -4,11 +4,12 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122607" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122608" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch></script>
 <script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
+<script charset="utf-8" src="common/phone-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
-<script charset="utf-8" src="common/quality-governor.js?v=20261226a"></script>
+<script charset="utf-8" src="common/quality-governor.js?v=20261226b"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -583,9 +584,9 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261225d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261226b"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261226d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-first-look.js?v=20261224a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-glow.js?v=20261223c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
@@ -1297,8 +1298,8 @@ const QG = !tabletLook ? new TurboDesktopQuality(stage, resize, isRacing, [() =>
     () => world.dropBloom()
   ]
 });
-function frame(now) { requestAnimationFrame(frame); drivePad.showWhile((state === "race" || state === "countdown") && !(playMode === "battle" && BT.spec)); QG.update((now - last) / 1000); tick(now); }
-function tick(now) {
+function frame(now) { requestAnimationFrame(frame); drivePad.showWhile((state === "race" || state === "countdown") && !(playMode === "battle" && BT.spec)); QG.update((now - last) / 1000); tick(now, !!QG.skipsDraw && QG.skipsDraw()); }
+function tick(now, skipsDraw = false) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   frameClock.startFrame(now, tnow());
   if (pauseMenu.holding) { world.render(0); return; }
@@ -1347,12 +1348,13 @@ function tick(now) {
   world.lightCar(V.x, V.y, V.z, V.h);
   courseStage.lookFrom(camera, V.x, V.z);
   courseStage.animate(dt, now / 1000);
-  world.render(dt);
+  if (!skipsDraw) world.render(dt);
 }
 function resize() { const { width, height } = stage.shownSize; world.resize(width, height); speedLines.resize(width, height); }
 window.addEventListener("resize", resize); resize();
-new TurboPhoneScreen(renderer.domElement, resize);
+new PhoneScreen(renderer.domElement, resize);
 QG.restore();
+window.addEventListener("load", () => { if (IS_TOUCH && typeof PortalFpsMeter === "function") PortalFpsMeter.shared().linkNote(() => " · " + renderer.domElement.width + "×" + renderer.domElement.height + (QG.verdict ? " " + QG.verdict : "")); });
 
 const chaseHold = new TurboHeldText();
 const drivePad = new TurboDrivePad($("touchPad"), { left: $("tcLeft"), right: $("tcRight"), brake: $("tcBrake") }, IS_TOUCH, () => sound.wake());

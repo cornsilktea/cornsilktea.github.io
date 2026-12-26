@@ -14,6 +14,11 @@ class GovernorBench {
     this.governor = window.QualityGovernor({ steps: [() => { this.lowered++; return true; }], storageKey: "q", isPlaying: () => this.playing, slowSec: .022, slowLimit: 45, relaxOnRestore: 1 });
   }
   frames(count, sec, jitter = .001) { for (let i = 0; i < count; i++) this.governor.update(sec + (i % 3 - 1) * jitter); return this; }
+  screen(count, { drawnSec, emptySec }) {
+    let skipped = false; this.skips = 0;
+    for (let i = 0; i < count; i++) { this.governor.update(skipped ? emptySec : drawnSec); skipped = this.governor.skipsDraw(); if (skipped) this.skips++; }
+    return this;
+  }
   play() { this.playing = true; return this; }
 }
 
@@ -27,6 +32,13 @@ class GovernorCheck {
     this.is("아이폰 주행 22프레임: 내림", new GovernorBench(IPHONE).frames(100, 1 / 30).play().frames(300, 1 / 22).lowered > 0);
     this.is("태블릿 30프레임: 전처럼 내림", new GovernorBench(TABLET).play().frames(46, 1 / 30).lowered === 1);
     this.is("태블릿 60프레임: 그대로", new GovernorBench(TABLET).play().frames(900, 1 / 60).lowered === 0);
+    const capped = new GovernorBench(IPHONE).frames(200, 1 / 60).play().screen(1800, { drawnSec: 1 / 30, emptySec: 1 / 30 });
+    this.is("달리는 중 30프레임으로 묶임: 그대로, 판정 묶임", capped.lowered === 0 && capped.governor.verdict === "묶임" && capped.skips <= 20);
+    const heavy = new GovernorBench(IPHONE).frames(200, 1 / 60).play().screen(400, { drawnSec: 1 / 30, emptySec: 1 / 60 });
+    this.is("정말 느려서 30프레임: 내림, 판정 느림", heavy.lowered > 0 && heavy.governor.verdict === "느림");
+    this.is("아이폰 60프레임: 건너뛰지 않음", new GovernorBench(IPHONE).play().screen(900, { drawnSec: 1 / 60, emptySec: 1 / 60 }).skips === 0);
+    const slowTablet = new GovernorBench(TABLET).play().screen(46, { drawnSec: 1 / 30, emptySec: 1 / 60 });
+    this.is("태블릿은 건너뛰지 않고 전처럼 내림", slowTablet.skips === 0 && slowTablet.lowered === 1);
     const old = new GovernorBench(IPHONE, { q: "9" }); old.governor.restore();
     this.is("아이폰은 예전에 잘못 내린 값을 쓰지 않음", old.lowered === 0);
     const tablet = new GovernorBench(TABLET, { q: "3" }); tablet.governor.restore();
