@@ -17,6 +17,10 @@
      QG.update(프레임초)      // 매 프레임 호출
      QG.lower()              // 즉시 한 단계 내림(내렸으면 true)
 
+   아이폰·아이패드의 저전력 모드(2026-12-26): 이때는 브라우저가 화면을 초당 30번으로 묶어서, 화질을 아무리 낮춰도 빨라지지 않는다.
+     30프레임에 고르게 묶여 있고 그보다 빠른 화면이 한 번도 없었으면(AppleFrameCap) 느린 것으로 세지 않는다.
+     예전에 잘못 내려 저장된 단계가 남지 않게 애플 기기는 저장 이름도 따로 쓴다. 안드로이드·윈도우는 그대로다.
+
    QualityGovernor.times(n, 함수)  — 함수를 최대 n 번만 적용하는 단계로 감싼다(한 번만이면 times(1, …))
    ===================================================================== */
 (function (root) {
@@ -31,9 +35,34 @@
     };
   }
 
+  class AppleFrameCap {
+    static CAPPED_SEC = 1 / 30;
+    static SLACK_SEC = 0.004;
+    static FAST_SEC = 0.025;
+    static FAST_NEEDED = 20;
+    static WINDOW = 60;
+    static SHARE = 0.8;
+    static onApple() {
+      if (typeof navigator === "undefined") return false;
+      return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    }
+    constructor() { this.enabled = AppleFrameCap.onApple(); this.fastFrames = 0; this.recent = []; }
+    note(frameSec) {
+      if (!this.enabled) return;
+      if (frameSec < AppleFrameCap.FAST_SEC) this.fastFrames++;
+      this.recent.push(Math.abs(frameSec - AppleFrameCap.CAPPED_SEC) < AppleFrameCap.SLACK_SEC);
+      if (this.recent.length > AppleFrameCap.WINDOW) this.recent.shift();
+    }
+    holds() {
+      if (!this.enabled || this.fastFrames >= AppleFrameCap.FAST_NEEDED) return false;
+      return this.recent.filter(Boolean).length >= this.recent.length * AppleFrameCap.SHARE;
+    }
+  }
+
   function QualityGovernor(options) {
     var steps = options.steps;
-    var storageKey = options.storageKey || null;
+    var frameCap = new AppleFrameCap();
+    var storageKey = options.storageKey ? options.storageKey + (frameCap.enabled ? "_apple" : "") : null;
     var isPlaying = options.isPlaying || function () { return true; };
     var slowSec = options.slowSec;
     var slowLimit = options.slowLimit;
@@ -69,8 +98,10 @@
     }
 
     function update(frameSec) {
-      if (!isPlaying() || frameSec > MAX_FRAME_SEC) return;
-      if (frameSec > slowSec) slowFrames++;
+      if (frameSec > MAX_FRAME_SEC) return;
+      frameCap.note(frameSec);
+      if (!isPlaying()) return;
+      if (frameSec > slowSec && !frameCap.holds()) slowFrames++;
       else if (slowFrames > 0) slowFrames--;
       if (slowFrames <= slowLimit) return;
       slowFrames = 0;

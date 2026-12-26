@@ -4,11 +4,11 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122606" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122607" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch></script>
 <script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
-<script charset="utf-8" src="common/quality-governor.js"></script>
+<script charset="utf-8" src="common/quality-governor.js?v=20261226a"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,12 +26,14 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #8FD3FF; font-family: var(--sg-font); color: var(--sg-ink); }
-  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; }
 
   :root { --edgeL: max(24px, env(safe-area-inset-left, 0px)); --edgeR: max(24px, env(safe-area-inset-right, 0px)); --edgeB: max(24px, env(safe-area-inset-bottom, 0px)); --hudTop: calc(env(safe-area-inset-top, 0px) + 8px);
     --hudIcon: 42px; --hudLapSize: 26px; --hudTimeSize: 32px; --kmhSize: 38px; --mapSize: 130px; --arrowSize: 128px; --brakeW: 88px; --brakeH: 60px; }
   @media (max-height: 500px), (max-width: 520px) { :root { --edgeL: max(12px, env(safe-area-inset-left, 0px)); --edgeR: max(12px, env(safe-area-inset-right, 0px)); --edgeB: max(12px, env(safe-area-inset-bottom, 0px));
     --hudIcon: 38px; --hudLapSize: 19px; --hudTimeSize: 23px; --kmhSize: 25px; --mapSize: clamp(48px, calc(100dvh - var(--hudTop) - var(--edgeB) - var(--hudIcon) - var(--arrowSize) - var(--brakeH) - 28px), 84px); --arrowSize: 90px; --brakeW: 58px; --brakeH: 42px; } }
+  html.notchCleared { --edgeL: 12px; --edgeR: 12px; }
+  html.phone, html.phone body { background: #10141E; }
   #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: none; padding: var(--hudTop) var(--edgeR) 18px var(--edgeL); pointer-events: none; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); background: linear-gradient(to bottom, rgba(16,18,28,.72) 0%, rgba(16,18,28,.42) 55%, rgba(16,18,28,0) 100%); }
   .hudLeft { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 800; line-height: var(--hudIcon); white-space: nowrap; font-variant-numeric: tabular-nums; }
   #hudLap { font-size: var(--hudLapSize); padding-right: 12px; border-right: 2px solid rgba(255,255,255,.2); }
@@ -581,9 +583,9 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261225d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261225d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261226b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-first-look.js?v=20261224a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-glow.js?v=20261223c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
@@ -1347,9 +1349,9 @@ function tick(now) {
   courseStage.animate(dt, now / 1000);
   world.render(dt);
 }
-function resize() { world.resize(window.innerWidth, window.innerHeight); speedLines.resize(window.innerWidth, window.innerHeight); }
+function resize() { const { width, height } = stage.shownSize; world.resize(width, height); speedLines.resize(width, height); }
 window.addEventListener("resize", resize); resize();
-new TurboPhoneScreen(resize);
+new TurboPhoneScreen(renderer.domElement, resize);
 QG.restore();
 
 const chaseHold = new TurboHeldText();
