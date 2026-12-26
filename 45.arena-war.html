@@ -8,6 +8,8 @@
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-make-room="#hudRight, #practiceBar"></script>
 <script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
 <script charset="utf-8" src="common/phone-screen.js?v=20261226a"></script>
+<script charset="utf-8" src="common/phone-touch-guard.js?v=20261226b"></script>
+<script charset="utf-8" src="common/smooth-screen.js?v=20261226b"></script>
 <script charset="utf-8" src="common/match-kit.js?v=20261226back"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -31,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122604">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122606">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122604">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122606">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2202,7 +2204,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122604;
+    static NUMBER = 2026122606;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -13227,9 +13229,19 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class Canvases {
-    static three = Dom.$("cv");
-    static overlay = Dom.$("ov");
+    static smooth = SmoothScreen.start();
+    static three = Canvases.smooth ? Canvases.putInPlace("cv", Canvases.smooth.view) : Dom.$("cv");
+    static threeSurface = Canvases.smooth ? Canvases.smooth.surface : Canvases.three;
+    static overlay = Canvases.smooth ? Canvases.smoothOverlay() : Dom.$("ov");
+    static overlayView = Dom.$("ov");
     static overlayCtx = Canvases.overlay.getContext("2d");
+    static putInPlace(id, view) { Dom.$(id).replaceWith(view); view.id = id; return view; }
+    static smoothOverlay() { var layer = Canvases.smooth.addLayer(); Canvases.putInPlace("ov", layer.view); return layer.surface; }
+    static present() { if (Canvases.smooth) Canvases.smooth.present(); }
+    static noteSmoothOnFpsMeter() {
+      if (!Canvases.smooth) return;
+      window.addEventListener("load", function () { if (typeof PortalFpsMeter === "function") PortalFpsMeter.shared().linkNote(function () { return " 우회"; }); });
+    }
   }
   class PhoneStickSpot {
     static QUERY = "(max-height: 500px) and (orientation: landscape)";
@@ -18183,6 +18195,7 @@ SinglePassMaterials.enable(THREE);
       Dom.$("tourFade").style.opacity = still ? "0" : Math.max(0, 1 - Math.min(elapsed, TourView.SHOT_MS - elapsed) / TourView.FADE_MS).toFixed(3);
       services.arenaView.bushVis.forEach(function (bv) { bv.mats.forEach(function (m) { FadeMaterials.apply(m, bv.full); }); });
       services.cameraRig.renderer.render(services.stage.scene, services.stage.camera);
+      Canvases.present();
     }
   }
   class FrameRenderer {
@@ -18374,6 +18387,7 @@ SinglePassMaterials.enable(THREE);
       services.aimGuide.updateAimGuide();
       services.cameraRig.renderer.render(services.stage.scene, services.stage.camera);
       services.hud.drawOverlay(nowMs);
+      Canvases.present();
     }
   }
   class ResultRoster {
@@ -18725,7 +18739,7 @@ SinglePassMaterials.enable(THREE);
     }
     fullDist() { return this.services.cameraRig.view.fullDist || 0; }
     arenaSize() { return { w: ArenaSize.MW, h: ArenaSize.MH }; }
-    stage() { return Canvases.overlay; }
+    stage() { return Canvases.overlayView; }
     sidePanelWidth() { return this.services.hud.specPanelW(); }
     build() { return String(ArenaBuild.NUMBER); }
     patch() { return StatsPatches.current.id; }
@@ -19796,9 +19810,8 @@ SinglePassMaterials.enable(THREE);
     paintRealPixels(objects) { var services = this.services, renderer = services.cameraRig.renderer, center = this.viewCenterOnGround(), S = ShaderWarmup.DOT_PX;
       var saved = objects.map(function (obj) { return { obj: obj, position: obj.position.clone(), scale: obj.scale.clone() }; });
       objects.forEach(function (obj) { obj.position.set(center.x, 0, center.z); obj.scale.setScalar(ShaderWarmup.DOT_SCALE); });
-      var el = renderer.domElement;
       renderer.setScissorTest(true);
-      renderer.setScissor(el.clientWidth / 2 - S / 2, el.clientHeight / 2 - S / 2, S, S);
+      renderer.setScissor(Canvases.three.clientWidth / 2 - S / 2, Canvases.three.clientHeight / 2 - S / 2, S, S);
       renderer.render(services.stage.scene, services.stage.camera);
       renderer.setScissorTest(false);
       saved.forEach(function (row) { row.obj.position.copy(row.position); row.obj.scale.copy(row.scale); });
@@ -20784,8 +20797,9 @@ SinglePassMaterials.enable(THREE);
   class SceneBoot {
     constructor(services) { this.services = services; }
     build() { var services = this.services;
-    try { services.cameraRig.renderer = new THREE.WebGLRenderer({ canvas: Canvases.three, antialias: !Environment.TOUCH, powerPreference: "high-performance" }); } catch (e) { services.cameraRig.renderer = null; }
-    if (services.cameraRig.renderer) services.gpuGuard.watch(Canvases.three);
+    try { services.cameraRig.renderer = new THREE.WebGLRenderer({ canvas: Canvases.threeSurface, antialias: !Environment.TOUCH, powerPreference: "high-performance" }); } catch (e) { services.cameraRig.renderer = null; }
+    if (services.cameraRig.renderer) services.gpuGuard.watch(Canvases.threeSurface);
+    Canvases.noteSmoothOnFpsMeter();
     services.cameraRig.bindResize();
     services.specFollow.bind();
     services.matchPause.bind();
