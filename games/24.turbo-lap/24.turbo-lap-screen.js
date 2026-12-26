@@ -62,7 +62,8 @@ class TurboMinimap {
         c.lineCap = c.lineJoin = "round";
         c.drawImage(this.track, 0, 0);
         dots.forEach(dot => this.dot(this.frame, dot));
-        this.arrow(this.frame, me);
+        if (me)
+            this.arrow(this.frame, me);
     }
     drawTrack(line, frame) {
         const c = this.track.getContext("2d"), last = line.open ? line.count - 1 : line.count, points = line.points;
