@@ -45,13 +45,22 @@ class TurboPauseMenu {
 TurboPauseMenu.PAUSE_ICON = "M7 4v12M13 4v12";
 TurboPauseMenu.MENU_ICON = "M4 5.5h12M4 10h12M4 14.5h12";
 class TurboPhoneScreen {
-    constructor(onResize) {
+    constructor(canvas, onResize) {
         this.onResize = onResize;
-        new ResizeObserver(() => this.onResize()).observe(document.documentElement);
+        const watcher = new ResizeObserver(() => { this.markNotch(); this.onResize(); });
+        watcher.observe(document.documentElement);
+        watcher.observe(canvas);
+        document.documentElement.classList.toggle(TurboPhoneScreen.PHONE_CLASS, TurboPhoneScreen.isPhone());
+        this.markNotch();
         document.addEventListener("fullscreenchange", () => this.keepLandscape());
     }
     static isPhone() {
         return navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < TurboPhoneScreen.SHORT_SIDE_PX;
+    }
+    markNotch() {
+        const wide = document.documentElement.clientWidth, longSide = Math.max(screen.width, screen.height);
+        const cleared = TurboPhoneScreen.isPhone() && wide > TurboPhoneScreen.SHORT_SIDE_PX && wide <= longSide - TurboPhoneScreen.NOTCH_PX;
+        document.documentElement.classList.toggle(TurboPhoneScreen.NOTCH_CLEARED_CLASS, cleared);
     }
     keepLandscape() {
         if (!document.fullscreenElement || !TurboPhoneScreen.isPhone())
@@ -61,3 +70,6 @@ class TurboPhoneScreen {
     }
 }
 TurboPhoneScreen.SHORT_SIDE_PX = 500;
+TurboPhoneScreen.NOTCH_PX = 50;
+TurboPhoneScreen.PHONE_CLASS = "phone";
+TurboPhoneScreen.NOTCH_CLEARED_CLASS = "notchCleared";

@@ -20,6 +20,8 @@ class TurboStage {
   static readonly EXPOSURE = 0.95;
   static readonly MIN_PIXEL_RATIO = 0.75;
   static readonly TOUCH_PIXEL_RATIO = 1.25;
+  static readonly PHONE_PIXEL_RATIO = 2;
+  static readonly PHONE_PIXELS = 1600000;
   readonly renderer: Three<"WebGLRenderer">;
   readonly scene: Three<"Scene">;
   readonly camera: Three<"PerspectiveCamera">;
@@ -39,7 +41,7 @@ class TurboStage {
     this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance" });
     this.modest = this.tabletLook || this.sharesMemoryGpu();
     if (this.modest) this.readShadowsLightly();
-    if (this.tabletLook) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.TOUCH_PIXEL_RATIO));
+    if (this.tabletLook) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.touchPixelRatio()));
     else this.fitPixels(window.innerWidth, window.innerHeight);
     this.renderer.domElement.id = "gl";
     document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
@@ -72,6 +74,16 @@ class TurboStage {
   private sharesMemoryGpu(): boolean {
     const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
     return !!info && TurboStage.MODEST_GPU.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+  }
+
+  private static touchPixelRatio(): number {
+    if (!TurboPhoneScreen.isPhone()) return TurboStage.TOUCH_PIXEL_RATIO;
+    return Math.min(TurboStage.PHONE_PIXEL_RATIO, Math.sqrt(TurboStage.PHONE_PIXELS / (screen.width * screen.height)));
+  }
+
+  get shownSize(): { width: number; height: number } {
+    const canvas = this.renderer.domElement;
+    return { width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight };
   }
 
   fitPixels(width: number, height: number): void {
