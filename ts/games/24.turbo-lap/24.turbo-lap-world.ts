@@ -24,6 +24,8 @@ class TurboStage {
   static readonly PHONE_PIXELS = 1600000;
   static readonly IPHONE_MIN_PIXEL_RATIO = 1.5;
   readonly renderer: Three<"WebGLRenderer">;
+  readonly view: HTMLCanvasElement;
+  readonly smooth = SmoothScreen.start();
   readonly scene: Three<"Scene">;
   readonly camera: Three<"PerspectiveCamera">;
   static readonly MODEST_GPU = /intel|iris|uhd|radeon\(tm\) graphics|radeon graphics|swiftshader|basic render/i;
@@ -39,13 +41,14 @@ class TurboStage {
 
   constructor(private readonly three: ThreeModule, readonly touch: boolean) {
     this.tabletLook = touch || TurboStage.gpuNamed(TurboStage.TABLET_LOOK_GPU);
-    this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance" });
+    this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance", ...(this.smooth ? { canvas: this.smooth.surface } : {}) });
+    this.view = this.smooth ? this.smooth.view : this.renderer.domElement;
     this.modest = this.tabletLook || this.sharesMemoryGpu();
     if (this.modest) this.readShadowsLightly();
     if (this.tabletLook) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.touchPixelRatio()));
     else this.fitPixels(window.innerWidth, window.innerHeight);
-    this.renderer.domElement.id = "gl";
-    document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
+    this.view.id = "gl";
+    document.body.insertBefore(this.view, document.body.firstChild);
     this.scene = new three.Scene();
     this.camera = new three.PerspectiveCamera(62, 1, 0.5, 1700);
   }
@@ -83,7 +86,7 @@ class TurboStage {
   }
 
   get shownSize(): { width: number; height: number } {
-    return PhoneScreen.sizeOf(this.renderer.domElement);
+    return PhoneScreen.sizeOf(this.view);
   }
 
   fitPixels(width: number, height: number): void {
@@ -328,13 +331,18 @@ class TurboWorld {
     if (this.night && this.nightLights) this.nightLights.follow(x, y, z, h);
   }
 
+  show(dt: number): void {
+    this.render(dt);
+    this.stage.smooth?.present();
+  }
+
   render(dt: number): void {
     if (this.night && this.bloom && this.nightScreen) this.nightScreen.render(dt);
     else this.stage.renderer.render(this.stage.scene, this.stage.camera);
   }
 
   resize(width: number, height: number): void {
-    this.stage.fitPixels(width, height); this.stage.renderer.setSize(width, height); this.stage.camera.aspect = width / height; this.stage.camera.updateProjectionMatrix();
+    this.stage.fitPixels(width, height); this.stage.renderer.setSize(width, height, false); this.stage.camera.aspect = width / height; this.stage.camera.updateProjectionMatrix();
     if (this.nightScreen) this.nightScreen.resize(width, height, this.stage.renderer.getPixelRatio());
   }
 
