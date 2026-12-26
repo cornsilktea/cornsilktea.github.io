@@ -103,6 +103,8 @@ class TurboJapanScenery extends TurboScenery {
   static readonly BLOSSOM_KINDS = 2;
   static readonly BRIDGE = { fromX: 352, toX: 92, towersX: [298, 146], outM: 13.6 };
   static readonly PETALS_FROM_X = 380;
+  static readonly CROWN_TURNS = [0, 0.6, -0.6, 1.2, -1.2, 2, -2, 3.14];
+  static readonly CROWN_SIZES = [1, 0.85, 0.72];
   protected readonly materials: TurboJapanMaterialSet;
   private readonly noise: TurboLandNoise;
   private readonly land: TurboJapanLand;
@@ -134,10 +136,16 @@ class TurboJapanScenery extends TurboScenery {
   protected coveredMaterials(): TurboMaterial[] { return [this.materials.painted, this.materials.plain, this.materials.land]; }
 
   protected finishLook(): void {
-    new TurboLongMeshSplitter(this.three, new Set<TurboMaterialSlot>([this.common.line, this.common.curb, this.materials.yellow])).split(this.group);
+    new TurboLongMeshSplitter(this.three, new Set<TurboMaterialSlot>([this.common.line, this.common.curb, ...this.common.curbStones.all(), this.materials.yellow])).split(this.group);
     new TurboSunsetMatte(this.three, this.sunset, new Set([this.common.asphalt])).apply(this.group);
     this.group.add(this.byDay, this.byNight);
     [this.byDay, this.byNight].forEach(half => new TurboSunsetMatte(this.three, this.sunset, new Set()).apply(half));
+  }
+
+  protected curbAt(index: number): TurboMaterial {
+    const { VIADUCT, TUNNEL } = TurboJapanPlan, at = (progress: number) => this.line.indexAt(progress);
+    if (index >= at(TUNNEL.from) && index < at(TUNNEL.to)) return this.common.curbStones.get(TurboCurbStones.TUNNEL);
+    return index >= at(VIADUCT.to) && index < at(TUNNEL.from) ? this.common.curbStones.get(TurboCurbStones.GRANITE) : this.common.curb;
   }
 
   protected build(): void {
@@ -149,9 +157,9 @@ class TurboJapanScenery extends TurboScenery {
     const tokyo = new TurboTokyoTown(this.kit, this.line, this.materials, this.byDay, (x, z) => this.land.heightAt(x, z));
     const avenue = new TurboBlossomAvenue(this.line, new TurboRodModel(this.three, this.mergeGeometries));
     tokyo.build(); this.buildAvenue(avenue); this.buildHarborBridge();
-    this.buildOsaka();
+    const osaka = this.buildOsaka();
     const blossoms = this.blossomTrees(tokyo, avenue); this.dropPetals(blossoms);
-    this.plantTrees(this.buildCountry().concat(blossoms, this.nightBlossoms()));
+    this.plantTrees(this.buildCountry().filter(tree => tree.kind! > 1 || !osaka.crowds(tree.x, tree.z, 3 * tree.sc)).concat(blossoms, this.nightBlossoms(osaka)));
   }
 
   private buildPlains(): void {
@@ -164,29 +172,41 @@ class TurboJapanScenery extends TurboScenery {
     return super.treeKinds().concat(Array.from({ length: TurboJapanScenery.BLOSSOM_KINDS }, () => new TurboBlossomTree(this.three, this.mergeGeometries).kind(blossom, cherryBark, TurboJapanScenery.BLOSSOM_PINKS)), new TurboBlossomTree(this.three, this.mergeGeometries).kind(this.materials.nightBlossom, cherryBark, TurboJapanScenery.BLOSSOM_PINKS));
   }
 
+  private underDeck(x: number, y: number, z: number, reach: number): boolean { const wide = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5 + reach; return this.line.points.some(s => s.p.y - y > 2.6 && Math.hypot(s.p.x - x, s.p.z - z) < wide); }
+
+  private roomForCrown(town: TurboJapaneseTown, tree: TurboTreePlan): TurboTreePlan | null {
+    const { LEAN_M, SPREAD_M } = TurboBlossomTree;
+    for (const size of TurboJapanScenery.CROWN_SIZES) for (const turn of TurboJapanScenery.CROWN_TURNS) {
+      const sc = tree.sc * size, rot = tree.rot + turn, x = tree.x + Math.cos(rot) * LEAN_M * sc, z = tree.z - Math.sin(rot) * LEAN_M * sc, reach = SPREAD_M * sc;
+      if (!town.crowds(x, z, reach) && !this.underDeck(x, tree.y!, z, reach)) return { ...tree, sc, rot };
+    }
+    return null;
+  }
+
   private blossomTrees(tokyo: TurboTokyoTown, avenue: TurboBlossomAvenue): TurboTreePlan[] {
     const spots: TurboTreePlan[] = [], first = super.treeKinds().length;
     const plant = (x: number, z: number, clear: number, sc: number, rot: number) => {
       const y = this.land.heightAt(x, z);
       if (y < 2.4 || this.line.near(x, z, clear) || spots.some(tree => Math.hypot(tree.x - x, tree.z - z) < 5)) return;
-      spots.push({ x, y: y - 0.2, z, sc, rot, kind: first + spots.length % TurboJapanScenery.BLOSSOM_KINDS });
+      const tree = this.roomForCrown(tokyo, { x, y: y - 0.2, z, sc, rot, kind: first + spots.length % TurboJapanScenery.BLOSSOM_KINDS }); if (tree) spots.push(tree);
     };
     avenue.spots().forEach(({ x, z, turn, clear }) => plant(x, z, clear, TurboRandom.between(1.05, 1.3), turn));
     const along = spots.length;
-    for (let n = 0; n < 900 && spots.length < along + 90; n++) { const x = TurboRandom.between(690, 890), z = TurboRandom.between(-430, -80); if (!tokyo.blocks(x, z, 3) && this.line.near(x, z, 34)) plant(x, z, 18, TurboRandom.between(0.95, 1.35), TurboRandom.between(0, 6.28)); }
+    for (let n = 0; n < 900 && spots.length < along + 90; n++) { const x = TurboRandom.between(690, 890), z = TurboRandom.between(-430, -80); if (this.line.near(x, z, 34)) plant(x, z, 18, TurboRandom.between(0.95, 1.35), TurboRandom.between(0, 6.28)); }
     return spots;
   }
 
-  private buildOsaka(): void {
-    new TurboOsakaTown(this.kit, this.line, this.materials, this.byNight, (x, z) => this.land.heightAt(x, z)).build();
+  private buildOsaka(): TurboOsakaTown {
+    const osaka = new TurboOsakaTown(this.kit, this.line, this.materials, this.byNight, (x, z) => this.land.heightAt(x, z)); osaka.build();
     const [from, to] = new TurboCanalBridge(this.three, this.line, new TurboGlowModel(this.three, this.mergeGeometries)).stretch, outer = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5; this.ribbon(this.group, this.line.band(-outer, outer, -TurboJapanScenery.DECK_M, -TurboJapanScenery.DECK_M), 1, this.materials.deck, from, to + 1);
     const mirror = this.mirror = new TurboWetMirror(this.three, this.tex, this.line), drizzle = this.drizzle = new TurboDrizzle(this.three, this.line.points[this.line.indexAt(TurboJapanPlan.TUNNEL.to)]);
     mirror.addTo(this.byNight); mirror.keepOut(drizzle.mesh); this.byNight.add(drizzle.mesh); this.animations.push(seconds => { if (this.byNight.visible) { mirror.flow(seconds); drizzle.fall(seconds); } });
+    return osaka;
   }
 
-  private nightBlossoms(): TurboTreePlan[] {
-    const { x, z, radius } = TurboJapanPlan.CASTLE, kind = super.treeKinds().length + TurboJapanScenery.BLOSSOM_KINDS, spots: TurboTreePlan[] = [], add = (px: number, pz: number, turn: number) => { if (!this.line.near(px, pz, 13.6)) spots.push({ x: px, y: this.land.heightAt(px, pz) - 0.2, z: pz, sc: TurboRandom.between(0.95, 1.25), rot: turn, kind }); };
-    for (let k = 0; k < 34; k++) { const a = k / 34 * 6.28; add(x + Math.cos(a) * (radius + 4), z + Math.sin(a) * (radius + 1), TurboRandom.between(0, 6.28)); }
+  private nightBlossoms(osaka: TurboOsakaTown): TurboTreePlan[] {
+    const { x, z, radius } = TurboJapanPlan.CASTLE, kind = super.treeKinds().length + TurboJapanScenery.BLOSSOM_KINDS, spots: TurboTreePlan[] = [], add = (px: number, pz: number, turn: number) => { if (this.line.near(px, pz, 13.6)) return; const tree = this.roomForCrown(osaka, { x: px, y: this.land.heightAt(px, pz) - 0.2, z: pz, sc: TurboRandom.between(0.95, 1.25), rot: turn, kind }); if (tree) spots.push(tree); };
+    for (let k = 0; k < 34; k++) { const a = k / 34 * 6.28; add(x + Math.cos(a) * (radius + 4), z + Math.sin(a) * (radius + 1), -a); }
     for (let i = this.line.indexAt(0.652); i < this.line.indexAt(0.772); i += 5) [1, -1].forEach(side => { const s = this.line.points[i], e = this.line.edgeAt(i, side * 14.5, 0); if (Math.hypot(e.x - x, e.z - z) < Math.hypot(s.p.x - x, s.p.z - z)) return; add(e.x, e.z, Math.atan2(side * s.n.z, -side * s.n.x)); });
     return spots;
   }
@@ -256,11 +276,13 @@ class TurboJapanScenery extends TurboScenery {
     return spots;
   }
 
+  static readonly MOUTH_CLEAR_M = 34;
+
   private countryTrees(taken: (x: number, z: number) => boolean): TurboTreePlan[] {
-    const spots: TurboTreePlan[] = [];
+    const spots: TurboTreePlan[] = [], mouths = [TurboJapanPlan.TUNNEL.from, TurboJapanPlan.TUNNEL.to].map(progress => this.line.points[this.line.indexAt(progress)].p);
     for (let n = 0; n < 6000 && spots.length < 620; n++) {
       const x = TurboRandom.between(-740, 60), z = TurboRandom.between(-560, 170), y = this.land.heightAt(x, z);
-      if (y < 2.6 || this.line.near(x, z, 21) || taken(x, z) || (y < 14 && (Math.random() < 0.6 || this.noise.at(x * 0.017, 8, z * 0.017) < 0.52))) continue;
+      if (y < 2.6 || this.line.near(x, z, 21) || mouths.some(p => Math.hypot(p.x - x, p.z - z) < TurboJapanScenery.MOUTH_CLEAR_M) || taken(x, z) || (y < 14 && (Math.random() < 0.6 || this.noise.at(x * 0.017, 8, z * 0.017) < 0.52))) continue;
       spots.push({ x, y: y - 0.3, z, sc: TurboRandom.between(0.8, 1.5), rot: TurboRandom.between(0, 6.28), kind: Math.random() < 0.55 ? 0 : 1 });
     }
     return spots;

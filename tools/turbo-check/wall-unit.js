@@ -1,5 +1,5 @@
 /* 24번 벽 뚫기 검사: node tools/turbo-check/wall-unit.js [코스]
-   bodyClear 코스의 모든 구간에서 차를 여러 각도·속도로 벽에 들이박고, 차 네 모서리가 벽 안쪽 면을 넘는지 잰다. 상대 화면에 보이는 차도 같이 잰다 */
+   모든 코스의 모든 구간에서 차를 여러 각도·속도로 벽에 들이박고, 차 네 모서리가 벽 안쪽 면을 넘는지 잰다. 상대 화면에 보이는 차도 같이 잰다 */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const { CoursePoint, CourseCurve } = require("./course-math.js");
 
@@ -48,7 +48,7 @@ class WallCheck {
     console.log(key + " 벽 면을 넘은 최대 거리(m): 내 차 " + worst.mine.over.toFixed(2) + " · 상대 차 " + worst.theirs.over.toFixed(2));
   }
   run() {
-    const wanted = process.argv[2]; Object.keys(this.catalog.ALL).filter(key => wanted ? key === wanted : this.catalog.ALL[key].bodyClear).forEach(key => this.check(key));
+    const wanted = process.argv[2]; Object.keys(this.catalog.ALL).filter(key => !wanted || key === wanted).forEach(key => this.check(key));
     console.log("통과 " + this.passed + " · 문제 " + this.failed); process.exit(this.failed ? 1 : 0);
   }
 }

@@ -85,7 +85,7 @@ class TurboBlossomPictures {
 }
 TurboBlossomPictures.SOLID = 0.012;
 class TurboBlossomTree {
-    constructor(three, mergeGeometries, coreTint = 0xDDA0B8) {
+    constructor(three, mergeGeometries, coreTint = null) {
         this.three = three;
         this.mergeGeometries = mergeGeometries;
         this.coreTint = coreTint;
@@ -104,9 +104,13 @@ class TurboBlossomTree {
         const trunk = this.wood();
         this.tips.forEach(([x, y, z, r]) => { for (let k = 0; k < TurboBlossomTree.CARDS; k++)
             this.card(x + TurboRandom.between(-0.5, 0.5) * r, y + TurboRandom.between(-0.4, 0.4) * r, z + TurboRandom.between(-0.5, 0.5) * r, r * TurboRandom.between(2.1, 2.7)); });
-        const cards = this.take(), foliage = this.mergeGeometries([this.core(1), cards]);
+        if (this.coreTint === null)
+            this.heart(TurboBlossomTree.HEART.length);
+        const cards = this.take(), foliage = this.mergeGeometries([...this.core(1), cards]);
         this.tips.filter((_, k) => k % 2 === 0).forEach(([x, y, z, r]) => this.card(x, y, z, r * 3.5));
-        const distant = this.mergeGeometries([this.core(0), this.take(), this.solid(new this.three.CylinderGeometry(0.22, 0.42, 4.6, 5, 1, true).translate(0, 2.3, 0), TurboBlossomTree.BARK)]);
+        if (this.coreTint === null)
+            this.heart(3);
+        const distant = this.mergeGeometries([...this.core(0), this.take(), this.solid(new this.three.CylinderGeometry(0.22, 0.42, 4.6, 5, 1, true).translate(0, 2.3, 0), TurboBlossomTree.BARK)]);
         return { trunk, foliage, distant, barkMaterial: bark, leafMaterial: blossom, distantMaterial: blossom, tints, nearM: TurboBlossomTree.NEAR_M, ownShade: true };
     }
     wood() {
@@ -131,8 +135,8 @@ class TurboBlossomTree {
         const a = new this.three.Vector3(...from), b = new this.three.Vector3(...to), way = b.clone().sub(a), long = way.length(), turn = new this.three.Quaternion().setFromUnitVectors(new this.three.Vector3(0, 1, 0), way.normalize());
         return new this.three.CylinderGeometry(r1, r0, long * 1.04, sides, 1, true).applyQuaternion(turn).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     }
-    card(x, y, z, size) {
-        const [cx, cy, cz] = TurboBlossomTree.CROWN, out = new this.three.Vector3((x - cx) / 4.4, (y - cy + 1.3) / 2.6, (z - cz) / 4.4), depth = Math.min(1, out.length()), normal = out.clone().normalize();
+    card(x, y, z, size, shine = 0) {
+        const [cx, cy, cz] = TurboBlossomTree.CROWN, out = new this.three.Vector3((x - cx) / 4.4, (y - cy + 1.3) / 2.6, (z - cz) / 4.4), depth = Math.max(shine, Math.min(1, out.length())), normal = out.clone().normalize();
         const face = normal.clone().add(new this.three.Vector3(TurboRandom.between(-0.8, 0.8), TurboRandom.between(-0.5, 0.5), TurboRandom.between(-0.8, 0.8))).normalize(), right = new this.three.Vector3(0, 1, 0).cross(face).normalize(), up = face.clone().cross(right), turn = TurboRandom.between(-0.6, 0.6), c = Math.cos(turn) * size / 2, s = Math.sin(turn) * size / 2;
         const cell = (Math.random() * 4) | 0, u0 = (cell % 2) / 2, v0 = Math.floor(cell / 2) / 2, high = Math.max(0, Math.min(1, (y - 4) / 4)), light = (0.62 + 0.38 * depth) * (0.8 + 0.24 * high), corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => { const a = p * c - q * s, b = p * s + q * c; return [x + right.x * a + up.x * b, y + right.y * a + up.y * b, z + right.z * a + up.z * b, u0 + (p + 1) / 4, v0 + (q + 1) / 4]; });
         [0, 1, 2, 0, 2, 3].forEach(k => { const [px, py, pz, u, v] = corner[k]; this.spots.push(px, py, pz); this.uvs.push(u, v); this.normals.push(normal.x, normal.y + 0.25, normal.z); this.colors.push(light, light * (0.95 + 0.05 * high), light); });
@@ -145,7 +149,8 @@ class TurboBlossomTree {
         put("color", this.colors, 3);
         return geometry;
     }
-    core(detail) { return this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), this.coreTint); }
+    heart(count) { const [cx, cy, cz] = TurboBlossomTree.CROWN; TurboBlossomTree.HEART.slice(0, count).forEach(([x, y, z]) => this.card(cx + x, cy + 0.4 + y, cz + z, 3.4, 0.85)); }
+    core(detail) { return this.coreTint === null ? [] : [this.solid(new this.three.IcosahedronGeometry(1, detail).scale(2.3, 0.85, 2.2).translate(TurboBlossomTree.CROWN[0], 6.7, 0), this.coreTint)]; }
     solid(source, hex) {
         const geometry = source.index ? source.toNonIndexed() : source, count = geometry.attributes.position.count, color = new this.three.Color(hex), colors = [], uvs = [];
         for (let k = 0; k < count; k++) {
@@ -162,6 +167,9 @@ TurboBlossomTree.BOUGHS = 7;
 TurboBlossomTree.CARDS = 3;
 TurboBlossomTree.NEAR_M = 55;
 TurboBlossomTree.BARK = 0x4B3A36;
+TurboBlossomTree.LEAN_M = 2.4;
+TurboBlossomTree.SPREAD_M = 4.6;
+TurboBlossomTree.HEART = [[0, 0.3, 0], [1.3, 0, 0.7], [-1.2, 0.1, 0.8], [0.2, -0.1, -1.4], [-0.9, 0.7, -0.8], [1, 0.8, -0.7], [0.1, 0.9, 1.2], [0, 0.5, 0]];
 class TurboFallenPetals {
     constructor(three, line, noise) {
         this.three = three;

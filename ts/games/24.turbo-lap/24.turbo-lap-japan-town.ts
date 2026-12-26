@@ -6,6 +6,8 @@ class TurboStreetFront {
   static readonly SETBACK_M = 7.6;
   static readonly OLD_TOWN_UNTIL = 0.056;
   static readonly BLOCK_M = 34;
+  static readonly POCKET_M = 5;
+  static readonly POCKET_REACH_M = 34;
   readonly lots: TurboLot[] = [];
 
   constructor(private readonly line: TurboCourseLine, private readonly groundAt: (x: number, z: number) => number, private readonly kept: readonly TurboKeptPlace[], private readonly builders: TurboTokyoBuilders) {}
@@ -24,6 +26,23 @@ class TurboStreetFront {
   fill(x0: number, x1: number, z0: number, z1: number): void {
     const size = TurboStreetFront.BLOCK_M;
     for (let x = x0; x < x1; x += size) for (let z = z0; z < z1; z += size) this.place({ x: x + TurboRandom.between(-3, 3), y: 0, z: z + TurboRandom.between(-3, 3), w: TurboRandom.between(18, 27), h: 12 + 62 * Math.pow(Math.random(), 2.1), d: TurboRandom.between(18, 27), turn: 0, low: false, front: false, builder: this.builders.back });
+  }
+
+  fillPockets(x0: number, x1: number, z0: number, z1: number): void {
+    const size = TurboStreetFront.POCKET_M;
+    for (let x = x0; x < x1; x += size) for (let z = z0; z < z1; z += size) {
+      if (!this.line.near(x, z, TurboStreetFront.POCKET_REACH_M)) continue;
+      const road = this.line.points.reduce((best, s) => (s.p.x - x) ** 2 + (s.p.z - z) ** 2 < (best.p.x - x) ** 2 + (best.p.z - z) ** 2 ? s : best).p;
+      const builder = this.builders.onStreet(this.lots.length), turn = Math.atan2(road.x - x, road.z - z);
+      [[14, 11], [10, 9], [8, 7]].some(([w, d]) => this.place({ x, y: 0, z, w, h: TurboRandom.between(9, 17), d, turn, low: false, front: true, builder }));
+    }
+  }
+
+  covers(x: number, z: number, reach: number): boolean {
+    return this.lots.some(lot => {
+      const dx = x - lot.x, dz = z - lot.z, c = Math.cos(lot.turn), s = Math.sin(lot.turn);
+      return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - lot.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - lot.d / 2)) < reach;
+    });
   }
 
   stand(x: number, z: number, w: number, h: number, d: number, turn: number): void { this.place({ x, y: 0, z, w, h, d, turn, low: false, front: true, builder: this.builders.onStreet(this.lots.length) }, true); }
@@ -74,13 +93,15 @@ abstract class TurboJapaneseTown {
   protected readonly screens: TurboAtlasBoards;
   private readonly signs: TurboAtlasBoards;
 
-  constructor(protected readonly kit: TurboCityKit, protected readonly line: TurboCourseLine, protected readonly look: TurboTownLook, protected readonly group: TurboObject, protected readonly groundAt: (x: number, z: number) => number, kept: readonly TurboKeptPlace[], private readonly facade: TurboFacadeModel) {
+  constructor(protected readonly kit: TurboCityKit, protected readonly line: TurboCourseLine, protected readonly look: TurboTownLook, protected readonly group: TurboObject, protected readonly groundAt: (x: number, z: number) => number, private readonly kept: readonly TurboKeptPlace[], private readonly facade: TurboFacadeModel) {
     const { three, mergeGeometries } = kit;
     this.model = new TurboRodModel(three, mergeGeometries); this.signs = new TurboAtlasBoards(three, mergeGeometries, 8, 2); this.screens = new TurboAtlasBoards(three, mergeGeometries, 2, 2);
     this.front = new TurboStreetFront(line, groundAt, kept, new TurboTokyoBuilders({ three, facade, model: this.model, signs: this.signs, screens: this.screens }));
   }
 
   abstract build(): void;
+
+  crowds(x: number, z: number, reach: number): boolean { return this.front.covers(x, z, reach) || this.kept.some(place => Math.hypot(place.x - x, place.z - z) < place.radius + reach); }
 
   protected standing(x: number, y: number, z: number, turn: number): Three<"Matrix4"> { return new this.kit.three.Matrix4().makeRotationY(turn).setPosition(x, y, z); }
 
@@ -132,8 +153,6 @@ class TurboTokyoTown extends TurboJapaneseTown {
     this.front.fill(430, 1230, -820, 130);
     this.raiseBuildings(); this.openShops(); this.paveCrossing(); this.placeLandmarks(); this.stringWires();
   }
-
-  blocks(x: number, z: number, pad: number): boolean { return this.front.lots.some(lot => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.w, lot.d) / 2 + pad) || Object.values(TurboTokyoTown.PLACES).some(place => Math.hypot(place.x - x, place.z - z) < place.radius); }
 
   private paveCrossing(): void {
     const three = this.kit.three, stripes: TurboGeometry[] = [], { x, z, long } = TurboTokyoTown.CROSSING, half = this.line.width / 2 - 1.2;

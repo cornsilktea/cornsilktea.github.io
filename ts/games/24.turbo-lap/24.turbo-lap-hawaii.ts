@@ -78,8 +78,16 @@ class TurboHawaiiScenery extends TurboScenery {
     { x: -180, z: 494, w: 36, d: 13, floors: 26, tint: 0xF3F0EA, rail: 0x9FB9C0, rot: 0.05, bow: -5 }
   ];
   static readonly PROP_CLEAR = 13;
+  static readonly COAST = { probeM: 55, bridgeM: 90, shortM: 90 };
+  static readonly VERGE = { reach: 2.6, deepest: 2.3 };
+  static readonly HOME_REACH = 6.5;
+  static readonly ARCH_CLEAR_M = 26;
+  static readonly CROWN_REACH: readonly number[] = [3, 3.5, 7, 3.2];
+  static readonly VAULT_HEIGHT = 9.4;
   static readonly BUSHES = { x0: -700, x1: -190, z0: 120, z1: 500, count: 330 };
   protected readonly materials: TurboHawaiiMaterialSet;
+  private readonly homes: number[][] = [];
+  private readonly curbs: TurboMaterial[] = [];
   private readonly land: TurboIslandLand;
   private readonly sea: TurboIslandSea;
   private readonly sunset: TurboSunset;
@@ -98,8 +106,33 @@ class TurboHawaiiScenery extends TurboScenery {
 
   protected finishLook(): void { new TurboSunsetMatte(this.three, this.sunset, new Set([this.common.asphalt])).apply(this.group); }
 
+  protected curbAt(index: number): TurboMaterial {
+    if (!this.curbs.length) this.curbs.push(...this.layCurbs());
+    return this.curbs[index];
+  }
+
+  private layCurbs(): TurboMaterial[] {
+    const { probeM, bridgeM, shortM } = TurboHawaiiScenery.COAST, [from, to] = this.caveSpan(), stones = this.common.curbStones, cells = (metres: number) => Math.round(metres / this.line.step);
+    const wet = this.line.points.map((_, i) => [1, -1].some(side => { const e = this.line.edgeAt(i, side * probeM, 0); return this.land.heightAt(e.x, e.z) < 0.3; }));
+    const settle = (value: boolean, longest: number) => this.line.ranges(i => wet[i] === value).forEach(([a, b]) => { if (b - a < longest) for (let i = a + 1; i < b; i++) wet[i] = !value; });
+    settle(false, cells(bridgeM)); settle(true, cells(shortM));
+    return wet.map((coast, i) => i >= from && i < to ? stones.get(TurboCurbStones.BASALT) : coast ? stones.get(TurboCurbStones.CORAL) : this.common.curb);
+  }
+
+  private caveSpan(): number[] { return [TurboHawaiiPlan.CAVE.from, TurboHawaiiPlan.CAVE.to].map(([x, z]) => this.indexNear(x, z)); }
+
+  private buildVerge(): void {
+    const outer = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.5, { reach, deepest } = TurboHawaiiScenery.VERGE, offs = this.line.unfoldedOffsets(outer + reach);
+    [1, -1].forEach(side => this.ribbon(this.group, i => {
+      const inner = Math.min(outer, offs[side][i]) - 0.05, foot = this.line.edgeAt(i, side * offs[side][i], 0), fall = foot.y - this.land.heightAt(foot.x, foot.z) + 0.25, slopes = fall > 0 && fall < deepest;
+      const rim = this.line.edgeAt(i, side * inner, -0.03), low = slopes ? this.line.edgeAt(i, side * offs[side][i], -fall) : this.line.edgeAt(i, side * inner, -0.05);
+      return side > 0 ? [low, rim] : [rim, low];
+    }, 1, this.materials.sidewalk).receiveShadow = true);
+  }
+
   protected build(): void {
     this.buildRoadSurface();
+    this.buildVerge();
     this.buildRiverRoadside({ z0: Infinity, z1: -Infinity, water: 0 }, true, () => 2.4);
     [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
     new TurboLandMesh(this.three, this.land.field, this.materials.land).build(this.group, true);
@@ -124,7 +157,7 @@ class TurboHawaiiScenery extends TurboScenery {
   private show(geometries: TurboGeometry[], material: TurboMaterialSlot = this.materials.painted): void { if (geometries.length) this.mesh(this.group, this.mergeGeometries(geometries), material, 0, 0, 0); }
 
   private buildVillage(): void {
-    const model = this.paintedModel(), home = new TurboIslandHome(model), built: number[][] = [], homes: TurboGeometry[] = [];
+    const model = this.paintedModel(), home = new TurboIslandHome(model), built = this.homes, homes: TurboGeometry[] = [];
     TurboHawaiiPlan.STREETS.forEach(street => street.slice(1).forEach(([bx, bz], i) => {
       const [ax, az] = street[i], length = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / length, tz = (bz - az) / length;
       for (let at = 9; at < length; at += TurboRandom.between(19, 23)) [1, -1].forEach(side => {
@@ -178,10 +211,10 @@ class TurboHawaiiScenery extends TurboScenery {
   private indexNear(x: number, z: number): number { let found = 0, best = Infinity; this.line.points.forEach((s, i) => { const d = Math.hypot(s.p.x - x, s.p.z - z); if (d < best) { best = d; found = i; } }); return found; }
 
   private buildVaults(): void {
-    const vault = new TurboRockVault(this.three, this.line, this.shapes), [from, to] = [TurboHawaiiPlan.CAVE.from, TurboHawaiiPlan.CAVE.to].map(([x, z]) => this.indexNear(x, z)), arch = this.indexNear(TurboHawaiiPlan.ARCH[0], TurboHawaiiPlan.ARCH[1]);
-    this.show(vault.build(from, to, 7.5, 9.4, 2.4)); this.show(vault.build(arch - 4, arch + 4, 6, 12, 2.6));
+    const vault = new TurboRockVault(this.three, this.line, this.shapes), [from, to] = this.caveSpan(), high = TurboHawaiiScenery.VAULT_HEIGHT, arch = this.indexNear(TurboHawaiiPlan.ARCH[0], TurboHawaiiPlan.ARCH[1]);
+    this.show(vault.build(from, to, 7.5, high, 2.4)); this.show(vault.build(arch - 4, arch + 4, 6, 12, 2.6));
     const gloom = this.mesh(this.group, vault.gloom(from, to, 5), this.materials.gloom, 0, 0, 0); gloom.castShadow = gloom.receiveShadow = false; gloom.renderOrder = TurboScenery.DRAW_LAST + 1;
-    this.mesh(this.group, vault.lava(from, to), this.materials.lava, 0, 0, 0).castShadow = false;
+    this.mesh(this.group, vault.lava(from, to, high), this.materials.lava, 0, 0, 0).castShadow = false;
   }
 
   private buildLighthouse(): void { const at = TurboHawaiiPlan.LIGHTHOUSE; this.scatterProps(1, () => ({ x: at.x, z: at.z, turn: 0.4, size: 1.25 }), props => props.lighthouse()); }
@@ -245,6 +278,8 @@ class TurboHawaiiScenery extends TurboScenery {
     const y = this.land.heightAt(at.x, at.z), view = TurboHawaiiScenery.SUNSET_VIEW;
     if (at.x < view.x && Math.abs(at.z - view.z) < view.half) return;
     if (this.land.onTerrace(at.x, at.z, 0) && at.z < 566 || this.land.nearStreet(at.x, at.z, kind === 3 ? 7 : 9) || Math.hypot(at.x - TurboHawaiiPlan.FALLS.poolX, at.z - TurboHawaiiPlan.FALLS.poolZ) < 42 || Math.hypot(at.x - TurboHawaiiPlan.LIGHTHOUSE.x, at.z - TurboHawaiiPlan.LIGHTHOUSE.z) < 56) return;
+    if (Math.hypot(at.x - TurboHawaiiPlan.ARCH[0], at.z - TurboHawaiiPlan.ARCH[1]) < TurboHawaiiScenery.ARCH_CLEAR_M) return;
+    if (this.homes.some(([hx, hz]) => Math.hypot(hx - at.x, hz - at.z) < TurboHawaiiScenery.HOME_REACH + TurboHawaiiScenery.CROWN_REACH[kind] * scale)) return;
     if (y < 1.6 || this.line.near(at.x, at.z, clear) || this.land.slopeAt(at.x, at.z) > 0.75) return;
     spots.push({ x: at.x, y: y - 0.25, z: at.z, sc: scale, rot: TurboRandom.between(0, 6.28), kind, tall: kind === 3 ? TurboRandom.between(1.15, 1.6) : 1, tint: kind === 3 ? TurboHawaiiScenery.PALM_GREEN[(Math.random() * 4) | 0] : undefined });
   }

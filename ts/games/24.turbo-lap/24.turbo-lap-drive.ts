@@ -168,11 +168,13 @@ class TurboRoad {
 
   ledgeSoon(i: number): boolean { return this.onLedge(i) || this.onLedge(this.line.wrap(i + Math.round(TurboRoad.LEDGE_NOTICE_M / this.line.step))); }
 
-  wallAt(i: number, heading: number): number { return this.line.def.bodyClear ? this.bodyClearAt(i, heading) : this.line.points[i].lim || this.line.width / 2 + TurboCourseLine.SHOULDER - 1.0; }
+  wallAt(i: number, heading: number): number {
+    const { n, t } = this.line.points[i], fx = -Math.sin(heading), fz = -Math.cos(heading);
+    return this.faceAt(i) - TurboRoad.CAR_HALF.long * Math.abs(fx * n.x + fz * n.z) - TurboRoad.CAR_HALF.wide * Math.abs(fx * t.x + fz * t.z);
+  }
 
   keptInside(i: number, x: number, z: number, heading: number): { x: number; z: number } {
     const at = { x, z };
-    if (!this.line.def.bodyClear) return at;
     const { long, wide } = TurboRoad.CAR_HALF, fx = -Math.sin(heading), fz = -Math.cos(heading);
     for (let pass = 0; pass < TurboRoad.TUCK_PASSES; pass++) for (const [ahead, aside] of TurboRoad.CORNERS) this.tuckCorner(at, i, fx * long * ahead - fz * wide * aside, fz * long * ahead + fx * wide * aside);
     return at;
@@ -186,11 +188,6 @@ class TurboRoad {
   }
 
   private faceAt(i: number): number { const { lim } = this.line.points[i]; return lim ? lim + TurboRoad.NARROW_FACE_M : this.line.width / 2 + TurboCourseLine.SHOULDER - TurboRoad.RAIL_ROOM_M; }
-
-  private bodyClearAt(i: number, heading: number): number {
-    const { n, t } = this.line.points[i], fx = -Math.sin(heading), fz = -Math.cos(heading);
-    return this.faceAt(i) - TurboRoad.CAR_HALF.long * Math.abs(fx * n.x + fz * n.z) - TurboRoad.CAR_HALF.wide * Math.abs(fx * t.x + fz * t.z);
-  }
 
   progressOf(i: number, laps: number): number {
     return this.line.open ? (i - this.line.start) / Math.max(1, this.line.finish - this.line.start) : laps + i / this.line.count;

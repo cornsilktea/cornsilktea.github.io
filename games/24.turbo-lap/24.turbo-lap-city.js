@@ -106,7 +106,7 @@ class TurboScenery {
         this.group.add(this.shadowPassSwitch());
     }
     finishLook() { }
-    coveringMaterials() { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+    coveringMaterials() { return [this.common.asphalt, this.common.line, this.common.curb, ...this.common.curbStones.all(), this.materials.sidewalk, this.materials.barrier]; }
     coveredMaterials() { return [this.common.grass]; }
     setDrawOrder() {
         const first = new Set(this.coveringMaterials()), last = new Set(this.coveredMaterials());
@@ -226,6 +226,22 @@ class TurboScenery {
         this.group.add(box);
     }
     yawAcross(point) { return Math.atan2(-point.n.z, point.n.x); }
+    curbAt(_index) { return this.common.curb; }
+    curbRuns(spans) {
+        return spans.flatMap(([from, to]) => {
+            const last = to === undefined ? (this.line.open ? this.line.count - 1 : this.line.count) : to, runs = [];
+            let start = from, material = this.curbAt(this.line.wrap(from));
+            for (let i = from + 1; i < last; i++) {
+                const next = this.curbAt(this.line.wrap(i));
+                if (next === material)
+                    continue;
+                runs.push({ from: start, to: i, material });
+                start = i;
+                material = next;
+            }
+            return runs.concat({ from: start, to: start === from ? to : last, material });
+        });
+    }
     buildRoadSurface(gaps = []) {
         const ground = (m) => { m.receiveShadow = true; return m; };
         const last = this.line.count - 1, spans = gaps.length ? [0, ...gaps.map(gap => gap[1])].map((from, k) => [from, k < gaps.length ? gaps[k][0] : last]).filter(([from, to]) => to > from) : [[0, undefined]];
@@ -236,8 +252,10 @@ class TurboScenery {
         road(i => this.line.roadRow(i, 0.05), 1, this.common.asphalt);
         [1, -1].forEach(sg => road(this.line.band(sg * (this.line.width / 2 - 0.35), sg * (this.line.width / 2 - 0.6), 0.062, 0.062), 1, this.common.line));
         const curbRep = Math.round(this.line.length / 3);
-        road(this.line.band(this.line.width / 2 + 1.3, this.line.width / 2, 0.15, 0.07), curbRep, this.common.curb);
-        road(this.line.band(-this.line.width / 2, -(this.line.width / 2 + 1.3), 0.07, 0.15), curbRep, this.common.curb);
+        this.curbRuns(spans).forEach(({ from, to, material }) => [this.line.band(this.line.width / 2 + 1.3, this.line.width / 2, 0.15, 0.07), this.line.band(-this.line.width / 2, -(this.line.width / 2 + 1.3), 0.07, 0.15)].forEach(edgeFn => {
+            const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
+            ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(curbRep * share)), material, from, to));
+        }));
         const gantry = (gi) => {
             ground(this.ribbon(this.group, this.line.band(this.line.width / 2, -this.line.width / 2, 0.075, 0.075), 1, this.common.checker, gi - 2, gi + 3));
             const s0 = this.line.points[gi], side = s0.lim ? s0.lim + TurboCourseLine.WALL_GAP_M : this.line.width / 2 + 2.2, hgt = 9;
@@ -311,13 +329,7 @@ class TurboScenery {
         [1, -1].forEach(sg => { const rp = this.line.railPoints(off, sg, 3); this.buildGuard(rp.idx.map(i => this.line.edgeAt(i, off * sg, 0))); });
     }
     buildGuard(edge) { this.group.add(this.wallStrip(edge, 0, 1.05, this.materials.barrier)); }
-    buildStreetDetails(centerLine) {
-        if (centerLine)
-            [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
-        const lampGeo = this.mergeGeometries([
-            new this.three.CylinderGeometry(0.13, 0.18, 9, 8).translate(0, 4.5, 0),
-            new this.three.BoxGeometry(2.6, 0.18, 0.18).translate(-1.3, 8.9, 0)
-        ].concat(this.materials.lampHead ? [] : [new this.three.BoxGeometry(0.9, 0.22, 0.45).translate(-2.4, 8.8, 0)]));
+    lampSpots() {
         const off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.2, spots = [];
         for (let i = 6; i < this.line.count; i += 16)
             [1, -1].forEach(sg => {
@@ -326,6 +338,16 @@ class TurboScenery {
                     return;
                 spots.push([e, Math.atan2(-sg * this.line.points[i].n.z, sg * this.line.points[i].n.x), i, sg]);
             });
+        return spots;
+    }
+    buildStreetDetails(centerLine) {
+        if (centerLine)
+            [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
+        const lampGeo = this.mergeGeometries([
+            new this.three.CylinderGeometry(0.13, 0.18, 9, 8).translate(0, 4.5, 0),
+            new this.three.BoxGeometry(2.6, 0.18, 0.18).translate(-1.3, 8.9, 0)
+        ].concat(this.materials.lampHead ? [] : [new this.three.BoxGeometry(0.9, 0.22, 0.45).translate(-2.4, 8.8, 0)]));
+        const off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.2, spots = this.lampSpots();
         const lamps = new this.three.InstancedMesh(lampGeo, this.materials.lamp, spots.length), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), one = new this.three.Vector3(1, 1, 1);
         spots.forEach(([e, a], k) => { q.setFromAxisAngle(this.up, a); lamps.setMatrixAt(k, mtx.compose(e, q, one)); });
         lamps.castShadow = true;
@@ -348,9 +370,13 @@ class TurboScenery {
         this.group.add(pools);
     }
     streetTreeSpots(keepOut) {
-        const spots = [], off = this.line.width / 2 + TurboCourseLine.SHOULDER + 3.4, step = Math.max(1, Math.round(18 / this.line.step)), tints = [0x86A83E, 0x98B346, 0x7C9F3A];
+        const spots = [], off = this.line.width / 2 + TurboCourseLine.SHOULDER + 3.4, step = Math.max(1, Math.round(18 / this.line.step)), tints = [0x86A83E, 0x98B346, 0x7C9F3A], lamps = this.lampSpots().map(([e]) => e);
+        const besideLamp = (i, sg) => { const e = this.line.edgeAt(i, off * sg, 0); return lamps.some(lamp => Math.hypot(lamp.x - e.x, lamp.z - e.z) < TurboScenery.LAMP_CLEAR_M); };
         [1, -1].forEach(sg => {
-            for (let i = 3; i < this.line.count; i += step) {
+            for (let mark = 3; mark < this.line.count; mark += step) {
+                const i = [0, 1, -1, 2, -2, 3, -3].map(shift => this.line.wrap(mark + shift)).find(at => !besideLamp(at, sg));
+                if (i === undefined)
+                    continue;
                 const s = this.line.points[i];
                 if (s.p.y > 0.3)
                     continue;
@@ -472,6 +498,7 @@ class TurboScenery {
     }
 }
 TurboScenery.LAMP_LIGHT_M = 7.5;
+TurboScenery.LAMP_CLEAR_M = 4.6;
 TurboScenery.DRAW_FIRST = -2;
 TurboScenery.DRAW_LAST = 2;
 TurboScenery.SHADOW_CELL = 160;

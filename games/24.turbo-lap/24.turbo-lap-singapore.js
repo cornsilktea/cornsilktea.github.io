@@ -4,7 +4,7 @@ class TurboSingaporeScenery extends TurboScenery {
         super(kit, line);
         this.materials = materialShelf.get();
     }
-    inCity(x, z) { const c = TurboSingaporeScenery.PLAN.cbd; return (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) || z > 380 || x > 560 || x < -600; }
+    inCity(x, z, pad = 0) { const c = TurboSingaporeScenery.PLAN.cbd; return (x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) || z > 380 || x > 560 || x < -600; }
     keepOut(x, z, pad) {
         const b = TurboSingaporeScenery.PLAN.bay;
         if (Math.hypot(x - b.x, z - b.z) < b.r + 12 + pad)
@@ -273,14 +273,15 @@ class TurboSingaporeScenery extends TurboScenery {
     treeSpots() {
         const spots = [], b = TurboSingaporeScenery.PLAN.bay, tints = { 1: [0x4F9238, 0x5A9C40, 0x468632], 2: [0x5E8F3A, 0x6C9E42, 0x557F32], 3: [0x5E9A3A, 0x6BA843, 0x528A33] };
         const add = (x, z, kind) => spots.push({ x, z, kind, sc: kind === 3 ? TurboRandom.between(0.95, 1.3) : TurboRandom.between(0.85, 1.3), rot: TurboRandom.between(0, 6.28), tint: tints[kind][spots.length % 3] });
+        const { mbs } = TurboSingaporeScenery.PLAN, mall = TurboSingaporeScenery.MALL_REACH, inMall = (x, z) => Math.abs(x - mbs.x) < mall.x && Math.abs(z - mbs.z) < mall.z;
         for (let a = 0; a < Math.PI * 2; a += 14 / (b.r + 6)) {
             const x = b.x + Math.cos(a) * (b.r + 6), z = b.z + Math.sin(a) * (b.r + 6);
-            if (!this.line.near(x, z, 16) && !TurboSingaporeScenery.PLAN.reserve.some(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) < rr))
+            if (!this.line.near(x, z, 16) && !inMall(x, z) && !TurboSingaporeScenery.PLAN.reserve.some(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) < rr))
                 add(x, z, 3);
         }
         for (let tries = 0; spots.length < 760 && tries < 9000; tries++) {
             const x = TurboRandom.between(-650, 700), z = TurboRandom.between(-740, 470);
-            if (this.line.near(x, z, 18) || this.keepOut(x, z, 4) || this.inCity(x, z))
+            if (this.line.near(x, z, 18) || this.keepOut(x, z, 4) || this.inCity(x, z, TurboSingaporeScenery.TREE_CLEAR.city) || spots.some(tree => Math.hypot(tree.x - x, tree.z - z) < TurboSingaporeScenery.TREE_CLEAR.trunk))
                 continue;
             const r = Math.random();
             add(x, z, r < 0.38 ? 2 : r < 0.66 ? 3 : 1);
@@ -365,3 +366,5 @@ TurboSingaporeScenery.PLAN = {
     cbd: { x0: -950, x1: -330, z0: -780, z1: -230 },
     reserve: [[110, -595, 115], [-45, -600, 45], [60, -189, 14], [60, -501, 14], [-40, -165, 18], [-240, -200, 52], [-292, -158, 44], [280, -390, 85], [340, -610, 72], [440, -500, 52], [330, -120, 95]]
 };
+TurboSingaporeScenery.TREE_CLEAR = { city: 22, trunk: 6 };
+TurboSingaporeScenery.MALL_REACH = { x: 114, z: 80 };

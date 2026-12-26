@@ -113,6 +113,7 @@ class TurboLampLight {
 
 abstract class TurboScenery {
   private static readonly LAMP_LIGHT_M = 7.5;
+  private static readonly LAMP_CLEAR_M = 4.6;
   readonly group: Three<"Group">;
   private forest: TurboForest | null = null;
   protected abstract readonly materials: TurboCityMaterialSet;
@@ -134,7 +135,7 @@ abstract class TurboScenery {
 
   protected finishLook(): void {}
 
-  protected coveringMaterials(): TurboMaterial[] { return [this.common.asphalt, this.common.line, this.common.curb, this.materials.sidewalk, this.materials.barrier]; }
+  protected coveringMaterials(): TurboMaterial[] { return [this.common.asphalt, this.common.line, this.common.curb, ...this.common.curbStones.all(), this.materials.sidewalk, this.materials.barrier]; }
 
   protected coveredMaterials(): TurboMaterial[] { return [this.common.grass]; }
 
@@ -253,6 +254,17 @@ abstract class TurboScenery {
 
   protected yawAcross(point: TurboCoursePoint): number { return Math.atan2(-point.n.z, point.n.x); }
 
+  protected curbAt(_index: number): TurboMaterial { return this.common.curb; }
+
+  private curbRuns(spans: ReadonlyArray<[number, number | undefined]>): Array<{ from: number; to: number | undefined; material: TurboMaterial }> {
+    return spans.flatMap(([from, to]) => {
+      const last = to === undefined ? (this.line.open ? this.line.count - 1 : this.line.count) : to, runs: Array<{ from: number; to: number | undefined; material: TurboMaterial }> = [];
+      let start = from, material = this.curbAt(this.line.wrap(from));
+      for (let i = from + 1; i < last; i++) { const next = this.curbAt(this.line.wrap(i)); if (next === material) continue; runs.push({ from: start, to: i, material }); start = i; material = next; }
+      return runs.concat({ from: start, to: start === from ? to : last, material });
+    });
+  }
+
   protected buildRoadSurface(gaps: number[][] = []) {
     const ground = (m: Three<"Mesh">) => { m.receiveShadow = true; return m; };
     const last = this.line.count - 1, spans: Array<[number, number | undefined]> = gaps.length ? [0, ...gaps.map(gap => gap[1])].map((from, k): [number, number] => [from, k < gaps.length ? gaps[k][0] : last]).filter(([from, to]) => to > from) : [[0, undefined]];
@@ -263,8 +275,10 @@ abstract class TurboScenery {
     road(i => this.line.roadRow(i, 0.05), 1, this.common.asphalt);
     [1, -1].forEach(sg => road(this.line.band(sg * (this.line.width / 2 - 0.35), sg * (this.line.width / 2 - 0.6), 0.062, 0.062), 1, this.common.line));
     const curbRep = Math.round(this.line.length / 3);
-    road(this.line.band(this.line.width / 2 + 1.3, this.line.width / 2, 0.15, 0.07), curbRep, this.common.curb);
-    road(this.line.band(-this.line.width / 2, -(this.line.width / 2 + 1.3), 0.07, 0.15), curbRep, this.common.curb);
+    this.curbRuns(spans).forEach(({ from, to, material }) => [this.line.band(this.line.width / 2 + 1.3, this.line.width / 2, 0.15, 0.07), this.line.band(-this.line.width / 2, -(this.line.width / 2 + 1.3), 0.07, 0.15)].forEach(edgeFn => {
+      const share = to === undefined ? 1 : (to - from) / (this.line.count - 1);
+      ground(this.ribbon(this.group, edgeFn, Math.max(1, Math.round(curbRep * share)), material, from, to));
+    }));
     const gantry = (gi: number) => {
       ground(this.ribbon(this.group, this.line.band(this.line.width / 2, -this.line.width / 2, 0.075, 0.075), 1, this.common.checker, gi - 2, gi + 3));
       const s0 = this.line.points[gi], side = s0.lim ? s0.lim + TurboCourseLine.WALL_GAP_M : this.line.width / 2 + 2.2, hgt = 9;
@@ -325,18 +339,23 @@ abstract class TurboScenery {
 
   protected buildGuard(edge: TurboPoint[]): void { this.group.add(this.wallStrip(edge, 0, 1.05, this.materials.barrier)); }
 
-  protected buildStreetDetails(centerLine: boolean) {
-    if (centerLine) [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
-    const lampGeo = this.mergeGeometries([
-      new this.three.CylinderGeometry(0.13, 0.18, 9, 8).translate(0, 4.5, 0),
-      new this.three.BoxGeometry(2.6, 0.18, 0.18).translate(-1.3, 8.9, 0)
-    ].concat(this.materials.lampHead ? [] : [new this.three.BoxGeometry(0.9, 0.22, 0.45).translate(-2.4, 8.8, 0)]));
+  protected lampSpots(): Array<[TurboPoint, number, number, number]> {
     const off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.2, spots: Array<[TurboPoint, number, number, number]> = [];
     for (let i = 6; i < this.line.count; i += 16) [1, -1].forEach(sg => {
       const e = this.line.edgeAt(i, off * sg, 0);
       if (this.line.near(e.x, e.z, off - 1)) return;
       spots.push([e, Math.atan2(-sg * this.line.points[i].n.z, sg * this.line.points[i].n.x), i, sg]);
     });
+    return spots;
+  }
+
+  protected buildStreetDetails(centerLine: boolean) {
+    if (centerLine) [[0.12, 0.3], [-0.12, -0.3]].forEach(([a, b]) => { this.ribbon(this.group, this.line.band(a, b, 0.064, 0.064), 1, this.materials.yellow).receiveShadow = true; });
+    const lampGeo = this.mergeGeometries([
+      new this.three.CylinderGeometry(0.13, 0.18, 9, 8).translate(0, 4.5, 0),
+      new this.three.BoxGeometry(2.6, 0.18, 0.18).translate(-1.3, 8.9, 0)
+    ].concat(this.materials.lampHead ? [] : [new this.three.BoxGeometry(0.9, 0.22, 0.45).translate(-2.4, 8.8, 0)]));
+    const off = this.line.width / 2 + TurboCourseLine.SHOULDER + 1.2, spots = this.lampSpots();
     const lamps = new this.three.InstancedMesh(lampGeo, this.materials.lamp, spots.length), mtx = new this.three.Matrix4(), q = new this.three.Quaternion(), one = new this.three.Vector3(1, 1, 1);
     spots.forEach(([e, a], k) => { q.setFromAxisAngle(this.up, a); lamps.setMatrixAt(k, mtx.compose(e, q, one)); });
     lamps.castShadow = true; lamps.frustumCulled = false; this.group.add(lamps);
@@ -352,9 +371,11 @@ abstract class TurboScenery {
   }
 
   protected streetTreeSpots(keepOut: TurboKeepOut) {
-    const spots: TurboTreePlan[] = [], off = this.line.width / 2 + TurboCourseLine.SHOULDER + 3.4, step = Math.max(1, Math.round(18 / this.line.step)), tints = [0x86A83E, 0x98B346, 0x7C9F3A];
+    const spots: TurboTreePlan[] = [], off = this.line.width / 2 + TurboCourseLine.SHOULDER + 3.4, step = Math.max(1, Math.round(18 / this.line.step)), tints = [0x86A83E, 0x98B346, 0x7C9F3A], lamps = this.lampSpots().map(([e]) => e);
+    const besideLamp = (i: number, sg: number) => { const e = this.line.edgeAt(i, off * sg, 0); return lamps.some(lamp => Math.hypot(lamp.x - e.x, lamp.z - e.z) < TurboScenery.LAMP_CLEAR_M); };
     [1, -1].forEach(sg => {
-      for (let i = 3; i < this.line.count; i += step) {
+      for (let mark = 3; mark < this.line.count; mark += step) {
+        const i = [0, 1, -1, 2, -2, 3, -3].map(shift => this.line.wrap(mark + shift)).find(at => !besideLamp(at, sg)); if (i === undefined) continue;
         const s = this.line.points[i]; if (s.p.y > 0.3) continue;
         const x = s.p.x + s.n.x * off * sg, z = s.p.z + s.n.z * off * sg;
         if (this.line.near(x, z, off - 1) || keepOut(x, z, 0)) continue;
