@@ -4,10 +4,11 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122608" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122609" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch></script>
 <script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
 <script charset="utf-8" src="common/phone-screen.js?v=20261226a"></script>
+<script charset="utf-8" src="common/smooth-screen.js?v=20261226a"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js?v=20261226b"></script>
 <meta charset="UTF-8">
@@ -586,7 +587,7 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261225d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261226d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261226e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-first-look.js?v=20261224a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-glow.js?v=20261223c"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ghost.js?v=20261222d"></script>
@@ -1302,7 +1303,7 @@ function frame(now) { requestAnimationFrame(frame); drivePad.showWhile((state ==
 function tick(now, skipsDraw = false) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   frameClock.startFrame(now, tnow());
-  if (pauseMenu.holding) { world.render(0); return; }
+  if (pauseMenu.holding) { world.show(0); return; }
 
   const battle = playMode === "battle";
   if (state === "countdown") {
@@ -1348,13 +1349,13 @@ function tick(now, skipsDraw = false) {
   world.lightCar(V.x, V.y, V.z, V.h);
   courseStage.lookFrom(camera, V.x, V.z);
   courseStage.animate(dt, now / 1000);
-  if (!skipsDraw) world.render(dt);
+  if (!skipsDraw) world.show(dt);
 }
 function resize() { const { width, height } = stage.shownSize; world.resize(width, height); speedLines.resize(width, height); }
 window.addEventListener("resize", resize); resize();
-new PhoneScreen(renderer.domElement, resize);
+new PhoneScreen(stage.view, resize);
 QG.restore();
-window.addEventListener("load", () => { if (IS_TOUCH && typeof PortalFpsMeter === "function") PortalFpsMeter.shared().linkNote(() => " · " + renderer.domElement.width + "×" + renderer.domElement.height + (QG.verdict ? " " + QG.verdict : "")); });
+window.addEventListener("load", () => { if (IS_TOUCH && typeof PortalFpsMeter === "function") PortalFpsMeter.shared().linkNote(() => " · " + renderer.domElement.width + "×" + renderer.domElement.height + (stage.smooth ? " 우회" : "") + (QG.verdict ? " " + QG.verdict : "")); });
 
 const chaseHold = new TurboHeldText();
 const drivePad = new TurboDrivePad($("touchPad"), { left: $("tcLeft"), right: $("tcRight"), brake: $("tcBrake") }, IS_TOUCH, () => sound.wake());

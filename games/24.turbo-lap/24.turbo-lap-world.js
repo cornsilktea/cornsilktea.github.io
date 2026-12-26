@@ -3,9 +3,11 @@ class TurboStage {
     constructor(three, touch) {
         this.three = three;
         this.touch = touch;
+        this.smooth = SmoothScreen.start();
         this.sharpness = 1;
         this.tabletLook = touch || TurboStage.gpuNamed(TurboStage.TABLET_LOOK_GPU);
-        this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance" });
+        this.renderer = this.makeRenderer({ antialias: !this.tabletLook, powerPreference: "high-performance", ...(this.smooth ? { canvas: this.smooth.surface } : {}) });
+        this.view = this.smooth ? this.smooth.view : this.renderer.domElement;
         this.modest = this.tabletLook || this.sharesMemoryGpu();
         if (this.modest)
             this.readShadowsLightly();
@@ -13,8 +15,8 @@ class TurboStage {
             this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TurboStage.touchPixelRatio()));
         else
             this.fitPixels(window.innerWidth, window.innerHeight);
-        this.renderer.domElement.id = "gl";
-        document.body.insertBefore(this.renderer.domElement, document.body.firstChild);
+        this.view.id = "gl";
+        document.body.insertBefore(this.view, document.body.firstChild);
         this.scene = new three.Scene();
         this.camera = new three.PerspectiveCamera(62, 1, 0.5, 1700);
     }
@@ -52,7 +54,7 @@ class TurboStage {
         return Math.min(TurboStage.PHONE_PIXEL_RATIO, Math.sqrt(TurboStage.PHONE_PIXELS / (screen.width * screen.height)));
     }
     get shownSize() {
-        return PhoneScreen.sizeOf(this.renderer.domElement);
+        return PhoneScreen.sizeOf(this.view);
     }
     fitPixels(width, height) {
         if (this.tabletLook)
@@ -304,6 +306,10 @@ class TurboWorld {
         if (this.night && this.nightLights)
             this.nightLights.follow(x, y, z, h);
     }
+    show(dt) {
+        this.render(dt);
+        this.stage.smooth?.present();
+    }
     render(dt) {
         if (this.night && this.bloom && this.nightScreen)
             this.nightScreen.render(dt);
@@ -312,7 +318,7 @@ class TurboWorld {
     }
     resize(width, height) {
         this.stage.fitPixels(width, height);
-        this.stage.renderer.setSize(width, height);
+        this.stage.renderer.setSize(width, height, false);
         this.stage.camera.aspect = width / height;
         this.stage.camera.updateProjectionMatrix();
         if (this.nightScreen)
