@@ -121,7 +121,6 @@ class TurboRoad {
     get edge() { return this.line.width / 2 + TurboRoad.EDGE_SLACK_M; }
     onLedge(i) { return !!this.line.points[i].ledge; }
     isPastLedge(i, x, z) { return this.onLedge(i) && Math.abs(this.lateral(i, x, z)) > this.edge; }
-    ledgeSoon(i) { return this.onLedge(i) || this.onLedge(this.line.wrap(i + Math.round(TurboRoad.LEDGE_NOTICE_M / this.line.step))); }
     wallAt(i, heading) {
         const { n, t } = this.line.points[i], fx = -Math.sin(heading), fz = -Math.cos(heading);
         return this.faceAt(i) - TurboRoad.CAR_HALF.long * Math.abs(fx * n.x + fz * n.z) - TurboRoad.CAR_HALF.wide * Math.abs(fx * t.x + fz * t.z);
@@ -167,7 +166,6 @@ TurboRoad.CORNER_SEARCH = 6;
 TurboRoad.SEARCH = 40;
 TurboRoad.SLOPE_SPAN = 5;
 TurboRoad.EDGE_SLACK_M = 0.8;
-TurboRoad.LEDGE_NOTICE_M = 70;
 class TurboBooster {
     constructor() {
         this.v = 0;
@@ -208,7 +206,7 @@ class TurboBooster {
             return "🔥 부스트!";
         if (this.tailT > 0) {
             const bars = Math.min(4, Math.floor(this.tailT / TurboBooster.TAIL_SEC * 5));
-            return "부스트 충전 " + "▮".repeat(bars) + "▯".repeat(4 - bars);
+            return "부스트 충전 " + "■".repeat(bars) + "□".repeat(4 - bars);
         }
         if (this.boostCool > 0)
             return "부스트 재충전 " + Math.ceil(this.boostCool) + "초";
@@ -330,13 +328,6 @@ class TurboDriver extends TurboBooster {
     }
     startRace() { this.lap = 0; this.expected = 0; }
     recover() { this.placeAt(this.fall.active ? this.fall.from : this.ci); this.off = false; }
-    roadNotice() {
-        if (this.fall.active)
-            return "떨어졌어요 — 곧 길로 돌아갑니다";
-        if (this.off)
-            return "오프로드 — 감속 중";
-        return this.road.ledgeSoon(this.ci) ? "난간 없는 길 — 떨어지지 않게 조심!" : "";
-    }
     step(dt, input) {
         const racing = input.phase === "race", pedals = input.pedals;
         const throttle = racing ? (pedals.up ? 1 : 0) - (pedals.down ? 1 : 0) : 0, steer = racing ? (pedals.left ? 1 : 0) - (pedals.right ? 1 : 0) : 0;

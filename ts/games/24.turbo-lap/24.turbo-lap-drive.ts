@@ -114,7 +114,6 @@ class TurboRoad {
   static readonly SEARCH = 40;
   static readonly SLOPE_SPAN = 5;
   static readonly EDGE_SLACK_M = 0.8;
-  static readonly LEDGE_NOTICE_M = 70;
 
   constructor(readonly line: TurboCourseLine) {}
 
@@ -165,8 +164,6 @@ class TurboRoad {
   onLedge(i: number): boolean { return !!this.line.points[i].ledge; }
 
   isPastLedge(i: number, x: number, z: number): boolean { return this.onLedge(i) && Math.abs(this.lateral(i, x, z)) > this.edge; }
-
-  ledgeSoon(i: number): boolean { return this.onLedge(i) || this.onLedge(this.line.wrap(i + Math.round(TurboRoad.LEDGE_NOTICE_M / this.line.step))); }
 
   wallAt(i: number, heading: number): number {
     const { n, t } = this.line.points[i], fx = -Math.sin(heading), fz = -Math.cos(heading);
@@ -250,7 +247,7 @@ class TurboBooster {
 
   chaseText(): string {
     if (this.boostOn) return "🔥 부스트!";
-    if (this.tailT > 0) { const bars = Math.min(4, Math.floor(this.tailT / TurboBooster.TAIL_SEC * 5)); return "부스트 충전 " + "▮".repeat(bars) + "▯".repeat(4 - bars); }
+    if (this.tailT > 0) { const bars = Math.min(4, Math.floor(this.tailT / TurboBooster.TAIL_SEC * 5)); return "부스트 충전 " + "■".repeat(bars) + "□".repeat(4 - bars); }
     if (this.boostCool > 0) return "부스트 재충전 " + Math.ceil(this.boostCool) + "초";
     return this.offLine ? "앞차 바로 뒤로 붙으세요" : "";
   }
@@ -329,12 +326,6 @@ class TurboDriver extends TurboBooster {
   startRace(): void { this.lap = 0; this.expected = 0; }
 
   recover(): void { this.placeAt(this.fall.active ? this.fall.from : this.ci); this.off = false; }
-
-  roadNotice(): string {
-    if (this.fall.active) return "떨어졌어요 — 곧 길로 돌아갑니다";
-    if (this.off) return "오프로드 — 감속 중";
-    return this.road.ledgeSoon(this.ci) ? "난간 없는 길 — 떨어지지 않게 조심!" : "";
-  }
 
   step(dt: number, input: TurboDriveInput): void {
     const racing = input.phase === "race", pedals = input.pedals;
