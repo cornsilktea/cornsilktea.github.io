@@ -4,12 +4,16 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="turbolap" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122604" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
-<script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#hudBtns, #btnMatchLeave"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122605" data-file="games/24.turbo-lap/build.json" data-buttons="#btnModeTA, #btnCreate, #btnRandom, #btnJoin, #btnGo, #btnBStart" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch></script>
+<script charset="utf-8" src="common/home-screen-guide.js?v=20261226a"></script>
 <script charset="utf-8" src="common/world-record.js"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-512-maskable.png">
 <title>터보 랩</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
@@ -24,54 +28,39 @@
   html, body { width: 100%; height: 100%; overflow: hidden; background: #8FD3FF; font-family: var(--sg-font); color: var(--sg-ink); }
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: none; justify-content: space-between; align-items: flex-start; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 34px; pointer-events: none; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); background: linear-gradient(to bottom, rgba(16,18,28,.72) 0%, rgba(16,18,28,.42) 55%, rgba(16,18,28,0) 100%); }
+  :root { --edgeL: max(24px, env(safe-area-inset-left, 0px)); --edgeR: max(24px, env(safe-area-inset-right, 0px)); --edgeB: max(24px, env(safe-area-inset-bottom, 0px)); --hudTop: calc(env(safe-area-inset-top, 0px) + 8px);
+    --hudIcon: 42px; --hudLapSize: 26px; --hudTimeSize: 32px; --kmhSize: 38px; --mapSize: 130px; --arrowSize: 128px; --brakeW: 88px; --brakeH: 60px; }
+  @media (max-height: 500px), (max-width: 520px) { :root { --edgeL: max(12px, env(safe-area-inset-left, 0px)); --edgeR: max(12px, env(safe-area-inset-right, 0px)); --edgeB: max(12px, env(safe-area-inset-bottom, 0px));
+    --hudIcon: 38px; --hudLapSize: 19px; --hudTimeSize: 23px; --kmhSize: 25px; --mapSize: clamp(48px, calc(100dvh - var(--hudTop) - var(--edgeB) - var(--hudIcon) - var(--arrowSize) - var(--brakeH) - 28px), 84px); --arrowSize: 90px; --brakeW: 58px; --brakeH: 42px; } }
+  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: none; padding: var(--hudTop) var(--edgeR) 18px var(--edgeL); pointer-events: none; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); background: linear-gradient(to bottom, rgba(16,18,28,.72) 0%, rgba(16,18,28,.42) 55%, rgba(16,18,28,0) 100%); }
   #hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #D97B4F 0 18%, transparent 18% 82%, #D97B4F 82%); opacity: .85; }
-  #hud .lab { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .16em; color: #DCE6D6; line-height: 1.2; white-space: nowrap; }
-  .hudLeft { display: flex; align-items: flex-start; gap: 22px; min-width: 0; }
-  .lapBlock { min-width: 128px; }
-  .lapBlock .lab::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; background: conic-gradient(#fff 0 25%, #1B1D28 0 50%, #fff 0 75%, #1B1D28 0) 0 0 / 5px 5px; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
-  #hudLap { display: block; font-size: 36px; font-weight: 800; line-height: 1.05; margin: 2px 0 7px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
-  .lapBar { width: 128px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.24); overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-  .lapBar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #DCE6D6, #D97B4F); }
-  .timeBlock { padding-left: 20px; border-left: 2px solid rgba(255,255,255,.2); }
-  #hudTime { font-size: 40px; font-weight: 800; line-height: 1.05; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; min-width: 170px; }
-  #hudTime .off { display: block; font-size: 13px; font-weight: 800; letter-spacing: 0; color: #FFB08C; min-height: 17px; margin-top: 3px; }
-  .lapBlock[style*="none"] + .timeBlock { padding-left: 0; border-left: 0; }
-  .hudRight { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; min-width: 0; margin-top: 38px; }
-  .chip { display: grid; grid-template-columns: auto 30px; grid-template-areas: "lab icon" "val icon"; column-gap: 8px; align-items: center; justify-items: end; }
-  .chip .lab { grid-area: lab; letter-spacing: .02em !important; }
-  .chip .chipIcon { grid-area: icon; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-style: normal; text-shadow: none; box-shadow: 0 1px 4px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.35); }
-  .chipIcon.best { background: #D97B4F; }
-  #hudBest { grid-area: val; font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-  #hud #hudGhost { display: none; font-size: 13px; font-weight: 700; color: #DCE6D6; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
-  #hudBtns { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 12px; display: flex; gap: 6px; pointer-events: auto; }
-  #hud.battle #hudBtns { right: 110px; }
-  #hudBtns button { font: inherit; font-weight: 800; font-size: 14px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(16,18,28,.55); color: #fff; cursor: pointer; text-shadow: none; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .hudLeft { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 800; line-height: var(--hudIcon); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #hudLap { font-size: var(--hudLapSize); padding-right: 12px; border-right: 2px solid rgba(255,255,255,.2); }
+  #hudTime { font-size: var(--hudTimeSize); letter-spacing: -.5px; }
+  #hud #hudRoomCode { margin: 0; }
+  #hudBtns { position: absolute; top: var(--hudTop); right: var(--edgeR); display: flex; gap: 8px; pointer-events: auto; }
+  body:has([data-fullscreen-button]) #hudBtns { right: calc(var(--edgeR) + var(--hudIcon) + 8px); }
+  #hudBtns button, body.driving [data-fullscreen-button] { display: flex; align-items: center; justify-content: center; width: var(--hudIcon); height: var(--hudIcon); padding: 0; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(16,18,28,.55); color: #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  body.driving [data-fullscreen-button] { top: var(--hudTop); right: var(--edgeR); }
+  #hudBtns svg, body.driving [data-fullscreen-button] svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   #hudBtns button:hover { border-color: #D97B4F; }
   #hudBtns button:active { transform: translateY(1px); background: #D97B4F; border-color: #D97B4F; }
 
   .hud-box { background: linear-gradient(135deg, rgba(16,18,28,.82), rgba(38,42,58,.72)); border: 1.5px solid rgba(255,255,255,.22); border-radius: 10px; padding: 6px 12px; color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0,0,0,.6); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
-  .hud-box .lab { font-size: 11px; color: #DCE6D6; font-weight: 700; display: block; }
-  #speed { position: fixed; left: 18px; bottom: 16px; z-index: 5; display: none; pointer-events: none; width: 252px; padding: 8px 22px 12px 18px; border: 0; border-left: 5px solid #DCE6D6; border-radius: 6px; transform: skewX(-12deg); transform-origin: bottom left; transition: background .2s, border-color .2s, box-shadow .2s; }
-  #speed > * { transform: skewX(12deg); }
-  #speed::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 10px, transparent 10px 14px); -webkit-mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); }
-  #speed .speedRow { display: flex; align-items: baseline; }
-  #speed .lab { display: inline-block; font-size: 11.5px; letter-spacing: .18em; margin-right: auto; }
-  #speed b { display: inline-block; font-size: 48px; line-height: 1; letter-spacing: -1px; text-align: right; }
-  #speed .unit { display: inline-block; font-size: 15px; font-weight: 800; color: #DCE6D6; margin-left: 4px; }
-  #chaseTag, #followTag { display: block; width: auto; white-space: nowrap; overflow: hidden; margin-bottom: 3px; padding: 1px 7px; border-radius: 6px; font-size: 12px; line-height: 17px; min-height: 17px; font-weight: 800; color: #DCE6D6; background: rgba(255,255,255,.12); }
-  #chaseTag.blank, #followTag.blank { visibility: hidden; }
-  #chaseTag.boost { color: #fff; font-size: 15px; background: #D97B4F; animation: boostPulse .5s ease-in-out infinite alternate; }
-  #speed:has(#chaseTag.boost) { background: linear-gradient(135deg, rgba(217,123,79,.95), rgba(150,64,34,.88)); border-left-color: #fff; box-shadow: 0 0 22px rgba(217,123,79,.75), 0 4px 14px rgba(0,0,0,.3); }
-  #speed:has(#chaseTag.boost) #chaseTag { background: #fff; color: #D97B4F; }
-  #speed:has(#chaseTag.boost) .lab, #speed:has(#chaseTag.boost) .unit, #speed:has(#chaseTag.boost) #followTag { color: #fff; }
+  #speed { position: fixed; left: 50%; bottom: calc(var(--edgeB) - 12px); transform: translateX(-50%); z-index: 5; display: none; pointer-events: none; padding: 2px 15px 4px; border: 0; border-radius: 8px; background: rgba(14,18,28,.5); text-align: center; white-space: nowrap; transition: background .2s, box-shadow .2s; }
+  #speed b { font-size: var(--kmhSize); line-height: 1; letter-spacing: -1px; }
+  #speed .unit { font-size: 12px; font-weight: 800; color: #DCE6D6; margin-left: 4px; }
+  #chaseTag { display: block; margin: 3px 0; padding: 1px 7px; border-radius: 6px; font-size: 12px; line-height: 17px; font-weight: 800; color: #DCE6D6; background: rgba(255,255,255,.12); }
+  #chaseTag.boost { font-size: 15px; background: #fff; color: #D97B4F; text-shadow: none; animation: boostPulse .5s ease-in-out infinite alternate; }
+  #speed:has(#chaseTag.boost) { background: linear-gradient(135deg, rgba(217,123,79,.95), rgba(150,64,34,.88)); box-shadow: 0 0 22px rgba(217,123,79,.75), 0 4px 14px rgba(0,0,0,.3); }
+  #speed:has(#chaseTag.boost) .unit { color: #fff; }
   @keyframes boostPulse { from { opacity: .8; } to { opacity: 1; } }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
   .laps { font-size: 13px; color: var(--sg-ink-mid); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
   .laps b { color: var(--sg-primary); }
-  #minimap { position: fixed; right: 16px; bottom: 16px; width: 150px; height: 150px; background: radial-gradient(circle at 50% 45%, rgba(58,64,84,.55), rgba(16,18,28,.72)); border: 2px solid rgba(255,255,255,.35); border-top: 3px solid #D97B4F; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; display: none; pointer-events: none; }
+  #minimap { position: fixed; right: var(--edgeR); top: calc(var(--hudTop) + var(--hudIcon) + 8px); width: var(--mapSize); height: var(--mapSize); background: radial-gradient(circle at 50% 45%, rgba(58,64,84,.55), rgba(16,18,28,.72)); border: 1px solid rgba(255,255,255,.35); border-top: 2px solid #D97B4F; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; display: none; pointer-events: none; }
 
-  #lapToast { position: fixed; top: 138px; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; z-index: 6; text-align: center; white-space: nowrap; }
+  #lapToast { position: fixed; top: min(138px, 17vh); left: 50%; transform: translateX(-50%); display: none; pointer-events: none; z-index: 6; text-align: center; white-space: nowrap; }
   #lapToast b { display: block; font-size: clamp(30px, 6vw, 48px); font-weight: 800; color: #fff; -webkit-text-stroke: 2px #1B1D28; text-shadow: 0 4px 0 rgba(16,18,28,.45), 0 0 18px rgba(217,123,79,.55); }
   #lapToast span { display: inline-block; margin-top: 6px; padding: 5px 16px; border-radius: 8px; background: linear-gradient(135deg, rgba(16,18,28,.88), rgba(38,42,58,.8)); color: #fff; font-size: 18px; font-weight: 800; border: 0; border-left: 4px solid #D97B4F; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   #lapToast.show { display: block; animation: toast 1.8s ease-out forwards; }
@@ -83,7 +72,7 @@
   @keyframes pop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
   #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 56px 12px 12px; z-index: 7; overflow-y: auto; }
-  #overlay.st-screen { display: block; align-items: initial; justify-content: initial; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  #overlay.st-screen { display: block; align-items: initial; justify-content: initial; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) max(16px, env(safe-area-inset-left, 0px));
     --st-bg: 14, 16, 26; --st-panel: rgba(20, 22, 34, .82); --st-accent: #D97B4F; --st-title2: #FFB08C; --st-glow: rgba(217, 123, 79, .6);
     background: linear-gradient(90deg, rgba(14, 16, 26, .88) 0%, rgba(14, 16, 26, .6) 46%, rgba(14, 16, 26, .08) 80%); }
   @media (max-width: 760px) { #overlay.st-screen { background: rgba(14, 16, 26, .74); } }
@@ -264,25 +253,6 @@
   .msg { font-size: 16px; font-weight: 800; color: #D97B4F; min-height: 20px; margin: 6px 0 2px; }
   .hint { font-size: 12px; color: var(--sg-ink-faint); margin-top: 12px; }
   @media (max-width: 520px) {
-    #hud { padding: calc(env(safe-area-inset-top, 0px) + 48px) 10px 26px; gap: 8px; }
-    #hud #hudLap { font-size: 26px; margin-bottom: 5px; }
-    .hudLeft { gap: 12px; }
-    .lapBlock { min-width: 84px; }
-    .lapBar { width: 84px; }
-    .timeBlock { padding-left: 12px; }
-    #hudTime { font-size: 26px; min-width: 108px; }
-    #hudTime .off { font-size: 12px; }
-    #hud .lab { font-size: 10.5px; letter-spacing: .1em; }
-    .chip { grid-template-columns: auto 24px; column-gap: 6px; }
-    .chip .chipIcon { width: 24px; height: 24px; font-size: 12px; }
-    #hudBest { font-size: 17px; }
-    #hudBtns { right: 8px; }
-    #hudBtns button { font-size: 13px; padding: 0 9px; }
-    #hud.battle #hudBtns { right: 100px; }
-    #speed { left: 12px; bottom: 12px; min-width: 132px; padding: 6px 16px 10px 12px; }
-    #speed b { font-size: 36px; }
-    #minimap { width: 110px; height: 110px; right: 12px; bottom: 12px; }
-    #lapToast { top: 150px; }
     .keys { gap: 12px; }
     .btn { font-size: 18px; padding: 11px 22px; }
     .rtab small { max-width: 100px; }
@@ -352,10 +322,10 @@
   .modalBox .joinRow input { font-size: 22px; letter-spacing: 1px; }
   .modalBox .mini { margin-top: 10px; }
 
-  #battleNote { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 5; pointer-events: none; font-size: 16px; padding: 8px 16px; text-align: center; white-space: nowrap; border-left: 4px solid #D97B4F; }
-  #btnMatchLeave { position: fixed; top: 8px; right: 8px; z-index: 8; }
-  #raceBoard { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 122px); left: 14px; z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
-  #raceBoard.spectating { top: 8px; width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
+  #battleNote { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--edgeB) + var(--kmhSize) + 34px); z-index: 5; pointer-events: none; font-size: 16px; padding: 8px 16px; text-align: center; white-space: nowrap; border-left: 4px solid #D97B4F; }
+  #btnMatchLeave { position: fixed; top: var(--hudTop); right: calc(env(safe-area-inset-right, 0px) + 48px); z-index: 8; }
+  #raceBoard { position: fixed; top: calc(var(--hudTop) + var(--hudIcon) + 8px); left: var(--edgeL); z-index: 5; pointer-events: none; width: 232px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #raceBoard.spectating { top: var(--hudTop); width: 270px; padding: 8px 10px 10px; border-radius: 12px; border-top: 3px solid #D97B4F; background: linear-gradient(to bottom, rgba(16,18,28,.72), rgba(16,18,28,.38)); }
   .rbTime { margin: 0 0 8px 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .rbList { position: relative; }
   .rbRow { position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding-right: 9px; border-radius: 7px; overflow: hidden; background: rgba(16,18,28,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .45s cubic-bezier(.3, 1, .4, 1); }
@@ -372,11 +342,9 @@
   #viewBtns button small { display: block; font-size: 11px; font-weight: 700; opacity: .85; }
   @media (max-width: 520px) {
     .codeNum { font-size: 36px; }
-    #raceBoard { top: calc(env(safe-area-inset-top, 0px) + 150px); left: 8px; width: 186px; }
     #raceBoard.spectating { width: 220px; }
     .rbTime { font-size: 22px; }
     .rbName { font-size: 14px; }
-    #battleNote { bottom: 12px; font-size: 14px; }
     #viewBtns { bottom: 12px; }
     #viewBtns button { font-size: 15px; padding: 8px 12px; }
   }
@@ -385,20 +353,23 @@
   .tc-btn { position: absolute; pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     color: #fff; font-weight: 800; background: linear-gradient(135deg, rgba(16,18,28,.62), rgba(38,42,58,.5)); border: 2px solid rgba(255,255,255,.45); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   .tc-btn.on { background: rgba(217,123,79,.72); border-color: #fff; }
-  .tc-arrow { bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: 128px; height: 128px; border-radius: 50%; font-size: 44px; line-height: 1; }
-  #tcLeft { left: 24px; } #tcRight { right: 24px; }
-  #tcBrake { right: 32px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px); width: 112px; height: 96px; border-radius: 14px 14px 22px 22px; border-color: rgba(255,138,120,.8); font-size: 13px; }
-  #tcBrake i { width: 70px; height: 40px; border-radius: 8px 8px 14px 14px; background: repeating-linear-gradient(180deg, rgba(255,255,255,.85) 0 5px, rgba(255,255,255,.2) 5px 10px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
+  .tc-arrow { bottom: var(--edgeB); width: var(--arrowSize); height: var(--arrowSize); border-radius: 50%; font-size: calc(var(--arrowSize) * .34); line-height: 1; }
+  #tcLeft { left: var(--edgeL); } #tcRight { right: var(--edgeR); }
+  #tcBrake { right: calc(var(--edgeR) + (var(--arrowSize) - var(--brakeW)) / 2); bottom: calc(var(--edgeB) + var(--arrowSize) + 12px); width: var(--brakeW); height: var(--brakeH); border-radius: 11px; border-color: rgba(255,138,120,.8); }
+  #tcBrake i { width: 58%; height: 50%; border-radius: 5px; background: repeating-linear-gradient(180deg, rgba(255,255,255,.85) 0 3px, rgba(255,255,255,.2) 3px 6px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
   #tcBrake.on { background: rgba(214,69,61,.78); }
-  body.touch #speed { left: 50%; margin-left: -126px; }
-  body.touch #minimap { left: 16px; right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); width: 130px; height: 130px; }
-  @media (max-height: 520px) { #raceBoard { width: 184px; } body.touch #minimap { left: 208px; } }
-  @media (max-width: 640px) {
-    body.touch #speed { margin-left: -66px; }
-    .tc-arrow { width: 104px; height: 104px; }
-    #tcBrake { right: 20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 140px); width: 100px; height: 84px; }
-    body.touch #minimap { width: 100px; height: 100px; bottom: calc(env(safe-area-inset-bottom, 0px) + 140px); }
-  }
+  @media (max-height: 500px), (max-width: 520px) { #raceBoard { width: 176px; } #raceBoard.spectating { width: 210px; } #battleNote { font-size: 14px; } }
+
+  #pauseMenu { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(8,10,18,.6); }
+  #pauseMenu section { width: 290px; padding: 12px 16px 16px; border-radius: 12px; border-top: 3px solid #D97B4F; background: rgba(18,22,32,.96); color: #fff; }
+  #pauseMenu h2 { margin: 0 0 2px; font-size: 18px; }
+  #pauseMenu button { display: block; width: 100%; height: 44px; margin-top: 8px; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; background: rgba(255,255,255,.08); color: #fff; font: 800 16px var(--sg-font); cursor: pointer; }
+  #pauseMenu button.main { background: #D97B4F; border-color: #D97B4F; }
+  #pauseMenu.battle [data-in="alone"], #pauseMenu:not(.battle) [data-in="battle"] { display: none; }
+
+  #turnPhone { position: fixed; inset: 0; z-index: 2147480000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #10141E; color: #fff; font: 800 20px var(--sg-font); }
+  #turnPhone i { width: 110px; height: 58px; border: 3px solid #D97B4F; border-radius: 11px; }
+  @media (orientation: portrait) and (max-width: 500px) and (pointer: coarse) { #turnPhone { display: flex; } }
 </style>
 </head>
 <body>
@@ -410,26 +381,18 @@
   </div>
 </div>
 <div id="hud">
-  <div class="hudLeft">
-    <div class="lapBlock"><span class="lab">LAP · 바퀴</span><span id="hudLap">1 / 2</span><div class="lapBar"><i id="lapFill"></i></div></div>
-    <div class="timeBlock"><span class="lab">TIME · 기록</span><div id="hudTime">0:00.00<span class="off" id="hudOff"></span></div><div class="room-code-tag in-flow" id="hudRoomCode" style="margin-left:0"></div></div>
-  </div>
-  <div class="hudRight">
-    <div class="chip"><span class="lab">이번 경기 최고 랩</span><span id="hudBest">—</span><i class="chipIcon best">⏱</i></div>
-    <div id="hudGhost"></div>
-  </div>
+  <div class="hudLeft"><span id="hudLap">1 / 2</span><span id="hudTime">0:00.00</span><div class="room-code-tag in-flow" id="hudRoomCode"></div></div>
   <div id="hudBtns">
-    <button type="button" id="btnReset">↻ 처음부터 (R)</button>
-    <button type="button" id="btnRecover">🚗 트랙 복귀 (T)</button>
-    <button type="button" id="btnToMenu">🗺 맵 선택</button>
+    <button type="button" id="btnRecover" title="트랙 복귀 (T)" aria-label="트랙 복귀"><svg viewBox="0 0 20 20"><path d="M4 4v5h5M4.6 9A6.5 6.5 0 1 1 4 12.5"/></svg></button>
+    <button type="button" id="btnPause"><svg viewBox="0 0 20 20"><path/></svg></button>
   </div>
 </div>
 <div id="touchPad" hidden>
   <div class="tc-btn tc-arrow" id="tcLeft">◀</div>
   <div class="tc-btn tc-arrow" id="tcRight">▶</div>
-  <div class="tc-btn" id="tcBrake"><i></i><span>브레이크</span></div>
+  <div class="tc-btn" id="tcBrake"><i></i></div>
 </div>
-<div class="hud-box" id="speed"><span id="chaseTag" hidden></span><span id="followTag" hidden></span><div class="speedRow"><span class="lab">SPEED</span><b id="speedVal">0</b><span class="unit">km/h</span></div></div>
+<div class="hud-box" id="speed"><span id="chaseTag" hidden></span><b id="speedVal">0</b><span class="unit">km/h</span></div>
 <canvas id="minimap" width="300" height="300"></canvas>
 <canvas id="fx"></canvas>
 <div id="lapToast"><b id="lapToastMain"></b><span id="lapToastSub"></span></div>
@@ -460,7 +423,7 @@
         <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>핸들 조향</span>
         <span><kbd>T</kbd></span><span>트랙으로 복귀</span>
         <span><kbd>R</kbd></span><span>처음부터 다시</span>
-        <span><kbd>태블릿</kbd></span><span>자동으로 가속합니다. ◀ ▶ 버튼으로 조향하고, 브레이크 버튼(또는 ◀ ▶ 동시에)으로 감속하며, 멈춘 뒤 계속 누르면 후진합니다.</span>
+        <span><kbd>터치</kbd></span><span>자동으로 가속합니다. ◀ ▶ 버튼으로 조향하고, 브레이크 버튼(또는 ◀ ▶ 동시에)으로 감속하며, 멈춘 뒤 계속 누르면 후진합니다.</span>
       </div>
     </div>
     <div class="st-card">
@@ -589,6 +552,15 @@
 <div class="hud-box" id="battleNote" hidden></div>
 <button type="button" class="mini danger" id="btnMatchLeave" hidden>방 나가기</button>
 <div id="raceBoard" hidden></div>
+<div id="pauseMenu" hidden><section>
+  <h2 id="pauseTitle"></h2>
+  <button type="button" class="main" data-pause="resume">계속하기</button>
+  <button type="button" data-in="alone" data-pause="again">처음부터</button>
+  <button type="button" data-in="alone" data-pause="map">맵 선택</button>
+  <button type="button" data-in="alone" data-pause="home">처음 화면</button>
+  <button type="button" data-in="battle" data-pause="leave">방 나가기</button>
+</section></div>
+<div id="turnPhone"><i></i>휴대폰을 가로로 돌려 주세요</div>
 <div id="viewBtns" hidden></div>
 
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
@@ -603,13 +575,14 @@
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-course-line.js?v=20261225d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-spectator.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-sound.js?v=20261222d"></script>
-<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261227a"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-drive.js?v=20261227b"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-rivals.js?v=20261227a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-room.js?v=20261223a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-lobby.js?v=20261222e"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-ground-fx.js?v=20261222d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-screen.js?v=20261223f"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pad.js?v=20261222d"></script>
+<script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-pause.js?v=20261226a"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-daylight.js?v=20261225d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-world.js?v=20261225d"></script>
 <script charset="utf-8" src="games/24.turbo-lap/24.turbo-lap-first-look.js?v=20261224a"></script>
@@ -1068,17 +1041,15 @@ const P = new TurboDriver(() => courseStage.road, {
 let state = "menu", playMode = "ta";
 let cdTime = 0, cdShown = -1, goTimer = 0, t0 = 0, elapsed = 0, finalMs = 0;
 const hud = $("hud"), overlay = $("overlay"), cardStart = $("cardStart"), cardDone = $("cardDone");
-const hudLap = $("hudLap"), hudTime = $("hudTime"), hudOff = $("hudOff"), speedBox = $("speed"), speedVal = $("speedVal"), chaseTag = $("chaseTag"), followTag = $("followTag");
+const hudLap = $("hudLap"), hudTime = $("hudTime"), speedBox = $("speed"), speedVal = $("speedVal"), chaseTag = $("chaseTag");
 const countBox = $("count"), countNum = $("countNum"), mini = $("minimap");
-const lapFill = $("lapFill");
-const lapToast = $("lapToast"), lapToastMain = $("lapToastMain"), lapToastSub = $("lapToastSub"), hudBest = $("hudBest");
+const lapToast = $("lapToast"), lapToastMain = $("lapToastMain"), lapToastSub = $("lapToastSub");
 let lapTimes = [], lapStartMs = 0, raceBest = 0;
-function renderHudBest() { hudBest.textContent = raceBest > 0 ? fmtTime(raceBest) : "—"; }
 function closeLap() {
   const lt = Math.round(elapsed - lapStartMs); lapStartMs = elapsed; lapTimes.push(lt);
   const isNew = raceBest === 0 || lt < raceBest;
   if (isNew) raceBest = lt;
-  renderHudBest(); return isNew;
+  return isNew;
 }
 
 function onLapDone(finished) {
@@ -1193,7 +1164,7 @@ class TimeAttackSetup {
   canStart() { return cardNow === "course" && garage.ready && !$("btnGo").disabled; }
 }
 const timeAttackSetup = new TimeAttackSetup();
-function setHud(on) { hud.style.display = on ? "flex" : "none"; speedBox.style.display = on ? "block" : "none"; mini.style.display = on ? "block" : "none"; }
+function setHud(on) { hud.style.display = on ? "flex" : "none"; speedBox.style.display = on ? "block" : "none"; mini.style.display = on ? "block" : "none"; document.body.classList.toggle("driving", on); }
 function showLapToast(done, lt, isNew) {
   const left = courseStage.laps - done;
   lapToastMain.textContent = done + "바퀴 완료! " + fmtTime(lt);
@@ -1203,28 +1174,29 @@ function showLapToast(done, lt, isNew) {
 }
 
 function startRace(which) {
+  pauseMenu.close();
   sound.wake();
   playMode = "ta"; setBattleHud(false);
   if (which && which !== course) { course = which; courseStage.show(course); }
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car);
-  resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
+  resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0;
   ghostRecorder.start(); setupGhost();
-  $("hudGhost").style.display = ghostRunner.label ? "block" : "none"; $("hudGhost").textContent = "👻 " + ghostRunner.label;
   state = "countdown"; cdTime = 0; cdShown = -1; goTimer = 0; elapsed = 0; finalMs = 0; chaseCamera.shakeExactly(0);
   showCard(null); setHud(true); countBox.style.display = "flex"; lapToast.className = "";
-  hudLap.parentElement.style.display = hudBest.parentElement.style.display = courseStage.open ? "none" : "";
-  hudLap.textContent = "1 / " + courseStage.laps; hudTime.firstChild.nodeValue = fmtTime(0); hudOff.textContent = "";
+  hudLap.style.display = courseStage.open ? "none" : "";
+  hudLap.textContent = "1 / " + courseStage.laps; hudTime.textContent = fmtTime(0);
   sound.startEngine();
   snapCamera();
 }
 function recover() {
-  if (state !== "race" || P.fall.active) return;
+  if (state !== "race" || P.fall.active || pauseMenu.holding) return;
   P.recover(); chaseCamera.shakeExactly(0);
 }
 function loadRecords() {
   SHOWN_COURSES.forEach(k => { const WR = WRS[k]; if (WR) WR.load().then(() => { wrTried[k] = true; renderRecords(); }); });
 }
 function showMenu() {
+  pauseMenu.close();
   playMode = "ta"; setBattleHud(false);
   state = "menu"; setHud(false); speedLines.clear(); countBox.style.display = "none"; lapToast.className = ""; showCard("start");
   sound.engineAt(0, false); renderRecords();
@@ -1289,6 +1261,17 @@ function setText(el, text) {
 
 const COUNTDOWN_SEC = 3;
 const frameClock = new TurboFrameClock();
+const pauseMenu = new TurboPauseMenu({ box: $("pauseMenu"), title: $("pauseTitle"), button: $("btnPause") }, {
+  isBattle: () => playMode === "battle",
+  held: () => { drivePad.releaseKeys(); sound.engineAt(0, false); },
+  resumed: heldMs => { t0 += heldMs; },
+  chosen: choice => {
+    if (choice === "again") startRace();
+    else if (choice === "leave") $("btnMatchLeave").click();
+    else { showMenu(); if (choice === "map") timeAttackSetup.open(); }
+  }
+});
+window.addEventListener("home-guide-open", () => { if (document.body.classList.contains("driving")) pauseMenu.open(); });
 let last = performance.now();
 function updateGroundFx(dt) {
   if (state !== "menu") {
@@ -1316,6 +1299,7 @@ function frame(now) { requestAnimationFrame(frame); drivePad.showWhile((state ==
 function tick(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   frameClock.startFrame(now, tnow());
+  if (pauseMenu.holding) { world.render(0); return; }
 
   const battle = playMode === "battle";
   if (state === "countdown") {
@@ -1347,18 +1331,13 @@ function tick(now) {
   if (spectating && state !== "menu") { if (state === "done") speedLines.clear(); else speedLines.draw(Math.abs(V.v) / TurboDriveRules.MAX_SPEED); }
   else if (state !== "menu") {
     if (battle && state === "done") elapsed = Math.max(0, -msToGo());
-    hudTime.firstChild.nodeValue = fmtTime(state === "done" && !battle ? finalMs : elapsed);
+    hudTime.textContent = fmtTime(state === "done" && !battle ? finalMs : elapsed);
     if (!courseStage.open) setText(hudLap, Math.min(courseStage.laps, P.lap + 1) + " / " + courseStage.laps);
-    if (!courseStage.open) { const lapFillWidth = (Math.max(0, Math.min(1, P.progress - P.lap)) * 100).toFixed(1) + "%"; if (lapFill.style.width !== lapFillWidth) lapFill.style.width = lapFillWidth; }
-    setText(hudOff, P.roadNotice());
     setText(speedVal, String(Math.round(Math.abs(P.v) * TurboDriveRules.KMH)));
     const chaseText = chaseHold.next(P.chaseText(), dt);
-    chaseTag.hidden = !battle && !chaseText; setText(chaseTag, chaseText);
-    const chaseClass = chaseText ? (P.boostOn ? "boost" : "") : "blank";
+    chaseTag.hidden = !chaseText; setText(chaseTag, chaseText);
+    const chaseClass = chaseText && P.boostOn ? "boost" : "";
     if (chaseTag.className !== chaseClass) chaseTag.className = chaseClass;
-    const followText = followHold.next(battle ? "따라잡기 +" + Math.round(P.chase * TurboDriveRules.KMH) + " km/h" : "", dt);
-    followTag.hidden = !battle && !followText; setText(followTag, followText);
-    followTag.classList.toggle("blank", !followText);
     minimap.draw(P, minimapDots());
     if (state === "done") speedLines.clear(); else speedLines.draw(Math.abs(P.v) / TurboDriveRules.MAX_SPEED, P.surgeVis, P.surgeFlash);
   }
@@ -1370,9 +1349,10 @@ function tick(now) {
 }
 function resize() { world.resize(window.innerWidth, window.innerHeight); speedLines.resize(window.innerWidth, window.innerHeight); }
 window.addEventListener("resize", resize); resize();
+new TurboPhoneScreen(resize);
 QG.restore();
 
-const chaseHold = new TurboHeldText(), followHold = new TurboHeldText();
+const chaseHold = new TurboHeldText();
 const drivePad = new TurboDrivePad($("touchPad"), { left: $("tcLeft"), right: $("tcRight"), brake: $("tcBrake") }, IS_TOUCH, () => sound.wake());
 function onKey(e, down) {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -1407,9 +1387,7 @@ $("btnWipe").onclick = e => {
 };
 $("btnRetry").onclick = e => { e.currentTarget.blur(); startRace(); };
 $("btnMenu").onclick = e => { e.currentTarget.blur(); showMenu(); };
-$("btnReset").onclick = e => { e.currentTarget.blur(); startRace(); };
 $("btnRecover").onclick = e => { e.currentTarget.blur(); recover(); };
-$("btnToMenu").onclick = e => { e.currentTarget.blur(); if (confirm("맵 선택 화면으로 나갈까요? 지금 기록은 저장되지 않습니다.")) showMenu(); };
 
 const BATTLE = {
   root: "turbolap/rooms", countMs: 3600,
@@ -1749,11 +1727,9 @@ function onStatus(st) {
 function setBattleHud(on) {
   const spec = on && BT.spec;
   hud.classList.toggle("battle", on);
-  $("btnReset").style.display = on ? "none" : "";
-  $("btnToMenu").style.display = on ? "none" : "";
-  $("btnMatchLeave").hidden = !on;
+  pauseMenu.close(); pauseMenu.follow(on);
+  $("btnMatchLeave").hidden = !spec;
   raceBoard.show(on, spec); $("viewBtns").hidden = !spec;
-  hudBest.parentElement.style.display = on || courseStage.open ? "none" : "";
   $("battleNote").hidden = true;
 }
 function resetMatchLocal() {
@@ -1772,7 +1748,7 @@ function startMatchLocal() {
   if (BT.course !== course) showCourse(BT.course);
   ghostRunner.clear();
   scene.remove(car); car = carFactory.make(garage.key); scene.add(car); car.visible = !BT.spec;
-  resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0; renderHudBest();
+  resetCar(); P.startRace(); lapTimes = []; lapStartMs = 0; raceBest = 0;
   BT.match = { startAt: BT.startAt, firstFinAt: 0, timedOut: false };
   raceRoster.reset(); standIns.reset(); raceJudge.reset();
   leaveWatch.start(racerIds().map(id => ({ id, team: TurboRoomRules.teamOf(seatsNow().seatOf(id)), bot: isBot(id) })));
@@ -1783,10 +1759,9 @@ function startMatchLocal() {
   const late = msToGo() < -1000;
   state = late ? "race" : "countdown"; cdTime = 0; cdShown = -1; goTimer = 0; elapsed = 0; finalMs = 0; chaseCamera.shakeExactly(0);
   showCard(null); setHud(!BT.spec); setBattleHud(true);
-  $("hudGhost").style.display = "none";
   countBox.style.display = late ? "none" : "flex"; countNum.textContent = ""; countNum.className = ""; lapToast.className = "";
-  hudLap.parentElement.style.display = courseStage.open ? "none" : "";
-  hudLap.textContent = "1 / " + courseStage.laps; hudTime.firstChild.nodeValue = fmtTime(0); hudOff.textContent = "";
+  hudLap.style.display = courseStage.open ? "none" : "";
+  hudLap.textContent = "1 / " + courseStage.laps; hudTime.textContent = fmtTime(0);
   sound.startEngine();
   okeys(BT.raw).forEach(id => onRemoteState(id, BT.raw[id]));
   snapCamera();
@@ -1797,6 +1772,7 @@ function goDelayMs() {
 }
 function msToGo() { return BT.match ? BT.match.goPerf - performance.now() : Infinity; }
 function endMatchLocal() {
+  pauseMenu.close();
   state = "menu";
   setHud(false); $("battleNote").hidden = true; raceBoard.show(false, false); nameTags.clear(); $("viewBtns").hidden = true; $("btnMatchLeave").hidden = true;
   countBox.style.display = "none"; lapToast.className = ""; speedLines.clear();
