@@ -100,7 +100,7 @@ class ContestRecorderView {
     const editing = this.draftKey ? Number(this.draftKey.replace("edit", "")) : 0;
     const formGame = editing || state.nextGame;
     return (
-      '<div class="cb-rechead">' + title + '<p class="cb-recscore">' + ContestTeamChip.html(teams.blue as string, "blue") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red as string, "red") + "</p></div>" +
+      '<div class="cb-rechead">' + title + '<p class="cb-recscore">' + ContestTeamChip.html(teams.blue as string, "neutral") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red as string, "neutral") + "</p></div>" +
       start + done + (formGame ? this.formHtml(teams, formGame, Boolean(editing)) : "") + this.savedGamesHtml(match, teams, editing) + this.clearHtml(match)
     );
   }
