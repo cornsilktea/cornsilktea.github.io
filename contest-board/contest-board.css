@@ -71,7 +71,6 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-opened .cb-table td { padding: 0 calc(var(--u) * .6); }
 .cb-rank { font-size: calc(var(--u) * 2.4); font-weight: 800; }
 .cb-cls { font-size: calc(var(--u) * 2.4); font-weight: 800; white-space: nowrap; }
-.cb-cls small { display: block; font-size: calc(var(--u) * 1.15); font-weight: 400; color: var(--cb-soft); }
 .cb-num { text-align: right; font-size: calc(var(--u) * 2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cb-strong { color: var(--cb-gold); font-weight: 800; }
 .cb-top td { background: rgba(217,123,79,.24); }
@@ -154,6 +153,10 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-actions, .cb-forfeit { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 20px; }
 .cb-forfeit { margin-top: 14px; }
 .cb-work .cb-btn { min-height: 48px; }
+.cb-stagecard { margin-top: 24px; padding: 18px 20px; border: 2px solid var(--cb-accent); border-radius: 12px; background: var(--cb-panel); }
+.cb-stagecard h3 { margin: 0 0 8px; font-size: 26px; }
+.cb-stagecard p { margin: 0 0 14px; font-size: 20px; }
+.cb-stagecard p:last-child { margin-bottom: 0; }
 .cb-savedtitle { margin: 0 0 6px; font-size: 20px; color: var(--cb-soft); }
 .cb-saved-row { display: grid; grid-template-columns: 110px auto 1fr auto; gap: 18px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--cb-line); }
 .cb-saved-row.cb-editing { background: rgba(217,123,79,.24); }

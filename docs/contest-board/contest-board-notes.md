@@ -61,3 +61,5 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - **시험**: `node tools/contest-live-lab.js` 를 켜고 `http://localhost:8792/contest-board.html?view=board` 와 `?c=contest&view=record` 를 여러 탭으로 연다. 실제 연결 방식이고 Firebase 에는 쓰지 않는다. `/lab/stall?on=1` 을 열면 죽은 연결을 흉내 낸다.
 - **리그전 전광판 단순하게**(같은 날 선생님 요청): 오른쪽(지금 대전·일차별 대진)은 처음에 접혀 있고 위쪽 `대진표 펼치기` 로 연다(`ContestScheduleFold`, 새로고침하면 다시 접힘). 순위표 아래의 완료 수·순위 기준 줄은 없앴고, 글자와 칸을 줄였다.
 - **파랑·빨강의 뜻**(같은 날 선생님 결정): 두 색은 **그 경기의 실제 진영**에만 쓴다(스코어 입력 칸, 입력한 경기, `다음 n경기` 안내). 진영은 경기마다 바뀌므로 대전 전체의 세트 스코어·일차별 대진·플레이오프 대진표는 중립색(`cb-chip-neutral`)이다.
+- **기록 입력창에서 마감·플레이오프 시작**(같은 날 선생님 요청): 리그전 10대전이 모두 끝나면 기록 입력창 아래에 `리그전 마감` → `마감 취소`·`플레이오프 시작` 이 나온다. 관리 창과 같은 `ContestStageControl`(`contest-board-stage.ts`)을 쓴다. DB 규칙이 `meta` 쓰기를 교사에게만 허용하므로 기록 담당 학생에게는 버튼 대신 안내가 보인다.
+- 순위표 반 이름 아래의 `3/4대전` 표시도 없앴다(같은 날 선생님 요청).

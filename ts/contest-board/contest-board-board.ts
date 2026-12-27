@@ -58,12 +58,11 @@ class ContestStandingsTable {
   static html(tournament: ContestTournament): string {
     const rows = ContestStandings.compute(tournament);
     const body = rows.map((row) => {
-      const finished = ContestStandingsTable.playedCount(tournament, row.cls);
       const note = row.disqualified ? '<span class="cb-badge cb-bad">실격</span>' : row.tied ? '<span class="cb-badge cb-tie">동률</span>' : "";
       const top = row.rank === 1 && !row.tied ? " cb-top" : "";
       return (
         '<tr class="' + top + '"><td class="cb-rank">' + row.rank + "</td>" +
-        '<td class="cb-cls">' + ContestHtml.escape(row.cls) + note + '<small>' + finished + "/4대전</small></td>" +
+        '<td class="cb-cls">' + ContestHtml.escape(row.cls) + note + "</td>" +
         '<td class="cb-num cb-strong">' + row.wins + "승 " + row.losses + "패</td>" +
         '<td class="cb-num">' + ContestStandingsTable.signed(row.setDiff) + "</td>" +
         '<td class="cb-num">' + ContestStandingsTable.signed(row.scoreDiff) + "</td>" +
@@ -74,14 +73,6 @@ class ContestStandingsTable {
       '<table class="cb-table"><thead><tr><th>순위</th><th>반</th><th>승패</th><th>세트 득실</th><th>스코어 득실</th><th>스코어 합</th></tr></thead><tbody>' +
       body + "</tbody></table>"
     );
-  }
-
-  private static playedCount(tournament: ContestTournament, cls: string): number {
-    return Object.keys(tournament.matches).filter((id) => {
-      const match = tournament.matches[id];
-      if (match.stage !== "league" || (match.blue !== cls && match.red !== cls)) return false;
-      return ContestLeagueProgress.isFinished(tournament, id);
-    }).length;
   }
 
   static signed(value: number): string {

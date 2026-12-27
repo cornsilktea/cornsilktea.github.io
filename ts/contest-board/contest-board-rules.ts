@@ -466,6 +466,10 @@ class ContestStageGate {
     return tournament.meta.stage === "league" && !tournament.meta.leagueClosed && ContestLeagueProgress.allFinished(tournament);
   }
 
+  static isLeagueOver(tournament: ContestTournament): boolean {
+    return ContestStageGate.canClose(tournament) || ContestStageGate.canStartPlayoff(tournament);
+  }
+
   static canStartPlayoff(tournament: ContestTournament): boolean {
     return tournament.meta.stage === "league" && Boolean(tournament.meta.leagueClosed);
   }
