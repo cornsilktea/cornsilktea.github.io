@@ -35,26 +35,31 @@ class ContestOutbox {
   }
 }
 
+type ContestFeedMessage = "alive" | "changed" | "saved";
+
 class ContestLiveFeed {
   private static readonly SHARED_NAME = "contest-board-feed";
+  private static readonly CHECK_MS = 15000;
+  private static readonly SILENCE_LIMIT_MS = 75000;
 
   private readonly channel = "BroadcastChannel" in window ? new BroadcastChannel(ContestLiveFeed.SHARED_NAME) : null;
+  private readonly shared = Boolean(this.channel && navigator.locks);
   private sources: EventSource[] = [];
   private paths: string[] = [];
   private leading = false;
+  private turn = 0;
+  private waiting: AbortController | null = null;
+  private lastSign = Date.now();
 
   constructor(private readonly api: ContestBoardApi, private readonly onSignal: () => void) {}
 
   start(): void {
-    if (!this.channel || !navigator.locks) {
-      this.lead();
-      return;
-    }
-    this.channel.addEventListener("message", () => this.onSignal());
-    navigator.locks.request(ContestLiveFeed.SHARED_NAME, () => {
-      this.lead();
-      return new Promise<void>(() => undefined);
-    }).catch(() => this.lead());
+    this.channel?.addEventListener("message", (event: MessageEvent<ContestFeedMessage>) => this.hear(event.data));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(); });
+    window.addEventListener("online", () => this.wake());
+    window.setInterval(() => this.checkSilence(), ContestLiveFeed.CHECK_MS);
+    if (!this.shared) this.lead();
+    else this.requestLead(!document.hidden);
   }
 
   watch(paths: string[]): void {
@@ -62,24 +67,87 @@ class ContestLiveFeed {
     if (this.leading) this.connect();
   }
 
+  tellSaved(): void {
+    this.send("saved");
+  }
+
+  private wake(): void {
+    this.onSignal();
+    if (this.leading) this.connect();
+    else this.requestLead(true);
+  }
+
+  private checkSilence(): void {
+    if (Date.now() - this.lastSign < ContestLiveFeed.SILENCE_LIMIT_MS) return;
+    if (!this.leading && document.hidden) return;
+    this.lastSign = Date.now();
+    this.wake();
+  }
+
+  private hear(message: ContestFeedMessage): void {
+    if (message !== "saved") this.lastSign = Date.now();
+    if (message !== "alive") this.onSignal();
+  }
+
+  private requestLead(steal: boolean): void {
+    const turn = ++this.turn;
+    this.waiting?.abort();
+    this.waiting = steal ? null : new AbortController();
+    const options: LockOptions = this.waiting ? { signal: this.waiting.signal } : { steal: true };
+    navigator.locks.request(ContestLiveFeed.SHARED_NAME, options, () => {
+      if (turn !== this.turn) return undefined;
+      this.waiting = null;
+      this.lead();
+      return new Promise<void>(() => undefined);
+    }).catch(() => {
+      if (turn !== this.turn) return;
+      this.resign();
+      this.requestLead(false);
+    });
+  }
+
   private lead(): void {
     this.leading = true;
     this.connect();
   }
 
-  private connect(): void {
+  private resign(): void {
+    this.leading = false;
+    this.lastSign = Date.now();
+    this.disconnect();
+  }
+
+  private disconnect(): void {
     for (const source of this.sources) source.close();
+    this.sources = [];
+  }
+
+  private connect(): void {
+    this.disconnect();
+    this.lastSign = Date.now();
     this.sources = this.paths.map((path) => {
       const source = new EventSource(this.api.streamAddress(path));
       source.addEventListener("put", () => this.announce());
       source.addEventListener("patch", () => this.announce());
+      source.addEventListener("keep-alive", () => this.confirmAlive());
+      source.addEventListener("error", () => { if (source.readyState === EventSource.CLOSED) this.lastSign = 0; });
       return source;
     });
   }
 
+  private confirmAlive(): void {
+    this.lastSign = Date.now();
+    this.send("alive");
+  }
+
   private announce(): void {
+    this.lastSign = Date.now();
     this.onSignal();
-    this.channel?.postMessage("changed");
+    this.send("changed");
+  }
+
+  private send(message: ContestFeedMessage): void {
+    this.channel?.postMessage(message);
   }
 }
 
@@ -182,6 +250,7 @@ class ContestBoardStore {
     try {
       await this.api.put(path, value, await this.token());
       this.connected = true;
+      this.feed.tellSaved();
     } catch (error) {
       const retryable = !(error instanceof ContestWriteError) || error.isNetworkProblem() || error.status === 0;
       if (!retryable) throw error;
@@ -213,6 +282,7 @@ class ContestBoardStore {
       }
     }
     this.outbox.save(left);
+    if (left.length < items.length) this.feed.tellSaved();
     if (left.length) this.armRetry();
     this.scheduleRefresh();
     this.notify();

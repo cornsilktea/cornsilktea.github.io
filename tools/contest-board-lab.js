@@ -44,6 +44,7 @@ const lab = page
   .replace('<script charset="utf-8" src="common/firebase-config.js"></script>', mock)
   .replace('<script charset="utf-8" src="common/account-login.js"></script>', "")
   .replace(/href="common\/theme.css"/, 'href="../common/theme.css"')
+  .replace(/href="contest-board\/contest-board.css/, 'href="../contest-board/contest-board.css')
   .replace(/src="contest-board\//g, 'src="../contest-board/');
 fs.writeFileSync(path.join(root, ".claude", "contest-board-lab.html"), lab);
 console.log("만듦: .claude/contest-board-lab.html (주소: /.claude/contest-board-lab.html?c=contest&view=admin&role=teacher)");

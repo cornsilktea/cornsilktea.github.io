@@ -44,7 +44,6 @@ interface ContestMatchState {
 
 interface ContestStandingRow {
   cls: string;
-  points: number;
   wins: number;
   losses: number;
   gameWins: number;
@@ -239,7 +238,7 @@ class ContestStandings {
 
   private static emptyRow(cls: string, tournament: ContestTournament): ContestStandingRow {
     return {
-      cls, points: 0, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, setDiff: 0, scoreSum: 0, concededSum: 0, scoreDiff: 0, rank: 0, tied: false,
+      cls, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, setDiff: 0, scoreSum: 0, concededSum: 0, scoreDiff: 0, rank: 0, tied: false,
       disqualified: Boolean(tournament.meta.disqualified && tournament.meta.disqualified[cls])
     };
   }
@@ -280,7 +279,6 @@ class ContestStandings {
 
   private static addMatchResult(rows: Record<string, ContestStandingRow>, winner: string, loser: string): void {
     rows[winner].wins += 1;
-    rows[winner].points += 1;
     rows[loser].losses += 1;
   }
 
@@ -300,11 +298,11 @@ class ContestStandings {
   }
 
   private static compareKey(a: ContestStandingRow, b: ContestStandingRow): number {
-    return b.points - a.points || b.setDiff - a.setDiff || b.scoreDiff - a.scoreDiff || b.scoreSum - a.scoreSum || a.cls.localeCompare(b.cls);
+    return b.wins - a.wins || b.setDiff - a.setDiff || b.scoreDiff - a.scoreDiff || b.scoreSum - a.scoreSum || a.cls.localeCompare(b.cls);
   }
 
   private static sameKey(a: ContestStandingRow, b: ContestStandingRow): boolean {
-    return a.points === b.points && a.setDiff === b.setDiff && a.scoreDiff === b.scoreDiff && a.scoreSum === b.scoreSum;
+    return a.wins === b.wins && a.setDiff === b.setDiff && a.scoreDiff === b.scoreDiff && a.scoreSum === b.scoreSum;
   }
 
   private static rankWithHeadToHead(tournament: ContestTournament, sorted: ContestStandingRow[]): ContestStandingRow[] {
