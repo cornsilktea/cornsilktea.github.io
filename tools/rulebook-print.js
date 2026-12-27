@@ -152,7 +152,7 @@ class RulebookPrinter {
   static FOLDER = path.join(__dirname, "..", "docs", "30.team-battle");
   static SOURCE = path.join(RulebookPrinter.FOLDER, "30.team-battle-tournament-rules.md");
   static PDF = path.join(RulebookPrinter.FOLDER, "30.team-battle-tournament-rules.pdf");
-  static BROWSERS = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"];
+  static BROWSERS = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
 
   run(htmlCopy) {
     const markdown = fs.readFileSync(RulebookPrinter.SOURCE, "utf8");
