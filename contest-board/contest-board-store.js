@@ -32,46 +32,115 @@ class ContestLiveFeed {
         this.api = api;
         this.onSignal = onSignal;
         this.channel = "BroadcastChannel" in window ? new BroadcastChannel(ContestLiveFeed.SHARED_NAME) : null;
+        this.shared = Boolean(this.channel && navigator.locks);
         this.sources = [];
         this.paths = [];
         this.leading = false;
+        this.turn = 0;
+        this.waiting = null;
+        this.lastSign = Date.now();
     }
     start() {
-        if (!this.channel || !navigator.locks) {
+        this.channel?.addEventListener("message", (event) => this.hear(event.data));
+        document.addEventListener("visibilitychange", () => { if (!document.hidden)
+            this.wake(); });
+        window.addEventListener("online", () => this.wake());
+        window.setInterval(() => this.checkSilence(), ContestLiveFeed.CHECK_MS);
+        if (!this.shared)
             this.lead();
-            return;
-        }
-        this.channel.addEventListener("message", () => this.onSignal());
-        navigator.locks.request(ContestLiveFeed.SHARED_NAME, () => {
-            this.lead();
-            return new Promise(() => undefined);
-        }).catch(() => this.lead());
+        else
+            this.requestLead(!document.hidden);
     }
     watch(paths) {
         this.paths = paths;
         if (this.leading)
             this.connect();
     }
+    tellSaved() {
+        this.send("saved");
+    }
+    wake() {
+        this.onSignal();
+        if (this.leading)
+            this.connect();
+        else
+            this.requestLead(true);
+    }
+    checkSilence() {
+        if (Date.now() - this.lastSign < ContestLiveFeed.SILENCE_LIMIT_MS)
+            return;
+        if (!this.leading && document.hidden)
+            return;
+        this.lastSign = Date.now();
+        this.wake();
+    }
+    hear(message) {
+        if (message !== "saved")
+            this.lastSign = Date.now();
+        if (message !== "alive")
+            this.onSignal();
+    }
+    requestLead(steal) {
+        const turn = ++this.turn;
+        this.waiting?.abort();
+        this.waiting = steal ? null : new AbortController();
+        const options = this.waiting ? { signal: this.waiting.signal } : { steal: true };
+        navigator.locks.request(ContestLiveFeed.SHARED_NAME, options, () => {
+            if (turn !== this.turn)
+                return undefined;
+            this.waiting = null;
+            this.lead();
+            return new Promise(() => undefined);
+        }).catch(() => {
+            if (turn !== this.turn)
+                return;
+            this.resign();
+            this.requestLead(false);
+        });
+    }
     lead() {
         this.leading = true;
         this.connect();
     }
-    connect() {
+    resign() {
+        this.leading = false;
+        this.lastSign = Date.now();
+        this.disconnect();
+    }
+    disconnect() {
         for (const source of this.sources)
             source.close();
+        this.sources = [];
+    }
+    connect() {
+        this.disconnect();
+        this.lastSign = Date.now();
         this.sources = this.paths.map((path) => {
             const source = new EventSource(this.api.streamAddress(path));
             source.addEventListener("put", () => this.announce());
             source.addEventListener("patch", () => this.announce());
+            source.addEventListener("keep-alive", () => this.confirmAlive());
+            source.addEventListener("error", () => { if (source.readyState === EventSource.CLOSED)
+                this.lastSign = 0; });
             return source;
         });
     }
+    confirmAlive() {
+        this.lastSign = Date.now();
+        this.send("alive");
+    }
     announce() {
+        this.lastSign = Date.now();
         this.onSignal();
-        this.channel?.postMessage("changed");
+        this.send("changed");
+    }
+    send(message) {
+        this.channel?.postMessage(message);
     }
 }
 ContestLiveFeed.SHARED_NAME = "contest-board-feed";
+ContestLiveFeed.CHECK_MS = 15000;
+ContestLiveFeed.SILENCE_LIMIT_MS = 75000;
 class ContestLoadNotice {
     static text(state, whenEmpty) {
         if (state === "loading")
@@ -164,6 +233,7 @@ class ContestBoardStore {
         try {
             await this.api.put(path, value, await this.token());
             this.connected = true;
+            this.feed.tellSaved();
         }
         catch (error) {
             const retryable = !(error instanceof ContestWriteError) || error.isNetworkProblem() || error.status === 0;
@@ -198,6 +268,8 @@ class ContestBoardStore {
             }
         }
         this.outbox.save(left);
+        if (left.length < items.length)
+            this.feed.tellSaved();
         if (left.length)
             this.armRetry();
         this.scheduleRefresh();

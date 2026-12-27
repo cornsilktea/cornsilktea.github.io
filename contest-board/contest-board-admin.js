@@ -149,7 +149,7 @@ class ContestAdminView {
         this.render();
     }
     async closeLeague() {
-        if (!window.confirm("리그전을 마감할까요? 승점·득실이 모두 같은 반은 상대 전적으로 순위가 정해집니다."))
+        if (!window.confirm("리그전을 마감할까요? 승리 수·득실이 모두 같은 반은 상대 전적으로 순위가 정해집니다."))
             return;
         await this.save(this.base() + "/meta/leagueClosed", true);
     }

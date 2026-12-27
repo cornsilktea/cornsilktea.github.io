@@ -117,9 +117,9 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
     playMatch(t, id, w, 0);
   }
   const rows = K.ContestStandings.compute(t);
-  check("순위: 승점순 1반~5반", rows.map((r) => r.cls).join() === "1반,2반,3반,4반,5반", rows.map((r) => r.cls));
-  check("1반 승점 4·승 4", rows[0].points === 4 && rows[0].wins === 4 && rows[0].losses === 0);
-  check("5반 승점 0·패 4", rows[4].points === 0 && rows[4].losses === 4);
+  check("순위: 승리 수 순 1반~5반", rows.map((r) => r.cls).join() === "1반,2반,3반,4반,5반", rows.map((r) => r.cls));
+  check("1반 4승", rows[0].wins === 4 && rows[0].losses === 0);
+  check("5반 4패", rows[4].wins === 0 && rows[4].losses === 4);
   check("세트 득실은 3-0 네 번이면 +12", rows[0].setDiff === 12 && rows[4].setDiff === -12);
   check("스코어 득실 = 얻은 스코어 − 내준 스코어", rows[0].scoreDiff === rows[0].scoreSum - rows[0].concededSum && rows[0].scoreDiff > 0);
   check("동률 없으면 tied 없음", rows.every((r) => !r.tied) && K.ContestStageGate.canClose(t));
@@ -154,13 +154,13 @@ function leagueOf(winnerOf) {
 {
   const t = leagueOf((m, pair) => (pair === "1반,5반" ? "5반" : pair === "4반,5반" ? "4반" : [m.blue, m.red].sort()[0]));
   const rows = K.ContestStandings.compute(t);
-  check("두 반이 모두 같으면 서로 이긴 반이 위(1반 > 2반)", rows[0].cls === "1반" && rows[1].cls === "2반" && rows[0].points === rows[1].points && rows[0].scoreSum === rows[1].scoreSum && !rows[0].tied && !rows[1].tied, rows.map((r) => [r.cls, r.points, r.rank]));
+  check("두 반이 모두 같으면 서로 이긴 반이 위(1반 > 2반)", rows[0].cls === "1반" && rows[1].cls === "2반" && rows[0].wins === rows[1].wins && rows[0].scoreSum === rows[1].scoreSum && !rows[0].tied && !rows[1].tied, rows.map((r) => [r.cls, r.wins, r.rank]));
 }
 
 {
   const t = leagueOf((m, pair) => (pair === "1반,2반" ? "2반" : pair === "2반,5반" ? "5반" : [m.blue, m.red].sort()[0]));
   const rows = K.ContestStandings.compute(t);
-  check("반 번호가 뒤여도 상대 전적에서 이기면 위(2반 > 1반)", rows[0].cls === "2반" && rows[1].cls === "1반" && rows[0].points === rows[1].points && rows[0].rank === 1 && rows[1].rank === 2 && !rows[0].tied, rows.map((r) => [r.cls, r.points, r.rank]));
+  check("반 번호가 뒤여도 상대 전적에서 이기면 위(2반 > 1반)", rows[0].cls === "2반" && rows[1].cls === "1반" && rows[0].wins === rows[1].wins && rows[0].rank === 1 && rows[1].rank === 2 && !rows[0].tied, rows.map((r) => [r.cls, r.wins, r.rank]));
 }
 
 {

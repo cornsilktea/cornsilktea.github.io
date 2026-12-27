@@ -169,7 +169,7 @@ class ContestStandings {
     }
     static emptyRow(cls, tournament) {
         return {
-            cls, points: 0, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, setDiff: 0, scoreSum: 0, concededSum: 0, scoreDiff: 0, rank: 0, tied: false,
+            cls, wins: 0, losses: 0, gameWins: 0, gameLosses: 0, setDiff: 0, scoreSum: 0, concededSum: 0, scoreDiff: 0, rank: 0, tied: false,
             disqualified: Boolean(tournament.meta.disqualified && tournament.meta.disqualified[cls])
         };
     }
@@ -208,7 +208,6 @@ class ContestStandings {
     }
     static addMatchResult(rows, winner, loser) {
         rows[winner].wins += 1;
-        rows[winner].points += 1;
         rows[loser].losses += 1;
     }
     static addGames(rows, a, b, aGames, bGames, aScore, bScore) {
@@ -226,10 +225,10 @@ class ContestStandings {
         }
     }
     static compareKey(a, b) {
-        return b.points - a.points || b.setDiff - a.setDiff || b.scoreDiff - a.scoreDiff || b.scoreSum - a.scoreSum || a.cls.localeCompare(b.cls);
+        return b.wins - a.wins || b.setDiff - a.setDiff || b.scoreDiff - a.scoreDiff || b.scoreSum - a.scoreSum || a.cls.localeCompare(b.cls);
     }
     static sameKey(a, b) {
-        return a.points === b.points && a.setDiff === b.setDiff && a.scoreDiff === b.scoreDiff && a.scoreSum === b.scoreSum;
+        return a.wins === b.wins && a.setDiff === b.setDiff && a.scoreDiff === b.scoreDiff && a.scoreSum === b.scoreSum;
     }
     static rankWithHeadToHead(tournament, sorted) {
         const result = [];
