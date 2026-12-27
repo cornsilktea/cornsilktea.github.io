@@ -59,3 +59,4 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - **플레이오프 대진표**(`ContestBracketMap`·`ContestPlayoffView`): 카드 위치와 선 좌표를 같은 백분율로 적는다. 카드를 옮기면 `LINES` 도 같이 고친다. 승자가 정해진 선은 금색으로 굵어진다.
 - **기록 입력**: 왼쪽에서 대전을 고르고 오른쪽 큰 칸에 스코어를 넣는다. 저장 규칙은 그대로다.
 - **시험**: `node tools/contest-live-lab.js` 를 켜고 `http://localhost:8792/contest-board.html?view=board` 와 `?c=contest&view=record` 를 여러 탭으로 연다. 실제 연결 방식이고 Firebase 에는 쓰지 않는다. `/lab/stall?on=1` 을 열면 죽은 연결을 흉내 낸다.
+- **리그전 전광판 단순하게**(같은 날 선생님 요청): 오른쪽(지금 대전·일차별 대진)은 처음에 접혀 있고 위쪽 `대진표 펼치기` 로 연다(`ContestScheduleFold`, 새로고침하면 다시 접힘). 순위표 아래의 완료 수·순위 기준 줄은 없앴고, 글자와 칸을 줄였다.
