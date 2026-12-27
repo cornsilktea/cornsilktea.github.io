@@ -57,7 +57,6 @@ class ContestBoardTabNotice {
 class ContestStandingsTable {
   static html(tournament: ContestTournament): string {
     const rows = ContestStandings.compute(tournament);
-    const total = ContestLeagueProgress.total(tournament);
     const body = rows.map((row) => {
       const finished = ContestStandingsTable.playedCount(tournament, row.cls);
       const note = row.disqualified ? '<span class="cb-badge cb-bad">실격</span>' : row.tied ? '<span class="cb-badge cb-tie">동률</span>' : "";
@@ -73,7 +72,7 @@ class ContestStandingsTable {
     }).join("");
     return (
       '<table class="cb-table"><thead><tr><th>순위</th><th>반</th><th>승패</th><th>세트 득실</th><th>스코어 득실</th><th>스코어 합</th></tr></thead><tbody>' +
-      body + "</tbody></table><p class=\"cb-foot\">" + ContestLeagueProgress.finishedCount(tournament) + "/" + total + "대전 완료 · 순위 기준: 승리 수 → 세트 득실 → 스코어 득실 → 스코어 합 → 상대 전적</p>"
+      body + "</tbody></table>"
     );
   }
 
@@ -143,12 +142,32 @@ class ContestCurrentCard {
   }
 }
 
+class ContestScheduleFold {
+  private static readonly ACTION = "schedule-fold";
+  private open = false;
+
+  isOpen(): boolean {
+    return this.open;
+  }
+
+  bind(root: HTMLElement, redraw: () => void): void {
+    root.addEventListener("click", (event) => {
+      if (!(event.target as HTMLElement).closest('[data-act="' + ContestScheduleFold.ACTION + '"]')) return;
+      this.open = !this.open;
+      redraw();
+      (root.querySelector('[data-act="' + ContestScheduleFold.ACTION + '"]') as HTMLElement | null)?.focus();
+    });
+  }
+
+  buttonHtml(): string {
+    return '<button class="cb-btn cb-fold" data-act="' + ContestScheduleFold.ACTION + '" aria-expanded="' + this.open + '">' + (this.open ? "대진표 접기 ▶" : "◀ 대진표 펼치기") + "</button>";
+  }
+}
+
 class ContestLeagueView {
-  static html(tournament: ContestTournament): string {
-    return (
-      '<div class="cb-league"><section class="cb-left">' + ContestStandingsTable.html(tournament) + "</section>" +
-      '<section class="cb-right">' + ContestCurrentCard.html(tournament) + ContestScheduleList.html(tournament) + "</section></div>"
-    );
+  static html(tournament: ContestTournament, scheduleOpen: boolean): string {
+    const schedule = scheduleOpen ? '<section class="cb-right">' + ContestCurrentCard.html(tournament) + ContestScheduleList.html(tournament) + "</section>" : "";
+    return '<div class="cb-league' + (scheduleOpen ? " cb-opened" : "") + '"><section class="cb-left">' + ContestStandingsTable.html(tournament) + "</section>" + schedule + "</div>";
   }
 }
 
@@ -229,11 +248,13 @@ class ContestPlayoffView {
 
 class ContestBoardView {
   private readonly notice = new ContestBoardTabNotice();
+  private readonly scheduleFold = new ContestScheduleFold();
 
   constructor(private readonly root: HTMLElement, private readonly store: ContestBoardStore) {}
 
   start(): void {
     this.store.onChange(() => this.render());
+    this.scheduleFold.bind(this.root, () => this.render());
     document.addEventListener("visibilitychange", () => this.render());
     this.render();
   }
@@ -249,8 +270,8 @@ class ContestBoardView {
   private html(tournament: ContestTournament | null): string {
     const offline = this.store.isConnected() ? "" : '<span class="cb-offline">연결 끊김 · 마지막 화면</span>';
     if (!tournament) return '<header class="cb-head"><h1>대회 전광판</h1>' + offline + '</header><p class="cb-empty">' + ContestLoadNotice.text(this.store.loadState(), "아직 만들어진 대회가 없습니다.") + "</p>";
-    const head = '<header class="cb-head"><h1>' + ContestHtml.escape(tournament.meta.title) + "</h1><span class=\"cb-stage\">" + ContestLabels.stage(tournament) + "</span>" + this.nextHtml(tournament) + offline + "</header>";
-    const body = tournament.meta.stage === "league" ? ContestLeagueView.html(tournament) : ContestPlayoffView.html(tournament);
+    const head = '<header class="cb-head"><h1>' + ContestHtml.escape(tournament.meta.title) + "</h1><span class=\"cb-stage\">" + ContestLabels.stage(tournament) + "</span>" + this.nextHtml(tournament) + offline + (tournament.meta.stage === "league" ? this.scheduleFold.buttonHtml() : "") + "</header>";
+    const body = tournament.meta.stage === "league" ? ContestLeagueView.html(tournament, this.scheduleFold.isOpen()) : ContestPlayoffView.html(tournament);
     return head + body;
   }
 
