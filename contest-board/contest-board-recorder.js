@@ -25,10 +25,9 @@ class ContestRecorderDraft {
     }
 }
 class ContestRecorderView {
-    constructor(root, store, isTeacher) {
+    constructor(root, store) {
         this.root = root;
         this.store = store;
-        this.isTeacher = isTeacher;
         this.selectedId = null;
         this.forfeitFor = null;
         this.draft = new ContestRecorderDraft();
@@ -60,7 +59,7 @@ class ContestRecorderView {
         const focusId = focused && this.root.contains(focused) ? focused.id : "";
         const id = this.activeId(tournament);
         const listScroll = this.root.querySelector(".cb-list")?.scrollTop || 0;
-        this.root.innerHTML = this.headerHtml(tournament) + '<div class="cb-record">' + this.listHtml(tournament, id) + '<section class="cb-work">' + (id ? this.matchHtml(tournament, id) : '<p class="cb-empty">입력할 대전이 없습니다. 끝난 대전을 고치려면 목록에서 고르세요.</p>') + this.stage.recorderCardHtml(tournament, this.isTeacher) + "</section></div>";
+        this.root.innerHTML = this.headerHtml(tournament) + '<div class="cb-record">' + this.listHtml(tournament, id) + '<section class="cb-work">' + (id ? this.matchHtml(tournament, id) : '<p class="cb-empty">입력할 대전이 없습니다. 끝난 대전을 고치려면 목록에서 고르세요.</p>') + this.stage.recorderCardHtml(tournament) + "</section></div>";
         this.root.querySelector(".cb-list").scrollTop = listScroll;
         if (focusId)
             document.getElementById(focusId)?.focus();
@@ -101,7 +100,7 @@ class ContestRecorderView {
             start + done + (formGame ? this.formHtml(teams, formGame, Boolean(editing)) : "") + this.savedGamesHtml(match, teams, editing) + this.clearHtml(match));
     }
     clearHtml(match) {
-        if (!this.isTeacher || !Object.keys(match.games || {}).length)
+        if (!Object.keys(match.games || {}).length)
             return "";
         return '<p class="cb-clear"><button class="cb-btn cb-danger" data-act="clear">이 대전 기록 모두 삭제</button></p>';
     }
@@ -114,7 +113,7 @@ class ContestRecorderView {
         const [[blue], [red]] = this.sidesOf(teams, n);
         const score = ContestTeamChip.html(blue, "blue") + "<b>" + (record.kills[blue] ?? 0) + " : " + (record.kills[red] ?? 0) + "</b>" + ContestTeamChip.html(red, "red");
         const result = record.forfeit ? ContestHtml.escape(record.forfeit) + " 몰수패" : ContestHtml.escape(record.winner) + " 승";
-        const remove = this.isTeacher ? '<button class="cb-btn" data-act="remove" data-game="' + n + '">삭제</button>' : "";
+        const remove = '<button class="cb-btn" data-act="remove" data-game="' + n + '">삭제</button>';
         return ('<div class="cb-saved-row' + (editing ? " cb-editing" : "") + '"><span class="cb-gname"><b>' + n + "경기</b><small>" + ContestLabels.composition(n) + '</small></span><span class="cb-gscore">' + score + '</span><span class="cb-gwin">' + result + "</span>" +
             '<span class="cb-gacts"><button class="cb-btn" data-act="edit" data-game="' + n + '">고치기</button>' + remove + "</span></div>");
     }
@@ -126,7 +125,7 @@ class ContestRecorderView {
         const sides = this.sidesOf(teams, n);
         const inputs = sides.map(([cls, side], index) => '<label class="cb-entry cb-entry-' + (index ? "red" : "blue") + '"><span>' + side + " <b>" + ContestHtml.escape(cls) + '</b></span><input id="cb-kill-' + cls + '" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="0" data-cls="' + ContestHtml.escape(cls) + '" value="' + ContestHtml.escape(this.draft.kills[cls] || "") + '"></label>').join("<b>:</b>");
         const forfeit = this.forfeitFor === n ? '<div class="cb-forfeit">몰수패 반: ' + sides.map(([cls]) => '<button class="cb-btn cb-danger" data-act="forfeit-pick" data-game="' + n + '" data-cls="' + ContestHtml.escape(cls) + '">' + ContestHtml.escape(cls) + "</button>").join("") + ' <button class="cb-btn" data-act="forfeit-cancel">취소</button></div>' : "";
-        const forfeitButton = this.isTeacher ? '<button class="cb-btn" data-act="forfeit" data-game="' + n + '">몰수</button>' : "";
+        const forfeitButton = '<button class="cb-btn" data-act="forfeit" data-game="' + n + '">몰수</button>';
         const cancel = editing ? '<button class="cb-btn" data-act="edit-cancel">취소</button>' : "";
         return ('<div class="cb-form" data-game="' + n + '"><h3>' + n + "경기 " + (editing ? "고치기" : "입력") + " <small>" + ContestLabels.composition(n) + '</small></h3><div class="cb-kills">' + inputs + "</div>" +
             '<p id="cb-result" class="cb-resultline" role="status">' + ContestHtml.escape(this.draft.resultText(sides.map(([cls]) => cls))) + "</p>" +
@@ -202,7 +201,7 @@ class ContestRecorderView {
             await this.stage.run(act);
         }
         catch (error) {
-            window.alert("저장하지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.");
+            window.alert(ContestStageControl.failText(error));
         }
     }
     endEdit() {
@@ -333,7 +332,7 @@ class ContestRecorderView {
                 await this.clearDependents(tournament, id, {});
         }
         catch (error) {
-            window.alert("삭제하지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.");
+            window.alert("삭제하지 못했습니다. 로그인한 기록 담당 계정이 맞는지 확인하세요.");
             return;
         }
         this.endEdit();

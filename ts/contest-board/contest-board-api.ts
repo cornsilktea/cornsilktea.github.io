@@ -66,8 +66,16 @@ class ContestBoardApi {
   }
 
   async put(path: string, value: unknown, token: string): Promise<void> {
+    await this.write("PUT", path, value, token);
+  }
+
+  async patch(path: string, updates: Record<string, unknown>, token: string): Promise<void> {
+    await this.write("PATCH", path, updates, token);
+  }
+
+  private async write(method: "PUT" | "PATCH", path: string, value: unknown, token: string): Promise<void> {
     const response = await this.request(this.address(path, token) + "&print=silent", {
-      method: "PUT",
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(value)
     });

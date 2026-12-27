@@ -19,10 +19,9 @@ class ContestStageControl {
     return buttons.join(" ");
   }
 
-  recorderCardHtml(tournament: ContestTournament, isTeacher: boolean): string {
+  recorderCardHtml(tournament: ContestTournament): string {
     if (!ContestStageGate.isLeagueOver(tournament)) return "";
-    const action = isTeacher ? '<div class="cb-actions">' + this.buttonsHtml(tournament) + "</div>" : '<p class="cb-hint">리그전 마감과 플레이오프 시작은 선생님 계정에서 할 수 있습니다.</p>';
-    return '<section class="cb-stagecard"><h3>' + (tournament.meta.leagueClosed ? "플레이오프 준비" : "리그전이 모두 끝났습니다") + "</h3><p>" + ContestHtml.escape(this.noteText(tournament)) + "</p>" + action + "</section>";
+    return '<section class="cb-stagecard"><h3>' + (tournament.meta.leagueClosed ? "플레이오프 준비" : "리그전이 모두 끝났습니다") + "</h3><p>" + ContestHtml.escape(this.noteText(tournament)) + "</p>" + '<div class="cb-actions">' + this.buttonsHtml(tournament) + "</div></section>";
   }
 
   handles(act: string | null): boolean {
@@ -56,12 +55,16 @@ class ContestStageControl {
     if (tied.length && !window.confirm(ContestStageControl.tiedText(tied) + "은 상대 전적까지 같습니다. 지금 추첨으로 순위를 정할까요?")) return;
     const seeds = ContestStageGate.seedsFrom(tournament);
     if (!window.confirm("플레이오프를 시작할까요?\n시드: " + ContestStageControl.seedText(seeds))) return;
-    const base = this.base();
-    await this.store.save(base + "/meta/seeds", seeds);
+    const updates: Record<string, unknown> = { "meta/seeds": seeds, "meta/stage": "playoff" };
     const matches = ContestPlayoff.startMatches();
-    for (const id of Object.keys(matches)) await this.store.save(base + "/matches/" + id, matches[id]);
-    await this.store.save(base + "/meta/stage", "playoff");
+    for (const id of Object.keys(matches)) updates["matches/" + id] = matches[id];
+    await this.store.saveTogether(this.base(), updates);
     this.onPlayoffStarted();
+  }
+
+  static failText(error: unknown): string {
+    const refused = error instanceof ContestWriteError && !error.isNetworkProblem();
+    return refused ? "저장 권한이 없습니다. 로그인한 계정을 확인하고, 선생님께 새 데이터베이스 규칙을 게시했는지 물어보세요." : "인터넷 연결이 불안정해 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
   }
 
   private static seedText(seeds: string[]): string {

@@ -43,8 +43,26 @@
         "$id": {
           ".read": true,
           ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')",
+          "meta": {
+            "leagueClosed": {
+              ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true && data.parent().child('stage').val() === 'league'))",
+              ".validate": "newData.isBoolean()"
+            },
+            "seeds": {
+              ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true && data.parent().child('stage').val() === 'league' && data.parent().child('leagueClosed').val() === true && newData.exists()))",
+              ".validate": "newData.hasChildren(['0', '1', '2', '3', '4'])",
+              "$rank": {
+                ".validate": "$rank.matches(/^[0-4]$/) && newData.isString() && newData.val().matches(/^[1-5]반$/)"
+              }
+            },
+            "stage": {
+              ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true && data.val() === 'league' && newData.val() === 'playoff' && data.parent().child('leagueClosed').val() === true && newData.parent().child('seeds').exists()))",
+              ".validate": "newData.isString() && newData.val().matches(/^(league|playoff)$/)"
+            }
+          },
           "matches": {
             "$matchId": {
+              ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true && $matchId.matches(/^P[1-4]$/) && data.parent().parent().child('meta/stage').val() === 'league' && data.parent().parent().child('meta/leagueClosed').val() === true && newData.child('stage').val() === 'playoff' && newData.child('order').isNumber() && !newData.child('games').exists()))",
               "started": {
                 ".write": "auth != null && (auth.uid === 'use16pcii5RbEATuPtWhRDArmoj2' || auth.uid === 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3' || (auth.token.email_verified === true && auth.token.email.endsWith('@dongma.sen.ms.kr') && root.child('contestBoard/recorders').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true))",
                 ".validate": "newData.isBoolean()"

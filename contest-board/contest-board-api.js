@@ -57,8 +57,14 @@ class ContestBoardApi {
         return (await response.json());
     }
     async put(path, value, token) {
+        await this.write("PUT", path, value, token);
+    }
+    async patch(path, updates, token) {
+        await this.write("PATCH", path, updates, token);
+    }
+    async write(method, path, value, token) {
         const response = await this.request(this.address(path, token) + "&print=silent", {
-            method: "PUT",
+            method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(value)
         });
