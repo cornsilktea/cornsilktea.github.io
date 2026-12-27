@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122609">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122609">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122701">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122701">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2188,7 +2188,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122609;
+    static NUMBER = 2026122701;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -12421,8 +12421,8 @@ SinglePassMaterials.enable(THREE);
       if (c.stab) { services.dashMoves.lunge(E, ang); return; }
       var ambushDmg = type.ambush(E, t);
       if (services.catalog.isMelee(E.char) && (!c.throwRange || services.melee.enemyInMelee(E))) {
-        services.melee.swing(E, ang, rage, ambushDmg);
-        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg, sw: TrialServer.ACTIVE ? t : 0 };
+        services.melee.swing(E, ang, rage, ambushDmg, c.hits > 1 ? t : 0);
+        if (c.hits > 1) E.slash = { left: c.hits - 1, at: t + c.hitGap, ang: ang, dmg: ambushDmg, sw: t };
         return;
       }
       services.projectiles.emitShots(E, ang, false, !!ambushDmg);
