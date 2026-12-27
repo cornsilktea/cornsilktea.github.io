@@ -333,4 +333,6 @@ class LanDbCheck {
   }
 }
 
-new LanDbCheck().run();
+if (require.main === module) new LanDbCheck().run();
+
+module.exports = { LanWorld, MockWorld, settle };
