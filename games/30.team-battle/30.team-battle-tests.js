@@ -2173,13 +2173,27 @@ class ResultCollector {
     if (/_trial$/.test(api.RESUME_KEY) !== on || /_trial$/.test(api.SEAT_KEY) !== on) bad.push("이어하기 이름 " + api.RESUME_KEY + "·" + api.SEAT_KEY);
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "표시 " + room.trial + ", " + api.SEAT_KEY);
   });
-  run(TRIALG, "은신자 근접 2연 베기: 테스트서버에서는 두 번 다 맞아도 게이지가 한 번만 차고, 일반 화면은 지금처럼 두 번 차는가", function (done) {
+  function rogueSlashWorld() {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "rg", team: "blue", char: "rogue", x: 300, y: y, gauge: 0 }, { id: "foe", team: "red", char: "warrior", x: 370, y: y }]);
-    var rg = W.ent("rg"), foe = W.ent("foe"), hp0 = foe.hp, c = api.CHARS.rogue;
-    rg.cdUntil = 0; api.fireBasic(rg, angleTo(rg, foe));
-    W.step(c.hitGap * c.hits + 400);
-    var lost = hp0 - foe.hp, want = api.roleGauge("rogue") * (api.TRIAL.active ? 1 : c.hits);
-    done(lost === c.dmg * c.hits && rg.gauge === want ? "pass" : "fail", "피해 " + lost + ", 게이지 " + rg.gauge + " (기대 " + want + ")");
+    var rg = W.ent("rg"), foe = W.ent("foe"), c = api.CHARS.rogue;
+    return { rg: rg, slashTwice: function () {
+      var hp0 = foe.hp, gauge0 = rg.gauge;
+      rg.cdUntil = 0; api.fireBasic(rg, angleTo(rg, foe));
+      W.step(c.hitGap * c.hits + 400);
+      return { lost: hp0 - foe.hp, gained: rg.gauge - gauge0 };
+    } };
+  }
+  run(GAUGE, "은신자 근접 2연 베기: 두 번 다 맞아도 게이지는 한 번(+4)만 차고, 새로 시작한 다음 2연 베기에서 다시 한 번 차는가", function (done) {
+    var S = rogueSlashWorld(), c = api.CHARS.rogue, first = S.slashTwice(), second = S.slashTwice(), once = api.roleGauge("rogue");
+    var ok = once === 4 && [first, second].every(function (r) { return r.lost === c.dmg * c.hits && r.gained === once; });
+    done(ok ? "pass" : "fail", "첫 2연 베기 피해 " + first.lost + "·게이지 +" + first.gained + ", 다음 2연 베기 피해 " + second.lost + "·게이지 +" + second.gained);
+  });
+  run(GAUGE, "은신자 근접 2연 베기: 베는 순간 시계가 1ms 넘어가도 두 베기를 같은 공격으로 세는가", function (done) {
+    var S = rogueSlashWorld(), clock = api.CLOCK, ticks = 0;
+    clock.now = function () { return Object.getPrototypeOf(clock).now.call(clock) + (ticks++) * 0.01; };
+    var result;
+    try { result = S.slashTwice(); } finally { delete clock.now; }
+    done(result.gained === api.roleGauge("rogue") ? "pass" : "fail", "게이지 +" + result.gained);
   });
   run(TRIALG, "동시 밴: 6명이 순서 없이 밴하고, 같은 팀끼리는 겹칠 수 없지만 상대 팀과는 겹칠 수 있으며, 모두 끝나면 4초 공개 뒤 블루 1 픽으로 가는가", function (done) {
     withTrialDraft([], function (S) {
