@@ -124,6 +124,11 @@ function playMatch(t, id, winner, scoreOfLoser, killsOfWinner = 10, killsOfLoser
   check("스코어 득실 = 얻은 스코어 − 내준 스코어", rows[0].scoreDiff === rows[0].scoreSum - rows[0].concededSum && rows[0].scoreDiff > 0);
   check("동률 없으면 tied 없음", rows.every((r) => !r.tied) && K.ContestStageGate.canClose(t));
   check("리그 마감 가능 조건", K.ContestLeagueProgress.allFinished(t));
+  check("리그전이 다 끝나면 기록 입력창에 단계 버튼 칸이 나온다", K.ContestStageGate.isLeagueOver(t));
+  const last = t.matches[ids[ids.length - 1]], lastGames = last.games;
+  last.games = {};
+  check("한 대전이라도 남으면 단계 버튼 칸이 없다", !K.ContestStageGate.isLeagueOver(t));
+  last.games = lastGames;
 }
 
 function leagueOf(winnerOf) {

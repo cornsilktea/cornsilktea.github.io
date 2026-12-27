@@ -28,8 +28,11 @@ class ContestRecorderView {
   private forfeitFor: number | null = null;
   private readonly draft = new ContestRecorderDraft();
   private draftKey = "";
+  private readonly stage: ContestStageControl;
 
-  constructor(private readonly root: HTMLElement, private readonly store: ContestBoardStore, private readonly isTeacher: boolean) {}
+  constructor(private readonly root: HTMLElement, private readonly store: ContestBoardStore, private readonly isTeacher: boolean) {
+    this.stage = new ContestStageControl(store, () => this.showNextMatch());
+  }
 
   start(): void {
     this.store.onChange(() => this.render());
@@ -58,7 +61,7 @@ class ContestRecorderView {
     const focusId = focused && this.root.contains(focused) ? focused.id : "";
     const id = this.activeId(tournament);
     const listScroll = this.root.querySelector(".cb-list")?.scrollTop || 0;
-    this.root.innerHTML = this.headerHtml(tournament) + '<div class="cb-record">' + this.listHtml(tournament, id) + '<section class="cb-work">' + (id ? this.matchHtml(tournament, id) : '<p class="cb-empty">입력할 대전이 없습니다. 끝난 대전을 고치려면 목록에서 고르세요.</p>') + "</section></div>";
+    this.root.innerHTML = this.headerHtml(tournament) + '<div class="cb-record">' + this.listHtml(tournament, id) + '<section class="cb-work">' + (id ? this.matchHtml(tournament, id) : '<p class="cb-empty">입력할 대전이 없습니다. 끝난 대전을 고치려면 목록에서 고르세요.</p>') + this.stage.recorderCardHtml(tournament, this.isTeacher) + "</section></div>";
     (this.root.querySelector(".cb-list") as HTMLElement).scrollTop = listScroll;
     if (focusId) (document.getElementById(focusId) as HTMLElement | null)?.focus();
   }
@@ -176,7 +179,8 @@ class ContestRecorderView {
     if (!button) return;
     const act = button.getAttribute("data-act");
     const game = Number(button.getAttribute("data-game"));
-    if (act === "pick") this.pick(button.getAttribute("data-id") as string);
+    if (this.stage.handles(act)) this.changeStage(act as string);
+    else if (act === "pick") this.pick(button.getAttribute("data-id") as string);
     else if (act === "start") this.startMatch();
     else if (act === "save") this.save(game);
     else if (act === "forfeit") { this.forfeitFor = game; this.render(); }
@@ -186,6 +190,19 @@ class ContestRecorderView {
     else if (act === "edit-cancel") this.endEdit();
     else if (act === "remove") this.remove(game);
     else if (act === "clear") this.clearMatch();
+  }
+
+  private showNextMatch(): void {
+    this.selectedId = null;
+    this.endEdit();
+  }
+
+  private async changeStage(act: string): Promise<void> {
+    try {
+      await this.stage.run(act);
+    } catch (error) {
+      window.alert("저장하지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.");
+    }
   }
 
   private endEdit(): void {

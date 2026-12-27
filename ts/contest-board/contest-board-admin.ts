@@ -44,8 +44,11 @@ class ContestCreateStatus {
 class ContestAdminView {
   private recorders: string[] = [];
   private readonly createStatus = new ContestCreateStatus();
+  private readonly stage: ContestStageControl;
 
-  constructor(private readonly root: HTMLElement, private readonly store: ContestBoardStore) {}
+  constructor(private readonly root: HTMLElement, private readonly store: ContestBoardStore) {
+    this.stage = new ContestStageControl(store);
+  }
 
   start(): void {
     this.store.onChange(() => this.render());
@@ -82,17 +85,10 @@ class ContestAdminView {
   }
 
   private stageHtml(tournament: ContestTournament): string {
-    const unresolved = ContestRankDraw.tiedGroups(ContestStandings.compute(tournament));
-    const finished = ContestLeagueProgress.finishedCount(tournament);
-    const total = ContestLeagueProgress.total(tournament);
-    const closeNote = tournament.meta.stage !== "league" ? "플레이오프를 진행하고 있습니다. 시드: " + (tournament.meta.seeds || []).map((cls, index) => index + 1 + "등 " + cls).join(", ") : tournament.meta.leagueClosed ? "리그전이 마감되었습니다." + (unresolved.length ? " 상대 전적까지 같은 반: " + unresolved.map((group) => group.join("·")).join(" / ") + " (플레이오프를 시작할 때 추첨합니다)" : " 순위가 모두 정해졌습니다.") : "리그전 " + finished + "/" + total + "대전 완료";
-    const buttons: string[] = [];
-    if (ContestStageGate.canClose(tournament)) buttons.push('<button class="cb-btn cb-primary" data-act="close">리그전 마감</button>');
-    if (tournament.meta.leagueClosed && tournament.meta.stage === "league") buttons.push('<button class="cb-btn" data-act="reopen">마감 취소</button>');
-    if (ContestStageGate.canStartPlayoff(tournament)) buttons.push('<button class="cb-btn cb-primary" data-act="playoff">플레이오프 시작</button>');
+    const buttons = this.stage.buttonsHtml(tournament);
     return (
-      '<div class="cb-card"><h2>' + ContestHtml.escape(tournament.meta.title) + ' · ' + ContestLabels.stage(tournament) + "</h2><p>" + closeNote + "</p>" +
-      (buttons.length ? "<p>" + buttons.join(" ") + "</p>" : "<p class=\"cb-hint\">지금 누를 수 있는 단계 버튼이 없습니다.</p>") + "</div>"
+      '<div class="cb-card"><h2>' + ContestHtml.escape(tournament.meta.title) + ' · ' + ContestLabels.stage(tournament) + "</h2><p>" + ContestHtml.escape(this.stage.noteText(tournament)) + "</p>" +
+      (buttons ? "<p>" + buttons + "</p>" : "<p class=\"cb-hint\">지금 누를 수 있는 단계 버튼이 없습니다.</p>") + "</div>"
     );
   }
 
@@ -127,9 +123,9 @@ class ContestAdminView {
     const act = button.getAttribute("data-act");
     const handlers: Record<string, () => Promise<void>> = {
       create: () => this.create(),
-      close: () => this.closeLeague(),
-      reopen: () => this.save(this.base() + "/meta/leagueClosed", null),
-      playoff: () => this.startPlayoff(),
+      close: () => this.stage.run("close"),
+      reopen: () => this.stage.run("reopen"),
+      playoff: () => this.stage.run("playoff"),
       disq: () => this.save(this.base() + "/meta/disqualified/" + this.input("cb-disq"), true),
       undisq: () => this.save(this.base() + "/meta/disqualified/" + (button.getAttribute("data-cls") as string), null),
       recorder: () => this.addRecorder(),
@@ -160,23 +156,6 @@ class ContestAdminView {
       this.createStatus.finish("대회를 만들지 못했습니다. 교사 계정으로 로그인했는지 확인하세요.", true);
     }
     this.render();
-  }
-
-  private async closeLeague(): Promise<void> {
-    if (!window.confirm("리그전을 마감할까요? 승리 수·득실이 모두 같은 반은 상대 전적으로 순위가 정해집니다.")) return;
-    await this.save(this.base() + "/meta/leagueClosed", true);
-  }
-
-  private async startPlayoff(): Promise<void> {
-    const tournament = this.store.tournament() as ContestTournament;
-    const tied = ContestRankDraw.tiedGroups(ContestStandings.compute(tournament));
-    if (tied.length && !window.confirm(tied.map((group) => group.join("·")).join(" / ") + "은 상대 전적까지 같습니다. 지금 추첨으로 순위를 정할까요?")) return;
-    const seeds = ContestStageGate.seedsFrom(tournament);
-    if (!window.confirm("플레이오프를 시작할까요?\n시드: " + seeds.map((cls, index) => (index + 1) + "등 " + cls).join(", "))) return;
-    await this.save(this.base() + "/meta/seeds", seeds);
-    const matches = ContestPlayoff.startMatches();
-    for (const id of Object.keys(matches)) await this.save(this.base() + "/matches/" + id, matches[id]);
-    await this.save(this.base() + "/meta/stage", "playoff");
   }
 
   private async addRecorder(): Promise<void> {
