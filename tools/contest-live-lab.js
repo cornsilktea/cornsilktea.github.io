@@ -2,6 +2,8 @@
 // 실제 Firebase 대신 이 프로그램의 메모리에 저장하고, 진짜 EventSource 연결로 알린다. 여러 탭·창을 열어 볼 수 있다.
 // /lab/stall?on=1 은 연결을 끊지 않은 채 알림만 멈춘다(절전·와이파이 전환 뒤 죽은 연결 흉내). 그 뒤 새로 붙은 연결은 정상이다.
 const fs = require("fs"), http = require("http"), path = require("path"), vm = require("vm");
+const { RulesJudge } = require("./contest-rules-judge.js");
+// 주소에 &role=student 를 붙이면 기록 담당 학생으로 들어간다. 쓰기는 데이터베이스규칙.json 을 흉내 내 막는다(contest-rules-judge.js).
 
 class LabDatabase {
   constructor() { this.tree = {}; }
@@ -45,6 +47,7 @@ class LabSeed {
     }
     data.meta.leagueClosed = true;
     database.write(["contestBoard", "current"], "t1700000000000");
+    database.write(["contestBoard", "recorders", "10101@dongma,sen,ms,kr"], true);
     database.write(["contestBoard", "tournaments", "t1700000000000"], data);
   }
 }
@@ -53,10 +56,11 @@ class LabServer {
   static TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
   static STUBS = {
     "/common/firebase-config.js": 'window.PORTAL_CONFIG={DB_URL:location.origin+"/db/"};',
-    "/common/account-login.js": 'class AccountGate{static USER_EVENT="portal-user"}localStorage.setItem("portal_teacher","1");window.PORTAL_USER={uid:"t",email:"teacher@example.test",name:"교사",getToken:()=>Promise.resolve("lab")};'
+    "/common/account-login.js": 'class AccountGate{static USER_EVENT="portal-user"}const labStudent=/[?&]role=student/.test(location.search);localStorage.setItem("portal_teacher",labStudent?"0":"1");window.PORTAL_USER={uid:"t",email:labStudent?"10101@dongma.sen.ms.kr":"teacher@example.test",name:"시험",getToken:()=>Promise.resolve(labStudent?"student":"teacher")};'
   };
+  static ACCOUNTS = { teacher: { uid: "use16pcii5RbEATuPtWhRDArmoj2", email: "teacher@example.test" }, student: { uid: "s1", email: "10101@dongma.sen.ms.kr" } };
   constructor(root, port) {
-    this.root = root; this.database = new LabDatabase(); this.streams = new LabStreams(this.database);
+    this.root = root; this.judge = new RulesJudge(root); this.database = new LabDatabase(); this.streams = new LabStreams(this.database);
     LabSeed.fill(this.database, root);
     http.createServer((request, response) => this.answer(request, response)).listen(port, "127.0.0.1", () => console.log("http://localhost:" + port + "/contest-board.html?view=board"));
   }
@@ -76,7 +80,13 @@ class LabServer {
     if (request.method === "GET") { this.streams.reads += 1; response.setHeader("Content-Type", "application/json"); return response.end(JSON.stringify(this.database.read(parts))); }
     let body = "";
     request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => { this.database.write(parts, JSON.parse(body)); this.streams.changed(parts); response.statusCode = 204; response.end(); });
+    request.on("end", () => {
+      const value = JSON.parse(body), token = new URL(request.url, "http://localhost").searchParams.get("auth");
+      const updates = request.method === "PATCH" ? Object.entries(value).map(([key, item]) => [parts.concat(key.split("/")), item]) : [[parts, value]];
+      if (token && !this.judge.allows(this.database.tree, updates, LabServer.ACCOUNTS[token] || null)) { response.statusCode = 401; return response.end('{"error":"Permission denied"}'); }
+      for (const [target, item] of updates) this.database.write(target, item);
+      this.streams.changed(parts); response.statusCode = 204; response.end();
+    });
   }
 }
 

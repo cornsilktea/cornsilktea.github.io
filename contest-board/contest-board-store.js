@@ -246,6 +246,13 @@ class ContestBoardStore {
         this.scheduleRefresh();
         this.notify();
     }
+    async saveTogether(path, updates) {
+        await this.api.patch(path, updates, await this.token());
+        this.connected = true;
+        this.feed.tellSaved();
+        this.scheduleRefresh();
+        this.notify();
+    }
     armRetry() {
         if (this.retryTimer)
             return;

@@ -66,7 +66,7 @@ class ContestBoardApp {
         }
         if (view === "record") {
             this.root.innerHTML = '<header class="cb-head"><h1>기록 입력</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-record"></div>';
-            new ContestRecorderView(document.getElementById("cb-record"), this.store, roles.teacher).start();
+            new ContestRecorderView(document.getElementById("cb-record"), this.store).start();
         }
         else if (view === "admin" && roles.teacher) {
             this.root.innerHTML = '<header class="cb-head"><h1>대회 관리 — 관리</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-admin"></div>';

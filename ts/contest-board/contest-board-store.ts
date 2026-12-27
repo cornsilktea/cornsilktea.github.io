@@ -262,6 +262,14 @@ class ContestBoardStore {
     this.notify();
   }
 
+  async saveTogether(path: string, updates: Record<string, unknown>): Promise<void> {
+    await this.api.patch(path, updates, await this.token());
+    this.connected = true;
+    this.feed.tellSaved();
+    this.scheduleRefresh();
+    this.notify();
+  }
+
   private armRetry(): void {
     if (this.retryTimer) return;
     this.retryTimer = window.setTimeout(() => {
