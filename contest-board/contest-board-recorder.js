@@ -96,7 +96,7 @@ class ContestRecorderView {
         const done = state.done ? '<p class="cb-donebar">' + ContestHtml.escape(state.winner || "") + " 승리로 끝난 대전입니다. 틀린 경기는 고치기를 누르세요.</p>" : "";
         const editing = this.draftKey ? Number(this.draftKey.replace("edit", "")) : 0;
         const formGame = editing || state.nextGame;
-        return ('<div class="cb-rechead">' + title + '<p class="cb-recscore">' + ContestTeamChip.html(teams.blue, "blue") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red, "red") + "</p></div>" +
+        return ('<div class="cb-rechead">' + title + '<p class="cb-recscore">' + ContestTeamChip.html(teams.blue, "neutral") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red, "neutral") + "</p></div>" +
             start + done + (formGame ? this.formHtml(teams, formGame, Boolean(editing)) : "") + this.savedGamesHtml(match, teams, editing) + this.clearHtml(match));
     }
     clearHtml(match) {

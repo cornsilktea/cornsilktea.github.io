@@ -104,8 +104,8 @@ class ContestScheduleList {
         const status = finished ? '<span class="cb-st cb-done">끝남</span>' : playing ? '<span class="cb-st cb-live">진행 중</span>' : '<span class="cb-st cb-wait">예정</span>';
         const score = virtual ? "3 : 0*" : state.played > 0 || state.done ? ContestLabels.scoreText(state, teams) : "-";
         const winner = virtual || state.winner;
-        const team = (cls, side) => '<span class="cb-side-' + side + (winner ? (winner === cls ? " cb-winner" : " cb-loser") : "") + '">' + ContestHtml.escape(cls || "?") + "</span>";
-        return '<div class="cb-row' + (playing ? " cb-now" : "") + '">' + team(teams.blue, "blue") + '<b class="cb-vs">' + score + "</b>" + team(teams.red, "red") + status + "</div>";
+        const team = (cls, place) => '<span class="cb-' + place + (winner ? (winner === cls ? " cb-winner" : " cb-loser") : "") + '">' + ContestHtml.escape(cls || "?") + "</span>";
+        return '<div class="cb-row' + (playing ? " cb-now" : "") + '">' + team(teams.blue, "first") + '<b class="cb-vs">' + score + "</b>" + team(teams.red, "second") + status + "</div>";
     }
 }
 class ContestNextGameText {
@@ -128,8 +128,8 @@ class ContestCurrentCard {
         const teams = ContestMatchRules.teamsOf(tournament, id);
         const state = ContestMatchRules.stateOf(tournament.matches[id], teams);
         return ('<div class="cb-current"><p class="cb-current-title">지금 ' + ContestHtml.escape(ContestLabels.matchTitle(tournament, id)) + "</p>" +
-            '<p class="cb-current-score">' + ContestTeamChip.html(teams.blue, "blue") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red, "red") + "</p>" +
-            '<p class="cb-current-next">다음 ' + (state.nextGame || 1) + "경기 · " + next.composition + " · 블루 " + ContestHtml.escape(next.blue) + " / 레드 " + ContestHtml.escape(next.red) + "</p></div>");
+            '<p class="cb-current-score">' + ContestTeamChip.html(teams.blue, "neutral") + "<b>" + ContestLabels.scoreText(state, teams) + "</b>" + ContestTeamChip.html(teams.red, "neutral") + "</p>" +
+            '<p class="cb-current-next">다음 ' + (state.nextGame || 1) + "경기 · " + next.composition + " · " + ContestTeamChip.html("블루 " + next.blue, "blue") + " " + ContestTeamChip.html("레드 " + next.red, "red") + "</p></div>");
     }
 }
 class ContestScheduleFold {
@@ -205,12 +205,12 @@ class ContestPlayoffView {
         const live = id === nextId;
         const status = state.done ? '<span class="cb-st cb-done">끝남</span>' : live ? '<span class="cb-st cb-live">진행 중</span>' : '<span class="cb-st cb-wait">예정</span>';
         return ('<div class="cb-pcard' + (live ? " cb-now" : "") + (id === ContestPlayoff.FINAL_ID ? " cb-final" : "") + '" style="left:' + slot.left + "%;top:" + slot.top + '%"><h4>' + ContestHtml.escape(ContestLabels.matchTitle(tournament, id)) + status + "</h4>" +
-            ContestPlayoffView.side("blue", teams.blue, slot.blueSource, state) + ContestPlayoffView.side("red", teams.red, slot.redSource, state) + "</div>");
+            ContestPlayoffView.team(teams.blue, slot.blueSource, state) + ContestPlayoffView.team(teams.red, slot.redSource, state) + "</div>");
     }
-    static side(side, cls, source, state) {
+    static team(cls, source, state) {
         const outcome = state.winner ? (state.winner === cls ? " cb-winner" : " cb-loser") : "";
         const name = cls ? "<b>" + ContestHtml.escape(cls) + "</b><small>" + source + "</small>" : '<b class="cb-unknown">' + source + "</b>";
-        return '<div class="cb-pside cb-pside-' + side + outcome + '"><span class="cb-pname">' + name + '</span><span class="cb-pscore">' + (cls ? state.wins[cls] || 0 : "") + "</span></div>";
+        return '<div class="cb-pside' + outcome + '"><span class="cb-pname">' + name + '</span><span class="cb-pscore">' + (cls ? state.wins[cls] || 0 : "") + "</span></div>";
     }
 }
 class ContestBoardView {
@@ -246,6 +246,6 @@ class ContestBoardView {
         const next = tournament.meta.stage === "league" ? null : ContestNextGameText.of(tournament);
         if (!next)
             return "";
-        return '<span class="cb-headnext">다음 ' + ContestHtml.escape(next.title) + " · " + next.composition + " · " + ContestTeamChip.html(next.blue, "blue") + " " + ContestTeamChip.html(next.red, "red") + "</span>";
+        return '<span class="cb-headnext">다음 ' + ContestHtml.escape(next.title) + " · " + next.composition + " · " + ContestTeamChip.html("블루 " + next.blue, "blue") + " " + ContestTeamChip.html("레드 " + next.red, "red") + "</span>";
     }
 }
