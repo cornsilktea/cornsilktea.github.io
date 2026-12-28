@@ -297,7 +297,7 @@ class FaAwardJudge {
       return top ? top.index : -1;
     };
     return {
-      robot: best(agents, (a, b) => b.longest - a.longest || a.caught - b.caught, (s) => s.longest > 0),
+      robot: best(agents, (a, b) => b.longest - a.longest || a.caught - b.caught, (s) => s.longest > 0 && s.tasks > 0),
       sleuth: best(detectives, (a, b) => b.catches - a.catches || a.misses - b.misses, (s) => s.catches > 0),
       worker: best(agents, (a, b) => b.tasks - a.tasks || a.caught - b.caught, (s) => s.tasks > 0),
     };

@@ -1,11 +1,11 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/46.zombie-horde/46.horde-headcount.js", "games/46.zombie-horde/46.horde-stats.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/46.zombie-horde/46.horde-headcount.js", "games/46.zombie-horde/46.horde-stats.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/47.fake-ai/47.fake-map.js", "games/47.fake-ai/47.fake-crowd.js", "games/47.fake-ai/47.fake-rules.js", "games/47.fake-ai/47.fake-words.js", "games/47.fake-ai/47.fake-stats.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
 const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyLedger", "AccountForfeit", "AccountShape", "AccountRecentHeadCodec", "RecentMatchRing", "AccountLoginNotice", "RecentBlockList", "AccountGameProfile", "AccountMatchStore",
   "TeamBattleRates", "TeamBattleSkillShare", "AccountMvpJudge", "TeamBattlePlan", "TeamBattleCodec", "TeamBattleRing", "AccountStatsMath", "AccountStatsTable", "ClassStatsSummary", "TeamBattleProfile", "AccountStatsStore",
   "TurboLapPlan", "TurboLapCodec", "TurboLapStatsMath", "TurboLapProfile", "TurboLapStatsView", "FpsPlan", "FpsCodec", "FpsStatsMath", "FpsProfile", "FpsStatsView",
   "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "HordeHeadcount", "HordePlan", "HordeCodec", "HordeStatsMath", "HordeProfile", "HordeStatsView", "HordeOriginRotation", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
-  "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
+  "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "FaAccountPlan", "FaAccountCodec", "FaAccountMath", "FaAccountProfile", "FaAccountView", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
   "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder", "TerritoryAccountPlan", "TerritoryAccountCodec", "TerritoryAccountMath", "TerritoryAccountProfile", "TerritoryAccountView", "TerritoryResultTable",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
   "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
@@ -466,6 +466,25 @@ const wbEnd = { match: 1, ranks: [1, 1, 2, 2], outTicks: [-1, 600, 300, 450], at
   check("39번 대결 화면 줄: 나·입장하는 중·봇", lineup.units[0].color === 2 && seats[0].me && seats[0].card.kl === 6 && seats[1].waiting && seats[1].nick === "비" && lineup.units[1].seats[0].ai, lineup);
 }
 
+const fake = new GameCase("47번", new K.FaAccountProfile(), K.FaAccountCodec, "fakeai");
+const fakeLine = (name, role, extra) => Object.assign({ name, role, tasks: 0, caught: 0, longest: 0, catches: 0, misses: 0, left: false, ai: false }, extra || {});
+const fakeReport = (extra) => Object.assign({ matchId: "m47", myIndex: 2, winner: "a", progress: 1, iLeft: false, random: false,
+  lines: [fakeLine("가", "detective", { catches: 2, misses: 3 }), fakeLine("나", "detective", { catches: 1 }), fakeLine("다", "agent", { tasks: 5, caught: 1, longest: 61 })].concat(["라", "마", "바", "사", "아"].map((n) => fakeLine(n, "agent", { tasks: 4, longest: 80 }))) }, extra || {});
+const fakeBot = (extra) => { const r = fakeReport(extra); r.lines[7].ai = true; return r; };
+{
+  const plan = new K.FaAccountPlan(fakeReport());
+  check("47번 판정: 요원 승리는 요원만 승", plan.win && plan.countsMain && !new K.FaAccountPlan(fakeReport({ myIndex: 0 })).win && new K.FaAccountPlan(fakeReport({ myIndex: 0, winner: "d" })).win);
+  check("47번 판정: 봇이 섞이면 누적은 빼고 랜덤 매칭 칸만", !new K.FaAccountPlan(fakeBot()).countsMain && new K.FaAccountPlan(fakeBot({ random: true })).countsRandom && new K.FaAccountPlan(fakeBot()).recordsRecent);
+  const r = fake.roundTrip(fakeReport(), true);
+  check("47번 값 배열: 왕복", r.back.lines.length === 8 && r.back.lines[2].tasks === 5 && r.back.lines[2].longest === 61 && r.back.lines[0].role === "detective" && r.back.winner === "a" && r.size < 600, r.size);
+  const step = (node, report, key) => K.FaAccountMath.apply(node && JSON.parse(JSON.stringify(node)), report, new K.FaAccountPlan(report), key, 1);
+  const a = step(null, fakeReport(), "k1"), b = step(a.node, fakeReport({ myIndex: 0 }), "k2"), c = step(b.node, fakeBot({ random: true }), "k3");
+  check("47번 누적: 역할별 판·승, 임무·적발·최장", b.node.g === 2 && b.node.w === 1 && b.node.ga === 1 && b.node.wa === 1 && b.node.gd === 1 && b.node.wd === 0 && b.node.tk === 5 && b.node.hc === 2 && b.node.hm === 3 && b.node.lg === 61, b.node);
+  check("47번 감별사 차례: 요원이면 +1, 감별사면 0, 봇 섞인 판도 셈", a.node.dg === 1 && b.node.dg === 0 && c.node.dg === 1 && c.node.g === 2 && c.node.rm.g === 1 && c.node.rm.wa === 1, c.node);
+  const view = new K.FaAccountView();
+  check("47번 통계 창: 승률·결과표", view.statsHtml(b.node).includes("요원 승률") && view.resultHtml(r.back).includes("(나)") && view.resultTitle(r.back) === "요원 승리");
+}
+
 const baseball = new GameCase("41번", new K.BbStatsProfile(), K.BbStatsCodec, "baseballduel");
 const bbSheet = (b, p) => ({ lineup: [{ abilities: b, hand: "R", position: "DH" }, { abilities: { contact: 2, power: 2, speed: 2, defense: 6 }, hand: "L", position: "C" }], pitchers: [{ abilities: p, hand: "R", pitches: ["ft"], role: "starter" }, { abilities: { control: 4, power: 4, breaking: 2, stamina: 2 }, hand: "R", pitches: ["ft"], role: "reliever" }] });
 const bbSlots = (state) => {
@@ -697,6 +716,20 @@ const gameChecks = (async () => {
   await zombie.verifyStore(zombieReport({ rows: zombieRows().slice(0, 3) }));
   const cleanSnow = K.SnReportBuilder.fromEnd("m38", snowMatch, snowEnd, "a"); cleanSnow.players[3].ai = false;
   await snow.verifyStore(cleanSnow);
+  await fake.verifyStore(fakeReport());
+  {
+    const first = fake.store({}); await first.store.record(fakeBot({ random: true }), null);
+    const w1 = first.writes[0], ruled1 = RuleChecker.check("fakeai", w1, undefined, undefined);
+    check("47번 규칙: 첫 판이 봇 섞인 랜덤 매칭이어도 통과·순위 안 씀", ruled1.errors.length === 0 && !Object.keys(w1).some((x) => x.indexOf("gameRanks/") === 0) && ruled1.stats.dg === 1, ruled1.errors);
+    const second = fake.store({ "stats/fakeai": ruled1.stats, "recent/fakeai": ruled1.slots }); await second.store.record(fakeReport({ matchId: "n2", random: true }), null);
+    const ruled2 = RuleChecker.check("fakeai", second.writes[0], ruled1.stats, ruled1.slots);
+    check("47번 규칙: 그 다음 사람끼리 판도 통과", ruled2.errors.length === 0 && ruled2.stats.g === 1 && ruled2.stats.rm.g === 2, ruled2.errors);
+    const third = fake.store({ "stats/fakeai": ruled2.stats, "recent/fakeai": ruled2.slots }); await third.store.record(fakeBot({ matchId: "n3" }), null);
+    const ruled3 = RuleChecker.check("fakeai", third.writes[0], ruled2.stats, ruled2.slots);
+    check("47번 규칙: 봇 섞인 일반 방 판은 차례만 바뀌고 통과", ruled3.errors.length === 0 && ruled3.stats.g === 1 && ruled3.stats.dg === 3, ruled3.errors);
+    const cheat = JSON.parse(JSON.stringify(third.writes[0])); cheat["users/u1/stats/fakeai/tk"] = ruled2.stats.tk + 5;
+    check("47번 규칙: 차례만 바꾸며 임무 수를 올리면 거부", RuleChecker.check("fakeai", cheat, ruled2.stats, ruled2.slots).errors.length > 0);
+  }
   await new GameCase("38번 랜덤 매칭", new K.SnAccountProfile(), K.SnAccountCodec, "snowroyale").verifyStore(Object.assign(JSON.parse(JSON.stringify(cleanSnow)), { random: true }));
   (() => {
     const first = { g: 1, w: 1, k: 3, rk: 1 }, legal = (before, after) => { const errors = []; RuleChecker.validate(RULES.stats.snowroyale.rm, after, before, {}, "rm", errors); return errors.length === 0; };

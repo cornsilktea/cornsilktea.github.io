@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="fakeai" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122801" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122901" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="정보 수업용 링크 모음">
 <meta property="og:title" content="AI인 척하기">
-<meta property="og:description" content="로봇인 척 임무를 끝내는 요원 6명과 뿅망치를 든 감별사 2명의 3D 눈치 게임">
+<meta property="og:description" content="로봇 공장에서 AI 로봇 24대 사이에 숨은 사람 요원 6명과 감별사 2명이 90초 동안 겨루는 3D 눈치 게임 / 요원은 AI인 척 움직이며 작업대 임무를 끝내고, 감별사는 뿅망치로 사람을 찾아냄 / 게이지 25칸이면 요원 승리, 90초를 버티면 감별사 승리 / 랜덤 매칭·방 코드, 모자라면 봇이 채우고 관전도 가능, 혼자 연습 모드 (WASD 이동·J 작업·K 자동)">
 <meta property="og:url" content="https://cornsilktea.github.io/47.fake-ai.html">
 <meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -39,6 +39,7 @@
   .icoRobot { -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M11 1h2v4h7v13h-3v5h-3v-5h-4v5H7v-5H4V5h7zM7 9v4h4V9zm6 0v4h4V9z'/%3E%3C/svg%3E"); }
   .icoPerson { -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='6' r='5'/%3E%3Cpath d='M2 23c0-7 4-10 10-10s10 3 10 10z'/%3E%3C/svg%3E"); }
   #hudTop { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; width: min(560px, 54vw); pointer-events: none; }
+  body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 50px !important; right: auto !important; left: calc(50% - min(280px, 27vw)) !important; border-radius: 4px !important; }
   #hudTop .hud-box { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-weight: 800; }
   #hudClock { font-size: 22px; font-variant-numeric: tabular-nums; min-width: 50px; text-align: center; }
   #hudClock.late { color: #FF6B5A; animation: faBeat 1s infinite; }
@@ -269,19 +270,20 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=7"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261228a"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261228a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261229a"></script>
 <script type="module">
 new FaBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

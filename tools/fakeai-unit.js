@@ -186,9 +186,9 @@ class FakeAiUnit {
 
   awards() {
     const match = this.match(3, this.humans(8));
-    match.seats[2].longest = 30; match.seats[3].longest = 80; match.seats[0].catches = 2; match.seats[0].misses = 3; match.seats[1].catches = 2; match.seats[1].misses = 1; match.seats[6].tasks = 5;
+    match.seats[2].longest = 30; match.seats[3].longest = 80; match.seats[0].catches = 2; match.seats[0].misses = 3; match.seats[1].catches = 2; match.seats[1].misses = 1; match.seats[6].tasks = 5; match.seats[3].tasks = 1; match.seats[4].longest = 90;
     const a = K.FaAwardJudge.of(match);
-    this.check("상 세 가지", a.robot === 3 && a.sleuth === 1 && a.worker === 6, a);
+    this.check("상 세 가지(임무를 안 한 요원은 로봇 상에서 빠짐)", a.robot === 3 && a.sleuth === 1 && a.worker === 6, a);
   }
 
   codec() {
