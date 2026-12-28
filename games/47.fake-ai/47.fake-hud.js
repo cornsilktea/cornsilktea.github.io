@@ -240,7 +240,7 @@ class FaGaugeBar {
         tag.className = change > 0 ? "up" : "down";
         tag.style.left = Math.min(96, Math.max(4, value / FaBalance.GAUGE * 100)) + "%";
         tag.addEventListener("animationend", () => tag.remove());
-        this.layer.appendChild(tag);
+        this.layer.replaceChildren(tag);
     }
     paint() {
         this.cells.forEach((cell, k) => FaDom.flag(cell, "on", k < this.shown));

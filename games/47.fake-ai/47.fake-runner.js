@@ -24,7 +24,7 @@ class FaRunner {
         this.drawnTime = 0;
         this.lastTick = -1;
         this.gateOpened = false;
-        this.quiet = true;
+        this.quiet = false;
         this.feed.timing = FaClassroomRoute.timing();
         this.feed.localPose = (seat) => this.localPose(seat);
         this.match = this.fresh();
