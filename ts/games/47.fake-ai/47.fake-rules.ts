@@ -119,7 +119,7 @@ class FaSeat {
   caught = 0;
   catches = 0;
   misses = 0;
-  stunUntil = -1;
+  stunUntil = -Infinity;
   scanAt = -Infinity;
   lastTaskAt = -Infinity;
 

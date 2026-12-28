@@ -28,7 +28,7 @@ class FaRunner {
   private drawnTime = 0;
   private lastTick = -1;
   private gateOpened = false;
-  private quiet = true;
+  private quiet = false;
 
   constructor(private readonly stage: FaStage, readonly record: FaMatchRecord, readonly link: FaLink, looks: readonly CharacterLook[]) {
     this.feed.timing = FaClassroomRoute.timing();

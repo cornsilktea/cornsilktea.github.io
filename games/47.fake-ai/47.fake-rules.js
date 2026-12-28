@@ -97,7 +97,7 @@ class FaSeat {
         this.caught = 0;
         this.catches = 0;
         this.misses = 0;
-        this.stunUntil = -1;
+        this.stunUntil = -Infinity;
         this.scanAt = -Infinity;
         this.lastTaskAt = -Infinity;
         this.role = FaBalance.roleOf(index);
