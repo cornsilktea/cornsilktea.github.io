@@ -695,6 +695,7 @@
           <div class="actions">
             <input id="lagDate" type="date">
             <button id="lagLoad" type="button">불러오기</button>
+            <button id="lagCopy" type="button" disabled>복사하기</button>
             <label><input id="lagByMode" type="checkbox"> 모드별로 나누기</label>
           </div>
           <p class="msg" id="lagMsg"></p>
@@ -2115,9 +2116,10 @@ class LagDiagPanel {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
-  constructor() { this.loadedDay = null; this.rows = []; this.crashes = []; }
+  constructor() { this.loadedDay = null; this.rows = []; this.crashes = []; this.copier = new LagDiagCopy($("lagCopy")); }
 
   bind() {
+    this.copier.bind();
     $("lagDate").value = LagDiagPanel.today();
     $("lagToggle").addEventListener("click", () => {
       const open = $("lagBody").hidden;
@@ -2132,6 +2134,7 @@ class LagDiagPanel {
   async load(day) {
     if (!/^20[0-9]{6}$/.test(day)) { say("lagMsg", "날짜를 골라 주세요."); return; }
     this.loadedDay = day;
+    this.copier.clear();
     $("lagTable").textContent = "";
     $("lagGaps").textContent = "";
     $("lagGapMsg").textContent = "";
@@ -2151,6 +2154,7 @@ class LagDiagPanel {
       this.names = all.some((row) => row.uid) ? await this.loadNames() : new Map();
       if (this.loadedDay !== day) return;
       this.render();
+      if (all.length) this.copier.ready(day);
     } catch (e) {
       if (this.loadedDay === day) say("lagMsg", e.message);
     }
@@ -2194,6 +2198,53 @@ class LagDiagPanel {
     box.appendChild(table);
     new LagGapReport(this.rows).render($("lagGaps"), $("lagGapMsg"));
     new LagStudentReport(this.rows, this.names || new Map()).render($("lagStudents"), $("lagStudentMsg"));
+  }
+}
+
+/* 렉 진단 복사: 화면에 그려진 표 네 개를 클로드 코드에 붙여 넣기 좋은 마크다운 표로 바꿔 클립보드에 넣는다.
+   화면의 표를 그대로 읽으므로 열이 바뀌거나 모드별로 나눠도 보이는 내용과 같다. 날짜는 입력칸이 아니라 실제로 불러온 날짜를 쓴다. */
+class LagDiagCopy {
+  static LABEL = "복사하기";
+  static DONE_MS = 1500;
+  static SECTIONS = [
+    ["기기·반·빌드별 평균", "lagMsg", "lagTable"],
+    ["신호 공백", "lagGapMsg", "lagGaps"],
+    ["학생별 신호", "lagStudentMsg", "lagStudents"],
+    ["튕김", "lagCrashMsg", "lagCrashes"]
+  ];
+  constructor(button) { this.button = button; this.day = null; this.timer = 0; }
+
+  bind() { this.button.addEventListener("click", () => this.copy()); }
+  clear() { this.day = null; this.button.disabled = true; }
+  ready(day) { this.day = day; this.button.disabled = false; }
+
+  static tableText(table) {
+    const lines = Array.from(table.rows).map((tr) =>
+      "| " + Array.from(tr.cells).map((cell) => cell.textContent.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim()).join(" | ") + " |");
+    if (lines.length) lines.splice(1, 0, "|" + " --- |".repeat(table.rows[0].cells.length));
+    return lines.join("\n");
+  }
+
+  text() {
+    const date = this.day.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+    const parts = ["# 30번 팀 배틀 렉 진단 " + date + ($("lagByMode").checked ? " (모드별로 나눔)" : "")];
+    LagDiagCopy.SECTIONS.forEach(([title, msgId, boxId]) => {
+      const msg = $(msgId).textContent.trim(), table = $(boxId).querySelector("table");
+      if (!msg && !table) return;
+      parts.push("## " + title);
+      if (msg) parts.push(msg);
+      if (table) parts.push(LagDiagCopy.tableText(table));
+    });
+    return parts.join("\n\n") + "\n";
+  }
+
+  async copy() {
+    if (!this.day) return;
+    let label = "복사됨";
+    try { await navigator.clipboard.writeText(this.text()); } catch (e) { label = "복사 실패"; }
+    this.button.textContent = label;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.button.textContent = LagDiagCopy.LABEL; }, LagDiagCopy.DONE_MS);
   }
 }
 
