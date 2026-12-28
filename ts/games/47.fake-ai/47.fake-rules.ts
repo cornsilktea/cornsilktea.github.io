@@ -433,7 +433,8 @@ class FaReferee {
 
 class FaBotSleuth {
   static readonly SIGHT = 9;
-  static readonly ATTENTION = 0.5;
+  static readonly ATTENTION = 0.35;
+  static readonly FALSE_ALARM = 0.1;
   static readonly SURE = 0.6;
   static readonly GUESS = 0.12;
   static readonly IDLE_GUESS_SECONDS = 6;
@@ -499,7 +500,7 @@ class FaBotSleuth {
   }
 
   private watchCommand(slot: number, pose: FaPose, elapsed: number, motion: number): void {
-    if (elapsed < 0.4) { this.commandSeen.add(slot); return; }
+    if (elapsed < 0.4) { if (!this.commandSeen.has(slot) && this.random.chance(FaBotSleuth.FALSE_ALARM)) this.add(slot, 0.8); this.commandSeen.add(slot); return; }
     if (!this.commandSeen.has(slot) || this.reacted.has(slot)) return;
     if (pose.motion === motion) { this.reacted.add(slot); if (elapsed > 1.95 && this.noticed(slot, this.commandIndex)) this.add(slot, Math.min(1.1, (elapsed - 1.7) * 0.8)); return; }
     if (elapsed > 3.4 && pose.motion !== FaMotion.BROKEN) { this.reacted.add(slot); if (this.noticed(slot, this.commandIndex)) this.add(slot, 0.9); }

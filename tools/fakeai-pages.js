@@ -1,6 +1,6 @@
 // 47번 확인용 페이지를 .claude/ 에 만든다(.claude 는 커밋 안 됨 — 다른 컴퓨터에서는 이 스크립트를 한 번 돌린다).
 //   fakeai-test.html  : 잠금 줄을 뺀 사본. window.__game 으로 게임 객체를 본다
-//   fakeai-mock.html  : 가짜 Firebase(tools/fbmock.js, 같은 브라우저 창끼리 BroadcastChannel 로 공유)
+//   fakeai-mock.html  : 가짜 Firebase(tools/fbmock.js, 같은 브라우저 창끼리 BroadcastChannel 로 공유, 저장소는 ?w= 별로 나눔)
 //   fakeai-multi.html : fakeai-mock 네 칸(a 는 크게). 콘솔 도우미 click('a','btnCreate')·join('b', 코드)·game('a')
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
@@ -10,8 +10,10 @@ const page = fs.readFileSync(path.join(root, "47.fake-ai.html"), "utf8")
   .replace(/<script charset="utf-8" src="common\/access-guard\.js"[^>]*><\/script>/, "")
   .replace("<head>", '<head><base href="/"><script>window.__errors = []; addEventListener("error", (e) => __errors.push(String(e.message || (e.target && (e.target.src || e.target.href))) + " " + (e.lineno || ""))); addEventListener("unhandledrejection", (e) => __errors.push("P " + (e.reason && e.reason.stack || e.reason)));</script>')
   .replace("new FaBoot(", "window.__boot = new FaBoot(");
-fs.writeFileSync(path.join(out, "fakeai-test.html"), page);
-fs.writeFileSync(path.join(out, "fakeai-mock.html"), page
+const driven = (html) => html.replace("</body>", '<script src="/tools/fakeai-driver.js"></script></body>');
+fs.writeFileSync(path.join(out, "fakeai-test.html"), driven(page));
+fs.writeFileSync(path.join(out, "fakeai-mock.html"), driven(page)
+  .replace('<head><base href="/">', '<head><base href="/"><script>(() => { const own = "w" + (new URLSearchParams(location.search).get("w") || "") + ":", kept = Storage.prototype; ["getItem", "setItem", "removeItem"].forEach((name) => { const plain = kept[name]; kept[name] = function (key, value) { return plain.call(this, own + key, value); }; }); })();</script>')
   .replace('<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>', '<script src="/tools/fbmock.js"></script>')
   .replace('<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>', ""));
 fs.writeFileSync(path.join(out, "fakeai-multi.html"), `<!DOCTYPE html>
@@ -20,6 +22,12 @@ fs.writeFileSync(path.join(out, "fakeai-multi.html"), `<!DOCTYPE html>
 <script>
 window.frameOf = (id) => document.getElementById(id).contentWindow;
 window.game = (id) => frameOf(id).__boot.game;
+window.sl = (ms) => new Promise((done) => setTimeout(done, ms));
+window.ready = (id) => { try { return !!game(id).stage; } catch (error) { return false; } };
+window.allReady = async () => { while (!["a", "b", "c", "d"].every(ready)) await sl(200); await sl(1500); };
+window.errsOf = () => Object.fromEntries(["a", "b", "c", "d"].map((id) => [id, [...new Set(frameOf(id).__errors || [])].slice(0, 3)]));
+window.run = (id) => (ready(id) ? game(id).runner : null);
+window.snap = () => JSON.stringify(["a", "b", "c", "d"].map((id) => { const r = run(id); if (!r) return id + "-"; const m = r.match; return [id, +r.link.time().toFixed(1), m.gauge, m.events.length, r.mySeat, r.referee ? 1 : 0, m.seats.map((s) => (s.away ? 1 : 0)).join("")]; }));
 window.click = (id, el) => frameOf(id).document.getElementById(el).click();
 window.join = (id, code) => { frameOf(id).document.getElementById("joinCode").value = code; click(id, "btnJoin"); };
 </script></body></html>`);

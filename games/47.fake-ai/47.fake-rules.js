@@ -496,6 +496,8 @@ class FaBotSleuth {
     }
     watchCommand(slot, pose, elapsed, motion) {
         if (elapsed < 0.4) {
+            if (!this.commandSeen.has(slot) && this.random.chance(FaBotSleuth.FALSE_ALARM))
+                this.add(slot, 0.8);
             this.commandSeen.add(slot);
             return;
         }
@@ -575,7 +577,8 @@ class FaBotSleuth {
     }
 }
 FaBotSleuth.SIGHT = 9;
-FaBotSleuth.ATTENTION = 0.5;
+FaBotSleuth.ATTENTION = 0.35;
+FaBotSleuth.FALSE_ALARM = 0.1;
 FaBotSleuth.SURE = 0.6;
 FaBotSleuth.GUESS = 0.12;
 FaBotSleuth.IDLE_GUESS_SECONDS = 6;

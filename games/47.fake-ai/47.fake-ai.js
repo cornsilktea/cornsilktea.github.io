@@ -269,6 +269,8 @@ class FaGame {
             this.runner.sync(FaRoomRules.events(session.value("log"), this.runner.record.id));
         if (kind !== "log")
             this.syncPhase();
+        if (kind === "host")
+            this.refreshAgain();
         const flow = this.flow;
         if (flow && (kind === "players" || kind === "host" || kind === "status"))
             flow.roomChanged(FaLobbyView.humans(session, this.seatPlan).length, session.isHost(), session.status === "lobby");
@@ -313,10 +315,14 @@ class FaGame {
         session.replayStates();
         if (mySeat >= 0 && !runner.ended)
             this.countTurn(session, record.id, FaBalance.roleOf(mySeat));
+        this.refreshAgain();
         const matched = this.inRandomMatch();
-        FaDom.show(FaDom.el("btnAgain"), session.isHost() && !matched);
         FaDom.text(FaDom.el("btnAgain"), "대기실로");
         FaDom.text(FaDom.el("btnResultLeave"), matched ? "랜덤 매칭 대기실로" : "방 나가기");
+    }
+    refreshAgain() {
+        if (this.session && this.runner && !this.holding)
+            FaDom.show(FaDom.el("btnAgain"), this.session.isHost() && !this.inRandomMatch());
     }
     countTurn(session, matchId, role) {
         this.turns.alreadyCounted(matchId);
