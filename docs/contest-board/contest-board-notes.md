@@ -73,3 +73,6 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 ## 대회서버 주소에 `?c=contest` 가 없어도 `대회 관리` 버튼이 보인다 (2026-12-28)
 - 반 고르기의 대회서버 버튼과 QR 은 `contest.html`(`?c=` 없음)이라 로그인 확인이 돌지 않아, 지정한 학생에게도 버튼이 나오지 않았다.
 - `contest.html` 의 `common/account-login.js` 태그에 `data-account-optional` 을 달아, 로그인을 요구하지 않고 이미 로그인한 기기인지만 확인한다. 로그인하지 않은 기기에는 오른쪽 위에 `로그인` 버튼이 나온다.
+
+## 전체화면 버튼 (2026-12-28 선생님 요청)
+- 메뉴·기록 입력·관리·전광판 모두 오른쪽 위에 공용 전체화면 버튼(`common/fullscreen-keeper.js`)이 있다. 태블릿은 아무 곳이나 누르면 저절로 켜지고, 화면을 옮겨 풀려도 다음 터치에 다시 켜진다. 머리 줄(`.cb-head`)은 버튼 자리만큼 비켜 준다.
