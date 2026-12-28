@@ -51,7 +51,7 @@ class ArenaWarBuilder {
     const nl = this.nl;
     this.rep("    static STEPS = [[5, 3], [3, 2]];", "    static STEPS = [];");
     this.rep("look, services.bounty.badgeOf(E.id));", "look);");
-    this.rep("services.bounty.", "services.bountyLedger.", 5);
+    this.rep("services.bounty.", "services.bountyLedger.", 4);
     this.rep("      services.bounty = new BountyLedger(services);", "      services.bountyLedger = new BountyLedger(services);");
     this.rep("services.netstate.relTime(E.chargedUntil), E.bountyOut || \"\"]).join(\",\");", "services.netstate.relTime(E.chargedUntil)]).join(\",\");");
     this.rep("          o.bountyOut = +f[NetState.STATE_EXTRA_AT + 13] || 0;" + nl, "");

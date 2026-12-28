@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122802">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122802">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122804">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122804">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2189,7 +2189,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122802;
+    static NUMBER = 2026122804;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -18803,8 +18803,7 @@ SinglePassMaterials.enable(THREE);
         var E = services.targets.ent(id); if (!E) return;
         var hp = Math.max(0, Math.round(E.hp)), ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
         var g = Math.min(MatchRules.GAUGE_MAX, Math.floor(E.gauge)), full = g >= MatchRules.GAUGE_MAX, tn = services.clock.now(), act = E.alive && E.hasSkillActive(tn);
-        var bounty = services.bounty.badgeOf(id);
-        h += '<div class="spCard' + (E.alive ? "" : " dead") + (bounty ? " bounty p" + bounty : "") + '"><img alt="" src="' + services.catalog.charImgSrc(E.char, team) + '">' +
+        h += '<div class="spCard' + (E.alive ? "" : " dead") + '"><img alt="" src="' + services.catalog.charImgSrc(E.char, team) + '">' +
           '<div class="spInfo"><div class="spName">' + Dom.esc(E.nickname) + services.bounty.badgeHtml(id) + "<small>" + services.charTypes.statsOf(E.char).name + "</small></div>" +
           '<div class="spBar hp' + (ratio < 0.3 ? " low" : "") + '"><i style="width:' + Math.round(ratio * 100) + '%"></i><span>' +
             (E.alive ? "HP " + hp + " / " + E.maxHp : "부활까지 " + Math.max(1, Math.ceil((E.diedAt + services.timescale.respawnMs - services.clock.now()) / services.clock.scale / 1000)) + "초") + "</span></div>" +
