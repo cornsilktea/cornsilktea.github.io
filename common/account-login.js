@@ -23,6 +23,9 @@ class AccountPolicy {
     static allowsGuest(search, gameId) {
         return gameId === AccountPolicy.GUEST_GAME && AccountPolicy.GUEST_LINK_PATTERN.test(search);
     }
+    static checksQuietly() {
+        return !!document.querySelector(AccountPolicy.OPTIONAL_LOGIN_SELECTOR);
+    }
     static currentGameId() {
         const script = document.querySelector("script[data-game]");
         return script ? script.getAttribute("data-game") || "" : "";
@@ -54,6 +57,10 @@ AccountPolicy.LOGIN_REPLAY_PATTERN = /[?&]replay=[^&]/;
    익명 계정은 학교 이메일이 없어서 데이터베이스규칙.json 의 users·records 등 다른 쓰기가 모두 막히고, forest/test_1 만 쓸 수 있다. */
 AccountPolicy.GUEST_GAME = "dongmaforest";
 AccountPolicy.GUEST_LINK_PATTERN = /[?&]c=test(?:&|$)/;
+/* 대회서버 목록(contest.html)은 ?c= 없이 열면 로그인을 요구하지 않는다. 그래도 이미 로그인한 기기인지는 조용히 확인해야
+   기록 담당 학생에게 '대회 관리' 버튼이 보인다(2026-12-28). script 태그의 data-account-optional 이 그 표시다. */
+AccountPolicy.OPTIONAL_LOGIN_SELECTOR = "script[data-account-optional]";
+AccountPolicy.OPTIONAL_LOGIN_ADDRESS = "?c=contest";
 class AccountAuthClient {
     constructor() {
         this.sdk = null;
@@ -177,7 +184,13 @@ class AccountChip {
         this.chip.addEventListener("click", onClick);
     }
     show(name) {
-        this.chip.textContent = name + " · 로그아웃";
+        this.paint(name + " · 로그아웃");
+    }
+    showLogin() {
+        this.paint("로그인");
+    }
+    paint(text) {
+        this.chip.textContent = text;
         if (!this.chip.isConnected)
             document.body.appendChild(this.chip);
     }
@@ -215,7 +228,7 @@ class AccountGate {
     constructor() {
         this.client = new AccountAuthClient();
         this.screen = new AccountLoginScreen(() => this.requestSignIn());
-        this.chip = new AccountChip(() => this.requestSignOut());
+        this.chip = new AccountChip(() => this.onChipClick());
         this.nickWriter = new AccountNickWriter();
         this.hideStyle = document.createElement("style");
         this.nickSettingStyle = document.createElement("style");
@@ -227,8 +240,13 @@ class AccountGate {
             this.whenDocumentReady(() => this.beginGuest());
             return;
         }
-        if (!isWebPage || !AccountPolicy.requiresLogin(location.search))
+        if (!isWebPage)
             return;
+        if (!AccountPolicy.requiresLogin(location.search)) {
+            if (AccountPolicy.checksQuietly())
+                this.whenDocumentReady(() => this.beginQuietly());
+            return;
+        }
         this.hideStyle.textContent = "body{visibility:hidden !important}";
         (document.head || document.documentElement).appendChild(this.hideStyle);
         this.whenDocumentReady(() => this.begin());
@@ -238,6 +256,23 @@ class AccountGate {
         this.client.prepare()
             .then(() => this.client.watch((user) => this.onUser(user)))
             .catch(() => this.screen.showError("로그인 도구를 불러오지 못했습니다."));
+    }
+    beginQuietly() {
+        this.client.prepare()
+            .then(() => this.client.watch((user) => this.onQuietUser(user)))
+            .catch(() => undefined);
+    }
+    onQuietUser(user) {
+        if (user && AccountPolicy.accepts(user))
+            this.publish(user);
+        else
+            this.chip.showLogin();
+    }
+    onChipClick() {
+        if (window.PORTAL_USER)
+            this.requestSignOut();
+        else
+            location.replace(location.pathname + AccountPolicy.OPTIONAL_LOGIN_ADDRESS);
     }
     beginGuest() {
         this.client.prepare()
