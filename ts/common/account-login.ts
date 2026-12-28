@@ -61,6 +61,15 @@ class AccountPolicy {
     return gameId === AccountPolicy.GUEST_GAME && AccountPolicy.GUEST_LINK_PATTERN.test(search);
   }
 
+  /* 대회서버 목록(contest.html)은 ?c= 없이 열면 로그인을 요구하지 않는다. 그래도 이미 로그인한 기기인지는 조용히 확인해야
+     기록 담당 학생에게 '대회 관리' 버튼이 보인다(2026-12-28). script 태그의 data-account-optional 이 그 표시다. */
+  private static readonly OPTIONAL_LOGIN_SELECTOR = "script[data-account-optional]";
+  static readonly OPTIONAL_LOGIN_ADDRESS = "?c=contest";
+
+  static checksQuietly(): boolean {
+    return !!document.querySelector(AccountPolicy.OPTIONAL_LOGIN_SELECTOR);
+  }
+
   static currentGameId(): string {
     const script = document.querySelector("script[data-game]");
     return script ? script.getAttribute("data-game") || "" : "";
@@ -221,10 +230,17 @@ class AccountChip {
   }
 
   show(name: string): void {
-    this.chip.textContent = name + " · 로그아웃";
-    if (!this.chip.isConnected) document.body.appendChild(this.chip);
+    this.paint(name + " · 로그아웃");
   }
 
+  showLogin(): void {
+    this.paint("로그인");
+  }
+
+  private paint(text: string): void {
+    this.chip.textContent = text;
+    if (!this.chip.isConnected) document.body.appendChild(this.chip);
+  }
 }
 
 /* 로그아웃 버튼은 목록 화면(index.html "정보 수업용 링크 모음"·contest.html 대회서버 목록)에서만 보인다(2026-10-29 선생님 요청 — 게임 시작 화면에서도 거슬려서 뺐다).
@@ -264,7 +280,7 @@ class AccountGate {
 
   private readonly client = new AccountAuthClient();
   private readonly screen = new AccountLoginScreen(() => this.requestSignIn());
-  private readonly chip = new AccountChip(() => this.requestSignOut());
+  private readonly chip = new AccountChip(() => this.onChipClick());
   private readonly nickWriter = new AccountNickWriter();
   private readonly hideStyle = document.createElement("style");
   private readonly nickSettingStyle = document.createElement("style");
@@ -273,7 +289,11 @@ class AccountGate {
   start(): void {
     const isWebPage = location.protocol === "http:" || location.protocol === "https:";
     if (isWebPage && AccountPolicy.allowsGuest(location.search, AccountPolicy.currentGameId())) { this.whenDocumentReady(() => this.beginGuest()); return; }
-    if (!isWebPage || !AccountPolicy.requiresLogin(location.search)) return;
+    if (!isWebPage) return;
+    if (!AccountPolicy.requiresLogin(location.search)) {
+      if (AccountPolicy.checksQuietly()) this.whenDocumentReady(() => this.beginQuietly());
+      return;
+    }
     this.hideStyle.textContent = "body{visibility:hidden !important}";
     (document.head || document.documentElement).appendChild(this.hideStyle);
     this.whenDocumentReady(() => this.begin());
@@ -284,6 +304,22 @@ class AccountGate {
     this.client.prepare()
       .then(() => this.client.watch((user) => this.onUser(user)))
       .catch(() => this.screen.showError("로그인 도구를 불러오지 못했습니다."));
+  }
+
+  private beginQuietly(): void {
+    this.client.prepare()
+      .then(() => this.client.watch((user) => this.onQuietUser(user)))
+      .catch(() => undefined);
+  }
+
+  private onQuietUser(user: AuthUserSnapshot | null): void {
+    if (user && AccountPolicy.accepts(user)) this.publish(user);
+    else this.chip.showLogin();
+  }
+
+  private onChipClick(): void {
+    if (window.PORTAL_USER) this.requestSignOut();
+    else location.replace(location.pathname + AccountPolicy.OPTIONAL_LOGIN_ADDRESS);
   }
 
   private beginGuest(): void {

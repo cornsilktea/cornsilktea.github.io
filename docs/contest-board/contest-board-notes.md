@@ -69,3 +69,7 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - **`데이터베이스규칙.json` 을 Firebase 콘솔에 다시 게시해야** 학생의 마감·플레이오프 시작이 저장된다. 학생은 리그전일 때만 마감·취소·시작할 수 있고, 시작한 뒤 되돌리거나 시드·대진·대회 이름을 바꾸지 못한다.
 - 플레이오프 시작은 시드·대전 4개·단계를 `saveTogether`(PATCH) 한 번에 저장한다. 중간에 끊겨 반만 바뀌는 일이 없고, 연결이 나쁘면 아무것도 바뀌지 않은 채 다시 누르라고 알린다(전송 대기함에 넣지 않는다).
 - 검사: `node tools/contest-rules-unit.js`(규칙 흉내), 시험 서버 `node tools/contest-live-lab.js` 에서 `&role=student`.
+
+## 대회서버 주소에 `?c=contest` 가 없어도 `대회 관리` 버튼이 보인다 (2026-12-28)
+- 반 고르기의 대회서버 버튼과 QR 은 `contest.html`(`?c=` 없음)이라 로그인 확인이 돌지 않아, 지정한 학생에게도 버튼이 나오지 않았다.
+- `contest.html` 의 `common/account-login.js` 태그에 `data-account-optional` 을 달아, 로그인을 요구하지 않고 이미 로그인한 기기인지만 확인한다. 로그인하지 않은 기기에는 오른쪽 위에 `로그인` 버튼이 나온다.
