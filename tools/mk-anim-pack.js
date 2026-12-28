@@ -51,6 +51,13 @@ const PACKS = {
   vega: [
     { file: "Rig_Medium_MovementBasic.glb", clips: ["Jump_Start", "Jump_Idle", "Jump_Land"] }
   ],
+  fakeai: [
+    { file: "Rig_Medium_General.glb", clips: ["Idle_A", "Hit_B"] },
+    { file: "Rig_Medium_MovementBasic.glb", clips: ["Running_A", "Walking_A", "Jump_Idle"] },
+    { file: "Rig_Medium_Tools.glb", clips: ["Working_A"] },
+    { file: "Rig_Medium_Simulation.glb", clips: ["Cheering", "Waving", "Push_Ups", "Sit_Floor_Down", "Sit_Floor_Idle", "Sit_Floor_StandUp"] },
+    { file: "Rig_Medium_CombatMelee.glb", clips: ["Melee_2H_Attack_Chop"] }
+  ],
   snow: [
     { file: "Rig_Medium_General.glb", clips: ["Interact", "Spawn_Air", "Hit_B"] },
     { file: "Rig_Medium_MovementBasic.glb", clips: ["Jump_Idle", "Jump_Land"] },

@@ -431,6 +431,15 @@
         "units": [],
         "unitsSet": false,
         "url": "46.zombie-horde.html"
+      },
+      "fakeai": {
+        "memo": "로봇 공장에서 AI 로봇 24대 사이에 숨은 사람 요원 6명과 감별사 2명이 90초 동안 겨루는 3D 눈치 게임 / 요원은 AI인 척 움직이며 작업대 임무를 끝내고, 감별사는 뿅망치로 사람을 찾아냄 / 게이지 25칸이면 요원 승리, 90초를 버티면 감별사 승리 / 랜덤 매칭·방 코드, 모자라면 봇이 채우고 관전도 가능, 혼자 연습 모드 (WASD 이동·J 작업·K 자동)",
+        "open": false,
+        "order": 46,
+        "title": "AI인 척하기",
+        "units": [],
+        "unitsSet": false,
+        "url": "47.fake-ai.html"
       }
     }
   }

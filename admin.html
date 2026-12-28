@@ -888,6 +888,8 @@
 <script charset="utf-8" src="games/46.zombie-horde/46.horde-stats.js?v=20261218a"></script>
 <script charset="utf-8" src="games/38.snow-royale/38.snow-account.js?v=20261224a"></script>
 <script charset="utf-8" src="games/39.water-balloon/39.balloon-account.js?v=20261224a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261229a"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261229a"></script>
 <script charset="utf-8" src="games/41.baseball-duel/41.baseball-motion.js?v=20261115b"></script>
 <script charset="utf-8" src="games/41.baseball-duel/41.baseball-field.js?v=20261115b"></script>
 <script charset="utf-8" src="games/41.baseball-duel/41.baseball-pitch.js?v=20261115b"></script>
@@ -1521,6 +1523,8 @@ class ClassRankPanel {
       () => ({ profile: new SnAccountProfile(), view: new SnAccountView() })),
     new RankGame("waterballoon", "물풍선(39)", { label: "처치 합계" }, "온라인 방(랜덤 매칭 포함) 중 AI 없는 판만 셉니다. 승 = 1위.",
       () => ({ profile: new WbAccountProfile(), view: new WbAccountView() })),
+    new RankGame("fakeai", "AI인 척하기(47)", { label: "임무 합계" }, "온라인 방(랜덤 매칭 포함) 중 봇 없이 사람끼리 한 판만 셉니다. 승 = 내 편(요원·감별사) 승리.",
+      () => ({ profile: new FaAccountProfile(), view: new FaAccountView() })),
     new RankGame("baseballduel", "야구(41)", { label: "홈런" }, "사람과 한 경기(일반 방·랜덤 매칭)만 셉니다. AI 대전·연습은 빠집니다. 무승부는 승/패에 넣지 않습니다.",
       () => ({ profile: new BbStatsProfile(), view: new BbStatsView(() => true) })),
     new RankGame("arenachess", "아레나 체스(43)", { label: "2등 안" }, "사람이 2명 이상 함께한 온라인 판(일반 방·랜덤 매칭)만 셉니다. 승 = 1등. AI 만 상대한 판은 학생의 최근 매치에만 남습니다.",
