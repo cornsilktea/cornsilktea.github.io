@@ -351,7 +351,7 @@ class ArenaWarBuilder {
       'var mine = services.session.myId, redStarted = true, html = "";' + nl + "      KillLeaders.top(services.resultBoard.roster.rows()).forEach(function (row) {");
     this.rep('services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), spec); Dom.show(Dom.$("specR"), spec);' + nl + "      if (spec) {",
       'services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), false); Dom.show(Dom.$("specR"), false);' + nl + "      if (false) {");
-    this.rep("specPanelW() { var services = this.services; return services.cameraRig.w > 900 ? 340 : 150; }", "specPanelW() { return 0; }");
+    this.rep("specPanelW() { var services = this.services; if (services.projectorView.active) return services.projectorView.panelWidth(); return services.cameraRig.w > 900 ? 340 : 150; }", "specPanelW() { return 0; }");
   }
 
   classroomPace() {

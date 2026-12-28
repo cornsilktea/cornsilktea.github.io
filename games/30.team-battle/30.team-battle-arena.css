@@ -918,3 +918,141 @@
   .brCard.none b { color: #A3B0A6; }
   @keyframes banRevealIn { from { opacity: 0; } to { opacity: 1; } }
   @media (max-width: 760px) { .banHead { gap: 8px; } .banTeam { font-size: 15px; } .banChip b { font-size: 10px; letter-spacing: -.8px; } .banChips { gap: 4px; } }
+  #btnProjector { position: static; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(14,20,17,.78); color: #F4F1E8; font: 800 14px var(--sg-font, "Nanum Gothic", sans-serif); cursor: pointer; pointer-events: auto; white-space: nowrap; }
+  #btnProjector[hidden] { display: none; }
+  @media (max-width: 1500px) { #scrGame.spec #btnProjector:not([hidden]) ~ #btnSpecFollow { margin-right: 0; } #scrGame.spec #btnProjector, #scrGame.spec #btnProjector:not([hidden]) ~ #btnSpecFollow { padding: 6px 9px; font-size: 13px; } #scrGame.spec #hudRight:has(#btnProjector:not([hidden])) { gap: 6px; } }
+  #btnProjector.on { background: #D97B4F; border-color: #D97B4F; color: #fff; }
+  html.projector #scrGame #hudTop { width: 400px !important; min-height: 86px; background: rgba(4,7,6,.96); border: 2px solid rgba(255,255,255,.45); border-top: 0; }
+  html.projector #scrGame .hdSide { flex-basis: 112px; }
+  html.projector #scrGame .hdSide b { font-size: 72px; }
+  html.projector #scrGame #hudTimer { font-size: 58px; }
+  html.projector #scrGame #hudTimer.ot { font-size: 44px !important; }
+  html.projector #scrGame .hdSide.b { color: #9CC8FF; }
+  html.projector #scrGame .hdSide.r { color: #FFA39B; }
+  html.projector #scrGame .otHint { font-size: 18px !important; color: #fff !important; }
+  html.projector #scrGame.spec #liveBoard { background: rgba(4,7,6,.95); padding: 8px 10px; }
+  html.projector #scrGame.spec #liveBoard table { font-size: 22px; }
+  html.projector #scrGame.spec #liveBoard th { font-size: 14px; color: #fff; padding: 0 2px 4px; }
+  html.projector #scrGame.spec #liveBoard th.job, html.projector #scrGame.spec #liveBoard td.job { display: none; }
+  html.projector #scrGame.spec #liveBoard td { padding: 2px 2px; }
+  html.projector #scrGame.spec #liveBoard tr.teamSplit td { padding-top: 7px; }
+  html.projector #scrGame.spec #liveBoard td.nm { max-width: 112px; }
+  html.projector #scrGame.spec #liveBoard .dot { width: 14px; height: 14px; }
+  html.projector #scrGame #liveBoard .dot.blue { background: #5B9BFF; }
+  html.projector #scrGame #liveBoard .dot.red { background: #FF5A4E; }
+  html.projector #scrGame .spCard { background: rgba(4,7,6,.95); border-width: 4px; padding: 8px 10px; gap: 10px; }
+  html.projector #scrGame .specPanel.blue .spCard { border-color: #4C8DFF; }
+  html.projector #scrGame .specPanel.red .spCard { border-color: #FF5A4E; }
+  html.projector #scrGame .spCard.dead { opacity: .8; }
+  html.projector #scrGame .spCard img { width: 76px; }
+  html.projector #scrGame .spName { font-size: 30px; margin-bottom: 2px; }
+  html.projector #scrGame .spName small { font-size: 22px; color: #fff; }
+  html.projector #scrGame .spBar { height: 36px; background: rgba(255,255,255,.2); }
+  html.projector #scrGame .spBar span { font-size: 23px; line-height: 36px; text-shadow: 0 0 4px #000,0 0 4px #000,0 2px 2px #000; }
+  html.projector #scrGame #killFeed { top: 52px; }
+  html.projector #scrGame.spec .kf { font-size: 32px; padding: 3px 14px; border-width: 3px; }
+  html.projector #scrGame.spec .kf small { display: none; }
+  html.projector #scrGame.spec .kf.byBlue, html.projector #scrGame #streakBanner.byBlue { background: #123F94 !important; border-color: #A9CEFF !important; }
+  html.projector #scrGame.spec .kf.byRed, html.projector #scrGame #streakBanner.byRed { background: #98211B !important; border-color: #FFB3AC !important; }
+  html.projector #scrGame.spec .kfArrow::after { font-size: 28px; }
+  html.projector #scrGame.spec #streakBanner { top: 102px; border-width: 5px; padding: 8px 34px 12px; column-gap: 22px; }
+  html.projector #scrGame.spec #streakBanner>b:first-child { font-size: 72px; color: #FFE27A; }
+  html.projector #scrGame.spec #streakBanner>b+b { font-size: 40px; }
+  html.projector #scrGame #streakBanner small { color: #fff; }
+  html.projector #scrGame.spec #streakBanner.bounty { display: grid; grid-template-columns: repeat(4,auto); justify-items: center; font-size: 36px; column-gap: 14px; }
+  html.projector #scrGame.spec #streakBanner.bounty>b.bounty { grid-column: 1/-1; font-size: 56px; color: #FFE27A; }
+  html.projector #scrGame.spec #streakBanner.bounty>b+b { font-size: 36px; }
+  html.projector #scrGame #streakBanner.bounty .kfArrow::after { font-size: 30px !important; }
+  html.projector #scrGame #killBanner.ot { font-size: 44px; padding: 14px 32px 18px; border: 5px solid #FFCF5A; background: rgba(4,7,6,.96); }
+  html.projector #scrGame #killBanner.ot .kbHead { color: #FFE27A; margin-right: 20px; }
+  html.projector #scrGame.spec #endBanner { font-size: 96px; background: rgba(4,7,6,.95); border-width: 8px; padding: 18px 72px 26px; }
+  html.projector #scrGame #endOv.blue { background: rgba(18,63,148,.9); }
+  html.projector #scrGame #endOv.red { background: rgba(152,33,27,.9); }
+  html.projector #scrGame .endBox { max-width: 1360px; background: rgba(4,7,6,.97); padding: 18px 28px; border-color: rgba(255,255,255,.5); }
+  html.projector #scrGame #endTitle { font-size: 64px; margin-bottom: 8px; line-height: 1.15; }
+  html.projector #scrGame #endOv.blue #endTitle, html.projector #scrGame #endOv.blue #endTitle * { color: #9CC8FF !important; }
+  html.projector #scrGame #endOv.red #endTitle, html.projector #scrGame #endOv.red #endTitle * { color: #FFA39B !important; }
+  html.projector #scrGame .scoreRow { margin-bottom: 8px; }
+  html.projector #scrGame .scoreRow div { font-size: 34px; padding: 4px 6px; }
+  html.projector #scrGame .scoreRow b { font-size: 76px; line-height: 1.1; }
+  html.projector #scrGame .scoreRow .sb { background: #123F94; color: #fff; }
+  html.projector #scrGame .scoreRow .sr { background: #98211B; color: #fff; }
+  html.projector #scrGame .boardWrap { margin-bottom: 8px; }
+  html.projector #scrGame .board { font-size: 28px; }
+  html.projector #scrGame .board th { font-size: 21px; color: #fff; }
+  html.projector #scrGame .board td { padding: 5px 6px; color: #fff; }
+  html.projector #scrGame .board td.job { font-size: 23px; color: #fff; }
+  html.projector #scrGame .board td.sc { color: #FFE27A; }
+  html.projector #scrGame .board .dot { width: 22px; height: 22px; }
+  html.projector #scrGame .board .dot.blue { background: #5B9BFF; }
+  html.projector #scrGame .board .dot.red { background: #FF5A4E; }
+  html.projector #scrGame .mvpBox { margin-top: 8px; padding: 6px 14px; }
+  html.projector #scrGame .mvpBox .mvpLab { font-size: 24px; }
+  html.projector #scrGame .mvpBox .mvpName { font-size: 46px; }
+  html.projector #scrGame .mvpBox .mvpName small { font-size: 28px; color: #fff; }
+  html.projector #scrGame .mvpBox .mvpName .b { color: #9CC8FF; }
+  html.projector #scrGame .mvpBox .mvpName .r { color: #FFA39B; }
+  html.projector #scrGame .mvpBox+.endBtns { margin-top: 8px; }
+  html.projector #scrGame #hudTop .hdSide { flex-basis: 112px; }
+  html.projector #scrGame #hudTop .hdSide b { font-size: 72px; }
+  html.projector #scrGame #hudTop #hudTimer:not(.ot) { font-size: 58px; }
+  html.projector #scrGame #hudTop.hasClassBlue, html.projector #scrGame #hudTop.hasClassRed { width: 484px !important; height: auto; }
+  html.projector #scrGame #hudTop.hasClassBlue.hasClassRed { width: 568px !important; }
+  html.projector #scrGame #hudTop.hasClassBlue:not(.hasClassRed) { transform: translateX(calc(-50% - 42px)); }
+  html.projector #scrGame #hudTop.hasClassRed:not(.hasClassBlue) { transform: translateX(calc(-50% + 42px)); }
+  html.projector #scrGame #hudTop .hdClass { flex-basis: 84px; font-size: 36px; }
+  html.projector { --fps-beside-left: calc(50% + 208px); }
+  html.projector.tbClassRed { --fps-beside-left: calc(50% + 292px); }
+  html.projector.tbClassBlue:not(.tbClassRed) { --fps-beside-left: calc(50% + 208px); }
+  html.projector #scrGame #killBanner { top: 102px; }
+  @media (max-width: 1700px) { html.projector #scrGame #hudRoomCode { display: none; } }
+  html.projector #scrGame #killBanner.show.ot { animation-duration: 4s; }
+  @media (max-width: 1500px) {
+    html.projector #scrGame #hudTop { width: 320px !important; min-height: 72px; }
+    html.projector #scrGame .hdSide { flex-basis: 88px; }
+    html.projector #scrGame .hdSide b { font-size: 58px; }
+    html.projector #scrGame #hudTimer { font-size: 46px; }
+    html.projector #scrGame #hudTimer.ot { font-size: 36px !important; }
+    html.projector #scrGame .otHint { font-size: 15px !important; }
+    html.projector #scrGame.spec .kf { font-size: 24px; padding: 3px 10px; column-gap: 7px; }
+    html.projector #scrGame.spec .kfArrow::after { font-size: 22px; }
+    html.projector #scrGame.spec #streakBanner { top: 84px; padding: 6px 22px 9px; column-gap: 16px; }
+    html.projector #scrGame.spec #streakBanner>b:first-child { font-size: 54px; }
+    html.projector #scrGame.spec #streakBanner>b+b { font-size: 30px; }
+    html.projector #scrGame.spec #streakBanner.bounty, html.projector #scrGame.spec #streakBanner.bounty>b+b { font-size: 28px; }
+    html.projector #scrGame.spec #streakBanner.bounty>b.bounty { font-size: 44px; }
+    html.projector #scrGame .specPanel { width: 290px; }
+    html.projector #scrGame.spec #liveBoard { width: 290px; }
+    html.projector #scrGame.spec #liveBoard table { font-size: 20px; }
+    html.projector #scrGame.spec #liveBoard th { font-size: 11px; }
+    html.projector #scrGame.spec #liveBoard td.nm { max-width: 92px; }
+    html.projector #scrGame #killBanner.ot { font-size: 34px; padding: 11px 24px 14px; }
+    html.projector #scrGame .spCard img { width: 58px; }
+    html.projector #scrGame .spName { font-size: 26px; }
+    html.projector #scrGame .spName small { font-size: 19px; }
+    html.projector #scrGame .spBar { height: 32px; }
+    html.projector #scrGame .spBar span { font-size: 20px; line-height: 32px; }
+    html.projector #scrGame .board { font-size: 23px; }
+    html.projector #scrGame .board th { font-size: 17px; }
+    html.projector #scrGame .board td.job { font-size: 19px; }
+    html.projector #scrGame #hudTop .hdSide { flex-basis: 88px; }
+    html.projector #scrGame #hudTop .hdSide b { font-size: 58px; }
+    html.projector #scrGame #hudTop #hudTimer:not(.ot) { font-size: 46px; }
+    html.projector #scrGame #hudTop.hasClassBlue, html.projector #scrGame #hudTop.hasClassRed { width: 388px !important; height: auto; }
+    html.projector #scrGame #hudTop.hasClassBlue.hasClassRed { width: 456px !important; }
+    html.projector #scrGame #hudTop.hasClassBlue:not(.hasClassRed) { transform: translateX(calc(-50% - 34px)); }
+    html.projector #scrGame #hudTop.hasClassRed:not(.hasClassBlue) { transform: translateX(calc(-50% + 34px)); }
+    html.projector #scrGame #hudTop .hdClass { flex-basis: 68px; font-size: 30px; }
+    html.projector { --fps-beside-left: calc(50% + 168px); }
+    html.projector.tbClassRed { --fps-beside-left: calc(50% + 236px); }
+    html.projector.tbClassBlue:not(.tbClassRed) { --fps-beside-left: calc(50% + 168px); }
+    html.projector #scrGame #killBanner { top: 84px; }
+  }
+  @media (max-height: 760px) {
+    html.projector #scrGame .specPanel { gap: 6px; }
+    html.projector body:not(.rp-on) #scrGame .specPanel { bottom: 8px; }
+    html.projector #scrGame .spCard { padding: 4px 10px; }
+    html.projector #scrGame .board td { padding: 3px 6px; }
+    html.projector #scrGame #endTitle { font-size: 52px; }
+    html.projector #scrGame .scoreRow b { font-size: 62px; }
+  }

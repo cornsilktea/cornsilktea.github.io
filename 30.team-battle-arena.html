@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122701">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122701">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026122802">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026122802">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -215,7 +215,7 @@
   <div id="streakBanner" hidden></div>
   <div id="myKillBanner" hidden></div>
   <div id="pauseOv" hidden><b id="pauseTitle"></b><span id="pauseSub"></span></div>
-  <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
+  <div id="hudRight"><button id="btnPause" type="button" hidden>퍼즈</button><button id="btnProjector" type="button" aria-pressed="false" hidden>빔프로젝터</button><button id="btnSpecFollow" class="on" type="button" hidden>전체 화면</button><div class="room-code-tag" id="hudRoomCode"></div><button id="btnLeaveGame" type="button">방 나가기</button></div>
   <div id="endBanner" hidden></div>
   <div id="practiceBar" hidden><button id="btnPracExit" type="button">연습장 나가기</button><button id="btnPracChar" type="button">캐릭터 변경</button><button id="btnPracGauge" type="button">스킬 게이지 채우기(H)</button></div>
   <div id="practiceInfo" hidden></div>
@@ -448,6 +448,7 @@ SinglePassMaterials.enable(THREE);
     liveBoard;
     endBanner;
     specFollow;
+    projectorView;
     hud;
     hudBars;
     overlaySprites;
@@ -2188,7 +2189,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026122701;
+    static NUMBER = 2026122802;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -8113,7 +8114,7 @@ SinglePassMaterials.enable(THREE);
       void banner.offsetWidth;
       banner.classList.add("show");
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.clear(), StreakBanner.SHOW_MS);
+      this.timer = setTimeout(() => this.clear(), this.services.projectorView.noticeMs(StreakBanner.SHOW_MS));
     }
     clear() {
       clearTimeout(this.timer);
@@ -17874,6 +17875,31 @@ SinglePassMaterials.enable(THREE);
       return g;
     }
   }
+  class ProjectorView {
+    static STORAGE_KEY = "teambattle_projector_v1";
+    static ROOT_CLASS = "projector";
+    static MIN_WIDTH = 1280;
+    static WIDE_WIDTH = 1500;
+    static MAX_TEAM_SIZE = 3;
+    static NOTICE_MS = 3000;
+    static PANEL_WIDTH = 340;
+    static NARROW_PANEL_WIDTH = 290;
+    constructor(services) { this.services = services; this.on = this.restore(); this.active = false; }
+    restore() { try { return localStorage.getItem(ProjectorView.STORAGE_KEY) === "1"; } catch (e) { return false; } }
+    remember() { try { localStorage.setItem(ProjectorView.STORAGE_KEY, this.on ? "1" : "0"); } catch (e) {} }
+    bind() { var view = this; Dom.$("btnProjector").addEventListener("click", function () { view.toggle(); }); this.paint(); }
+    toggle() { this.on = !this.on; this.remember(); this.paint(); this.sync(!this.services.match.me); }
+    paint() { var button = Dom.$("btnProjector"); button.classList.toggle("on", this.on); button.setAttribute("aria-pressed", String(this.on)); }
+    fits() { return MatchRules.TEAM_MAX <= ProjectorView.MAX_TEAM_SIZE && window.innerWidth >= ProjectorView.MIN_WIDTH; }
+    sync(spec) {
+      var usable = spec && this.fits();
+      this.active = usable && this.on;
+      Dom.show(Dom.$("btnProjector"), usable);
+      document.documentElement.classList.toggle(ProjectorView.ROOT_CLASS, this.active);
+    }
+    panelWidth() { return window.innerWidth > ProjectorView.WIDE_WIDTH ? ProjectorView.PANEL_WIDTH : ProjectorView.NARROW_PANEL_WIDTH; }
+    noticeMs(usual) { return this.active ? ProjectorView.NOTICE_MS : usual; }
+  }
   class SpectatorFollow {
     static PAD = 150;
     static LOOK_EASE = 0.9;
@@ -18763,12 +18789,12 @@ SinglePassMaterials.enable(THREE);
         floats++;
         var k = (nowMs - f.t) / f.life, p = services.hud.toScreen(f.x, CameraRig.HEAD_Y, f.y); if (!p) continue;
         Canvases.overlayCtx.globalAlpha = Math.max(0, 1 - k);
-        services.overlaySprites.drawOutlinedText(f.s, 20, 4, f.c, p.x, p.y - 34 - k * 30, "alphabetic");
+        services.overlaySprites.drawOutlinedText(f.s, services.hudBars.look().floatFont, services.hudBars.look().floatOutline, f.c, p.x, p.y - 34 - k * 30, "alphabetic");
       }
       Canvases.overlayCtx.globalAlpha = 1;
       services.hud.drawJoystick();
     }
-    specPanelW() { var services = this.services; return services.cameraRig.w > 900 ? 340 : 150; }
+    specPanelW() { var services = this.services; if (services.projectorView.active) return services.projectorView.panelWidth(); return services.cameraRig.w > 900 ? 340 : 150; }
     specPanel(team) { var services = this.services;
       var ids = services.targets.participants().filter(function (id) { return services.session.players[id].team === team; })
         .sort(function (a, b) { return (services.session.players[a].slot || 0) - (services.session.players[b].slot || 0); });
@@ -18822,6 +18848,7 @@ SinglePassMaterials.enable(THREE);
       var spec = !services.match.me;
       Dom.$("scrGame").classList.toggle("spec", spec);
       services.specFollow.sync(spec);
+      services.projectorView.sync(spec);
       services.liveBoard.update(!practice); Dom.show(Dom.$("specL"), spec); Dom.show(Dom.$("specR"), spec);
       if (spec) {
         Dom.setHtml(Dom.$("specL"), services.hud.specPanel("blue"));
@@ -18964,6 +18991,8 @@ SinglePassMaterials.enable(THREE);
     tagLift = 13;
     barWidth = 62;
     barHeight = 7;
+    floatFont = 20;
+    floatOutline = 4;
     statusFont = 13;
     statusLift = 33;
     healthColor(entity, ally, ratio) { return !ally ? PlayerOverheadLook.FOE : (ratio < 0.3 ? PlayerOverheadLook.ALLY_LOW : PlayerOverheadLook.ALLY); }
@@ -18980,9 +19009,21 @@ SinglePassMaterials.enable(THREE);
     statusLift = 38;
     healthColor(entity) { return SpectatorOverheadLook.TEAM_HEALTH[entity.team]; }
   }
+  class ProjectorOverheadLook extends SpectatorOverheadLook {
+    tagFont = 22;
+    tagHeight = 30;
+    tagLift = 20;
+    barWidth = 90;
+    barHeight = 14;
+    floatFont = 32;
+    floatOutline = 6;
+    statusFont = 24;
+    statusLift = 54;
+  }
   class HudBars {
     static PLAYER_LOOK = new PlayerOverheadLook();
     static SPECTATOR_LOOK = new SpectatorOverheadLook();
+    static PROJECTOR_LOOK = new ProjectorOverheadLook();
     static MARK_OVER_TAG = 24;
     static MARK_OVER_MINION_BAR = 15;
     static STATUS_OVER_MARK = 58;
@@ -19005,7 +19046,7 @@ SinglePassMaterials.enable(THREE);
       if (!label) return;
       services.overlaySprites.drawOutlinedText(label, services.hudBars.look().statusFont, 3, E.isStunned(t) ? "#FFE066" : (E.isSnared(t) ? "#9BE36A" : "#8CD3FF"), x, y, "middle");
     }
-    look() { return this.services.match.me ? HudBars.PLAYER_LOOK : HudBars.SPECTATOR_LOOK; }
+    look() { return this.services.match.me ? HudBars.PLAYER_LOOK : (this.services.projectorView.active ? HudBars.PROJECTOR_LOOK : HudBars.SPECTATOR_LOOK); }
     drawBars(E, alpha, ally) { var services = this.services;
       var p = services.hud.toScreen(E.x, services.charTypes.of(E.char).headYOf(E, services.clock.now()), E.y); if (!p) return;
       var look = this.look(), bw = look.barWidth, bh = look.barHeight, x0 = p.x - bw / 2, top = p.y - 4, ratio = MathKit.clamp(E.hp / E.maxHp, 0, 1);
@@ -20039,7 +20080,7 @@ SinglePassMaterials.enable(THREE);
       bindRoom: function (fakeRoom, players) { services.session.room = fakeRoom; services.session.players = players; },
       unbindRoom: function () { services.session.room = null; services.session.players = {}; },
       setMyId: function (id) { var before = services.session.myId; services.session.myId = id; return before; },
-      HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
+      HUD: services.hud, LIVE_BOARD: services.liveBoard, END_BANNER: services.endBanner, SPEC_FOLLOW: services.specFollow, PROJECTOR_VIEW: services.projectorView, HUD_BARS: services.hudBars, KILL_FEED: services.killfeed, RESULT_BOARD: services.resultBoard,SOUND: services.sound, BACKEND: services.backend, TIMESCALE: services.timescale, THREE: THREE, CAMERA_RIG: services.cameraRig, ARENA_VIEW: services.arenaView, PROPS: services.props, PROP_THEMES: services.propThemes, camera: services.stage.camera, overlay: Canvases.overlay, QA: services.quality, PIX_MIN: Environment.PIX_MIN, PIX_START: Environment.PIX_START, SCENERY: services.arenaView.scenery,
       setDb: function (fake) { var before = services.backend.db; services.backend.db = fake; return before; },
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
       MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, VegaType: VegaType, VegaBeamZone: VegaBeamZone, StrikeZone: StrikeZone, VEGA_TRACE: services.vegaTrace, VEGA_AIM: services.vegaAim, VEGA_SHOTS: services.vegaShots, VEGA_FLIGHT: services.vegaFlight, VEGA_DODGE: services.vegaDodge, VEGA_BOT: services.vegaBot, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
@@ -20546,6 +20587,7 @@ SinglePassMaterials.enable(THREE);
       services.liveBoard = new LiveScoreboard(services);
       services.endBanner = new MatchEndBanner(services);
       services.specFollow = new SpectatorFollow(services);
+      services.projectorView = new ProjectorView(services);
       services.hud = new Hud2D(services);
       services.hudBars = new HudBars(services);
       services.overlaySprites = new OverlayTextSprites(services);
@@ -20703,6 +20745,7 @@ SinglePassMaterials.enable(THREE);
     Canvases.noteSmoothOnFpsMeter();
     services.cameraRig.bindResize();
     services.specFollow.bind();
+    services.projectorView.bind();
     services.matchPause.bind();
     services.arenaView.ground = services.arenaView.flatMesh(new THREE.PlaneGeometry(ArenaSize.MW, ArenaSize.MH), services.stage.groundMat);
     services.arenaView.ground.position.set(ArenaSize.MW / 2, 0, ArenaSize.MH / 2);
