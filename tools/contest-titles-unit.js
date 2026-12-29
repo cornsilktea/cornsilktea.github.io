@@ -3,7 +3,7 @@ const fs = require("fs"), vm = require("vm"), path = require("path");
 const { ContestTitlesSeed: Seed } = require("./contest-titles-seed.js");
 
 class ContestTitlesCheck {
-  static NAMES = ["ContestTournamentFactory", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader"];
+  static NAMES = ["ContestTournamentFactory", "ContestStandings", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader"];
 
   constructor() {
     const root = path.join(__dirname, "..");
@@ -126,6 +126,23 @@ class ContestTitlesCheck {
     this.expect("MVP 횟수가 같으면 KDA로 가림", rule.rows([twin("낮음", 3), twin("높음", 9)], base.tournament).map((row) => row.player.name), ["높음"]);
   }
 
+  mvpTies() {
+    const base = this.scene();
+    this.expect("이긴 경기 수를 셈", base.players.reduce((sum, p) => sum + p.wins, 0), base.links.reduce((sum, link) => sum + link.match.players.filter((line) => line.team === link.match.winner).length, 0));
+    const rule = this.K.ContestTitleBook.TITLES.find((item) => item.name === "MVP 최다");
+    const twin = (name, change) => Object.assign({}, base.players[0], { key: name, name, cls: "1반", mvps: 3, games: 6, wins: 3 }, change);
+    const order = (...players) => rule.rows(players, base.tournament).map((row) => row.rank + row.player.name);
+    const table = this.K.ContestStandings.compute(base.tournament);
+    const high = table[0], low = table[table.length - 1];
+    this.expect("시험 순위표의 첫 반과 끝 반은 순위가 다름", high.rank < low.rank, true);
+    this.expect("MVP 횟수가 먼저", order(twin("가", { games: 3, wins: 3 }), twin("나", { mvps: 4, wins: 0 })), ["1나", "2가"]);
+    this.expect("횟수가 같으면 경기 수가 적은 선수(승률이 낮아도)", order(twin("가", { wins: 6 }), twin("나", { games: 5, wins: 0 })), ["1나", "2가"]);
+    this.expect("경기 수도 같으면 승률(팀 순위가 낮아도)", order(twin("가", { cls: high.cls }), twin("나", { cls: low.cls, wins: 4 })), ["1나", "2가"]);
+    this.expect("승률도 같으면 팀 순위", order(twin("가", { cls: low.cls }), twin("나", { cls: high.cls })), ["1나", "2가"]);
+    this.expect("네 가지가 모두 같으면 공동 순위", order(twin("가"), twin("나"), twin("다", { mvps: 1 })), ["1가", "1나", "3다"]);
+    this.expect("비고에 가린 기준을 보여 줌", rule.rows([twin("가", { cls: high.cls })], base.tournament)[0].note, "6경기 · 승률 50% · 팀 " + high.rank + "위");
+  }
+
   async streaks() {
     const scene = this.scene();
     const match = scene.of("L1_1", 1).match;
@@ -174,6 +191,7 @@ class ContestTitlesCheck {
     this.finding();
     this.totals();
     this.extras();
+    this.mvpTies();
     await this.streaks();
     await this.paging();
     this.failed.forEach((line) => console.log(" ✗ " + line));
