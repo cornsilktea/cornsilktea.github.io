@@ -14,8 +14,7 @@ class FaDom {
 class FaKeyboard {
     constructor() {
         this.held = new Set();
-        this.onBig = () => undefined;
-        this.onSmall = () => undefined;
+        this.onAct = () => undefined;
         this.onSide = () => undefined;
         window.addEventListener("keydown", (e) => this.down(e));
         window.addEventListener("keyup", (e) => { this.held.delete(this.keyOf(e)); });
@@ -38,12 +37,8 @@ class FaKeyboard {
         }
         if (e.repeat)
             return;
-        if (e.code === "KeyJ" || e.code === "Space") {
-            e.preventDefault();
-            this.onBig();
-        }
-        else if (e.code === "KeyK")
-            this.onSmall();
+        if (e.code === "KeyK")
+            this.onAct();
     }
     read() {
         let x = 0, z = 0;
@@ -409,7 +404,7 @@ class FaResultPanel {
     }
 }
 class FaHud {
-    constructor(onBig, onSmall) {
+    constructor(onAct) {
         this.gauge = new FaGaugeBar();
         this.feed = new FaKillFeed();
         this.center = new FaFlashText(FaDom.el("centerText"));
@@ -423,8 +418,7 @@ class FaHud {
         this.scan = FaDom.el("scanTag");
         this.exposed = FaDom.el("exposed");
         this.shownCommand = -1;
-        this.big = new FaPadButton(FaDom.el("btnBig"), onBig);
-        this.small = new FaPadButton(FaDom.el("btnSmall"), onSmall);
+        this.pad = new FaPadButton(FaDom.el("btnAct"), onAct);
         FaDom.el("watchBar").addEventListener("click", (e) => {
             const button = e.target.closest("[data-seat]");
             if (button)
@@ -464,17 +458,17 @@ class FaHud {
         this.shownCommand = index;
         FaDom.show(this.command, !!command);
         if (command) {
-            FaDom.text(this.command, FaWords.COMMAND[command.kind]);
+            FaDom.text(this.command, FaWords.COMMAND);
             this.command.classList.remove("pop");
             void this.command.offsetWidth;
             this.command.classList.add("pop");
         }
         return !!command;
     }
-    scanned(count) {
+    nearby(count) {
         FaDom.show(this.scan, count !== null);
         if (count !== null)
-            FaDom.html(this.scan, "<i class=\"icoPerson\"></i>" + count);
+            FaDom.html(this.scan, FaWords.NEARBY[0] + "<b>" + count + "</b>" + FaWords.NEARBY[1]);
     }
     exposure(left) {
         FaDom.show(this.exposed, left > 0);

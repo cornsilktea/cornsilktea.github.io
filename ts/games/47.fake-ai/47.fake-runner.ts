@@ -29,6 +29,10 @@ class FaRunner {
   private lastTick = -1;
   private gateOpened = false;
   private quiet = false;
+  private readonly radar = new FaRadar((pose) => {
+    this.stage.world.markers.sweep(pose.x, pose.z, performance.now() / 1000);
+    this.stage.hud.sound.scan();
+  });
 
   constructor(private readonly stage: FaStage, readonly record: FaMatchRecord, readonly link: FaLink, looks: readonly CharacterLook[]) {
     this.feed.timing = FaClassroomRoute.timing();
@@ -74,8 +78,7 @@ class FaRunner {
     this.stage.input.joystick.reset();
   }
 
-  big(): void { if (this.pilot && !this.ended) this.pilot.big(this.link.time()); }
-  small(): void { if (this.pilot && !this.ended) this.pilot.small(this.link.time()); }
+  act(): void { if (this.pilot && !this.ended) this.pilot.act(this.link.time()); }
   side(step: number): void { if (this.spectating) { this.watched = (this.watched + (step > 0 ? 1 : FaBalance.DETECTIVES - 1)) % FaBalance.DETECTIVES; this.snap(); } }
 
   private request(press: FaPress): void {
@@ -173,11 +176,6 @@ class FaRunner {
     if (event.k === "task" && event.a === mine && pilot instanceof FaAgentPilot) { pilot.nextGoal(); if (!this.quiet) this.stage.hud.sound.taskDone(); }
     if (this.quiet) return;
     if (event.k === "hit") this.struck(event);
-    if (event.k === "scan" && this.myRole !== "agent") {
-      const at = this.detectivePose(event.d);
-      this.stage.world.markers.sweep(at.x, at.z, performance.now() / 1000);
-      this.stage.hud.sound.scan();
-    }
   }
 
   private struck(event: Extract<FaEvent, { k: "hit" }>): void {
@@ -338,25 +336,16 @@ class FaRunner {
     hud.gateCount(seat.role === "detective" && time >= 0 ? FaBalance.GATE_SECONDS - time : 0);
     if (!this.gateOpened && time >= FaBalance.GATE_SECONDS) { this.gateOpened = true; if (time < FaBalance.GATE_SECONDS + 1) hud.sound.gate(); }
     hud.exposure(this.myRole === "agent" && seat.body < 0 ? Math.max(0.01, seat.caughtAt + FaBalance.RESPAWN_SECONDS - time) : 0);
-    hud.scanned(seat.role === "detective" ? this.scanCount(time) : null);
+    hud.nearby(seat.role === "detective" ? this.radar.watch(this.match, seat.index, this.detectivePose(seat.index), time) : null);
     hud.charges(seat.charges.at(Math.max(0, time)), seat.charges.progress(Math.max(0, time)), this.spectating);
     if (this.spectating) hud.watching(this.match.seats.slice(0, FaBalance.DETECTIVES).map((one) => one.record.nick), this.watched);
     const left = Math.ceil(FaBalance.MATCH_SECONDS - time);
     if (left <= 5 && left > 0 && left !== this.lastTick) { this.lastTick = left; hud.sound.tick(); }
   }
 
-  private scanCount(time: number): number | null {
-    for (let k = this.match.events.length - 1; k >= 0; k--) {
-      const event = this.match.events[k];
-      if (event.t < time - FaBalance.SCAN_SHOW - 1) return null;
-      if (event.k === "scan") return time - event.t < FaBalance.SCAN_SHOW ? event.n : null;
-    }
-    return null;
-  }
-
   private showEnd(clock: number, dt: number): void {
     const { world, hud } = this.stage, age = clock - this.endClock;
-    if (this.stage2 === 0) { this.stage2 = 1; world.markers.clear(); FaDom.show(FaDom.el("controls"), false); FaDom.show(FaDom.el("watchBar"), false); hud.scanned(null); hud.charges(0, 0, false); hud.gateCount(0); hud.roleCard(null, 0); }
+    if (this.stage2 === 0) { this.stage2 = 1; world.markers.clear(); FaDom.show(FaDom.el("controls"), false); FaDom.show(FaDom.el("watchBar"), false); hud.nearby(null); hud.charges(0, 0, false); hud.gateCount(0); hud.roleCard(null, 0); }
     if (this.stage2 === 1 && age > 0.9) { this.stage2 = 2; world.reveal(this.match, (slot) => this.drawPose(slot), this.link.mySeat); }
     if (this.stage2 === 2 && age > FaRunner.REVEAL_SECONDS) { this.stage2 = 3; hud.result.show({ mySeat: this.link.mySeat, match: this.match, observer: this.observer, streak: this.streak }); }
     if (age > 0.5) world.rig.overview(dt);

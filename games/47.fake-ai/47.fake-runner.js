@@ -25,6 +25,10 @@ class FaRunner {
         this.lastTick = -1;
         this.gateOpened = false;
         this.quiet = false;
+        this.radar = new FaRadar((pose) => {
+            this.stage.world.markers.sweep(pose.x, pose.z, performance.now() / 1000);
+            this.stage.hud.sound.scan();
+        });
         this.feed.timing = FaClassroomRoute.timing();
         this.feed.localPose = (seat) => this.localPose(seat);
         this.match = this.fresh();
@@ -65,10 +69,8 @@ class FaRunner {
         this.stage.hud.reset(false);
         this.stage.input.joystick.reset();
     }
-    big() { if (this.pilot && !this.ended)
-        this.pilot.big(this.link.time()); }
-    small() { if (this.pilot && !this.ended)
-        this.pilot.small(this.link.time()); }
+    act() { if (this.pilot && !this.ended)
+        this.pilot.act(this.link.time()); }
     side(step) { if (this.spectating) {
         this.watched = (this.watched + (step > 0 ? 1 : FaBalance.DETECTIVES - 1)) % FaBalance.DETECTIVES;
         this.snap();
@@ -191,11 +193,6 @@ class FaRunner {
             return;
         if (event.k === "hit")
             this.struck(event);
-        if (event.k === "scan" && this.myRole !== "agent") {
-            const at = this.detectivePose(event.d);
-            this.stage.world.markers.sweep(at.x, at.z, performance.now() / 1000);
-            this.stage.hud.sound.scan();
-        }
     }
     struck(event) {
         const { world, hud } = this.stage, clock = performance.now() / 1000, mine = this.link.mySeat, hunter = this.match.seats[event.d];
@@ -385,7 +382,7 @@ class FaRunner {
                 hud.sound.gate();
         }
         hud.exposure(this.myRole === "agent" && seat.body < 0 ? Math.max(0.01, seat.caughtAt + FaBalance.RESPAWN_SECONDS - time) : 0);
-        hud.scanned(seat.role === "detective" ? this.scanCount(time) : null);
+        hud.nearby(seat.role === "detective" ? this.radar.watch(this.match, seat.index, this.detectivePose(seat.index), time) : null);
         hud.charges(seat.charges.at(Math.max(0, time)), seat.charges.progress(Math.max(0, time)), this.spectating);
         if (this.spectating)
             hud.watching(this.match.seats.slice(0, FaBalance.DETECTIVES).map((one) => one.record.nick), this.watched);
@@ -395,16 +392,6 @@ class FaRunner {
             hud.sound.tick();
         }
     }
-    scanCount(time) {
-        for (let k = this.match.events.length - 1; k >= 0; k--) {
-            const event = this.match.events[k];
-            if (event.t < time - FaBalance.SCAN_SHOW - 1)
-                return null;
-            if (event.k === "scan")
-                return time - event.t < FaBalance.SCAN_SHOW ? event.n : null;
-        }
-        return null;
-    }
     showEnd(clock, dt) {
         const { world, hud } = this.stage, age = clock - this.endClock;
         if (this.stage2 === 0) {
@@ -412,7 +399,7 @@ class FaRunner {
             world.markers.clear();
             FaDom.show(FaDom.el("controls"), false);
             FaDom.show(FaDom.el("watchBar"), false);
-            hud.scanned(null);
+            hud.nearby(null);
             hud.charges(0, 0, false);
             hud.gateCount(0);
             hud.roleCard(null, 0);

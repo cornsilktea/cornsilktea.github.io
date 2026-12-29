@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="fakeai" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122904" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026122905" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -34,10 +34,9 @@
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .hud-box { background: rgba(20, 26, 34, .78); border-left: 3px solid #D97B4F; border-radius: 6px; padding: 8px 12px; }
   #touchZone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
-  .icoHammer, .icoRobot, .icoPerson { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; background: currentColor; }
+  .icoHammer, .icoRobot { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; background: currentColor; }
   .icoHammer { -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3h15v3h3v5h-3v3H3zM9 15h4v8H9z'/%3E%3C/svg%3E"); }
   .icoRobot { -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M11 1h2v4h7v13h-3v5h-3v-5h-4v5H7v-5H4V5h7zM7 9v4h4V9zm6 0v4h4V9z'/%3E%3C/svg%3E"); }
-  .icoPerson { -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='6' r='5'/%3E%3Cpath d='M2 23c0-7 4-10 10-10s10 3 10 10z'/%3E%3C/svg%3E"); }
   #hudTop { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; width: min(560px, 54vw); pointer-events: none; }
   body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 50px !important; right: auto !important; left: calc(50% - min(280px, 27vw)) !important; border-radius: 4px !important; }
   #hudTop .hud-box { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-weight: 800; }
@@ -76,9 +75,9 @@
   #roleCard b { display: block; font-size: clamp(40px, 6vw, 72px); line-height: 1.15; color: #6BFFAE; }
   #roleCard span { font-size: clamp(16px, 2vw, 24px); font-weight: 800; white-space: nowrap; }
   #roleCard[data-role=detective] { border-color: #FFB33A; } #roleCard[data-role=detective] b { color: #FFB33A; }
-  #scanTag { position: fixed; left: 50%; top: 30%; z-index: 8; transform: translateX(-50%); padding: 6px 20px; border-radius: 999px; background: rgba(20, 60, 84, .9); border: 2px solid #7FE3FF; color: #CFF5FF; font-size: 34px; font-weight: 800; pointer-events: none; }
-  #scanTag .icoPerson { width: 28px; height: 28px; margin-right: 10px; }
-  #exposed { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 16, 0) 30%, rgba(120, 20, 16, .65) 100%); font-weight: 800; }
+  #scanTag { position: fixed; left: 50%; top: max(22%, 146px); z-index: 8; transform: translateX(-50%); padding: 6px 20px; border-radius: 999px; background: rgba(20, 60, 84, .9); border: 2px solid #7FE3FF; color: #CFF5FF; white-space: nowrap; font-size: clamp(18px, 2.3vw, 28px); font-weight: 800; pointer-events: none; }
+  #scanTag b { margin: 0 2px; color: #FFD84A; font-size: 1.3em; }
+  #exposed { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 13vh; gap: 6px; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 16, 0) 30%, rgba(120, 20, 16, .65) 100%); font-weight: 800; }
   #exposed b { font-size: clamp(40px, 7vw, 84px); color: #FF8C7A; -webkit-text-stroke: 10px #1B222B; paint-order: stroke fill; }
   #exposed span { font-size: 22px; text-shadow: 0 2px 4px #000; font-variant-numeric: tabular-nums; }
   #gateCount { position: fixed; left: 50%; bottom: 25%; z-index: 6; transform: translateX(-50%); padding: 6px 22px; text-align: center; border-radius: 8px; background: rgba(20, 26, 34, .8); border-bottom: 4px solid #F2C230; pointer-events: none; }
@@ -90,9 +89,8 @@
   #joyKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 255, 255, .75); }
   .pad { position: absolute; overflow: hidden; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .85); background: #3C4856; pointer-events: auto; touch-action: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); }
   .pad:active { transform: translateY(3px); }
-  #btnBig { right: 28px; bottom: 38px; width: 124px; height: 124px; font-size: 21px; }
-  #btnSmall { right: 164px; bottom: 30px; width: 82px; height: 82px; font-size: 15px; border-width: 3px; }
-  .pad[data-look=work] { background: #2F8F5E; } .pad[data-look=gesture] { background: #D9A32B; } .pad[data-look=hammer] { background: #D2603A; } .pad[data-look=scan] { background: #2C7FA3; } .pad[data-look=auto] { background: #5B6BA8; }
+  #btnAct { right: 28px; bottom: 38px; width: 124px; height: 124px; font-size: 21px; }
+  .pad[data-look=work] { background: #2F8F5E; } .pad[data-look=hammer] { background: #D2603A; }
   .pad.dim { border-color: rgba(255, 255, 255, .35); } .pad.dim .padName { opacity: .55; } .pad.dim { filter: saturate(.45) brightness(.8); }
   .pad.hot { border-color: #FFF3B0; animation: faHot .7s infinite alternate; }
   @keyframes faHot { to { transform: scale(1.05); } }
@@ -156,7 +154,7 @@
   @keyframes favIn { from { transform: translateY(24px); opacity: 0; } }
   @media (max-width: 760px) {
     #hudTop { width: calc(100vw - 250px); left: calc(50% - 6px); } #gaugeNumber { display: none; } #gaugeCells { gap: 1px; } #hudClock { font-size: 18px; min-width: 40px; } #hudTop .hud-box { gap: 6px; padding: 6px 8px; }
-    #btnBig { width: 100px; height: 100px; right: 16px; bottom: 26px; font-size: 18px; } #btnSmall { right: 124px; bottom: 22px; width: 70px; height: 70px; } #joyBase { left: 18px; bottom: 28px; width: 112px; height: 112px; } #mini { bottom: 150px; width: 260px; } .feedLine { font-size: 13px; }
+    #btnAct { width: 100px; height: 100px; right: 16px; bottom: 26px; font-size: 18px; } #joyBase { left: 18px; bottom: 28px; width: 112px; height: 112px; } #mini { bottom: 150px; width: 260px; } .feedLine { font-size: 13px; }
     #resultAwards { gap: 5px; } .award { padding: 6px 8px; } .award b { font-size: 15px; display: block; } #resultBox table { font-size: 12px; } #resultBox th, #resultBox td { padding: 4px 2px; } #resultBox .card { padding: 12px 10px; }
     .fav-side.agent .fav-list { grid-template-columns: 1fr; } .fav-card { padding: 7px 9px; } .detective .fav-card { padding: 16px 9px; } .fav-wait { grid-template-columns: 1fr 1fr; }
   }
@@ -168,8 +166,7 @@
 <div id="touchZone" hidden></div>
 <div id="controls" hidden>
   <div id="joyBase"><div id="joyKnob"></div></div>
-  <div id="btnSmall" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">K</span></div>
-  <div id="btnBig" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">J</span></div>
+  <div id="btnAct" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">K</span></div>
 </div>
 <div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="gauge"><div id="gaugeCells"></div><div id="gaugeFx"></div></div><div id="gaugeNumber"></div></div><div class="room-code-tag" id="hudRoomCode"></div></div>
 <div id="feed" hidden></div>
@@ -216,18 +213,18 @@
       <h2>조작 방법</h2>
       <div class="st-keys">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><span>이동 (태블릿은 왼쪽 조이스틱)</span>
-        <span><kbd>J</kbd> 큰 버튼</span><span><b>요원</b> 작업하기 · 명령 따라 하기 / <b>감별사</b> 뿅망치</span>
-        <span><kbd>K</kbd> 작은 버튼</span><span><b>요원</b> 6초 자동으로 움직이기 / <b>감별사</b> 주변 8m 안 요원 수 스캔</span>
+        <span><kbd>K</kbd></span><span><b>요원</b> 작업하기 / <b>감별사</b> 뿅망치 (태블릿은 오른쪽 버튼)</span>
       </div>
     </div>
     <div class="st-card">
       <h2>규칙</h2>
       <ul class="st-rules">
         <li>감별사 <b>2명</b>, 요원 <b>6명</b>, AI 로봇 <b>24대</b>. 요원은 AI와 똑같이 생긴 로봇이에요.</li>
-        <li>요원이 임무를 끝내면 게이지 <b>+1</b>. <b>90초</b> 안에 <b>25칸</b>을 채우면 요원 승리, 못 채우면 감별사 승리예요.</li>
+        <li>요원이 임무를 끝내면 게이지 <b>+1</b>. <b>90초</b> 안에 <b>22칸</b>을 채우면 요원 승리, 못 채우면 감별사 승리예요.</li>
         <li>감별사가 요원을 맞히면 게이지 <b>−2</b>, 진짜 로봇을 때리면 <b>+1</b>이고 2초 동안 움직이지 못해요.</li>
         <li>요원이 임무를 끝내면 <b>2초 뒤</b> 그 작업대가 번쩍여요. AI가 일한 작업대는 번쩍이지 않아요.</li>
-        <li>화면에 명령이 뜨면 로봇은 모두 따라 해요. 요원도 따라 해야 들키지 않아요.</li>
+        <li><b>노란 바닥으로 모여!</b>가 뜨면 AI 로봇은 모두 가운데 노란 바닥으로 가요. 요원도 같이 가야 들키지 않아요.</li>
+        <li>감별사에게는 <b>10초마다</b> 주변 8m 안에 요원이 몇 명 있는지 나와요.</li>
         <li>들킨 요원은 <b>5초 뒤</b> 다른 로봇의 몸으로 돌아와요.</li>
         <li>감별사는 오래 못 해 본 사람부터 맡아요.</li>
       </ul>
@@ -270,20 +267,20 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=7"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261229c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261229c"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261229d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261229d"></script>
 <script type="module">
 new FaBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

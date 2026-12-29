@@ -90,7 +90,7 @@ class LagLab {
   static work(index) {
     const [name, profile, timing] = LagLab.cases()[index], full = Object.assign({ timing: K.FaTiming[timing] }, profile);
     LagLab.judge(name + " 따라 하기 없음", full, false, 4);
-    parentPort.postMessage(LagLab.judge(name, full, true, 10));
+    parentPort.postMessage(LagLab.judge(name, full, true, 24));
   }
 }
 

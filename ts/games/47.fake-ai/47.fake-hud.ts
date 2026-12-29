@@ -12,8 +12,7 @@ class FaKeyboard {
     ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0],
   };
   private readonly held = new Set<string>();
-  onBig: () => void = () => undefined;
-  onSmall: () => void = () => undefined;
+  onAct: () => void = () => undefined;
   onSide: (step: number) => void = () => undefined;
 
   constructor() {
@@ -34,8 +33,7 @@ class FaKeyboard {
       return;
     }
     if (e.repeat) return;
-    if (e.code === "KeyJ" || e.code === "Space") { e.preventDefault(); this.onBig(); }
-    else if (e.code === "KeyK") this.onSmall();
+    if (e.code === "KeyK") this.onAct();
   }
 
   read(): { x: number; z: number } {
@@ -381,8 +379,7 @@ class FaHud {
   readonly sound = new FaSound();
   readonly mini = new FaMiniPanel();
   readonly result = new FaResultPanel();
-  readonly big: FaPadButton;
-  readonly small: FaPadButton;
+  readonly pad: FaPadButton;
   onWatch: (seat: number) => void = () => undefined;
   private readonly clock = FaDom.el("hudClock");
   private readonly command = FaDom.el("command");
@@ -391,9 +388,8 @@ class FaHud {
   private readonly exposed = FaDom.el("exposed");
   private shownCommand = -1;
 
-  constructor(onBig: () => void, onSmall: () => void) {
-    this.big = new FaPadButton(FaDom.el("btnBig"), onBig);
-    this.small = new FaPadButton(FaDom.el("btnSmall"), onSmall);
+  constructor(onAct: () => void) {
+    this.pad = new FaPadButton(FaDom.el("btnAct"), onAct);
     FaDom.el("watchBar").addEventListener("click", (e) => {
       const button = (e.target as HTMLElement).closest("[data-seat]") as HTMLElement | null;
       if (button) this.onWatch(Number(button.dataset.seat));
@@ -433,13 +429,13 @@ class FaHud {
     if (index === this.shownCommand) return false;
     this.shownCommand = index;
     FaDom.show(this.command, !!command);
-    if (command) { FaDom.text(this.command, FaWords.COMMAND[command.kind]); this.command.classList.remove("pop"); void this.command.offsetWidth; this.command.classList.add("pop"); }
+    if (command) { FaDom.text(this.command, FaWords.COMMAND); this.command.classList.remove("pop"); void this.command.offsetWidth; this.command.classList.add("pop"); }
     return !!command;
   }
 
-  scanned(count: number | null): void {
+  nearby(count: number | null): void {
     FaDom.show(this.scan, count !== null);
-    if (count !== null) FaDom.html(this.scan, "<i class=\"icoPerson\"></i>" + count);
+    if (count !== null) FaDom.html(this.scan, FaWords.NEARBY[0] + "<b>" + count + "</b>" + FaWords.NEARBY[1]);
   }
 
   exposure(left: number): void {

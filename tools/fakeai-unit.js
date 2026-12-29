@@ -35,7 +35,7 @@ class FakeAiUnit {
   }
 
   plans() {
-    let bump = 0, jump = 0, reverse = 0, offset = 0, walk = 0, total = 0, delays = [], works = [];
+    let bump = 0, jump = 0, reverse = 0, offset = 0, walk = 0, total = 0, late = 0, works = [];
     for (let k = 0; k < 60; k++) {
       const commands = K.FaCommandPlan.forSeed(k), start = { at: 0, x: 0, z: 0, dir: 0, seed: k * 97 + 5, goal: -1, bot: false, broken: 0 };
       const plan = new K.FaPlan(this.map, this.navigator, commands, start), again = new K.FaPlan(this.map, this.navigator, commands, start);
@@ -52,18 +52,18 @@ class FakeAiUnit {
         before = pose;
       }
       Array.from(seen.keys()).reverse().filter((_, j) => j % 7 === 0).forEach((t) => { if (JSON.stringify(again.at(t)) !== JSON.stringify(seen.get(t))) reverse++; });
-      commands.filter((c) => c.kind !== "gather").forEach((c) => {
-        const leg = plan.legs.find((l) => l.motion === K.FaMotion.OF_COMMAND[c.kind]);
-        if (!leg || leg.t0 < c.at + 0.29 || leg.t0 > c.at + 1.61) offset++;
-        else delays.push(leg.t0 - c.at);
+      commands.forEach((c) => {
+        if (plan.legs.some((l) => l.motion === K.FaMotion.WORK && l.t0 < c.at + K.FaCommandPlan.WINDOW && l.t1 > c.at + 1.61)) offset++;
+        const there = plan.at(c.at + K.FaCommandPlan.WINDOW - 0.1);
+        if (K.FaMap.zoneAt(there.x, there.z) !== "yellow") late++;
       });
       plan.legs.filter((l) => l.motion === K.FaMotion.WORK && l.finished).forEach((l) => works.push(l.t1 - l.t0));
     }
     this.check("AI 가 벽을 뚫지 않음", bump === 0, bump);
     this.check("AI 가 순간 이동하지 않음", jump === 0, jump);
     this.check("시각을 거꾸로 물어도 같은 위치", reverse === 0, reverse);
-    this.check("명령에 0.3~1.6초 안에 반응", offset === 0, offset);
-    this.check("반응 시간이 고르게 퍼짐", Math.min(...delays) < 0.5 && Math.max(...delays) > 1.4);
+    this.check("명령이 나오면 1.6초 안에 일을 멈춤", offset === 0, offset);
+    this.check("명령이 끝날 때 노란 바닥에 모여 있음(95% 이상)", late <= 180 * 0.05, late);
     this.check("작업 시간 2.5~6초", works.every((w) => w >= 2.499 && w <= 6.001) && works.length > 240, works.length);
     this.check("걷는 시간 비율 30~65%", walk / total > 0.3 && walk / total < 0.65, walk / total);
   }
@@ -72,9 +72,9 @@ class FakeAiUnit {
     let bad = 0;
     for (let k = 0; k < 500; k++) {
       const list = K.FaCommandPlan.forSeed(k);
-      if (new Set(list.map((c) => c.kind)).size !== 3 || list.some((c, j) => Math.abs(c.at - K.FaCommandPlan.TIMES[j]) > 4.05)) bad++;
+      if (list.length !== 3 || list.some((c, j) => Math.abs(c.at - K.FaCommandPlan.TIMES[j]) > 4.05)) bad++;
     }
-    this.check("명령 3개가 서로 다르고 ±4초 안", bad === 0, bad);
+    this.check("모이기 명령 3번, ±4초 안", bad === 0, bad);
   }
 
   turns() {
@@ -151,9 +151,9 @@ class FakeAiUnit {
     ref.press(4, { k: "task", s: 7, w: 3, n: 3 }, 20);
     ref.press(0, { k: "task", s: 2, w: 3, n: 1 }, 20);
     this.check("연달아·먼 작업대·감별사 임무는 거부", match.gauge === 1, log);
-    match.gauge = 24;
+    match.gauge = K.FaBalance.GAUGE - 1;
     ref.press(4, { k: "task", s: 2, w: 3, n: 4 }, 30);
-    this.check("25칸이면 바로 요원 승", match.winner === "a" && match.endedAt === 30);
+    this.check("게이지가 차면 바로 요원 승", match.winner === "a" && match.endedAt === 30);
     const late = this.match(5, this.humans(8)), ref2 = new K.FaReferee(late, () => {}, new K.FaRandom(4));
     ref2.resumeAt(89.9);
     ref2.tick(90);

@@ -4,41 +4,25 @@ class FaMotion {
 FaMotion.IDLE = 0;
 FaMotion.WALK = 1;
 FaMotion.WORK = 2;
-FaMotion.CHEER = 3;
-FaMotion.WAVE = 4;
-FaMotion.SIT = 5;
-FaMotion.PUSHUP = 6;
-FaMotion.STAND = 7;
-FaMotion.BROKEN = 8;
-FaMotion.OF_COMMAND = { cheer: 3, wave: 4, sit: 5, pushup: 6 };
+FaMotion.BROKEN = 3;
 class FaPace {
 }
 FaPace.ROBOT = 3.6;
-FaPace.STAND_UP = 0.7;
-FaPace.GESTURE = [2.6, 4.2];
 FaPace.WORK = [2.5, 6];
 FaPace.REACT = [0.3, 1.6];
 FaPace.REACT_BOT = [0.7, 2.8];
 class FaCommandPlan {
     static forSeed(seed) {
-        const random = new FaRandom(FaRandom.mix(seed, FaCommandPlan.SALT)), kinds = random.shuffle(FaCommandPlan.KINDS);
-        return FaCommandPlan.TIMES.map((time, index) => ({ index, at: Math.round((time + random.between(-FaCommandPlan.SPREAD, FaCommandPlan.SPREAD)) * 10) / 10, kind: kinds[index] }));
-    }
-    static windowOf(command) {
-        return command.kind === "gather" ? FaCommandPlan.GATHER_WINDOW : FaCommandPlan.WINDOW;
+        const random = new FaRandom(FaRandom.mix(seed, FaCommandPlan.SALT));
+        return FaCommandPlan.TIMES.map((time, index) => ({ index, at: Math.round((time + random.between(-FaCommandPlan.SPREAD, FaCommandPlan.SPREAD)) * 10) / 10 }));
     }
     static activeAt(commands, time) {
-        return commands.find((c) => time >= c.at && time < c.at + FaCommandPlan.windowOf(c)) || null;
-    }
-    static gestureSeconds(seed, index) {
-        return new FaRandom(FaRandom.mix(seed, 0x6E5 + index)).between(FaPace.GESTURE[0], FaPace.GESTURE[1]);
+        return commands.find((c) => time >= c.at && time < c.at + FaCommandPlan.WINDOW) || null;
     }
 }
-FaCommandPlan.KINDS = ["cheer", "wave", "sit", "pushup", "gather"];
 FaCommandPlan.TIMES = [20, 45, 70];
 FaCommandPlan.SPREAD = 4;
-FaCommandPlan.WINDOW = 5;
-FaCommandPlan.GATHER_WINDOW = 9;
+FaCommandPlan.WINDOW = 8;
 FaCommandPlan.SALT = 0x51AB;
 class FaErrand {
     static next(map, x, z, last, random) {
@@ -260,17 +244,9 @@ class FaPlan {
         const command = this.commands[this.nextCommand];
         this.nextCommand++;
         this.cut = false;
-        if (command.kind === "gather") {
-            const spot = this.map.plazaSpot(this.random);
-            if (!this.walkTo(spot))
-                return;
-            this.hold(Math.max(this.random.between(0.6, 1.8), command.at + FaCommandPlan.GATHER_WINDOW - 1 - this.time + this.random.between(-0.8, 1.2)), FaMotion.IDLE);
+        if (!this.walkTo(this.map.plazaSpot(this.random)))
             return;
-        }
-        this.hold(FaCommandPlan.gestureSeconds(this.start.seed, command.index), FaMotion.OF_COMMAND[command.kind]);
-        if (command.kind === "sit")
-            this.hold(FaPace.STAND_UP, FaMotion.STAND);
-        this.hold(this.random.between(0.1, 0.9), FaMotion.IDLE);
+        this.hold(Math.max(this.random.between(0.6, 1.8), command.at + FaCommandPlan.WINDOW - this.time + this.random.between(0, 1.4)), FaMotion.IDLE);
     }
 }
 FaPlan.HORIZON = 140;

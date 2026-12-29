@@ -14,19 +14,18 @@ window.Driver = class {
     const r = this.r; if (!r || !r.pilot || r.ended) return; const t = r.link.time(); if (t < 0) return;
     const agent = r.pilot.goal !== undefined;
     if (agent) {
-      if (!r.pilot.alive || r.pilot.auto) return;
+      if (!r.pilot.alive || r.pilot.handover) return;
       const st = r.match.map.stations[r.pilot.goal], m = r.stage.hud.mini;
-      const cmd = r.pilot.order(t); if (cmd && this.opt.obey !== false && t > cmd.at + 0.5) { if (m.open) r.small(); else r.big(); this.hold = true; setTimeout(() => this.hold = false, 2500); return; }
-      if (m.open) { this.hold = true; const g = m.game; const k = m.kind; if (k === 0 || (k === 1 && Math.abs(g.needle() - 0.5) < 0.1) || (k === 2 && Math.abs(g.radius() - g.targetRadius) < 0.08)) r.big(); return; }
-      if (r.pilot.workingSince < 0 && this.hold && !(t < r.pilot.gestureUntil)) this.hold = false;
+      const cmd = window.eval("FaCommandPlan").activeAt(r.match.commands, t); if (cmd && this.opt.obey !== false && t > cmd.at + 0.5) { this.hold = false; if (this.gathered !== cmd.index) { this.gathered = cmd.index; this.go(r.match.map.plazaSpot(r.pilot.random)); } return; }
+      if (m.open) { this.hold = true; const g = m.game; const k = m.kind; if (k === 0 || (k === 1 && Math.abs(g.needle() - 0.5) < 0.1) || (k === 2 && Math.abs(g.radius() - g.targetRadius) < 0.08)) r.act(); return; }
+      if (r.pilot.workingSince < 0 && this.hold) this.hold = false;
       if (!st) return;
       const spot = this.spot && this.spotGoal === r.pilot.goal ? this.spot : (this.spotGoal = r.pilot.goal, this.spot = r.match.map.workSpot(st, r.pilot.random));
-      if (r.pilot.atGoal()) { this.path = []; if (this.opt.work !== false) { this.hold = true; r.big(); } }
+      if (r.pilot.atGoal()) { this.path = []; if (this.opt.work !== false) { this.hold = true; r.act(); } }
       else if (!this.path.length) this.go(spot);
     } else {
       if (!this.path.length || Math.random() < 0.02) { const b = r.match.bodies[Math.floor(Math.random() * 30)]; const p = r.match.pose(b.slot, t); this.go({ x: p.x, z: p.z }); }
-      if (r.pilot.ring >= 0 && Math.random() < 0.05) { const before = r.pilot.swings; r.big(); if (r.pilot.swings > before) this.log.push(+t.toFixed(1)); }
-      if (Math.random() < 0.01) r.small();
+      if (r.pilot.ring >= 0 && Math.random() < 0.05) { const before = r.pilot.swings; r.act(); if (r.pilot.swings > before) this.log.push(+t.toFixed(1)); }
     }
   }
 };
