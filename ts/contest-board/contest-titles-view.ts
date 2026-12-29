@@ -37,18 +37,23 @@ class ContestArchiveLoader {
 }
 
 class ContestTitleCards {
-  static html(links: ContestLinkedGame[], tournament: ContestTournament): string {
-    const players = new ContestPlayerTally(links).list();
-    return '<div class="cb-titles">' + ContestTitleBook.TITLES.map((title) => ContestTitleCards.cardHtml(title, title.rows(players, tournament))).join("") + "</div>";
+  static html(links: ContestLinkedGame[], tournament: ContestTournament, streaks: ContestStreakLoader): string {
+    const players = new ContestPlayerTally(links, streaks).list();
+    const foot = streaks.footHtml(ContestTitleCards.matchesOf(links));
+    return '<div class="cb-titles">' + ContestTitleBook.TITLES.map((title) => ContestTitleCards.cardHtml(title, title.rows(players, tournament), title instanceof ContestStreakTitle ? foot : "")).join("") + "</div>";
   }
 
-  private static cardHtml(title: ContestTitle, rows: ContestTitleRow[]): string {
-    const winners = rows.filter((row) => row.rank === 1);
-    const rest = rows.filter((row) => row.rank > 1);
+  static matchesOf(links: ContestLinkedGame[]): TeamBattleArchivedMatch[] {
+    return links.map((link) => link.match).filter((match): match is TeamBattleArchivedMatch => match !== null);
+  }
+
+  private static cardHtml(title: ContestTitle, rows: ContestTitleRow[], foot: string): string {
+    const winners = rows.filter((row) => row.top);
+    const rest = rows.filter((row) => !row.top);
     const rule = title.ruleText() ? '<p class="cb-titlerule">' + title.ruleText() + "</p>" : "";
-    const body = winners.length ? winners.map((row) => ContestTitleCards.winnerHtml(row)).join("") : '<p class="cb-hint">아직 없음</p>';
+    const body = rows.length ? winners.map((row) => ContestTitleCards.winnerHtml(row)).join("") : '<p class="cb-hint">아직 없음</p>';
     const list = rest.length ? "<ol>" + rest.map((row) => ContestTitleCards.rowHtml(row)).join("") + "</ol>" : "";
-    return '<section class="cb-titlecard"><h2>' + title.name + "</h2>" + body + list + rule + "</section>";
+    return '<section class="cb-titlecard"><h2>' + title.name + "</h2>" + body + list + rule + foot + "</section>";
   }
 
   private static winnerHtml(row: ContestTitleRow): string {
@@ -56,7 +61,7 @@ class ContestTitleCards {
   }
 
   private static rowHtml(row: ContestTitleRow): string {
-    return "<li><i>" + row.rank + "위</i><span>" + ContestHtml.escape(row.player.name) + " <small>" + ContestHtml.escape(row.player.cls) + "</small></span><b>" + row.value + "</b><small>" + ContestHtml.escape(row.note) + "</small></li>";
+    return "<li><i>" + row.mark + "</i><span>" + ContestHtml.escape(row.player.name) + " <small>" + ContestHtml.escape(row.player.cls) + "</small></span><b>" + row.value + "</b><small>" + ContestHtml.escape(row.note) + "</small></li>";
   }
 }
 
@@ -148,6 +153,8 @@ class ContestLinkList {
 class ContestTitlesView {
   private readonly loader: ContestArchiveLoader;
   private readonly list = new ContestLinkList();
+  private readonly streaks = new ContestStreakLoader(() => ReplayStore.current(), () => this.render());
+  private links: ContestLinkedGame[] = [];
   private loading = false;
   private loadedFor = "";
   private failed = false;
@@ -199,7 +206,8 @@ class ContestTitlesView {
       return;
     }
     const links = new ContestGameLinker(matches).link(tournament);
-    this.root.innerHTML = this.statusHtml(links) + ContestTitleCards.html(links, tournament) + this.list.html(links, tournament);
+    this.links = links;
+    this.root.innerHTML = this.statusHtml(links) + ContestTitleCards.html(links, tournament, this.streaks) + this.list.html(links, tournament);
   }
 
   private failHtml(): string {
@@ -224,6 +232,7 @@ class ContestTitlesView {
     const key = button.getAttribute("data-key") || "";
     const handlers: Record<string, () => void> = {
       reload: () => { this.load(); },
+      streaks: () => { this.streaks.load(ContestTitleCards.matchesOf(this.links)); },
       all: () => { this.list.toggleAll(); this.render(); },
       open: () => { this.list.toggle(key); this.render(); },
       choose: () => this.saveLink(key, button.getAttribute("data-match")),

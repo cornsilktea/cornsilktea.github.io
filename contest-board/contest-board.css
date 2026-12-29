@@ -196,6 +196,8 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-titlecard li b { font-variant-numeric: tabular-nums; }
 .cb-titlecard li small { font-size: 15px; color: var(--cb-soft); }
 .cb-titlecard li > small { grid-column: 2 / -1; }
+.cb-titlefoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+.cb-titlefoot small { font-size: 15px; color: var(--cb-soft); }
 .cb-titlerule { margin: 8px 0 0; font-size: 14px; color: var(--cb-soft); }
 .cb-linkrow { display: grid; grid-template-columns: 200px 210px auto 1fr auto; gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--cb-line); font-size: 18px; }
 .cb-linkrow small { font-size: 16px; color: var(--cb-soft); }
