@@ -1,7 +1,7 @@
 class FaWords {
   static readonly CAUGHT_IT = "적발!";
   static readonly WAS_ROBOT = "로봇이었다";
-  static readonly EXPOSED = "들켰다!";
+  static readonly EXPOSED = "검거!";
   static readonly ROLE: Readonly<Record<FaRole, string>> = { detective: "감별사", agent: "요원" };
   static readonly DUTY: Readonly<Record<FaRole, string>> = { detective: "숨은 요원 6명을 찾아라", agent: "들키지 말고 임무를 끝내라" };
   static readonly COMMAND = "노란 바닥으로 모여!";
