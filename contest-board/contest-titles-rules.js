@@ -204,11 +204,10 @@ class ContestTitle {
 }
 ContestTitle.SHOWN = 5;
 class ContestSumTitle extends ContestTitle {
-    constructor(name, pick, unit, averageDigits) {
+    constructor(name, pick, unit) {
         super(name);
         this.pick = pick;
         this.unit = unit;
-        this.averageDigits = averageDigits;
     }
     valueOf(player) {
         return this.pick(player);
@@ -217,28 +216,45 @@ class ContestSumTitle extends ContestTitle {
         return Math.round(this.pick(player)).toLocaleString("ko-KR") + this.unit;
     }
     noteText(player) {
-        const average = (this.pick(player) / player.games).toLocaleString("ko-KR", { maximumFractionDigits: this.averageDigits });
+        const average = (this.pick(player) / player.games).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
         return player.games + "경기 · 경기당 " + average;
     }
 }
 class ContestMvpTitle extends ContestSumTitle {
     constructor() {
-        super("MVP 최다", (player) => player.mvps, "회", 1);
+        super("MVP 최다", (player) => player.mvps, "회");
     }
     noteText(player) {
         return player.games + "경기 중";
     }
 }
-class ContestKdaTitle extends ContestTitle {
-    constructor() {
-        super("최고 KDA");
-    }
+class ContestRegularTitle extends ContestTitle {
     ruleText() {
         return "가장 많이 뛴 선수의 절반 이상 경기를 뛴 선수만";
     }
     eligible(players) {
         const most = Math.max(0, ...players.map((player) => player.games));
         return players.filter((player) => player.games * 2 >= most);
+    }
+}
+class ContestAverageTitle extends ContestRegularTitle {
+    constructor(name, pick) {
+        super(name);
+        this.pick = pick;
+    }
+    valueOf(player) {
+        return Math.round(this.pick(player) / player.games);
+    }
+    valueText(player) {
+        return this.valueOf(player).toLocaleString("ko-KR");
+    }
+    noteText(player) {
+        return player.games + "경기 · 합계 " + Math.round(this.pick(player)).toLocaleString("ko-KR");
+    }
+}
+class ContestKdaTitle extends ContestRegularTitle {
+    constructor() {
+        super("최고 KDA");
     }
     valueOf(player) {
         return (player.kills + player.assists) / Math.max(1, player.deaths);
@@ -276,12 +292,12 @@ class ContestMatchName {
 class ContestTitleBook {
 }
 ContestTitleBook.TITLES = [
-    new ContestSumTitle("최다 킬", (player) => player.kills, "킬", 1),
-    new ContestSumTitle("최다 어시스트", (player) => player.assists, "회", 1),
-    new ContestSumTitle("최다 피해량", (player) => player.dmg, "", 0),
+    new ContestSumTitle("최다 킬", (player) => player.kills, "킬"),
+    new ContestSumTitle("최다 어시스트", (player) => player.assists, "회"),
+    new ContestAverageTitle("경기당 피해량", (player) => player.dmg),
     new ContestMvpTitle(),
-    new ContestSumTitle("최다 회복", (player) => player.heal, "", 0),
-    new ContestSumTitle("최다 막은 피해", (player) => player.blocked, "", 0),
+    new ContestAverageTitle("경기당 회복량", (player) => player.heal),
+    new ContestAverageTitle("경기당 막은 피해", (player) => player.blocked),
     new ContestKdaTitle(),
     new ContestBestGameTitle()
 ];

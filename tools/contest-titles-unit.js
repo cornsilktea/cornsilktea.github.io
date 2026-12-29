@@ -80,7 +80,12 @@ class ContestTitlesCheck {
     this.expect("경기마다 MVP 한 명", players.reduce((sum, p) => sum + p.mvps, 0), 15);
     const best = Math.max(...players.map((p) => p.kills));
     this.expect("최다 킬 1위", title("최다 킬")[0].value, best + "킬");
-    this.expect("같은 값이면 모두 1위", title("최다 회복").every((row) => row.rank === 1), true);
+    this.expect("같은 값이면 모두 1위", title("경기당 회복량").every((row) => row.rank === 1), true);
+
+    const regular = players.filter((p) => p.games * 2 >= Math.max(...players.map((q) => q.games)));
+    this.expect("경기당 피해량은 합계를 경기 수로 나눈 순위", title("경기당 피해량")[0].value, Math.max(...regular.map((p) => Math.round(p.dmg / p.games))).toLocaleString("ko-KR"));
+    const burst = this.scene((t, a) => { Object.assign(a.m13.p[0], { 0: "one", 2: "한판만", 8: 99999 }); });
+    this.expect("한 판만 크게 넣은 선수는 경기당 순위에서 뺌", burst.title("경기당 피해량").some((row) => row.player.name === "한판만"), false);
 
     const blank = this.scene((t, a) => { a.m12.p.forEach((line) => { line[0] = ""; }); });
     this.expect("계정 번호가 빠진 판도 같은 학생으로 합침", blank.players.length, players.length);
