@@ -13,6 +13,7 @@
 | `ts/contest-board/contest-board-recorder.ts` | 기록 입력 화면 |
 | `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·기록 담당) |
 | `ts/contest-board/contest-titles-rules.ts` | 타이틀 규칙(경기 찾기 `ContestGameLinker`·합산 `ContestPlayerTally`·타이틀 표 `ContestTitleBook`) |
+| `ts/contest-board/contest-streaks.ts` | 연속 킬(다시보기 녹화 읽기 `ContestStreakLoader`·계산 `ContestStreakCounter`·기기 저장 `ContestStreakShelf`) |
 | `ts/contest-board/contest-titles-view.ts` | 타이틀 화면(경기 기록 읽기·카드·경기 연결 고르기) |
 | `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
 | `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
@@ -80,8 +81,10 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - 메뉴·기록 입력·관리·전광판 모두 오른쪽 위에 공용 전체화면 버튼(`common/fullscreen-keeper.js`)이 있다. 태블릿은 아무 곳이나 누르면 저절로 켜지고, 화면을 옮겨 풀려도 다음 터치에 다시 켜진다. 머리 줄(`.cb-head`)은 버튼 자리만큼 비켜 준다.
 
 ## 대회 타이틀 (2026-12-29 선생님 요청)
-- `대회 관리` → `타이틀`(교사만, `?c=contest&view=titles`). 8종을 5위까지 보여 주고, 같은 값이면 모두 같은 순위다.
+- `대회 관리` → `타이틀`(교사만, `?c=contest&view=titles`). 14종을 5위까지 보여 주고, 같은 값이면 모두 같은 순위다.
 - 순위 기준(같은 날 선생님 결정): 킬·어시스트·MVP 는 대회 **총합**, 피해량·회복량·막은 피해는 **경기당**, KDA 는 총합으로 계산, 한 경기 최다 킬은 가장 많이 넣은 한 판이다. KDA 는 가장 많이 뛴 선수의 절반 이상 경기를 뛴 선수만 센다. 경기당 3종에도 같은 제한을 둔 것은 한 판만 뛴 선수가 1위가 되는 일을 막으려는 제안이다(`ContestRegularTitle`).
+- 추가 6종(같은 날 선생님 요청): 반별 최다 MVP(반마다 한 명, 횟수가 같으면 KDA), 경기당 최소 데스·경기당 받은 피해(절반 이상 출전 제한), 한 경기 최다 피해량, 한 경기 최다 연속 킬, 만능 플레이어(한 판 이상 쓴 캐릭터 종류). 받은 피해가 저장되지 않은 옛 판은 0으로 보지 않고 그 판을 빼고 나눈다.
+- **연속 킬**은 보관소에 없어서 다시보기 녹화(Storage `replays/teambattle/<열쇠>.gz`)의 처치 순서로 센다. 쓰러지면 0으로 돌아가고 같은 팀 처치는 세지 않는다(30번 현상금과 같은 기준). 카드의 `녹화 읽고 계산하기` 를 누를 때만 아직 계산하지 않은 판을 한 번에 4개씩 받고, 결과는 그 기기 `localStorage`(`contest_streaks_v1`)에 남겨 다시 받지 않는다. 녹화가 없거나 읽지 못한 판 수를 카드에 적는다.
 - 30번은 고치지 않았다. 대회에 입력한 경기마다 30번 경기 보관소(`matchArchive/teambattle`)에서 **두 반과 스코어가 같은 대회모드 판**을 찾는다. AI 가 있는 판과 무승부는 뺀다. 한 판은 한 경기에만 연결한다.
 - 반은 방에서 정한 팀 이름으로 읽고, 선수들의 실제 반이 다르면 선수 반을 믿는다(`찾음 (선수 반으로 추정)`).
 - 스코어까지 같은 판이 더 있으면 `고르기 필요`, 없으면 `기록 없음`이다. 둘 다 집계에 넣지 않고 화면 아래 `경기 연결` 에서 선생님이 고른다. 몰수 경기는 선수 기록이 없다.

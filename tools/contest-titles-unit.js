@@ -3,13 +3,14 @@ const fs = require("fs"), vm = require("vm"), path = require("path");
 const { ContestTitlesSeed: Seed } = require("./contest-titles-seed.js");
 
 class ContestTitlesCheck {
-  static NAMES = ["ContestTournamentFactory", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths"];
+  static NAMES = ["ContestTournamentFactory", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader"];
 
   constructor() {
     const root = path.join(__dirname, "..");
-    const files = ["common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-titles-rules.js", "contest-board/contest-titles-view.js"];
+    const files = ["common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-titles-rules.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "contest-board/contest-streaks.js", "contest-board/contest-titles-view.js"];
     const source = files.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n") + "\n;({" + ContestTitlesCheck.NAMES.join(",") + "})";
-    const page = { console, setTimeout, clearTimeout, document: { addEventListener() {} } };
+    this.kept = {};
+    const page = { console, setTimeout, clearTimeout, document: { addEventListener() {} }, Response, Blob, CompressionStream, DecompressionStream, localStorage: { getItem: (key) => this.kept[key] || null, setItem: (key, value) => { this.kept[key] = value; } } };
     page.window = page;
     this.K = vm.runInNewContext(source, page);
     this.passed = 0; this.failed = [];
@@ -19,13 +20,13 @@ class ContestTitlesCheck {
     if (JSON.stringify(got) === JSON.stringify(want)) this.passed++; else this.failed.push(name + " — 결과 " + JSON.stringify(got) + " / 기대 " + JSON.stringify(want));
   }
 
-  scene(change = () => undefined) {
+  scene(change = () => undefined, streaks = { streaksOf: () => null }) {
     const seed = Seed.fill(this.K);
     change(seed.tournament, seed.archive);
     const matches = Object.keys(seed.archive).map((key) => this.K.TeamBattleArchive.decode(seed.archive[key], key));
     const links = new this.K.ContestGameLinker(matches).link(seed.tournament);
     const of = (id, game) => links.find((link) => link.played.matchId === id && link.played.game === game);
-    const players = new this.K.ContestPlayerTally(links).list();
+    const players = new this.K.ContestPlayerTally(links, streaks).list();
     const title = (name) => this.K.ContestTitleBook.TITLES.find((item) => item.name === name).rows(players, seed.tournament);
     return { links, of, players, title, tournament: seed.tournament };
   }
@@ -96,6 +97,69 @@ class ContestTitlesCheck {
     this.expect("경기가 없으면 타이틀도 없음", this.scene((t, a) => { Object.keys(a).forEach((k) => delete a[k]); }).title("최다 킬").length, 0);
   }
 
+  extras() {
+    const calm = this.scene((t, a) => { Object.values(a).forEach((m) => m.p.forEach((line) => { if (line[2] === "1학생나여") line[6] = 0; })); });
+    const fewest = calm.title("경기당 최소 데스");
+    this.expect("데스가 0인 선수가 최소 데스 1위", [fewest[0].player.name, fewest[0].value], ["1학생나여", "0.00데스"]);
+    this.expect("데스가 적은 순서", fewest.every((row, i) => !i || fewest[i - 1].player.deaths / fewest[i - 1].player.games <= row.player.deaths / row.player.games), true);
+    const once = this.scene((t, a) => { Object.assign(a.m13.p[0], { 0: "one", 2: "한판만", 6: 0 }); });
+    this.expect("한 판만 뛴 선수는 최소 데스에서 뺌", once.title("경기당 최소 데스").some((row) => row.player.name === "한판만"), false);
+
+    const old = this.scene((t, a) => { a.m11.p.forEach((line) => { line.length = 17; }); a.m12.p.forEach((line) => { line[17] = 5000; }); });
+    const hurt = old.players.find((p) => p.name === "1학생가여");
+    this.expect("받은 피해가 없는 옛 판은 0이 아니라 빼고 나눔", [hurt.games - hurt.takenGames, old.title("경기당 받은 피해").length > 0], [1, true]);
+
+    const burst = this.scene((t, a) => { Object.assign(a.m13.p[0], { 0: "one", 2: "한판만", 8: 99999 }); });
+    this.expect("한 경기 최다 피해량은 한 판만 뛰어도 받음", [burst.title("한 경기 최다 피해량")[0].player.name, burst.title("한 경기 최다 피해량")[0].value, burst.title("한 경기 최다 피해량")[0].note], ["한판만", "99,999", "1일차 1대전 3경기"]);
+
+    const many = this.scene((t, a) => { Object.values(a).forEach((m, i) => m.p.forEach((line) => { line[4] = line[2] === "1학생가여" ? "c" + i : "knight"; })); });
+    const versatile = many.title("만능 플레이어")[0];
+    this.expect("다른 캐릭터 수를 셈(같은 캐릭터는 한 번)", [versatile.player.name, versatile.value, many.title("만능 플레이어")[1].value], ["1학생가여", versatile.player.games + "종", "1종"]);
+
+    const base = this.scene();
+    const rows = base.title("반별 최다 MVP");
+    const top = (cls) => Math.max(...base.players.filter((p) => p.cls === cls).map((p) => p.mvps));
+    this.expect("반마다 MVP가 가장 많은 선수", rows.map((row) => [row.mark, row.player.cls, row.player.mvps]), rows.map((row) => [row.mark, row.mark, top(row.mark)]));
+    this.expect("반이 겹치지 않음", new Set(rows.map((row) => row.mark)).size, rows.length);
+    const rule = this.K.ContestTitleBook.TITLES.find((item) => item.name === "반별 최다 MVP");
+    const twin = (name, kills) => Object.assign({}, base.players[0], { key: name, name, cls: "1반", mvps: 2, kills, assists: 0, deaths: 1 });
+    this.expect("MVP 횟수가 같으면 KDA로 가림", rule.rows([twin("낮음", 3), twin("높음", 9)], base.tournament).map((row) => row.player.name), ["높음"]);
+  }
+
+  async streaks() {
+    const scene = this.scene();
+    const match = scene.of("L1_1", 1).match;
+    const raw = Seed.fill(this.K).archive.m11;
+    const count = (kills) => Array.from(this.K.ContestStreakCounter.of(Seed.replay(raw, kills), match.players) || ["없음"]);
+    this.expect("쓰러지면 연속 킬이 끊김", count([[0, 3], [0, 4], [3, 0], [0, 3], [0, 4], [0, 5], [3, 1]]), [3, 0, 0, 1, 0, 0]);
+    this.expect("같은 팀 처치는 세지 않음", count([[0, 1], [0, 3]]), [1, 0, 0, 0, 0, 0]);
+    this.expect("처치가 하나도 없는 녹화는 못 읽은 것으로 둠", count([]), ["없음"]);
+    const stranger = Seed.replay(raw); delete stranger.init.players.p0;
+    this.expect("선수를 찾지 못한 녹화도 못 읽은 것으로 둠", this.K.ContestStreakCounter.of(stranger, match.players), null);
+    const guest = Seed.replay(raw, [[0, 3], [0, 4]]); delete guest.init.players.p0.acct;
+    this.expect("계정 번호가 없으면 이름으로 찾음", this.K.ContestStreakCounter.of(guest, match.players)[0], 2);
+
+    const asked = [];
+    const pack = (file) => new Response(new Blob([JSON.stringify(file)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    let broken = true;
+    const store = { download: async (key) => { asked.push(key); if (key === "m12" && broken) throw new Error("끊김"); return pack(Seed.replay(Seed.fill(this.K).archive[key])); } };
+    const matches = scene.links.map((link) => link.match);
+    matches[2].replay = false;
+    const loader = new this.K.ContestStreakLoader(() => store, () => undefined);
+    await loader.load(matches);
+    this.expect("녹화가 있는 판만 한 번씩 읽음", [asked.length, asked.includes("m13")], [14, false]);
+    this.expect("읽지 못한 판과 녹화 없는 판을 알려 줌", ["15경기 중 13경기 계산", "녹화 없음 1경기", "읽지 못함 1경기", "다시 읽기 (1경기)"].every((text) => loader.footHtml(matches).includes(text)), true);
+    broken = false; asked.length = 0;
+    await loader.load(matches);
+    this.expect("다시 읽을 때는 못 읽은 판만", asked, ["m12"]);
+    asked.length = 0;
+    const reopened = new this.K.ContestStreakLoader(() => store, () => undefined);
+    await reopened.load(matches);
+    this.expect("한 번 계산한 판은 다시 받지 않음", asked.length, 0);
+    const best = this.scene(undefined, reopened).title("한 경기 최다 연속 킬")[0];
+    this.expect("연속 킬 타이틀에 값과 경기가 나옴", [/^\d+연속$/.test(best.value), /경기$/.test(best.note)], [true, true]);
+  }
+
   async paging() {
     const all = Array.from({ length: 650 }, (_, i) => ["k" + i, Object.assign(Seed.match(Seed.CREATED + Math.floor(i / 2) * 1000, "1반", "2반", 5, 3))]);
     let reads = 0;
@@ -109,6 +173,8 @@ class ContestTitlesCheck {
   async run() {
     this.finding();
     this.totals();
+    this.extras();
+    await this.streaks();
     await this.paging();
     this.failed.forEach((line) => console.log(" ✗ " + line));
     console.log("대회 타이틀 검사: 통과 " + this.passed + "건, 실패 " + this.failed.length + "건");

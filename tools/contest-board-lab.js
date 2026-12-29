@@ -8,6 +8,8 @@ const seedRules = vm.runInNewContext(fs.readFileSync(path.join(root, "contest-bo
 const titlesSeed = ContestTitlesSeed.fill(seedRules);
 titlesSeed.archive.practice = ContestTitlesSeed.match(ContestTitlesSeed.CREATED, "1반", "2반", 12, 4);
 delete titlesSeed.archive.m53;
+delete titlesSeed.archive.m52.rp;
+titlesSeed.replays = Object.fromEntries(Object.entries(titlesSeed.archive).filter(([, match]) => match.rp).map(([key, match]) => [key, ContestTitlesSeed.replay(match)]));
 const page = fs.readFileSync(path.join(root, "contest-board.html"), "utf8");
 
 const mock = `<script>
@@ -16,6 +18,7 @@ const mock = `<script>
   var role = params.get("role") || "teacher";
   var db = {}; try { db = JSON.parse(localStorage.getItem("lab_db") || "{}"); } catch (e) { db = {}; }
   if (params.get("seed") === "titles") { var seed = ${JSON.stringify(titlesSeed)}; db = { contestBoard: { current: "t1700000000000", tournaments: { t1700000000000: seed.tournament } }, matchArchive: { teambattle: seed.archive } }; }
+  var replays = ${JSON.stringify(titlesSeed.replays)};
   var sources = [];
   function split(path) { return path.split("/").filter(Boolean); }
   function getAt(path) { var node = db; var parts = split(path); for (var i = 0; i < parts.length; i++) { if (node === null || typeof node !== "object") return null; node = node[parts[i]]; if (node === undefined) return null; } return node; }
@@ -28,11 +31,13 @@ const mock = `<script>
     localStorage.setItem("lab_db", JSON.stringify(db));
   }
   window.__lab = { db: function () { return db; }, writes: [], role: role };
-  window.PORTAL_CONFIG = { DB_URL: "https://mock.example/", isReady: function () { return true; } };
+  window.PORTAL_CONFIG = { DB_URL: "https://mock.example/", STORAGE_BUCKET: "mock", isReady: function () { return true; } };
   window.PORTAL_USER = { uid: "u-" + role, email: role === "teacher" ? "teacher@dongma.sen.ms.kr" : "rec1@dongma.sen.ms.kr", name: role, getToken: function () { return Promise.resolve("token"); } };
   if (role === "teacher") localStorage.setItem("portal_teacher", "1"); else localStorage.removeItem("portal_teacher");
   if (role === "recorder") { db.contestBoard = db.contestBoard || {}; db.contestBoard.recorders = { "rec1@dongma,sen,ms,kr": true }; }
   window.fetch = function (url, options) {
+    var replay = decodeURIComponent(String(url)).match(/replays\\/teambattle\\/(.*?)\\.gz/);
+    if (replay) return new Promise(function (resolve) { setTimeout(resolve, 150); }).then(function () { return new Response(new Blob([JSON.stringify(replays[replay[1]])]).stream().pipeThrough(new CompressionStream("gzip"))); });
     var match = String(url).match(/^https:\\/\\/mock\\.example\\/(.*?)\\.json/);
     var p = match ? match[1] : "";
     var method = (options && options.method) || "GET";
@@ -53,6 +58,7 @@ const lab = page
   .replace(/href="common\/theme.css"/, 'href="../common/theme.css"')
   .replace(/href="contest-board\/contest-board.css/, 'href="../contest-board/contest-board.css')
   .replace(/src="common\/(account-match-kit|account-stats|fullscreen-keeper)/g, 'src="../common/$1')
+  .replace(/src="games\//g, 'src="../games/')
   .replace(/src="contest-board\//g, 'src="../contest-board/');
 fs.writeFileSync(path.join(root, ".claude", "contest-board-lab.html"), lab);
 console.log("만듦: .claude/contest-board-lab.html (주소: /.claude/contest-board-lab.html?c=contest&view=admin&role=teacher)");

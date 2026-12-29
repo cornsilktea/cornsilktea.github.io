@@ -21,6 +21,15 @@ interface ContestLinkedGame {
   candidates: TeamBattleArchivedMatch[];
 }
 
+interface ContestBestGame {
+  value: number;
+  at: ContestPlayedGame;
+}
+
+interface ContestStreakSource {
+  streaksOf(matchId: string): number[] | null;
+}
+
 interface ContestPlayerTotal {
   key: string;
   name: string;
@@ -32,13 +41,19 @@ interface ContestPlayerTotal {
   dmg: number;
   heal: number;
   blocked: number;
+  taken: number;
+  takenGames: number;
   mvps: number;
-  bestKills: number;
-  bestKillsAt: ContestPlayedGame | null;
+  chars: Set<string>;
+  bestKills: ContestBestGame;
+  bestDmg: ContestBestGame;
+  bestStreak: ContestBestGame;
 }
 
 interface ContestTitleRow {
   rank: number;
+  mark: string;
+  top: boolean;
   player: ContestPlayerTotal;
   value: string;
   note: string;
@@ -189,9 +204,12 @@ class ContestPlayerTally {
   private readonly totals = new Map<string, ContestPlayerTotal>();
   private readonly uidOfName = new Map<string, string>();
 
-  constructor(links: ContestLinkedGame[]) {
+  constructor(links: ContestLinkedGame[], streaks: ContestStreakSource) {
     this.eachLine(links, (line, cls) => { if (line.uid) this.uidOfName.set(ContestPlayerTally.nameKey(line, cls), line.uid); });
-    this.eachLine(links, (line, cls, link, mvp) => this.add(line, cls, link.played, mvp));
+    this.eachLine(links, (line, cls, link, mvp, index) => {
+      const found = streaks.streaksOf((link.match as TeamBattleArchivedMatch).id);
+      this.add(line, cls, link.played, mvp, found ? found[index] || 0 : 0);
+    });
   }
 
   list(): ContestPlayerTotal[] {
@@ -202,20 +220,20 @@ class ContestPlayerTally {
     return cls + "|" + line.name.trim();
   }
 
-  private eachLine(links: ContestLinkedGame[], visit: (line: AccountPlayerLine, cls: string, link: ContestLinkedGame, mvp: boolean) => void): void {
+  private eachLine(links: ContestLinkedGame[], visit: (line: AccountPlayerLine, cls: string, link: ContestLinkedGame, mvp: boolean, index: number) => void): void {
     for (const link of links) {
       if (!link.match || !link.sides) continue;
       const mvps = TeamBattleScore.shownMvp(link.match.players, link.match.winner);
       link.match.players.forEach((line, index) => {
-        if (!line.ai) visit(line, (link.sides as [string, string])[line.team], link, mvps.includes(index));
+        if (!line.ai) visit(line, (link.sides as [string, string])[line.team], link, mvps.includes(index), index);
       });
     }
   }
 
-  private add(line: AccountPlayerLine, cls: string, played: ContestPlayedGame, mvp: boolean): void {
+  private add(line: AccountPlayerLine, cls: string, played: ContestPlayedGame, mvp: boolean, streak: number): void {
     const nameKey = ContestPlayerTally.nameKey(line, cls);
     const key = line.uid || this.uidOfName.get(nameKey) || nameKey;
-    const total = this.totals.get(key) || { key, name: line.name, cls, games: 0, kills: 0, deaths: 0, assists: 0, dmg: 0, heal: 0, blocked: 0, mvps: 0, bestKills: 0, bestKillsAt: null };
+    const total = this.totals.get(key) || ContestPlayerTally.blank(key, line.name, cls, played);
     total.games += 1;
     total.kills += line.kills;
     total.deaths += line.deaths;
@@ -223,12 +241,25 @@ class ContestPlayerTally {
     total.dmg += line.dmg;
     total.heal += line.heal;
     total.blocked += line.blocked;
-    if (mvp) total.mvps += 1;
-    if (line.kills > total.bestKills) {
-      total.bestKills = line.kills;
-      total.bestKillsAt = played;
+    if (line.taken !== undefined) {
+      total.taken += line.taken;
+      total.takenGames += 1;
     }
+    if (mvp) total.mvps += 1;
+    if (line.char) total.chars.add(line.char);
+    total.bestKills = ContestPlayerTally.better(total.bestKills, line.kills, played);
+    total.bestDmg = ContestPlayerTally.better(total.bestDmg, line.dmg, played);
+    total.bestStreak = ContestPlayerTally.better(total.bestStreak, streak, played);
     this.totals.set(key, total);
+  }
+
+  private static blank(key: string, name: string, cls: string, at: ContestPlayedGame): ContestPlayerTotal {
+    const none: ContestBestGame = { value: 0, at };
+    return { key, name, cls, games: 0, kills: 0, deaths: 0, assists: 0, dmg: 0, heal: 0, blocked: 0, taken: 0, takenGames: 0, mvps: 0, chars: new Set<string>(), bestKills: none, bestDmg: none, bestStreak: none };
+  }
+
+  private static better(best: ContestBestGame, value: number, at: ContestPlayedGame): ContestBestGame {
+    return value > best.value ? { value, at } : best;
   }
 }
 
@@ -242,7 +273,11 @@ abstract class ContestTitle {
   protected abstract noteText(player: ContestPlayerTotal, tournament: ContestTournament): string;
 
   protected eligible(players: ContestPlayerTotal[]): ContestPlayerTotal[] {
-    return players;
+    return players.filter((player) => this.valueOf(player) > 0);
+  }
+
+  protected goodness(player: ContestPlayerTotal): number {
+    return this.valueOf(player);
   }
 
   ruleText(): string {
@@ -250,14 +285,12 @@ abstract class ContestTitle {
   }
 
   rows(players: ContestPlayerTotal[], tournament: ContestTournament): ContestTitleRow[] {
-    const sorted = this.eligible(players).filter((player) => this.valueOf(player) > 0)
-      .sort((a, b) => this.valueOf(b) - this.valueOf(a) || a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name, "ko"));
-    const ranked = sorted.map((player) => ({
-      rank: 1 + sorted.filter((other) => this.valueOf(other) > this.valueOf(player)).length,
-      player,
-      value: this.valueText(player),
-      note: this.noteText(player, tournament)
-    }));
+    const sorted = this.eligible(players)
+      .sort((a, b) => this.goodness(b) - this.goodness(a) || a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name, "ko"));
+    const ranked = sorted.map((player) => {
+      const rank = 1 + sorted.filter((other) => this.goodness(other) > this.goodness(player)).length;
+      return { rank, mark: rank + "위", top: rank === 1, player, value: this.valueText(player), note: this.noteText(player, tournament) };
+    });
     return ranked.filter((row, index) => index < ContestTitle.SHOWN || row.rank === 1);
   }
 }
@@ -282,12 +315,43 @@ class ContestSumTitle extends ContestTitle {
 }
 
 class ContestMvpTitle extends ContestSumTitle {
-  constructor() {
-    super("MVP 최다", (player) => player.mvps, "회");
+  constructor(name: string) {
+    super(name, (player) => player.mvps, "회");
   }
 
   protected noteText(player: ContestPlayerTotal): string {
     return player.games + "경기 중";
+  }
+}
+
+class ContestKda {
+  static of(player: ContestPlayerTotal): number {
+    return (player.kills + player.assists) / Math.max(1, player.deaths);
+  }
+}
+
+class ContestClassMvpTitle extends ContestMvpTitle {
+  constructor() {
+    super("반별 최다 MVP");
+  }
+
+  ruleText(): string {
+    return "반마다 한 명 · 횟수가 같으면 KDA가 높은 선수";
+  }
+
+  rows(players: ContestPlayerTotal[], tournament: ContestTournament): ContestTitleRow[] {
+    const found = this.eligible(players);
+    const classes = Array.from(new Set(found.map((player) => player.cls))).sort((a, b) => a.localeCompare(b, "ko"));
+    return classes.flatMap((cls) => super.rows(found.filter((player) => player.cls === cls), tournament)
+      .filter((row) => row.top).map((row) => Object.assign(row, { mark: cls, top: false })));
+  }
+
+  protected goodness(player: ContestPlayerTotal): number {
+    return player.mvps * 10000 + ContestKda.of(player);
+  }
+
+  protected noteText(player: ContestPlayerTotal): string {
+    return player.games + "경기 중 · KDA " + ContestKda.of(player).toFixed(2);
   }
 }
 
@@ -298,17 +362,21 @@ abstract class ContestRegularTitle extends ContestTitle {
 
   protected eligible(players: ContestPlayerTotal[]): ContestPlayerTotal[] {
     const most = Math.max(0, ...players.map((player) => player.games));
-    return players.filter((player) => player.games * 2 >= most);
+    return players.filter((player) => player.games * 2 >= most && this.measured(player));
+  }
+
+  protected measured(player: ContestPlayerTotal): boolean {
+    return this.valueOf(player) > 0;
   }
 }
 
 class ContestAverageTitle extends ContestRegularTitle {
-  constructor(name: string, private readonly pick: (player: ContestPlayerTotal) => number) {
+  constructor(name: string, private readonly pick: (player: ContestPlayerTotal) => number, private readonly gamesOf = (player: ContestPlayerTotal) => player.games) {
     super(name);
   }
 
   protected valueOf(player: ContestPlayerTotal): number {
-    return Math.round(this.pick(player) / player.games);
+    return Math.round(this.pick(player) / Math.max(1, this.gamesOf(player)));
   }
 
   protected valueText(player: ContestPlayerTotal): string {
@@ -316,7 +384,33 @@ class ContestAverageTitle extends ContestRegularTitle {
   }
 
   protected noteText(player: ContestPlayerTotal): string {
-    return player.games + "경기 · 합계 " + Math.round(this.pick(player)).toLocaleString("ko-KR");
+    return this.gamesOf(player) + "경기 · 합계 " + Math.round(this.pick(player)).toLocaleString("ko-KR");
+  }
+}
+
+class ContestFewestDeathsTitle extends ContestRegularTitle {
+  constructor() {
+    super("경기당 최소 데스");
+  }
+
+  protected valueOf(player: ContestPlayerTotal): number {
+    return player.deaths / player.games;
+  }
+
+  protected goodness(player: ContestPlayerTotal): number {
+    return -this.valueOf(player);
+  }
+
+  protected measured(): boolean {
+    return true;
+  }
+
+  protected valueText(player: ContestPlayerTotal): string {
+    return this.valueOf(player).toFixed(2) + "데스";
+  }
+
+  protected noteText(player: ContestPlayerTotal): string {
+    return player.games + "경기 · 합계 " + player.deaths + "데스";
   }
 }
 
@@ -326,7 +420,7 @@ class ContestKdaTitle extends ContestRegularTitle {
   }
 
   protected valueOf(player: ContestPlayerTotal): number {
-    return (player.kills + player.assists) / Math.max(1, player.deaths);
+    return ContestKda.of(player);
   }
 
   protected valueText(player: ContestPlayerTotal): string {
@@ -339,21 +433,53 @@ class ContestKdaTitle extends ContestRegularTitle {
 }
 
 class ContestBestGameTitle extends ContestTitle {
-  constructor() {
-    super("한 경기 최다 킬");
+  constructor(name: string, private readonly pick: (player: ContestPlayerTotal) => ContestBestGame, private readonly unit: string) {
+    super(name);
   }
 
   protected valueOf(player: ContestPlayerTotal): number {
-    return player.bestKills;
+    return this.pick(player).value;
   }
 
   protected valueText(player: ContestPlayerTotal): string {
-    return player.bestKills + "킬";
+    return Math.round(this.valueOf(player)).toLocaleString("ko-KR") + this.unit;
   }
 
   protected noteText(player: ContestPlayerTotal, tournament: ContestTournament): string {
-    const at = player.bestKillsAt as ContestPlayedGame;
+    const { at } = this.pick(player);
     return ContestMatchName.of(tournament, at.matchId) + " " + at.game + "경기";
+  }
+}
+
+class ContestStreakTitle extends ContestBestGameTitle {
+  constructor() {
+    super("한 경기 최다 연속 킬", (player) => player.bestStreak, "연속");
+  }
+
+  ruleText(): string {
+    return "쓰러지지 않고 이어 간 킬 · 다시보기 녹화로 계산";
+  }
+}
+
+class ContestVersatileTitle extends ContestTitle {
+  constructor() {
+    super("만능 플레이어");
+  }
+
+  ruleText(): string {
+    return "한 판 이상 플레이한 캐릭터 종류";
+  }
+
+  protected valueOf(player: ContestPlayerTotal): number {
+    return player.chars.size;
+  }
+
+  protected valueText(player: ContestPlayerTotal): string {
+    return player.chars.size + "종";
+  }
+
+  protected noteText(player: ContestPlayerTotal): string {
+    return player.games + "경기";
   }
 }
 
@@ -370,10 +496,16 @@ class ContestTitleBook {
     new ContestSumTitle("최다 킬", (player) => player.kills, "킬"),
     new ContestSumTitle("최다 어시스트", (player) => player.assists, "회"),
     new ContestAverageTitle("경기당 피해량", (player) => player.dmg),
-    new ContestMvpTitle(),
+    new ContestMvpTitle("MVP 최다"),
     new ContestAverageTitle("경기당 회복량", (player) => player.heal),
     new ContestAverageTitle("경기당 막은 피해", (player) => player.blocked),
     new ContestKdaTitle(),
-    new ContestBestGameTitle()
+    new ContestBestGameTitle("한 경기 최다 킬", (player) => player.bestKills, "킬"),
+    new ContestClassMvpTitle(),
+    new ContestFewestDeathsTitle(),
+    new ContestAverageTitle("경기당 받은 피해", (player) => player.taken, (player) => player.takenGames),
+    new ContestBestGameTitle("한 경기 최다 피해량", (player) => player.bestDmg, ""),
+    new ContestStreakTitle(),
+    new ContestVersatileTitle()
   ];
 }
