@@ -185,7 +185,7 @@ class FaAccountView implements AccountDialogView<FaAccountNode, FaAccountRecent>
       ])
       + AccountHtml.table(["항목", "합계", "판당 평균"], [
         ["임무 (요원)", String(s.tk), AccountHtml.average(s.tk, s.ga, 1)],
-        ["들킨 횟수 (요원)", String(s.ct), AccountHtml.average(s.ct, s.ga, 1)],
+        ["검거된 횟수 (요원)", String(s.ct), AccountHtml.average(s.ct, s.ga, 1)],
         ["적발 (감별사)", String(s.hc), AccountHtml.average(s.hc, s.gd, 1)],
         ["오판 (감별사)", String(s.hm), AccountHtml.average(s.hm, s.gd, 1)]
       ])
@@ -194,7 +194,7 @@ class FaAccountView implements AccountDialogView<FaAccountNode, FaAccountRecent>
 
   blockBodyHtml(entry: FaAccountRecent): string {
     const me = entry.lines[entry.myIndex];
-    return FaWords.ROLE[me.role] + "<br>" + (me.role === "agent" ? "임무 " + me.tasks + " · 들킴 " + me.caught + " · 최장 " + me.longest + "초" : "적발 " + me.catches + " · 오판 " + me.misses);
+    return FaWords.ROLE[me.role] + "<br>" + (me.role === "agent" ? "임무 " + me.tasks + " · 검거 " + me.caught + " · 최장 " + me.longest + "초" : "적발 " + me.catches + " · 오판 " + me.misses);
   }
 
   resultTitle(entry: FaAccountRecent): string { return FaWords.WIN[entry.winner]; }
@@ -206,7 +206,7 @@ class FaAccountView implements AccountDialogView<FaAccountNode, FaAccountRecent>
     };
     const pick = (role: FaRole, cells: (line: FaAccountLine) => string[]): string[][] => entry.lines.map((line, index) => ({ line, index })).filter((one) => one.line.role === role).map((one) => row(one.line, one.index, cells(one.line)));
     return AccountHtml.table(["감별사", "적발", "오판"], pick("detective", (l) => [String(l.catches), String(l.misses)]))
-      + AccountHtml.table(["요원", "임무", "들킴", "최장 생존"], pick("agent", (l) => [String(l.tasks), String(l.caught), l.longest + "초"]));
+      + AccountHtml.table(["요원", "임무", "검거", "최장 생존"], pick("agent", (l) => [String(l.tasks), String(l.caught), l.longest + "초"]));
   }
 }
 

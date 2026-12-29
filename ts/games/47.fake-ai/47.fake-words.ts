@@ -13,5 +13,5 @@ class FaWords {
   static readonly BACK_IN = "초 뒤 복귀";
   static readonly DOOR = "문 열림";
   static readonly AWARD = { robot: "가장 로봇 같은 사람", sleuth: "명탐정", worker: "일꾼" } as const;
-  static readonly WHY = "왜 들켰을까";
+  static readonly WHY = "왜 검거됐을까";
 }

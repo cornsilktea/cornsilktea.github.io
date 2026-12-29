@@ -15,4 +15,4 @@ FaWords.NEARBY = ["현재 ", "명이 근처에 있습니다"];
 FaWords.BACK_IN = "초 뒤 복귀";
 FaWords.DOOR = "문 열림";
 FaWords.AWARD = { robot: "가장 로봇 같은 사람", sleuth: "명탐정", worker: "일꾼" };
-FaWords.WHY = "왜 들켰을까";
+FaWords.WHY = "왜 검거됐을까";
