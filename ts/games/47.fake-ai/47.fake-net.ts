@@ -75,6 +75,7 @@ interface FaTally { count: number; reactSum: number; reacts: number; turns: numb
 
 class FaObserver {
   static readonly STEP = 0.1;
+  static readonly ALREADY_THERE = 0.3;
   private readonly people = new Map<number, FaTally>();
   private readonly robots: FaTally = FaObserver.empty();
   private readonly before: Array<{ dir: number; motion: number; owner: number }> = [];
@@ -100,10 +101,10 @@ class FaObserver {
   }
 
   private react(body: FaBody, command: FaCommand, pose: FaPose, time: number, tally: FaTally): void {
-    if (command.kind === "gather") return;
     const key = command.index + ":" + body.slot + ":" + body.owner;
     if (this.answered.has(key)) return;
-    const obeyed = pose.motion === FaMotion.OF_COMMAND[command.kind];
+    const obeyed = FaMap.zoneAt(pose.x, pose.z) === "yellow";
+    if (obeyed && time - command.at < FaObserver.ALREADY_THERE) { this.answered.add(key); return; }
     if (!obeyed && time - command.at < FaCommandPlan.WINDOW - 0.2) return;
     this.answered.add(key);
     tally.reactSum += Math.min(FaCommandPlan.WINDOW, time - command.at);

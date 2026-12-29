@@ -178,8 +178,7 @@ class FaRobotBake {
 }
 FaRobotBake.RATE = 30;
 FaRobotBake.CLIPS = [
-    ["Idle_A", true], ["Running_A", true], ["Working_A", true], ["Cheering", true], ["Waving", true], ["Push_Ups", true],
-    ["Sit_Floor_Down", false], ["Sit_Floor_Idle", true], ["Sit_Floor_StandUp", false], ["Hit_B", false],
+    ["Idle_A", true], ["Running_A", true], ["Working_A", true], ["Hit_B", false],
 ];
 class FaRobotActor {
     constructor(bake, slot) {
@@ -222,11 +221,6 @@ class FaRobotActor {
         switch (this.motion) {
             case FaMotion.WALK: return bake.row("Running_A", now * 1.05 + this.offset);
             case FaMotion.WORK: return bake.row("Working_A", age * 1.15);
-            case FaMotion.CHEER: return bake.row("Cheering", age);
-            case FaMotion.WAVE: return bake.row("Waving", age);
-            case FaMotion.PUSHUP: return bake.row("Push_Ups", age);
-            case FaMotion.SIT: return age < bake.seconds("Sit_Floor_Down") / 1.3 ? bake.row("Sit_Floor_Down", age * 1.3) : bake.row("Sit_Floor_Idle", age);
-            case FaMotion.STAND: return bake.row("Sit_Floor_StandUp", age * bake.seconds("Sit_Floor_StandUp") / FaPace.STAND_UP);
             case FaMotion.BROKEN: return age < bake.seconds("Hit_B") ? bake.row("Hit_B", age) : bake.row("Idle_A", now + this.offset);
             default: return bake.row("Idle_A", now + this.offset);
         }
@@ -629,14 +623,14 @@ class FaFigure {
             if (hand)
                 hand.add(this.hammer);
         }
-        const shade = new THREE.Mesh(new THREE.CircleGeometry(0.62, 18), new THREE.MeshBasicMaterial({ color: "#101820", transparent: true, opacity: 0.35, depthWrite: false }));
-        shade.rotation.x = -Math.PI / 2;
-        shade.position.y = 0.03;
-        this.root.add(shade);
-        const label = labels.create(nick, color);
-        label.position.y = 2.55;
-        label.scale.multiplyScalar(1.15);
-        this.root.add(label);
+        this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.62, 18), new THREE.MeshBasicMaterial({ color: "#101820", transparent: true, opacity: 0.35, depthWrite: false }));
+        this.shade.rotation.x = -Math.PI / 2;
+        this.shade.position.y = 0.03;
+        this.root.add(this.shade);
+        this.label = labels.create(nick, color);
+        this.label.position.y = 2.55;
+        this.label.scale.multiplyScalar(1.15);
+        this.root.add(this.label);
         this.stars = new THREE.Group();
         const gold = new THREE.MeshBasicMaterial({ color: "#FFD84A" }), star = FaFigure.starShape(libs);
         for (let k = 0; k < 4; k++) {
@@ -667,6 +661,13 @@ class FaFigure {
         this.animator.play("Melee_2H_Attack_Chop", { once: true, speed: 2.3 });
     }
     bounce(now) { this.bounceAt = now; }
+    standOut() {
+        this.label.material.depthTest = false;
+        this.label.renderOrder = 8;
+        this.label.scale.multiplyScalar(1.1);
+        this.shade.visible = false;
+        this.label.position.y = 2.75;
+    }
     update(pose, now, dt, stunned) {
         this.root.position.set(pose.x, 0, pose.z);
         let turn = (FaDir.yaw(pose.dir) - this.yaw) % (Math.PI * 2);
@@ -694,6 +695,7 @@ class FaPopUp {
         this.x = 0;
         this.z = 0;
         figure.root.visible = false;
+        figure.standOut();
     }
     start(x, z, now) { this.at = now; this.x = x; this.z = z; }
     update(now, dt) {
@@ -701,13 +703,16 @@ class FaPopUp {
         this.figure.root.visible = shown;
         if (!shown)
             return;
-        const k = age - 0.18, height = Math.max(0, 6.2 * k - 8.6 * k * k), fade = Math.max(0, Math.min(1, (FaPopUp.SECONDS - age) / 0.25));
+        const k = age - 0.18, rise = Math.min(1, k / FaPopUp.RISE_SECONDS), height = FaPopUp.HEIGHT * rise * (2 - rise) + Math.sin(k * 5) * 0.08, fade = Math.max(0, Math.min(1, (FaPopUp.SECONDS - age) / 0.25));
         this.figure.update({ x: this.x, z: this.z, dir: 0, motion: FaMotion.IDLE }, now, dt, false);
         this.figure.root.position.y = height;
-        this.figure.root.scale.setScalar(Math.max(0.01, fade));
+        this.figure.root.scale.setScalar(Math.max(0.01, fade * FaPopUp.SIZE));
     }
 }
-FaPopUp.SECONDS = 1.7;
+FaPopUp.SECONDS = 2.8;
+FaPopUp.SIZE = 1.5;
+FaPopUp.HEIGHT = 2.2;
+FaPopUp.RISE_SECONDS = 0.35;
 class FaMarkers {
     constructor(libs) {
         this.scanAt = -10;

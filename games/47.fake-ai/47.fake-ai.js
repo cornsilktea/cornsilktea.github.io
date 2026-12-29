@@ -69,11 +69,10 @@ class FaGame {
         const factory = new CharacterModelFactory(this.libs, assets), map = new FaMap(), clips = new Map(assets.clips);
         library.clips.forEach((clip, name) => clips.set(name, clip));
         const world = new FaWorldView(this.libs, FaDom.el("view"), this.touch, { library, bake: new FaRobotBake(this.libs, library), factory, clips }, map);
-        const input = new FaInput(), hud = new FaHud(() => this.press(true), () => this.press(false));
+        const input = new FaInput(), hud = new FaHud(() => this.act());
         this.stage = { world, hud, input, field: { map, navigator: new FaNavigator(map) } };
         this.backdrop = new FaMenuBackdrop(world, this.stage.field);
-        input.keyboard.onBig = () => this.press(true);
-        input.keyboard.onSmall = () => this.press(false);
+        input.keyboard.onAct = () => this.act();
         input.keyboard.onSide = (step) => { if (this.runner)
             this.runner.side(step); };
         this.profile = new PlayerProfile();
@@ -113,12 +112,8 @@ class FaGame {
         on("btnMute", () => { if (this.stage)
             FaDom.text(FaDom.el("btnMute"), this.stage.hud.sound.toggle() ? "🔇" : "🔊"); });
     }
-    press(big) { if (this.runner) {
-        if (big)
-            this.runner.big();
-        else
-            this.runner.small();
-    } }
+    act() { if (this.runner)
+        this.runner.act(); }
     showScreen(name) {
         this.resetLeave();
         FaDom.show(FaDom.el("startScreen"), name === "start");

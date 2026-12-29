@@ -8,14 +8,12 @@ type FaEvent =
   | { k: "task"; t: number; a: number; s: number; w: number }
   | { k: "hit"; t: number; d: number; b: number; a: number; x: number; z: number; r: number; c: number }
   | { k: "enter"; t: number; a: number; b: number; c: number }
-  | { k: "scan"; t: number; d: number; n: number }
   | { k: "away"; t: number; a: number; x: number; z: number; r: number; c: number }
   | { k: "back"; t: number; a: number }
   | { k: "end"; t: number; w: FaWinner };
 
 type FaPress =
   | { k: "hit"; b: number; n: number }
-  | { k: "scan"; n: number }
   | { k: "task"; s: number; w: number; n: number };
 
 class FaBalance {
@@ -28,7 +26,7 @@ class FaBalance {
   static readonly INTRO_SECONDS = 4;
   static readonly GATE_SECONDS = 8;
   static readonly LAST_SECONDS = 15;
-  static readonly GAUGE = 25;
+  static readonly GAUGE = 22;
   static readonly TASK_GAIN = 1;
   static readonly MISS_GAIN = 1;
   static readonly CATCH_LOSS = 2;
@@ -45,10 +43,9 @@ class FaBalance {
   static readonly FLASH_DELAY = 2;
   static readonly FLASH_SECONDS = 1.6;
   static readonly SCAN_RADIUS = 8;
-  static readonly SCAN_SHOW = 1.5;
-  static readonly SCAN_COOLDOWN = 20;
-  static readonly AUTO_SECONDS = 6;
-  static readonly AUTO_COOLDOWN = 20;
+  static readonly SCAN_EVERY = 10;
+  static readonly SCAN_SWEEP = 0.6;
+  static readonly SCAN_SHOW = 3;
   static readonly TASK_SLACK = 2.4;
   static readonly AWAY_SECONDS = 1;
 
@@ -120,7 +117,6 @@ class FaSeat {
   catches = 0;
   misses = 0;
   stunUntil = -Infinity;
-  scanAt = -Infinity;
   lastTaskAt = -Infinity;
 
   constructor(readonly index: number, readonly record: FaSeatRecord) { this.role = FaBalance.roleOf(index); }
@@ -181,7 +177,7 @@ class FaMatch {
 
   private planFrom(start: FaPlanStart): FaPlan { return new FaPlan(this.map, this.navigator, this.commands, start); }
 
-  autoPlan(pose: FaPose, at: number, seed: number): FaPlan {
+  carryOn(pose: FaPose, at: number, seed: number): FaPlan {
     return this.planFrom({ at, x: pose.x, z: pose.z, dir: pose.dir, seed, goal: -1, bot: false, broken: 0 });
   }
 
@@ -214,7 +210,6 @@ class FaMatch {
       case "task": this.applyTask(event); break;
       case "hit": this.applyHit(event); break;
       case "enter": this.applyEnter(event); break;
-      case "scan": this.seats[event.d].scanAt = event.t; break;
       case "away": this.applyAway(event); break;
       case "back": this.applyBack(event); break;
       case "end": this.applyEnd(event); break;
@@ -376,11 +371,10 @@ class FaReferee {
 
   private farBody(time: number): number {
     const at = time + FaReferee.ENTER_LEAD, detectives = this.match.seats.filter((s) => s.role === "detective").map((s) => this.match.detectivePose(s.index));
-    const command = FaCommandPlan.activeAt(this.match.commands, at);
     const list = this.match.bodies.filter((body) => body.owner < 0 && this.match.visible(body.slot, at - 1) && at > body.brokenUntil + 1).map((body) => {
       const pose = this.match.pose(body.slot, at);
       const gap = Math.min(...detectives.map((d) => Math.hypot(d.x - pose.x, d.z - pose.z)));
-      return { slot: body.slot, gap: gap - (pose.motion === FaMotion.WORK || (command && pose.motion > FaMotion.WORK) ? 6 : 0) };
+      return { slot: body.slot, gap: gap - (pose.motion === FaMotion.WORK ? 6 : 0) };
     }).sort((a, b) => b.gap - a.gap).slice(0, FaReferee.FAR_CHOICES);
     return list.length ? list[this.random.index(list.length)].slot : -1;
   }
@@ -389,7 +383,6 @@ class FaReferee {
     const seat = this.match.seats[seatIndex];
     if (!seat || seat.driven || this.match.winner || time < 0) return;
     if (press.k === "hit") this.hit(seat, press.b, time, this.match.detectivePose(seatIndex));
-    else if (press.k === "scan") this.scan(seat, time);
     else this.task(seat, press.s, press.w, time);
     this.checkEnd(time);
   }
@@ -401,12 +394,6 @@ class FaReferee {
     const pose = match.pose(slot, time);
     if (Math.hypot(pose.x - from.x, pose.z - from.z) > FaBalance.HAMMER_REACH + FaBalance.HAMMER_SLACK) return;
     this.send({ k: "hit", t: FaReferee.round(time), d: seat.index, b: slot, a: body.owner, x: FaReferee.round(pose.x), z: FaReferee.round(pose.z), r: pose.dir, c: this.seed() });
-  }
-
-  private scan(seat: FaSeat, time: number): void {
-    if (seat.role !== "detective" || time - seat.scanAt < FaBalance.SCAN_COOLDOWN - 0.4 || time < FaBalance.GATE_SECONDS - 0.3) return;
-    const pose = this.match.detectivePose(seat.index);
-    this.send({ k: "scan", t: FaReferee.round(time), d: seat.index, n: this.match.agentsWithin(pose.x, pose.z, FaBalance.SCAN_RADIUS, time) });
   }
 
   private task(seat: FaSeat, stationIndex: number, seconds: number, time: number): void {
@@ -439,6 +426,9 @@ class FaBotSleuth {
   static readonly GUESS = 0.12;
   static readonly IDLE_GUESS_SECONDS = 6;
   static readonly FORGET = 0.985;
+  static readonly LATE_WORK = 1.95;
+  static readonly LATE_ARRIVAL = 5;
+  static readonly DISOBEYED = 0.9;
   pose: FaPose;
   private readonly suspicion = new Map<number, number>();
   private readonly workEnd = new Map<number, { station: number; at: number }>();
@@ -483,7 +473,7 @@ class FaBotSleuth {
       const pose = this.near(body.slot, time, FaBotSleuth.SIGHT);
       if (!pose) { this.wasWorking.delete(body.slot); return; }
       this.watchWork(body.slot, pose, time);
-      if (command && command.kind !== "gather") this.watchCommand(body.slot, pose, time - command.at, FaMotion.OF_COMMAND[command.kind]);
+      if (command) this.watchCommand(body.slot, pose, time - command.at);
     });
     while (this.flashesSeen < this.match.flashes.length && this.match.flashes[this.flashesSeen].at <= time) this.readFlash(this.match.flashes[this.flashesSeen++]);
   }
@@ -499,11 +489,13 @@ class FaBotSleuth {
     }
   }
 
-  private watchCommand(slot: number, pose: FaPose, elapsed: number, motion: number): void {
+  private watchCommand(slot: number, pose: FaPose, elapsed: number): void {
     if (elapsed < 0.4) { if (!this.commandSeen.has(slot) && this.random.chance(FaBotSleuth.FALSE_ALARM)) this.add(slot, 0.8); this.commandSeen.add(slot); return; }
-    if (!this.commandSeen.has(slot) || this.reacted.has(slot)) return;
-    if (pose.motion === motion) { this.reacted.add(slot); if (elapsed > 1.95 && this.noticed(slot, this.commandIndex)) this.add(slot, Math.min(1.1, (elapsed - 1.7) * 0.8)); return; }
-    if (elapsed > 3.4 && pose.motion !== FaMotion.BROKEN) { this.reacted.add(slot); if (this.noticed(slot, this.commandIndex)) this.add(slot, 0.9); }
+    if (this.reacted.has(slot) || pose.motion === FaMotion.BROKEN) return;
+    const stillWorking = elapsed > FaBotSleuth.LATE_WORK && pose.motion === FaMotion.WORK, neverCame = elapsed > FaBotSleuth.LATE_ARRIVAL && FaMap.zoneAt(pose.x, pose.z) !== "yellow" && pose.motion !== FaMotion.WALK;
+    if (!stillWorking && !neverCame) return;
+    this.reacted.add(slot);
+    if (this.noticed(slot, this.commandIndex)) this.add(slot, FaBotSleuth.DISOBEYED);
   }
 
   private readFlash(flash: FaFlash): void {

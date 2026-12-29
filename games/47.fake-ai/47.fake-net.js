@@ -90,12 +90,14 @@ class FaObserver {
         });
     }
     react(body, command, pose, time, tally) {
-        if (command.kind === "gather")
-            return;
         const key = command.index + ":" + body.slot + ":" + body.owner;
         if (this.answered.has(key))
             return;
-        const obeyed = pose.motion === FaMotion.OF_COMMAND[command.kind];
+        const obeyed = FaMap.zoneAt(pose.x, pose.z) === "yellow";
+        if (obeyed && time - command.at < FaObserver.ALREADY_THERE) {
+            this.answered.add(key);
+            return;
+        }
         if (!obeyed && time - command.at < FaCommandPlan.WINDOW - 0.2)
             return;
         this.answered.add(key);
@@ -119,3 +121,4 @@ class FaObserver {
     crowd() { return FaObserver.numbers(this.robots); }
 }
 FaObserver.STEP = 0.1;
+FaObserver.ALREADY_THERE = 0.3;
