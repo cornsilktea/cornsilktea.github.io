@@ -12,6 +12,8 @@
 | `ts/contest-board/contest-board-board.ts` | 전광판 화면(리그전·플레이오프)·새 결과 탭 제목 알림 |
 | `ts/contest-board/contest-board-recorder.ts` | 기록 입력 화면 |
 | `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·기록 담당) |
+| `ts/contest-board/contest-titles-rules.ts` | 타이틀 규칙(경기 찾기 `ContestGameLinker`·합산 `ContestPlayerTally`·타이틀 표 `ContestTitleBook`) |
+| `ts/contest-board/contest-titles-view.ts` | 타이틀 화면(경기 기록 읽기·카드·경기 연결 고르기) |
 | `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
 | `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
 | `contest-board/contest-board.css` | 화면 스타일(2026-12-27 HTML 에서 분리). 고치면 HTML 의 `?v=` 를 올린다 |
@@ -76,3 +78,13 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 
 ## 전체화면 버튼 (2026-12-28 선생님 요청)
 - 메뉴·기록 입력·관리·전광판 모두 오른쪽 위에 공용 전체화면 버튼(`common/fullscreen-keeper.js`)이 있다. 태블릿은 아무 곳이나 누르면 저절로 켜지고, 화면을 옮겨 풀려도 다음 터치에 다시 켜진다. 머리 줄(`.cb-head`)은 버튼 자리만큼 비켜 준다.
+
+## 대회 타이틀 (2026-12-29 선생님 요청)
+- `대회 관리` → `타이틀`(교사만, `?c=contest&view=titles`). 최다 킬·어시스트·피해량·MVP·회복·막은 피해, 최고 KDA, 한 경기 최다 킬을 5위까지 보여 준다. 같은 값이면 모두 같은 순위다. 순위는 합계로 정하고 경기당 평균은 참고로 적는다. KDA 는 가장 많이 뛴 선수의 절반 이상 경기를 뛴 선수만 센다.
+- 30번은 고치지 않았다. 대회에 입력한 경기마다 30번 경기 보관소(`matchArchive/teambattle`)에서 **두 반과 스코어가 같은 대회모드 판**을 찾는다. AI 가 있는 판과 무승부는 뺀다. 한 판은 한 경기에만 연결한다.
+- 반은 방에서 정한 팀 이름으로 읽고, 선수들의 실제 반이 다르면 선수 반을 믿는다(`찾음 (선수 반으로 추정)`).
+- 스코어까지 같은 판이 더 있으면 `고르기 필요`, 없으면 `기록 없음`이다. 둘 다 집계에 넣지 않고 화면 아래 `경기 연결` 에서 선생님이 고른다. 몰수 경기는 선수 기록이 없다.
+- 고른 것은 `contestBoard/tournaments/<대회>/links/<대전>/<g번호>` 에 보관소 열쇠 또는 `none`(집계에서 빼기)으로 저장한다. 교사만 쓸 수 있고 **DB 규칙은 바뀌지 않았다**.
+- 보관소는 화면을 열 때 한 번, `경기 기록 다시 읽기` 를 누를 때 한 번 읽는다(대회 만든 날 0시부터, 300판씩). 주기적으로 읽지 않는다.
+- 검사: `node tools/contest-titles-unit.js`. 화면 시험은 `contest-board-lab.html?c=contest&view=titles&role=teacher&seed=titles`(시험 자료는 `tools/contest-titles-seed.js`).
+- 실제 Firebase 의 대회 기록으로는 아직 확인하지 못했다.

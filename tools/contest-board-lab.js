@@ -1,7 +1,13 @@
 // 대회 관리·전광판 시험 화면 만들기. 실행: node tools/contest-board-lab.js → .claude/contest-board-lab.html
-// 실제 Firebase 대신 메모리 DB(fetch·EventSource 흉내)를 쓴다. 주소 끝 &role=teacher|recorder|none 으로 계정을 고른다.
+// 실제 Firebase 대신 메모리 DB(fetch·EventSource 흉내)를 쓴다. 주소 끝 &role=teacher|recorder|none 으로 계정을 고른다. &view=titles&seed=titles 는 타이틀 시험 자료로 시작한다.
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
+const vm = require("vm");
+const { ContestTitlesSeed } = require("./contest-titles-seed.js");
+const seedRules = vm.runInNewContext(fs.readFileSync(path.join(root, "contest-board/contest-board-rules.js"), "utf8") + ";({ContestTournamentFactory})");
+const titlesSeed = ContestTitlesSeed.fill(seedRules);
+titlesSeed.archive.practice = ContestTitlesSeed.match(ContestTitlesSeed.CREATED, "1반", "2반", 12, 4);
+delete titlesSeed.archive.m53;
 const page = fs.readFileSync(path.join(root, "contest-board.html"), "utf8");
 
 const mock = `<script>
@@ -9,6 +15,7 @@ const mock = `<script>
   var params = new URLSearchParams(location.search);
   var role = params.get("role") || "teacher";
   var db = {}; try { db = JSON.parse(localStorage.getItem("lab_db") || "{}"); } catch (e) { db = {}; }
+  if (params.get("seed") === "titles") { var seed = ${JSON.stringify(titlesSeed)}; db = { contestBoard: { current: "t1700000000000", tournaments: { t1700000000000: seed.tournament } }, matchArchive: { teambattle: seed.archive } }; }
   var sources = [];
   function split(path) { return path.split("/").filter(Boolean); }
   function getAt(path) { var node = db; var parts = split(path); for (var i = 0; i < parts.length; i++) { if (node === null || typeof node !== "object") return null; node = node[parts[i]]; if (node === undefined) return null; } return node; }
@@ -45,6 +52,7 @@ const lab = page
   .replace('<script charset="utf-8" src="common/account-login.js"></script>', "")
   .replace(/href="common\/theme.css"/, 'href="../common/theme.css"')
   .replace(/href="contest-board\/contest-board.css/, 'href="../contest-board/contest-board.css')
+  .replace(/src="common\/(account-match-kit|account-stats|fullscreen-keeper)/g, 'src="../common/$1')
   .replace(/src="contest-board\//g, 'src="../contest-board/');
 fs.writeFileSync(path.join(root, ".claude", "contest-board-lab.html"), lab);
 console.log("만듦: .claude/contest-board-lab.html (주소: /.claude/contest-board-lab.html?c=contest&view=admin&role=teacher)");

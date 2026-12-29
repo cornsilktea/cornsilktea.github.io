@@ -290,6 +290,9 @@ class ContestBoardStore {
             return false;
         }
     }
+    async readArchive(from, until, limit) {
+        return (await this.api.readRange(TeamBattleArchive.ROOT, "at", from, until, limit, await this.token())) || {};
+    }
     async readRecorders() {
         try {
             const map = await this.api.read(ContestBoardPaths.recorders(), await this.token());
@@ -313,6 +316,6 @@ class ContestTournamentCodec {
             const match = raw.matches[id];
             matches[id] = Object.assign({}, match, { games: match.games || {} });
         }
-        return { meta: Object.assign({}, raw.meta, { seeds }), classes, matches };
+        return { meta: Object.assign({}, raw.meta, { seeds }), classes, matches, links: raw.links || {} };
     }
 }

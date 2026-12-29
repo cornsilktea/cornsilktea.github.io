@@ -30,6 +30,7 @@ interface ContestTournament {
   meta: ContestTournamentMeta;
   classes: string[];
   matches: Record<string, ContestMatchData>;
+  links?: Record<string, Record<string, string>>;
 }
 
 interface ContestMatchState {

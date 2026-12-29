@@ -65,6 +65,13 @@ class ContestBoardApi {
     return (await response.json()) as T | null;
   }
 
+  async readRange<T>(path: string, orderBy: string, from: number, until: number, limit: number, token: string): Promise<T | null> {
+    const range = "&orderBy=" + encodeURIComponent(JSON.stringify(orderBy)) + "&startAt=" + from + (until ? "&endAt=" + until : "") + "&limitToLast=" + limit;
+    const response = await this.request(this.address(path, token) + range, { cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    return (await response.json()) as T | null;
+  }
+
   async put(path: string, value: unknown, token: string): Promise<void> {
     await this.write("PUT", path, value, token);
   }
