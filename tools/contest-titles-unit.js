@@ -1,0 +1,114 @@
+// 대회 타이틀(경기 찾기·합산) 검사. 실행: npx tsc -p . 다음 node tools/contest-titles-unit.js
+const fs = require("fs"), vm = require("vm"), path = require("path");
+const { ContestTitlesSeed: Seed } = require("./contest-titles-seed.js");
+
+class ContestTitlesCheck {
+  static NAMES = ["ContestTournamentFactory", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths"];
+
+  constructor() {
+    const root = path.join(__dirname, "..");
+    const files = ["common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-titles-rules.js", "contest-board/contest-titles-view.js"];
+    const source = files.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n") + "\n;({" + ContestTitlesCheck.NAMES.join(",") + "})";
+    const page = { console, setTimeout, clearTimeout, document: { addEventListener() {} } };
+    page.window = page;
+    this.K = vm.runInNewContext(source, page);
+    this.passed = 0; this.failed = [];
+  }
+
+  expect(name, got, want) {
+    if (JSON.stringify(got) === JSON.stringify(want)) this.passed++; else this.failed.push(name + " — 결과 " + JSON.stringify(got) + " / 기대 " + JSON.stringify(want));
+  }
+
+  scene(change = () => undefined) {
+    const seed = Seed.fill(this.K);
+    change(seed.tournament, seed.archive);
+    const matches = Object.keys(seed.archive).map((key) => this.K.TeamBattleArchive.decode(seed.archive[key], key));
+    const links = new this.K.ContestGameLinker(matches).link(seed.tournament);
+    const of = (id, game) => links.find((link) => link.played.matchId === id && link.played.game === game);
+    const players = new this.K.ContestPlayerTally(links).list();
+    const title = (name) => this.K.ContestTitleBook.TITLES.find((item) => item.name === name).rows(players, seed.tournament);
+    return { links, of, players, title, tournament: seed.tournament };
+  }
+
+  finding() {
+    const base = this.scene();
+    this.expect("모든 경기를 자동으로 찾음", base.links.map((link) => link.status + ":" + link.match.id), [1, 2, 3, 4, 5].flatMap((o) => [1, 2, 3].map((g) => "auto:m" + o + g)));
+    this.expect("진영이 바뀐 2경기도 반을 바르게 읽음", Array.from(base.of("L1_1", 2).sides), ["2반", "1반"]);
+
+    const swapped = this.scene((t, a) => { a.m11 = Seed.match(a.m11.at, "2반", "1반", 4, 12, { squad: "여" }); });
+    this.expect("진영을 거꾸로 앉아도 반 기준으로 찾음", swapped.of("L1_1", 1).status, "auto");
+
+    const noise = this.scene((t, a) => {
+      a.random = Seed.match(a.m11.at - 9000, "1반", "2반", 12, 4, { head: { mode: "random" } });
+      a.withAi = Seed.match(a.m11.at - 8000, "1반", "2반", 12, 4, { head: { ai: 1 } });
+      a.guess = Seed.match(a.m11.at - 7000, "1반", "2반", 12, 4, { named: false });
+    });
+    this.expect("대회모드가 아닌 판·AI 판·반 이름 없는 연습 판보다 지정한 판을 고름", noise.of("L1_1", 1).match.id, "m11");
+
+    const twice = this.scene((t, a) => { a.practice = Seed.match(a.m11.at - 9000, "1반", "2반", 12, 4); });
+    this.expect("똑같은 판이 둘이면 고르게 함", [twice.of("L1_1", 1).status, twice.of("L1_1", 1).candidates.slice(0, 2).map((m) => m.id).sort()], ["choose", ["m11", "practice"]]);
+
+    const picked = this.scene((t, a) => { a.practice = Seed.match(a.m11.at - 9000, "1반", "2반", 12, 4); t.links = { L1_1: { g1: "m11" } }; });
+    this.expect("고른 판을 씀", [picked.of("L1_1", 1).status, picked.of("L1_1", 1).match.id], ["picked", "m11"]);
+
+    const unnamed = this.scene((t, a) => { delete a.m11.tn; });
+    this.expect("반 이름이 없으면 선수 반으로 추정", [unnamed.of("L1_1", 1).status, unnamed.of("L1_1", 1).match.id], ["guessed", "m11"]);
+
+    const stale = this.scene((t, a) => { a.m11.tn = { blue: "4반", red: "5반" }; });
+    this.expect("반 이름을 안 바꾼 판은 선수 반을 믿음", [stale.of("L1_1", 1).status, stale.of("L1_1", 1).match.id], ["guessed", "m11"]);
+
+    const lost = this.scene((t, a) => { delete a.m11; });
+    this.expect("기록이 없으면 없다고 함", [lost.of("L1_1", 1).status, lost.of("L1_1", 1).match], ["missing", null]);
+
+    const typo = this.scene((t) => { t.matches.L1_1.games.g1.kills["1반"] = 13; });
+    this.expect("스코어를 잘못 적은 경기는 확인 필요로 두고 후보에 보임", [typo.of("L1_1", 1).status, typo.of("L1_1", 1).candidates.some((m) => m.id === "m11")], ["missing", true]);
+
+    const out = this.scene((t) => { t.matches.L1_1.games.g1 = { winner: "1반", kills: { "1반": 10, "2반": 0 }, forfeit: "2반" }; t.links = { L1_2: { g1: "none" } }; });
+    this.expect("몰수와 제외한 경기는 집계하지 않음", [out.of("L1_1", 1).status, out.of("L1_2", 1).status, out.links.filter((l) => l.match).length], ["forfeit", "skipped", 13]);
+
+    const same = this.scene((t, a) => {
+      t.matches.L1_1.games.g2.kills = { "1반": 12, "2반": 4 };
+      a.m12 = Seed.match(a.m12.at, "2반", "1반", 4, 12, { squad: "여" });
+    });
+    this.expect("스코어가 같은 두 경기는 시간 순서로 하나씩", [same.of("L1_1", 1).match.id, same.of("L1_1", 2).match.id], ["m11", "m12"]);
+  }
+
+  totals() {
+    const { players, title, links } = this.scene();
+    const allKills = links.reduce((sum, link) => sum + link.match.score[0] + link.match.score[1], 0);
+    this.expect("합계 킬이 모든 판의 합과 같음", players.reduce((sum, p) => sum + p.kills, 0), allKills);
+    this.expect("경기마다 MVP 한 명", players.reduce((sum, p) => sum + p.mvps, 0), 15);
+    const best = Math.max(...players.map((p) => p.kills));
+    this.expect("최다 킬 1위", title("최다 킬")[0].value, best + "킬");
+    this.expect("같은 값이면 모두 1위", title("최다 회복").every((row) => row.rank === 1), true);
+
+    const blank = this.scene((t, a) => { a.m12.p.forEach((line) => { line[0] = ""; }); });
+    this.expect("계정 번호가 빠진 판도 같은 학생으로 합침", blank.players.length, players.length);
+
+    const kda = this.scene((t, a) => { a.m13.p[0][2] = "한판만"; a.m13.p[0][0] = "one"; a.m13.p[0][5] = 90; a.m13.p[0][6] = 0; });
+    this.expect("한 경기 최다 킬은 경기 이름을 보여 줌", [kda.title("한 경기 최다 킬")[0].player.name, kda.title("한 경기 최다 킬")[0].note], ["한판만", "1일차 1대전 3경기"]);
+    this.expect("너무 적게 뛴 선수는 KDA에서 뺌", kda.title("최고 KDA").some((row) => row.player.name === "한판만"), false);
+    this.expect("경기가 없으면 타이틀도 없음", this.scene((t, a) => { Object.keys(a).forEach((k) => delete a[k]); }).title("최다 킬").length, 0);
+  }
+
+  async paging() {
+    const all = Array.from({ length: 650 }, (_, i) => ["k" + i, Object.assign(Seed.match(Seed.CREATED + Math.floor(i / 2) * 1000, "1반", "2반", 5, 3))]);
+    let reads = 0;
+    const store = { readArchive: async (from, until, limit) => { reads++; return Object.fromEntries(all.filter(([, m]) => m.at >= from && (!until || m.at <= until)).slice(-limit)); } };
+    const loader = new this.K.ContestArchiveLoader(store);
+    await loader.load(Seed.CREATED);
+    this.expect("나눠 읽어도 빠지는 판이 없음", [loader.matches().length, reads], [650, 3]);
+    this.expect("대회를 만든 날 0시(한국)부터 읽음", this.K.ContestArchiveLoader.dayStartOf(Date.UTC(2026, 11, 28, 3)), Date.UTC(2026, 11, 27, 15));
+  }
+
+  async run() {
+    this.finding();
+    this.totals();
+    await this.paging();
+    this.failed.forEach((line) => console.log(" ✗ " + line));
+    console.log("대회 타이틀 검사: 통과 " + this.passed + "건, 실패 " + this.failed.length + "건");
+    if (this.failed.length) process.exit(1);
+  }
+}
+
+new ContestTitlesCheck().run();

@@ -65,6 +65,10 @@ class ContestRulesCheck {
     this.expect("대회 이름 바꾸기", false, league, RECORDER, { "meta/title": "장난" });
     this.expect("실격 처리", false, league, RECORDER, { "meta/disqualified/1반": true });
     this.expect("이상한 시드", false, closed, RECORDER, Object.assign(this.playoffStart(), { "meta/seeds": ["9반", "1반", "2반", "3반", "4반"] }));
+    const link = { "links/L1_1/g1": "m1" };
+    this.expect("교사 타이틀 경기 연결", true, league, TEACHER, link);
+    this.expect("기록 담당 타이틀 경기 연결", false, league, RECORDER, link);
+    this.expect("일반 학생 타이틀 경기 연결", false, league, STUDENT, link);
     this.expect("교사 실격 처리", true, league, TEACHER, { "meta/disqualified/1반": true });
     console.log((this.failed ? "실패 " + this.failed + "건, " : "") + "대회 데이터베이스 규칙 검사 통과 " + this.passed + "건");
     process.exitCode = this.failed ? 1 : 0;
