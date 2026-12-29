@@ -69,12 +69,15 @@ class FaMap {
   static readonly HALF_X = 26;
   static readonly HALF_Z = 18;
   static readonly BODY = 0.45;
-  static readonly PLAZA = { x: 6, z: 4.5 };
+  static readonly PLAZA = { x: 6, z: 4 };
+  static readonly SIDE_X = 10;
+  static readonly TILE = 2;
+  static readonly PEN = 2.5;
   static readonly WORK_REACH = 1.35;
   static readonly BENCH = { long: 3, deep: 1.5 };
   static readonly DOCKS: readonly FaPoint[] = [{ x: -23.6, z: 6.5 }, { x: 23.6, z: -6.5 }];
   static readonly DOCK_DIRS: readonly number[] = [4, 12];
-  static readonly DETECTIVE_SPAWNS: readonly FaPoint[] = [{ x: -1.6, z: 15.4 }, { x: 1.6, z: 15.4 }];
+  static readonly DETECTIVE_SPAWNS: readonly FaPoint[] = [{ x: -1.1, z: 0 }, { x: 1.1, z: 0 }];
 
   private static readonly STATION_SPOTS: ReadonlyArray<[number, number, boolean]> = [
     [-19, -12, false], [-21.5, 0, true], [-18, 12.5, false], [-6, -13.2, false],
@@ -100,7 +103,7 @@ class FaMap {
   readonly solids: readonly FaBox[];
   private readonly nearby: ReadonlyArray<readonly FaBox[]>;
 
-  constructor() {
+  constructor(private readonly penned: boolean = false) {
     this.stations = FaMap.STATION_SPOTS.map(([x, z, upright], index) => {
       const w = (upright ? FaMap.BENCH.deep : FaMap.BENCH.long) / 2, d = (upright ? FaMap.BENCH.long : FaMap.BENCH.deep) / 2;
       return { index, x, z, upright, zone: FaMap.zoneAt(x, z), box: { x0: x - w, x1: x + w, z0: z - d, z1: z + d, kind: "bench" } };
@@ -118,13 +121,14 @@ class FaMap {
 
   static zoneAt(x: number, z: number): FaZoneName {
     if (Math.abs(x) <= FaMap.PLAZA.x && Math.abs(z) <= FaMap.PLAZA.z) return "yellow";
-    if (x < -10.5) return "red";
-    if (x > 10.5) return "blue";
+    if (x < -FaMap.SIDE_X) return "red";
+    if (x > FaMap.SIDE_X) return "blue";
     return z < 0 ? "green" : "gray";
   }
 
   free(x: number, z: number, radius: number): boolean {
     if (Math.abs(x) > FaMap.HALF_X - radius || Math.abs(z) > FaMap.HALF_Z - radius) return false;
+    if (this.penned && x * x + z * z < (FaMap.PEN + radius) * (FaMap.PEN + radius)) return false;
     for (const box of this.nearby[Math.floor(z + FaMap.HALF_Z) * FaMap.HALF_X * 2 + Math.floor(x + FaMap.HALF_X)]) {
       const dx = x < box.x0 ? box.x0 - x : x > box.x1 ? x - box.x1 : 0;
       const dz = z < box.z0 ? box.z0 - z : z > box.z1 ? z - box.z1 : 0;
@@ -188,12 +192,15 @@ class FaMap {
   }
 
   plazaSpot(random: FaRandom): FaPoint {
-    return { x: random.between(-FaMap.PLAZA.x + 0.7, FaMap.PLAZA.x - 0.7), z: random.between(-FaMap.PLAZA.z + 0.7, FaMap.PLAZA.z - 0.7) };
+    let spot = { x: 0, z: 0 };
+    do spot = { x: random.between(-FaMap.PLAZA.x + 0.7, FaMap.PLAZA.x - 0.7), z: random.between(-FaMap.PLAZA.z + 0.7, FaMap.PLAZA.z - 0.7) };
+    while (!this.free(spot.x, spot.z, FaMap.BODY));
+    return spot;
   }
 
   openSpot(random: FaRandom): FaPoint {
     for (let k = 0; k < 60; k++) {
-      const x = random.between(-23.5, 23.5), z = random.between(-16, 12.5);
+      const x = random.between(-23.5, 23.5), z = random.between(-16, 16);
       if (this.free(x, z, 0.6)) return { x, z };
     }
     return this.plazaSpot(random);
@@ -321,6 +328,21 @@ class FaNavigator {
     }
     return out;
   }
+}
+
+interface FaGround { readonly map: FaMap; readonly navigator: FaNavigator }
+
+class FaField implements FaGround {
+  readonly map = new FaMap();
+  readonly navigator = new FaNavigator(this.map);
+  private readonly closed: FaGround;
+
+  constructor() {
+    const map = new FaMap(true);
+    this.closed = { map, navigator: new FaNavigator(map) };
+  }
+
+  groundAt(time: number): FaGround { return time < FaBalance.GATE_SECONDS ? this.closed : this; }
 }
 
 class FaHeap {

@@ -13,6 +13,6 @@ FaWords.WORK = "작업";
 FaWords.HAMMER = "뿅망치";
 FaWords.NEARBY = ["현재 ", "명이 근처에 있습니다"];
 FaWords.BACK_IN = "초 뒤 복귀";
-FaWords.DOOR = "문 열림";
+FaWords.DOOR = "감별사 출동";
 FaWords.AWARD = { robot: "가장 로봇 같은 사람", sleuth: "명탐정", worker: "일꾼" };
 FaWords.WHY = "왜 검거됐을까";

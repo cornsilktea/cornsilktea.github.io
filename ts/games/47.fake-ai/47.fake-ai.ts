@@ -72,11 +72,11 @@ class FaGame {
     await assets.load();
     await library.load(new LoadCounter((counter) => this.gauge.count("models", counter)));
     await this.gauge.phase("factory");
-    const factory = new CharacterModelFactory(this.libs, assets), map = new FaMap(), clips = new Map(assets.clips);
+    const factory = new CharacterModelFactory(this.libs, assets), field = new FaField(), clips = new Map(assets.clips);
     library.clips.forEach((clip, name) => clips.set(name, clip));
-    const world = new FaWorldView(this.libs, FaDom.el<HTMLCanvasElement>("view"), this.touch, { library, bake: new FaRobotBake(this.libs, library), factory, clips }, map);
+    const world = new FaWorldView(this.libs, FaDom.el<HTMLCanvasElement>("view"), this.touch, { library, bake: new FaRobotBake(this.libs, library), factory, clips }, field.map);
     const input = new FaInput(), hud = new FaHud(() => this.act());
-    this.stage = { world, hud, input, field: { map, navigator: new FaNavigator(map) } };
+    this.stage = { world, hud, input, field };
     this.backdrop = new FaMenuBackdrop(world, this.stage.field);
     input.keyboard.onAct = () => this.act();
     input.keyboard.onSide = (step) => { if (this.runner) this.runner.side(step); };

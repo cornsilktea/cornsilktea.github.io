@@ -98,7 +98,7 @@ class FaAgentPilot {
             this.pose = { x: this.pose.x, z: this.pose.z, dir: this.pose.dir, motion: FaMotion.IDLE };
             return;
         }
-        this.pose = FaStride.walk(this.match.map, this.pose, direction, FaPace.ROBOT * dt);
+        this.pose = FaStride.walk(this.match.field.groundAt(time).map, this.pose, direction, FaPace.ROBOT * dt);
     }
     stopWork() { this.workingSince = -1; if (this.hud.mini.open)
         this.hud.mini.close(); }
@@ -107,7 +107,7 @@ class FaAgentPilot {
         return station && FaMap.gapTo(station.box, this.pose.x, this.pose.z) <= FaMap.WORK_REACH ? station : null;
     }
     act(time) {
-        if (!this.alive || time < 0)
+        if (!this.alive || time < FaBalance.GATE_SECONDS)
             return;
         if (this.working) {
             this.hud.mini.press();
@@ -122,8 +122,8 @@ class FaAgentPilot {
         this.pose = { x: this.pose.x, z: this.pose.z, dir: FaMap.facing(station, this.pose.x, this.pose.z), motion: FaMotion.WORK };
         this.hud.mini.start();
     }
-    paint() {
-        const ready = this.alive && (this.working || !!this.atGoal());
+    paint(time) {
+        const ready = this.alive && time >= FaBalance.GATE_SECONDS && (this.working || !!this.atGoal());
         this.hud.pad.show({ name: FaWords.WORK, badge: "", ready, fill: 1, hot: ready && !this.working, look: "work" });
     }
 }

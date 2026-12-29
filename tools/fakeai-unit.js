@@ -1,7 +1,7 @@
 const K = require("./fakeai-load.js")();
 
 class FakeAiUnit {
-  constructor() { this.passed = 0; this.failed = 0; this.map = new K.FaMap(); this.navigator = new K.FaNavigator(this.map); }
+  constructor() { this.passed = 0; this.failed = 0; this.field = new K.FaField(); this.map = this.field.map; this.navigator = this.field.navigator; }
 
   check(name, ok, detail) {
     if (ok) this.passed++;
@@ -9,7 +9,7 @@ class FakeAiUnit {
   }
 
   match(seed, seats, live) {
-    return new K.FaMatch({ id: 1, seed, startAt: 0, seats: seats || K.FaRoster.build([], []) }, live || { pose: () => null }, { map: this.map, navigator: this.navigator });
+    return new K.FaMatch({ id: 1, seed, startAt: 0, seats: seats || K.FaRoster.build([], []) }, live || { pose: () => null }, this.field);
   }
 
   humans(count, detectives) { return K.FaRoster.build(Array.from({ length: count }, (_, k) => ({ id: "h" + k, nick: "학생" + k, bot: false })), detectives || ["h0", "h1"]); }
@@ -34,17 +34,28 @@ class FakeAiUnit {
     this.check("시작 자리가 빈 바닥", start >= 0 && K.FaMap.DOCKS.concat(K.FaMap.DETECTIVE_SPAWNS).every((p) => this.map.free(p.x, p.z, K.FaMap.BODY)));
   }
 
+  tiles() {
+    const zones = new Set();
+    for (let x = -K.FaMap.HALF_X; x < K.FaMap.HALF_X; x += K.FaMap.TILE) for (let z = -K.FaMap.HALF_Z; z < K.FaMap.HALF_Z; z += K.FaMap.TILE) {
+      const inside = new Set([[0.1, 0.1], [1.9, 0.1], [0.1, 1.9], [1.9, 1.9]].map(([dx, dz]) => K.FaMap.zoneAt(x + dx, z + dz)));
+      if (inside.size > 1) zones.add(x + "," + z);
+    }
+    this.check("타일 한 칸은 한 가지 색", zones.size === 0, Array.from(zones));
+  }
+
   plans() {
-    let bump = 0, jump = 0, reverse = 0, offset = 0, walk = 0, total = 0, late = 0, works = [];
+    let pen = 0, early = 0, bump = 0, jump = 0, reverse = 0, offset = 0, walk = 0, total = 0, late = 0, works = [];
     for (let k = 0; k < 60; k++) {
-      const commands = K.FaCommandPlan.forSeed(k), start = { at: 0, x: 0, z: 0, dir: 0, seed: k * 97 + 5, goal: -1, bot: false, broken: 0 };
-      const plan = new K.FaPlan(this.map, this.navigator, commands, start), again = new K.FaPlan(this.map, this.navigator, commands, start);
+      const commands = K.FaCommandPlan.forSeed(k), start = { at: 0, x: 4, z: 3, dir: 0, seed: k * 97 + 5, goal: -1, bot: false, broken: 0 };
+      const plan = new K.FaPlan(this.field, commands, start), again = new K.FaPlan(this.field, commands, start);
       let before = plan.at(0);
       const seen = new Map();
       for (let t = 0; t <= 90; t += 0.05) {
         const pose = plan.at(t);
         seen.set(t, pose);
         if (!this.map.free(pose.x, pose.z, K.FaMap.BODY - 0.05)) bump++;
+        if (t < K.FaBalance.GATE_SECONDS - 1e-6 && Math.hypot(pose.x, pose.z) < K.FaMap.PEN + K.FaMap.BODY - 0.05) pen++;
+        if (t < K.FaBalance.GATE_SECONDS - 1e-6 && pose.motion === K.FaMotion.WORK) early++;
         const step = Math.hypot(pose.x - before.x, pose.z - before.z);
         if (step > K.FaPace.ROBOT * 0.05 + 1e-6) jump++;
         if (pose.motion === K.FaMotion.WALK) walk++;
@@ -60,6 +71,8 @@ class FakeAiUnit {
       plan.legs.filter((l) => l.motion === K.FaMotion.WORK && l.finished).forEach((l) => works.push(l.t1 - l.t0));
     }
     this.check("AI 가 벽을 뚫지 않음", bump === 0, bump);
+    this.check("벽이 사라지기 전에 가운데 원에 들어가지 않음", pen === 0, pen);
+    this.check("감별사 출동 전에는 AI 도 작업하지 않음", early === 0, early);
     this.check("AI 가 순간 이동하지 않음", jump === 0, jump);
     this.check("시각을 거꾸로 물어도 같은 위치", reverse === 0, reverse);
     this.check("명령이 나오면 1.6초 안에 일을 멈춤", offset === 0, offset);
@@ -145,6 +158,8 @@ class FakeAiUnit {
     const poses = new Map(), log = [], match = this.match(5, this.humans(8), { pose: (seat) => poses.get(seat) || null }), ref = new K.FaReferee(match, (e) => log.push(e), new K.FaRandom(4));
     const s = this.map.stations[2];
     poses.set(4, { x: s.x, z: s.z + 1.6, dir: 0, motion: 2 });
+    ref.press(4, { k: "task", s: 2, w: 3, n: 0 }, 7.5);
+    this.check("감별사 출동 전 임무는 거부", match.gauge === 0);
     ref.press(4, { k: "task", s: 2, w: 3, n: 1 }, 10);
     this.check("임무 +1, 2초 뒤 번쩍", match.gauge === 1 && match.flashingAt(11.9).length === 0 && match.flashingAt(12.1)[0].station === 2);
     ref.press(4, { k: "task", s: 2, w: 3, n: 2 }, 10.5);
@@ -156,8 +171,10 @@ class FakeAiUnit {
     this.check("게이지가 차면 바로 요원 승", match.winner === "a" && match.endedAt === 30);
     const late = this.match(5, this.humans(8)), ref2 = new K.FaReferee(late, () => {}, new K.FaRandom(4));
     ref2.resumeAt(89.9);
-    ref2.tick(90);
-    this.check("90초면 감별사 승", late.winner === "d");
+    ref2.tick(90.1);
+    this.check("0초가 보이는 동안은 아직 안 끝남", late.winner === null);
+    ref2.tick(90.7);
+    this.check("0초가 보인 뒤 감별사 승", late.winner === "d" && late.endedAt === 90);
   }
 
   replay() {
@@ -199,7 +216,7 @@ class FakeAiUnit {
   }
 
   run() {
-    ["mapPaths", "plans", "commands", "turns", "charges", "hits", "tasks", "replay", "away", "awards", "codec"].forEach((name) => this[name]());
+    ["mapPaths", "tiles", "plans", "commands", "turns", "charges", "hits", "tasks", "replay", "away", "awards", "codec"].forEach((name) => this[name]());
     console.log("47번 규칙 검사: 통과 " + this.passed + " · 실패 " + this.failed);
     process.exit(this.failed ? 1 : 0);
   }
