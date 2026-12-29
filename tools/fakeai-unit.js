@@ -98,7 +98,7 @@ class FakeAiUnit {
     this.check("시작 2번", c.at(8) === 2);
     c.spend(8); c.spend(9);
     this.check("2번 쓰면 0", c.at(10) === 0);
-    this.check("15초 뒤 1번, 30초 뒤 2번", c.at(22.9) === 0 && c.at(23) === 1 && c.at(38) === 2 && c.at(80) === 2);
+    this.check("7.5초 뒤 1번, 15초 뒤 2번", c.at(15.4) === 0 && c.at(15.5) === 1 && c.at(23) === 2 && c.at(80) === 2);
   }
 
   hits() {

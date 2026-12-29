@@ -34,7 +34,7 @@ class FaBalance {
   static readonly HAMMER_REACH = 2;
   static readonly HAMMER_SLACK = 1.8;
   static readonly CHARGES = 2;
-  static readonly CHARGE_SECONDS = 15;
+  static readonly CHARGE_SECONDS = 7.5;
   static readonly STUN_SECONDS = 2;
   static readonly BROKEN_SECONDS = 3;
   static readonly SAME_BODY_SECONDS = 0.6;
