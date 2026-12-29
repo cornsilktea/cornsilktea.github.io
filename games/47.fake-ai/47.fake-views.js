@@ -325,18 +325,17 @@ class FaFloorPainter {
         c.beginPath();
         c.arc(px(0), pz(0), k * 2.4, 0, Math.PI * 2);
         c.stroke();
-        FaFloorPainter.hazard(c, px(-3.4), pz(13.6), 6.8 * k, 0.5 * k);
         return canvas;
     }
     static tiles(c, canvas, k) {
         c.lineWidth = 2;
         c.strokeStyle = "rgba(20,28,40,.16)";
         c.beginPath();
-        for (let x = 0; x <= canvas.width; x += k * 2) {
+        for (let x = 0; x <= canvas.width; x += k * FaMap.TILE) {
             c.moveTo(x, 0);
             c.lineTo(x, canvas.height);
         }
-        for (let z = 0; z <= canvas.height; z += k * 2) {
+        for (let z = 0; z <= canvas.height; z += k * FaMap.TILE) {
             c.moveTo(0, z);
             c.lineTo(canvas.width, z);
         }
@@ -347,23 +346,14 @@ class FaFloorPainter {
             c.fillRect(random.index(FaMap.HALF_X) * 2 * k, random.index(FaMap.HALF_Z) * 2 * k, k * 2, k * 2);
         }
     }
-    static hazard(c, x, z, w, h) {
-        c.save();
-        c.beginPath();
-        c.rect(x, z, w, h);
-        c.clip();
+    static stripes() {
+        const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+        canvas.width = canvas.height = 64;
         c.fillStyle = "#F2C230";
-        c.fillRect(x, z, w, h);
+        c.fillRect(0, 0, 64, 64);
         c.fillStyle = "#20262E";
-        for (let k = -h; k < w + h; k += h * 1.6) {
-            c.beginPath();
-            c.moveTo(x + k, z + h);
-            c.lineTo(x + k + h * 0.8, z + h);
-            c.lineTo(x + k + h * 1.6, z);
-            c.lineTo(x + k + h * 0.8, z);
-            c.fill();
-        }
-        c.restore();
+        [-64, 0, 64].forEach((x) => { c.beginPath(); c.moveTo(x, 64); c.lineTo(x + 32, 64); c.lineTo(x + 96, 0); c.lineTo(x + 64, 0); c.fill(); });
+        return canvas;
     }
 }
 FaFloorPainter.PIXELS = 34;
@@ -375,7 +365,6 @@ class FaFactoryView {
         this.map = map;
         this.beacons = [];
         this.beams = [];
-        this.doors = [];
         this.belt = null;
         this.steelMade = null;
         this.boardMade = null;
@@ -394,7 +383,8 @@ class FaFactoryView {
         this.map.solids.forEach((box) => this.solid(joiner, box));
         joiner.build(this.group, true);
         this.map.stations.forEach((station) => this.beacon(station));
-        this.gate();
+        this.pen = this.fence();
+        this.group.add(this.pen);
     }
     paint(color) { return new this.libs.THREE.MeshLambertMaterial({ color }); }
     walls(joiner) {
@@ -514,25 +504,20 @@ class FaFactoryView {
         this.beams.push(beam);
         this.group.add(pole, lamp, beam);
     }
-    gate() {
-        const THREE = this.libs.THREE, material = this.paint("#D9A23A");
-        [-1, 1].forEach((side) => {
-            const door = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.5, 0.22), material);
-            door.position.set(side * 1.65, 0.75, 13.7);
-            this.doors.push(door);
-            this.group.add(door);
-        });
-        [-3.45, 3.45].forEach((x) => {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.5, 4.2), this.steel);
-            wall.position.set(x, 0.75, 15.8);
-            this.group.add(wall);
-        });
+    fence() {
+        const THREE = this.libs.THREE, outer = FaMap.PEN, inner = outer - 0.2, top = FaFactoryView.PEN_HEIGHT, stripes = new THREE.CanvasTexture(FaFloorPainter.stripes());
+        stripes.colorSpace = THREE.SRGBColorSpace;
+        stripes.wrapS = THREE.RepeatWrapping;
+        stripes.repeat.x = 16;
+        const outline = [[inner, 0], [inner, top], [outer, top], [outer, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+        return new THREE.Mesh(new THREE.LatheGeometry(outline, 48), new THREE.MeshLambertMaterial({ map: stripes, side: THREE.DoubleSide }));
     }
     update(time, dt, flashes) {
         if (this.belt)
             this.belt.offset.y = (this.belt.offset.y + dt * 0.35) % 1;
         const open = Math.max(0, Math.min(1, (time - FaBalance.GATE_SECONDS) / 0.6));
-        this.doors.forEach((door, k) => { door.position.y = 0.75 - open * 1.7; door.visible = open < 1 && k >= 0; });
+        this.pen.position.y = -open * (FaFactoryView.PEN_HEIGHT + 0.1);
+        this.pen.visible = open < 1;
         this.beams.forEach((beam, k) => {
             const flash = flashes.find((f) => f.station === k), material = beam.material;
             const age = flash ? time - flash.at : -1, glow = flash ? Math.max(0, 1 - age / FaBalance.FLASH_SECONDS) * (0.65 + 0.35 * Math.cos(age * 22)) : 0;
@@ -542,6 +527,7 @@ class FaFactoryView {
         });
     }
 }
+FaFactoryView.PEN_HEIGHT = 1.1;
 class FaParticles {
     constructor(libs) {
         this.items = Array.from({ length: FaParticles.COUNT }, () => ({ x: 0, y: -5, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0, spin: 0, heavy: true }));

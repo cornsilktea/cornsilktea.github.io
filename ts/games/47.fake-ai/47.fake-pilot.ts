@@ -83,7 +83,7 @@ class FaAgentPilot implements FaControl {
       else { this.pose = { x: this.pose.x, z: this.pose.z, dir: this.pose.dir, motion: FaMotion.WORK }; return; }
     }
     if (direction < 0 || time < 0) { this.pose = { x: this.pose.x, z: this.pose.z, dir: this.pose.dir, motion: FaMotion.IDLE }; return; }
-    this.pose = FaStride.walk(this.match.map, this.pose, direction, FaPace.ROBOT * dt);
+    this.pose = FaStride.walk(this.match.field.groundAt(time).map, this.pose, direction, FaPace.ROBOT * dt);
   }
 
   private stopWork(): void { this.workingSince = -1; if (this.hud.mini.open) this.hud.mini.close(); }
@@ -94,7 +94,7 @@ class FaAgentPilot implements FaControl {
   }
 
   act(time: number): void {
-    if (!this.alive || time < 0) return;
+    if (!this.alive || time < FaBalance.GATE_SECONDS) return;
     if (this.working) { this.hud.mini.press(); this.hud.sound.tap(); return; }
     const station = this.atGoal();
     if (!station) return;
@@ -104,8 +104,8 @@ class FaAgentPilot implements FaControl {
     this.hud.mini.start();
   }
 
-  paint(): void {
-    const ready = this.alive && (this.working || !!this.atGoal());
+  paint(time: number): void {
+    const ready = this.alive && time >= FaBalance.GATE_SECONDS && (this.working || !!this.atGoal());
     this.hud.pad.show({ name: FaWords.WORK, badge: "", ready, fill: 1, hot: ready && !this.working, look: "work" });
   }
 }

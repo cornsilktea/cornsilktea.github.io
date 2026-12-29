@@ -9,7 +9,7 @@ window.Driver = class {
     return this.path.length ? r.stageDir ? 0 : this.near(this.path[0].x - p.x, this.path[0].z - p.z) : -1;
   }
   near(x, z) { const a = Math.atan2(x, z); return ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16; }
-  go(to) { const r = this.r, p = r.pilot.pose; this.path = r.match.navigator.route({ x: p.x, z: p.z }, to, null, null) || []; }
+  go(to) { const r = this.r, p = r.pilot.pose; this.path = r.match.field.groundAt(r.link.time()).navigator.route({ x: p.x, z: p.z }, to, null, null) || []; }
   think() {
     const r = this.r; if (!r || !r.pilot || r.ended) return; const t = r.link.time(); if (t < 0) return;
     const agent = r.pilot.goal !== undefined;

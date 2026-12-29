@@ -1,4 +1,4 @@
-interface FaStage { world: FaWorldView; hud: FaHud; input: FaInput; field: { map: FaMap; navigator: FaNavigator } }
+interface FaStage { world: FaWorldView; hud: FaHud; input: FaInput; field: FaField }
 
 class FaRunner {
   static readonly REVEAL_SECONDS = 3.4;
@@ -333,7 +333,7 @@ class FaRunner {
     const command = time >= 0 ? FaCommandPlan.activeAt(this.match.commands, time) : null;
     if (hud.order(command)) hud.sound.siren();
     if (pilot) pilot.paint(time);
-    hud.gateCount(seat.role === "detective" && time >= 0 ? FaBalance.GATE_SECONDS - time : 0);
+    hud.gateCount(time >= 0 ? FaBalance.GATE_SECONDS - time : 0);
     if (!this.gateOpened && time >= FaBalance.GATE_SECONDS) { this.gateOpened = true; if (time < FaBalance.GATE_SECONDS + 1) hud.sound.gate(); }
     hud.exposure(this.myRole === "agent" && seat.body < 0 ? Math.max(0.01, seat.caughtAt + FaBalance.RESPAWN_SECONDS - time) : 0);
     hud.nearby(seat.role === "detective" ? this.radar.watch(this.match, seat.index, this.detectivePose(seat.index), time) : null);
@@ -357,7 +357,7 @@ class FaMenuBackdrop {
   private feed: FaCrowdFeed | null = null;
   private startedAt = 0;
 
-  constructor(private readonly world: FaWorldView, private readonly field: { map: FaMap; navigator: FaNavigator }) {}
+  constructor(private readonly world: FaWorldView, private readonly field: FaField) {}
 
   stop(): void { this.match = null; }
 

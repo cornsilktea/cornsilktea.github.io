@@ -5,10 +5,9 @@ class LagLab {
   constructor(profile, seed, mirror) {
     this.profile = profile;
     this.random = new K.FaRandom(seed);
-    this.map = LagLab.map || (LagLab.map = new K.FaMap());
-    this.navigator = LagLab.navigator || (LagLab.navigator = new K.FaNavigator(this.map));
+    const field = LagLab.field || (LagLab.field = new K.FaField());
     const seats = K.FaRoster.build(Array.from({ length: 8 }, (_, k) => ({ id: "h" + k, nick: "h" + k, bot: false })), ["h0", "h1"]);
-    this.match = new K.FaMatch({ id: 1, seed, startAt: 0, seats }, { pose: () => null }, { map: this.map, navigator: this.navigator });
+    this.match = new K.FaMatch({ id: 1, seed, startAt: 0, seats }, { pose: () => null }, field);
     this.feed = new K.FaCrowdFeed(this.match);
     this.feed.timing = profile.timing;
     if (!mirror) this.feed.copyLag = () => {};

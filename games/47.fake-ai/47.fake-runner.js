@@ -375,7 +375,7 @@ class FaRunner {
             hud.sound.siren();
         if (pilot)
             pilot.paint(time);
-        hud.gateCount(seat.role === "detective" && time >= 0 ? FaBalance.GATE_SECONDS - time : 0);
+        hud.gateCount(time >= 0 ? FaBalance.GATE_SECONDS - time : 0);
         if (!this.gateOpened && time >= FaBalance.GATE_SECONDS) {
             this.gateOpened = true;
             if (time < FaBalance.GATE_SECONDS + 1)

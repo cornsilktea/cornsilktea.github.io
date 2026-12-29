@@ -65,6 +65,7 @@ class FaPlan {
   static readonly KEYBOARD_SHARE = 0.2;
   static readonly SHORTEST_PIECE = 0.3;
   static readonly REROUTES = 4;
+  static readonly STROLL_SHARE = 0.4;
   readonly legs: FaLeg[] = [];
   private readonly random: FaRandom;
   private readonly stride: number;
@@ -78,7 +79,7 @@ class FaPlan {
   private cursor = 0;
   private pendingGoal: number;
 
-  constructor(private readonly map: FaMap, private readonly navigator: FaNavigator, private readonly commands: readonly FaCommand[], readonly start: FaPlanStart) {
+  constructor(private readonly field: FaField, private readonly commands: readonly FaCommand[], readonly start: FaPlanStart) {
     this.random = new FaRandom(start.seed);
     this.stride = this.random.chance(FaPlan.KEYBOARD_SHARE) ? 2 : 1;
     this.time = start.at;
@@ -90,6 +91,9 @@ class FaPlan {
     if (start.broken > 0) this.hold(start.broken, FaMotion.BROKEN);
     else if (start.at <= 0) this.hold(this.random.between(0.1, 2.6), FaMotion.IDLE);
   }
+
+  private get map(): FaMap { return this.field.groundAt(this.time).map; }
+  private get navigator(): FaNavigator { return this.field.groundAt(this.time).navigator; }
 
   static reactDelay(seed: number, index: number, bot: boolean): number {
     const range = bot ? FaPace.REACT_BOT : FaPace.REACT;
@@ -157,6 +161,7 @@ class FaPlan {
   private doNext(): void {
     if (this.cut || this.reactAt() <= this.time) { this.obey(); return; }
     if (this.pendingGoal >= 0) { const goal = this.pendingGoal; this.pendingGoal = -1; this.workAt(goal); return; }
+    if (this.time < FaBalance.GATE_SECONDS && this.random.chance(FaPlan.STROLL_SHARE)) { this.wander(this.map.openSpot(this.random), 0.2, 1.8); return; }
     const roll = this.random.next(), work = this.start.bot ? 0.93 : 0.7;
     if (roll < work) this.workAt(this.pickStation());
     else if (roll < work + (1 - work) * 0.4) this.wander(this.map.plazaSpot(this.random), 0.4, 2.6);
@@ -172,6 +177,7 @@ class FaPlan {
     this.lastStation = index;
     if (!this.walkTo(this.map.workSpot(station, this.random)) || FaMap.gapTo(station.box, this.x, this.z) > FaMap.WORK_REACH) return;
     if (this.random.chance(0.55) && !this.hold(this.random.between(0.12, 0.9), FaMotion.IDLE)) return;
+    if (this.time < FaBalance.GATE_SECONDS && !this.hold(FaBalance.GATE_SECONDS - this.time + this.random.between(0.1, 1.1), FaMotion.IDLE)) return;
     this.dir = FaMap.facing(station, this.x, this.z);
     if (!this.hold(this.random.between(FaPace.WORK[0], FaPace.WORK[1]), FaMotion.WORK, index)) return;
     this.hold(this.random.between(0.1, 1.1), FaMotion.IDLE);

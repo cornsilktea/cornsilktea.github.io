@@ -46,7 +46,8 @@ FaDir.STEP = Math.PI / 8;
 FaDir.X = [0, 0.3826834323650898, 0.7071067811865476, 0.9238795325112867, 1, 0.9238795325112867, 0.7071067811865476, 0.3826834323650898, 0, -0.3826834323650898, -0.7071067811865476, -0.9238795325112867, -1, -0.9238795325112867, -0.7071067811865476, -0.3826834323650898];
 FaDir.Z = [1, 0.9238795325112867, 0.7071067811865476, 0.3826834323650898, 0, -0.3826834323650898, -0.7071067811865476, -0.9238795325112867, -1, -0.9238795325112867, -0.7071067811865476, -0.3826834323650898, 0, 0.3826834323650898, 0.7071067811865476, 0.9238795325112867];
 class FaMap {
-    constructor() {
+    constructor(penned = false) {
+        this.penned = penned;
         this.stations = FaMap.STATION_SPOTS.map(([x, z, upright], index) => {
             const w = (upright ? FaMap.BENCH.deep : FaMap.BENCH.long) / 2, d = (upright ? FaMap.BENCH.long : FaMap.BENCH.deep) / 2;
             return { index, x, z, upright, zone: FaMap.zoneAt(x, z), box: { x0: x - w, x1: x + w, z0: z - d, z1: z + d, kind: "bench" } };
@@ -64,14 +65,16 @@ class FaMap {
     static zoneAt(x, z) {
         if (Math.abs(x) <= FaMap.PLAZA.x && Math.abs(z) <= FaMap.PLAZA.z)
             return "yellow";
-        if (x < -10.5)
+        if (x < -FaMap.SIDE_X)
             return "red";
-        if (x > 10.5)
+        if (x > FaMap.SIDE_X)
             return "blue";
         return z < 0 ? "green" : "gray";
     }
     free(x, z, radius) {
         if (Math.abs(x) > FaMap.HALF_X - radius || Math.abs(z) > FaMap.HALF_Z - radius)
+            return false;
+        if (this.penned && x * x + z * z < (FaMap.PEN + radius) * (FaMap.PEN + radius))
             return false;
         for (const box of this.nearby[Math.floor(z + FaMap.HALF_Z) * FaMap.HALF_X * 2 + Math.floor(x + FaMap.HALF_X)]) {
             const dx = x < box.x0 ? box.x0 - x : x > box.x1 ? x - box.x1 : 0;
@@ -139,11 +142,15 @@ class FaMap {
         return this.nudgeFree(spot.x, spot.z, 0.55);
     }
     plazaSpot(random) {
-        return { x: random.between(-FaMap.PLAZA.x + 0.7, FaMap.PLAZA.x - 0.7), z: random.between(-FaMap.PLAZA.z + 0.7, FaMap.PLAZA.z - 0.7) };
+        let spot = { x: 0, z: 0 };
+        do
+            spot = { x: random.between(-FaMap.PLAZA.x + 0.7, FaMap.PLAZA.x - 0.7), z: random.between(-FaMap.PLAZA.z + 0.7, FaMap.PLAZA.z - 0.7) };
+        while (!this.free(spot.x, spot.z, FaMap.BODY));
+        return spot;
     }
     openSpot(random) {
         for (let k = 0; k < 60; k++) {
-            const x = random.between(-23.5, 23.5), z = random.between(-16, 12.5);
+            const x = random.between(-23.5, 23.5), z = random.between(-16, 16);
             if (this.free(x, z, 0.6))
                 return { x, z };
         }
@@ -153,12 +160,15 @@ class FaMap {
 FaMap.HALF_X = 26;
 FaMap.HALF_Z = 18;
 FaMap.BODY = 0.45;
-FaMap.PLAZA = { x: 6, z: 4.5 };
+FaMap.PLAZA = { x: 6, z: 4 };
+FaMap.SIDE_X = 10;
+FaMap.TILE = 2;
+FaMap.PEN = 2.5;
 FaMap.WORK_REACH = 1.35;
 FaMap.BENCH = { long: 3, deep: 1.5 };
 FaMap.DOCKS = [{ x: -23.6, z: 6.5 }, { x: 23.6, z: -6.5 }];
 FaMap.DOCK_DIRS = [4, 12];
-FaMap.DETECTIVE_SPAWNS = [{ x: -1.6, z: 15.4 }, { x: 1.6, z: 15.4 }];
+FaMap.DETECTIVE_SPAWNS = [{ x: -1.1, z: 0 }, { x: 1.1, z: 0 }];
 FaMap.STATION_SPOTS = [
     [-19, -12, false], [-21.5, 0, true], [-18, 12.5, false], [-6, -13.2, false],
     [6, -13.2, false], [19, -12, false], [21.5, 0, true], [18, 12.5, false],
@@ -307,6 +317,15 @@ class FaNavigator {
 }
 FaNavigator.RADIUS = 0.6;
 FaNavigator.PATCHES = 10;
+class FaField {
+    constructor() {
+        this.map = new FaMap();
+        this.navigator = new FaNavigator(this.map);
+        const map = new FaMap(true);
+        this.closed = { map, navigator: new FaNavigator(map) };
+    }
+    groundAt(time) { return time < FaBalance.GATE_SECONDS ? this.closed : this; }
+}
 class FaHeap {
     constructor() {
         this.items = [];

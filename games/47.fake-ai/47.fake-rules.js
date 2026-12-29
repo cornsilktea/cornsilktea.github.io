@@ -8,10 +8,11 @@ FaBalance.SEATS = 8;
 FaBalance.AI_ROBOTS = 24;
 FaBalance.BODIES = 30;
 FaBalance.MATCH_SECONDS = 90;
+FaBalance.FINAL_HOLD = 0.6;
 FaBalance.INTRO_SECONDS = 4;
 FaBalance.GATE_SECONDS = 8;
 FaBalance.LAST_SECONDS = 15;
-FaBalance.GAUGE = 22;
+FaBalance.GAUGE = 25;
 FaBalance.TASK_GAIN = 1;
 FaBalance.MISS_GAIN = 1;
 FaBalance.CATCH_LOSS = 2;
@@ -116,17 +117,18 @@ class FaBody {
     get live() { return this.plan === null; }
 }
 class FaMatch {
-    constructor(record, live, field = null) {
+    constructor(record, live, field = new FaField()) {
         this.record = record;
         this.live = live;
+        this.field = field;
         this.flashes = [];
         this.events = [];
         this.gauge = 0;
         this.winner = null;
         this.endedAt = -1;
         this.onEvent = () => undefined;
-        this.map = field ? field.map : new FaMap();
-        this.navigator = field ? field.navigator : new FaNavigator(this.map);
+        this.map = field.map;
+        this.navigator = field.navigator;
         this.commands = FaCommandPlan.forSeed(record.seed);
         this.seats = record.seats.map((seat, index) => new FaSeat(index, seat));
         const random = new FaRandom(FaRandom.mix(record.seed, 0xB0D1)), slots = random.shuffle(Array.from({ length: FaBalance.BODIES }, (_, k) => k));
@@ -140,12 +142,12 @@ class FaMatch {
         this.bodies.forEach((body) => this.placeFirst(body, random));
     }
     placeFirst(body, random) {
-        const spot = this.map.openSpot(random), dir = random.index(FaDir.COUNT), seat = body.owner >= 0 ? this.seats[body.owner] : null;
+        const spot = this.field.groundAt(0).map.openSpot(random), dir = random.index(FaDir.COUNT), seat = body.owner >= 0 ? this.seats[body.owner] : null;
         body.entry = { x: spot.x, z: spot.z, dir, motion: FaMotion.IDLE };
         if (!seat || seat.driven)
             body.plan = this.planFrom({ at: 0, x: spot.x, z: spot.z, dir, seed: FaRandom.mix(this.record.seed, 100 + body.slot), goal: -1, bot: !!seat, broken: 0 });
     }
-    planFrom(start) { return new FaPlan(this.map, this.navigator, this.commands, start); }
+    planFrom(start) { return new FaPlan(this.field, this.commands, start); }
     carryOn(pose, at, seed) {
         return this.planFrom({ at, x: pose.x, z: pose.z, dir: pose.dir, seed, goal: -1, bot: false, broken: 0 });
     }
@@ -290,9 +292,14 @@ class FaReferee {
         return sleuth ? sleuth.pose : null;
     }
     tick(time) {
-        const match = this.match;
-        if (match.winner)
+        if (this.match.winner)
             return;
+        if (this.lastTick < FaBalance.MATCH_SECONDS)
+            this.play(Math.min(time, FaBalance.MATCH_SECONDS));
+        this.checkEnd(time);
+    }
+    play(time) {
+        const match = this.match;
         this.countBotTasks(time);
         this.bringBack(time);
         match.seats.forEach((seat) => {
@@ -312,14 +319,13 @@ class FaReferee {
                 this.hit(seat, target, time, sleuth.pose);
         });
         this.lastTick = time;
-        this.checkEnd(time);
     }
     checkEnd(time) {
         if (this.match.winner)
             return;
         if (this.match.gauge >= FaBalance.GAUGE)
             this.send({ k: "end", t: FaReferee.round(time), w: "a" });
-        else if (time >= FaBalance.MATCH_SECONDS)
+        else if (time >= FaBalance.MATCH_SECONDS + FaBalance.FINAL_HOLD)
             this.send({ k: "end", t: FaBalance.MATCH_SECONDS, w: "d" });
     }
     countBotTasks(time) {
@@ -358,7 +364,7 @@ class FaReferee {
     }
     press(seatIndex, press, time) {
         const seat = this.match.seats[seatIndex];
-        if (!seat || seat.driven || this.match.winner || time < 0)
+        if (!seat || seat.driven || this.match.winner || time < 0 || time >= FaBalance.MATCH_SECONDS)
             return;
         if (press.k === "hit")
             this.hit(seat, press.b, time, this.match.detectivePose(seatIndex));
@@ -379,7 +385,7 @@ class FaReferee {
     }
     task(seat, stationIndex, seconds, time) {
         const station = this.match.map.stations[stationIndex];
-        if (!station || seat.role !== "agent" || seat.body < 0 || time - seat.lastTaskAt < FaBalance.TASK_SLACK)
+        if (!station || seat.role !== "agent" || seat.body < 0 || time < FaBalance.GATE_SECONDS || time - seat.lastTaskAt < FaBalance.TASK_SLACK)
             return;
         const pose = this.match.pose(seat.body, time);
         if (FaMap.gapTo(station.box, pose.x, pose.z) > FaMap.WORK_REACH + 1.5)

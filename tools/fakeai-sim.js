@@ -6,8 +6,7 @@ class FakeAiSim {
     this.K = load();
     this.options = options;
     Object.keys(options.set).forEach((name) => { this.owner(name)[name] = options.set[name]; });
-    this.map = new this.K.FaMap();
-    this.navigator = new this.K.FaNavigator(this.map);
+    this.field = new this.K.FaField();
   }
 
   owner(name) {
@@ -20,9 +19,9 @@ class FakeAiSim {
     const K = this.K;
     let referee = null;
     const record = { id: 1, seed, startAt: 0, seats: K.FaRoster.build([], []) };
-    const match = new K.FaMatch(record, { pose: (seat) => (referee ? referee.sleuthPose(seat) : null) }, { map: this.map, navigator: this.navigator });
+    const match = new K.FaMatch(record, { pose: (seat) => (referee ? referee.sleuthPose(seat) : null) }, this.field);
     referee = new K.FaReferee(match, () => {}, new K.FaRandom(K.FaRandom.mix(seed, 99)));
-    for (let t = 0; t < 91 && !match.winner; t += 0.1) referee.tick(t);
+    for (let t = 0; t < K.FaBalance.MATCH_SECONDS + 1 && !match.winner; t += 0.1) referee.tick(t);
     return match;
   }
 

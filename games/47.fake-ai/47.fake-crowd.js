@@ -33,9 +33,8 @@ class FaErrand {
 }
 FaErrand.CHOICES = 4;
 class FaPlan {
-    constructor(map, navigator, commands, start) {
-        this.map = map;
-        this.navigator = navigator;
+    constructor(field, commands, start) {
+        this.field = field;
         this.commands = commands;
         this.start = start;
         this.legs = [];
@@ -57,6 +56,8 @@ class FaPlan {
         else if (start.at <= 0)
             this.hold(this.random.between(0.1, 2.6), FaMotion.IDLE);
     }
+    get map() { return this.field.groundAt(this.time).map; }
+    get navigator() { return this.field.groundAt(this.time).navigator; }
     static reactDelay(seed, index, bot) {
         const range = bot ? FaPace.REACT_BOT : FaPace.REACT;
         return new FaRandom(FaRandom.mix(seed, 0xC0DE + index)).between(range[0], range[1]);
@@ -132,6 +133,10 @@ class FaPlan {
             this.workAt(goal);
             return;
         }
+        if (this.time < FaBalance.GATE_SECONDS && this.random.chance(FaPlan.STROLL_SHARE)) {
+            this.wander(this.map.openSpot(this.random), 0.2, 1.8);
+            return;
+        }
         const roll = this.random.next(), work = this.start.bot ? 0.93 : 0.7;
         if (roll < work)
             this.workAt(this.pickStation());
@@ -151,6 +156,8 @@ class FaPlan {
         if (!this.walkTo(this.map.workSpot(station, this.random)) || FaMap.gapTo(station.box, this.x, this.z) > FaMap.WORK_REACH)
             return;
         if (this.random.chance(0.55) && !this.hold(this.random.between(0.12, 0.9), FaMotion.IDLE))
+            return;
+        if (this.time < FaBalance.GATE_SECONDS && !this.hold(FaBalance.GATE_SECONDS - this.time + this.random.between(0.1, 1.1), FaMotion.IDLE))
             return;
         this.dir = FaMap.facing(station, this.x, this.z);
         if (!this.hold(this.random.between(FaPace.WORK[0], FaPace.WORK[1]), FaMotion.WORK, index))
@@ -253,3 +260,4 @@ FaPlan.HORIZON = 140;
 FaPlan.KEYBOARD_SHARE = 0.2;
 FaPlan.SHORTEST_PIECE = 0.3;
 FaPlan.REROUTES = 4;
+FaPlan.STROLL_SHARE = 0.4;
