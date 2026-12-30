@@ -230,3 +230,30 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-chars tr.cb-chargroup td, .cb-chars tr.cb-chargroup:hover td { padding: var(--sg-s3); font-size: var(--sg-fs-xl); font-weight: 800; color: var(--sg-ink); background: rgba(217, 123, 79, 0.12); border-top: var(--sg-s4) solid var(--sg-panel); border-right: 0; border-bottom: 2px solid #D97B4F; }
 .cb-chars ul { margin: var(--sg-s1) 0 0; padding-left: var(--sg-s5); font-size: var(--sg-fs-sm); line-height: 1.7; color: var(--sg-ink-soft); }
 @media (max-width: 1100px) { .cb-chars { overflow-x: auto; } }
+
+/* 타이틀 PDF: A4 세로 한 장. 화면에서는 보이지 않게 두고 인쇄할 때만 나온다. 글자 크기는 한 장에 들어갈 때까지 스크립트가 줄인다. */
+.cb-sheet { position: fixed; left: -300mm; top: 0; box-sizing: border-box; width: 194mm; height: 280mm; overflow: hidden; background: #fff; color: #1B241F; line-height: 1.35; }
+.cb-sheet header { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; margin-bottom: .8em; padding-bottom: .4em; border-bottom: 3px solid #D97B4F; }
+.cb-sheet h1 { margin: 0; font-size: 1.9em; }
+.cb-sheet h1 span { color: #B4552B; }
+.cb-sheet header p { margin: 0; font-size: .9em; color: #4A574F; white-space: nowrap; }
+.cb-sheetgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7em; }
+.cb-sheet section { padding: .6em .7em; border: 1px solid #B9C4BC; border-radius: 6px; }
+.cb-sheet h2 { margin: 0 0 .3em; font-size: 1.15em; }
+.cb-sheet section p { margin: .4em 0 0; font-size: .72em; color: #4A574F; }
+.cb-sheet ol { margin: 0; padding: 0; list-style: none; }
+.cb-sheet li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; align-items: baseline; padding: .18em .3em; border-top: 1px solid #DCE3DE; }
+.cb-sheet li i { font-style: normal; font-size: .85em; color: #4A574F; }
+.cb-sheet li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cb-sheet li small { font-size: .75em; color: #4A574F; }
+.cb-sheet li > small { grid-column: 2 / -1; line-height: 1.2; }
+.cb-sheet .cb-sheettop { background: #FBE9DF; font-weight: 800; }
+.cb-sheet .cb-sheettop b { color: #B4552B; }
+.cb-sheet .cb-sheettop small { font-weight: 400; }
+@page { size: A4 portrait; margin: 8mm; }
+@media print {
+  :root { color-scheme: light; }
+  html, body { min-height: 0; padding: 0; background: #fff; }
+  body:has(> .cb-sheet) > *:not(.cb-sheet) { display: none !important; }
+  .cb-sheet { position: static; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

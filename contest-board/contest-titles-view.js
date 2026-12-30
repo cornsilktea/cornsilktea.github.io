@@ -144,6 +144,9 @@ class ContestLinkedGamesView {
     careHtml() {
         return "";
     }
+    toolsHtml() {
+        return "";
+    }
     start() {
         this.store.onChange(() => this.onStoreChange());
         this.root.addEventListener("click", (event) => this.onClick(event));
@@ -200,7 +203,7 @@ class ContestLinkedGamesView {
         const care = links.filter((link) => ContestLinkList.needsCare(link)).length;
         const out = links.length - joined - care;
         const text = "입력한 " + links.length + "경기 중 <b>" + joined + "경기</b> 집계" + (care ? ' · <b class="cb-strong">' + care + "경기는 확인 필요</b>" + this.careHtml() : "") + (out ? " · 몰수·제외 " + out + "경기" : "");
-        return '<div class="cb-card cb-titlestatus"><p>' + text + "</p>" + this.reloadHtml() + this.failHtml() + "</div>";
+        return '<div class="cb-card cb-titlestatus"><p>' + text + "</p><div>" + this.toolsHtml() + this.reloadHtml() + "</div>" + this.failHtml() + "</div>";
     }
     onClick(event) {
         const button = event.target.closest("button");
@@ -221,9 +224,25 @@ class ContestTitlesView extends ContestLinkedGamesView {
     bodyHtml(links, tournament) {
         return ContestTitleCards.html(links, tournament, this.streaks) + this.list.html(links, tournament);
     }
+    toolsHtml() {
+        return '<button class="cb-btn cb-primary" data-act="sheet">PDF로 저장 (A4 1장)</button> ';
+    }
+    printSheet() {
+        const tournament = this.store.tournament();
+        if (!tournament)
+            return;
+        const matches = ContestTitleCards.matchesOf(this.links);
+        const care = this.links.filter((link) => ContestLinkList.needsCare(link)).length;
+        const uncounted = matches.filter((match) => match.replay && !this.streaks.streaksOf(match.id)).length;
+        const gaps = [care ? "· 연결되지 않은 경기 " + care + "개" : "", uncounted ? "· 연속 킬을 계산하지 않은 경기 " + uncounted + "개 (연속 킬 카드의 버튼으로 계산)" : ""].filter(Boolean);
+        if (gaps.length && !window.confirm("아직 빠진 기록이 있습니다.\n" + gaps.join("\n") + "\n\n이대로 저장할까요?"))
+            return;
+        new ContestTitlesSheet(tournament, this.links, this.streaks).print();
+    }
     handlers(button) {
         const key = button.getAttribute("data-key") || "";
         return {
+            sheet: () => this.printSheet(),
             streaks: () => { this.streaks.load(ContestTitleCards.matchesOf(this.links)); },
             all: () => { this.list.toggleAll(); this.render(); },
             open: () => { this.list.toggle(key); this.render(); },
