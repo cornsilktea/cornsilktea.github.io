@@ -102,6 +102,7 @@ class ReplayRecorder {
     start() {
         this.clearStateTimers();
         this.begin = this.host.real();
+        ReplayRecorder.ADDED.forEach((list) => this.mirror.set(list, null));
         this.init = this.mirror.get("");
         this.events = [];
         this.key = "";
@@ -255,10 +256,7 @@ class ReplayFolder {
     at(position) {
         const tree = new LanTree(this.file.init);
         const items = new Map();
-        Object.keys(ReplayFolder.LIST_WINDOW_MS).forEach((list) => {
-            LanTree.keys(tree.get(list)).forEach((key) => items.set(list + "/" + key, { t: 0, value: tree.get(list + "/" + key) }));
-            tree.set(list, null);
-        });
+        Object.keys(ReplayFolder.LIST_WINDOW_MS).forEach((list) => tree.set(list, null));
         let next = 0;
         const events = this.file.ev;
         while (next < events.length && events[next][0] <= position) {
