@@ -5843,6 +5843,86 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "봇 3기 기록·로스터·체력(아군 30%)·로비 복귀 시 정리");
   });
 
+  var WATCHG = "관전 중간 입장";
+  function liveMatchRoom(code, over) {
+    var startAt = api.CLOCK.real() - 60000, players = {}, roster = {}, node = {};
+    [["b1", "blue", 1], ["b2", "blue", 2], ["r1", "red", 1], ["r2", "red", 2]].forEach(function (seat, i) {
+      players[seat[0]] = person(seat[0], seat[1], i + 1, i); players[seat[0]].slot = seat[2];
+      roster[seat[0]] = { team: seat[1], c: HUMAN_CHARS[i], ai: false, s: seat[2], n: seat[0] };
+    });
+    roster.gone = { team: "red", c: HUMAN_CHARS[4], ai: false, s: 3, n: "나간 사람" };
+    players[me()] = person("나", "spec", 9, 0);
+    node = { hostPlayerId: "b1", mode: "cup", status: "playing", startAt: startAt, roster: roster };
+    Object.keys(over || {}).forEach(function (k) { node[k] = typeof over[k] === "function" ? over[k](startAt) : over[k]; });
+    return roomTree(code, players, node).teambattle.rooms[code];
+  }
+  async function watchFrom(fake, code, over) {
+    fake.put(ROOMS + "/" + code, liveMatchRoom(code, over));
+    api.enterRoom(code);
+    await waitFor(function () { return api.players()[me()] && api.room().status === "playing"; });
+    if (!api.MATCH.game) api.initGame();
+  }
+  function killsAt(offsets) {
+    return function (startAt) { var kills = {}; offsets.forEach(function (row, i) { kills["k" + i] = { k: row[0], v: row[1], t: startAt + row[2] }; }); return kills; };
+  }
+  runAsync(WATCHG, "경기 중간에 들어온 관전자도 앞서 일어난 처치로 현상금을 똑같이 세고, 지난 처치는 알림으로 띄우지 않는가", async function (done) {
+    var bad = [];
+    await withNet({}, async function (fake) {
+      clearKillFeed();
+      await watchFrom(fake, "17171", { kills: killsAt([["r1", "b1", -9000], ["r1", "b1", -8000], ["r1", "b1", -7000], ["b1", "r1", 1000], ["b1", "r2", 2000], ["b1", "gone", 3000], ["b2", "r1", 4000], ["b2", "r2", 5000], ["b2", "r1", 6000], ["r2", "b2", 7000]]) });
+      if (api.BOUNTY.badgeOf("b1") !== 2) bad.push("3연속(나간 상대 포함) 현상금 " + api.BOUNTY.badgeOf("b1"));
+      if (api.BOUNTY.badgeOf("b2") !== 0) bad.push("쓰러진 선수의 현상금이 남음 " + api.BOUNTY.badgeOf("b2"));
+      if (api.BOUNTY.badgeOf("r1") !== 0) bad.push("앞 경기 처치가 섞임 " + api.BOUNTY.badgeOf("r1"));
+      if (document.getElementById("killFeed").children.length) bad.push("지난 처치가 알림으로 뜸");
+      fake.put(ROOMS + "/17171/kills/k99", { k: "r2", v: "b1", t: api.CLOCK.now() }); await sleep(5);
+      if (api.BOUNTY.badgeOf("b1") !== 0) bad.push("입장 뒤 처치로 현상금이 안 사라짐");
+      if (document.getElementById("killFeed").children.length !== 1) bad.push("입장 뒤 처치가 알림에 안 뜸");
+      api.leaveRoom(); await sleep(5);
+      await watchFrom(fake, "18181", {});
+      if (["b1", "b2", "r1", "r2"].some(function (id) { return api.BOUNTY.badgeOf(id); })) bad.push("다른 방의 현상금이 따라옴");
+      clearKillFeed();
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "3연속 2점, 쓰러지면 0점, 앞 경기·다른 방 처치 제외, 지난 알림 없음");
+  });
+  runAsync(WATCHG, "경기 중간에 들어온 관전자에게도 이미 깔린 포탑·수풀·결계는 보이고, 끝난 것과 지나간 한 번짜리 효과는 나오지 않는가", async function (done) {
+    var bad = [];
+    await withNet({}, async function (fake) {
+      await watchFrom(fake, "19191", { effects: function (startAt) {
+        var scale = api.CLOCK.scale, now = startAt + (api.CLOCK.real() - startAt) * scale;
+        return {
+          e1: { type: "turret", team: "blue", owner: "b1", x: 500, y: 500, r: 300, dur: 20000, createdAt: now - 4000 },
+          e2: { type: "turret", team: "red", owner: "r1", x: 900, y: 500, r: 300, dur: 2000, createdAt: now - 4000 },
+          e3: { type: "grove", team: "blue", owner: "b2", x: 600, y: 600, r: 100, heal: 1, dur: 20000, createdAt: now - 4000 },
+          e4: { type: "barrier", team: "red", owner: "r2", x: 700, y: 700, r: 200, delay: 500, dur: 20000, createdAt: now - 4000 },
+          e5: { type: "barrierBind", owner: "r2", bid: now - 4000, tgt: "b1", createdAt: now - 3500 },
+          e6: { type: "star", team: "blue", owner: "b1", x: 500, y: 500, r: 90, dmg: 1, delay: 300, createdAt: now - 800 },
+          e7: { type: "turret", team: "red", owner: "r1", x: 900, y: 500, r: 300, dur: 90000, createdAt: startAt - 5000 }
+        };
+      } });
+      var F = api.FIELD;
+      if (F.turrets.length !== 1 || F.turrets[0].e.owner !== "b1") bad.push("포탑 " + F.turrets.map(function (s) { return s.e.owner; }).join());
+      if (F.groves.length !== 1) bad.push("수풀 " + F.groves.length);
+      if (F.barriers.length !== 1 || !F.barriers[0].deployed || !F.barriers[0].bound.b1) bad.push("결계 " + JSON.stringify(F.barriers.map(function (b) { return [b.deployed, b.bound]; })));
+      if (F.stars.length) bad.push("지나간 별이 다시 떨어짐");
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "포탑 1·수풀 1·결계 1, 끝난 포탑·앞 경기 포탑·지나간 별 없음");
+  });
+  runAsync(WATCHG, "연장전 안내는 막 시작했을 때만 뜨고, 연장전 중간에 들어온 관전자에게는 뒤늦게 뜨지 않는가", async function (done) {
+    var bad = [], banner = document.getElementById("killBanner");
+    await withNet({}, async function (fake) {
+      clearKillFeed();
+      await watchFrom(fake, "20202", { overtimeAt: function (startAt) { return startAt + 10000; } });
+      api.OVERTIME.paintHud("playing");
+      if (banner.textContent.indexOf("연장전") >= 0) bad.push("중간 입장인데 안내가 뜸");
+      if (document.getElementById("hudTimer").textContent !== "연장전") bad.push("시계 자리에 연장전 표시가 없음");
+      fake.put(ROOMS + "/20202/overtimeAt", api.CLOCK.now()); await sleep(5);
+      api.OVERTIME.paintHud("playing");
+      if (banner.textContent.indexOf("연장전") < 0) bad.push("막 시작했는데 안내가 안 뜸");
+      clearKillFeed();
+    });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "중간 입장은 시계 표시만, 막 시작하면 안내");
+  });
+
   async function practiceRoom(fake, code) {
     var players = {}; players[me()] = person("나", "blue", 3, 0);
     fake.put(ROOMS + "/" + code, roomTree(code, players, { hostPlayerId: me(), mode: "practice", map: "practice", arena: "practice", status: "playing", startAt: Date.now() - 5000 }).teambattle.rooms[code]);
