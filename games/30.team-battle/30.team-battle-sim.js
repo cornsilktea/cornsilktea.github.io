@@ -205,7 +205,7 @@ class JupiterSimMeter {
 
 export function createSim(api) {
   function fakeRoom(mapId, log) {
-    var n = 0;
+    var n = 0, kept = {};
     function snap(path, key, val) {
       return { key: key, val: function () { return val; }, ref: { parent: { key: path.split("/").pop() }, remove: function () {} } };
     }
@@ -222,6 +222,11 @@ export function createSim(api) {
       return {
         child: function (p) { return node(path ? path + "/" + p : p); },
         push: function (v) { var key = "k" + (++n); dispatch(path, key, v); return { key: key }; },
+        transaction: function (update) {
+          var before = path in kept ? kept[path] : null, next = update(before), committed = next !== undefined;
+          if (committed) kept[path] = next;
+          return { then: function (ok) { ok({ committed: committed, snapshot: { val: function () { return committed ? next : before; } } }); } };
+        },
         set: function () {}, update: function () {}, remove: function () {}, on: function () {}, off: function () {},
         once: function () { return Promise.resolve({ val: function () { return null; } }); }
       };
