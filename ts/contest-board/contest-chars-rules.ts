@@ -72,10 +72,12 @@ class ContestCharTally {
   readonly banGames: number;
   readonly blueWins: number;
   readonly redWins: number;
+  outsidePicks = 0;
+  outsideBans = 0;
   private readonly byRole = new Map<string, ContestCharRow>();
 
-  constructor(matches: TeamBattleArchivedMatch[], bans: ContestBanSource) {
-    TeamBattleRoleBook.ordered().forEach((role) => this.byRole.set(role.id, new ContestCharRow(role)));
+  constructor(matches: TeamBattleArchivedMatch[], bans: ContestBanSource, readonly patch: ContestPatch) {
+    patch.roles().forEach((role) => this.byRole.set(role.id, new ContestCharRow(role)));
     this.games = matches.length;
     this.banGames = matches.filter((match) => bans.bansOf(match.id)).length;
     this.blueWins = matches.filter((match) => match.winner === 0).length;
@@ -91,10 +93,12 @@ class ContestCharTally {
     for (const line of match.players) {
       const row = this.byRole.get(line.char);
       if (row) row.add(line, line.team === match.winner, bans !== null);
+      else this.outsidePicks += 1;
     }
     for (const id of bans || []) {
       const row = this.byRole.get(id);
       if (row) row.bans += 1;
+      else this.outsideBans += 1;
     }
   }
 }

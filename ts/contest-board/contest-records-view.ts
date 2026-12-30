@@ -204,7 +204,7 @@ class ContestRecordsView {
     }
     const links = new ContestGameLinker(matches).link(tournament);
     this.links = links;
-    this.root.innerHTML = this.tabsHtml() + this.statusHtml(links) + this.current.bodyHtml(links, tournament) + this.list.html(links, tournament);
+    this.root.innerHTML = this.tabsHtml() + this.statusHtml(links, tournament) + this.current.bodyHtml(links, tournament) + this.list.html(links, tournament);
   }
 
   private tabOf(id: string): ContestRecordTab {
@@ -240,11 +240,11 @@ class ContestRecordsView {
     return '<button class="cb-btn" data-act="reload"' + (this.loading ? " disabled" : "") + ">" + (this.loading ? "읽는 중…" : "경기 기록 다시 읽기") + "</button>";
   }
 
-  private statusHtml(links: ContestLinkedGame[]): string {
+  private statusHtml(links: ContestLinkedGame[], tournament: ContestTournament): string {
     const joined = links.filter((link) => link.match).length;
     const care = links.filter((link) => ContestLinkList.needsCare(link)).length;
     const out = links.length - joined - care;
-    const text = "입력한 " + links.length + "경기 중 <b>" + joined + "경기</b> 집계" + (care ? ' · <b class="cb-strong">' + care + "경기는 확인 필요</b> (맨 아래 경기 연결)" : "") + (out ? " · 몰수·제외 " + out + "경기" : "");
+    const text = "<b>" + ContestPatch.of(tournament).label + " 패치</b> 대회 · 입력한 " + links.length + "경기 중 <b>" + joined + "경기</b> 집계" + (care ? ' · <b class="cb-strong">' + care + "경기는 확인 필요</b> (맨 아래 경기 연결)" : "") + (out ? " · 몰수·제외 " + out + "경기" : "");
     const print = '<button class="cb-btn cb-primary" data-act="sheet">' + this.current.name + " PDF로 저장 (A4 1장)</button> ";
     return '<div class="cb-card cb-titlestatus"><p>' + text + "</p><div>" + print + this.reloadHtml() + "</div>" + this.failHtml() + "</div>";
   }

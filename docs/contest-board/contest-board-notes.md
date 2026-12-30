@@ -88,6 +88,7 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 ## 대회 기록 화면 (2026-12-30 선생님 요청으로 통합)
 - `대회 관리` → `타이틀 · 캐릭터 통계`(교사만). 한 화면의 탭 두 개이고, 옛 주소 `view=titles`·`view=chars` 는 그 탭을 연다. 탭을 바꾸면 주소도 바뀐다. 경기 기록은 화면을 열 때 한 번만 읽어 두 탭이 함께 쓴다.
 - `경기 연결` 목록은 두 탭 모두 맨 아래에 있다. `… PDF로 저장 (A4 1장)` 은 지금 열린 탭을 출력한다. 연결되지 않은 경기, 계산하지 않은 연속 킬, 읽지 않은 밴이 있으면 먼저 묻는다.
+- **대회 패치**(2026-12-30 선생님 요청, `contest-patch.ts` 의 `ContestPatch`): 대회를 만든 시각(`meta.createdAt`)에 열려 있던 30번 패치를 그 대회의 패치로 본다(진행 중에 새 패치가 나와도 바뀌지 않음. 2026년 12월 대회는 v7). 화면 위쪽과 두 PDF 머리글에 적는다. 캐릭터 통계는 역할표의 `since`(처음 나온 패치)로 걸러 그 패치에 있던 캐릭터만 보여 주고(v7 29명, v8 34명), 없던 캐릭터가 기록에 있으면 뺀 횟수를 알린다. **30번 새 패치를 열면 `ContestPatch.LIST` 에 시작 시각 한 줄을 더한다**(빠뜨리면 `contest-titles-unit.js` 가 실패한다).
 - 탭을 더하려면 `ContestRecordTab` 자식과 `ContestPrintSheet` 자식을 만들고 `ContestRecordsView` 의 `tabs` 에 넣는다.
 
 ## 대회 타이틀 (2026-12-29 선생님 요청)
@@ -107,7 +108,7 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 
 ## 대회 캐릭터 통계 (2026-12-30 선생님 요청)
 - 주소 `?c=contest&view=chars`. 대회에 입력한 경기 중 30번 판과 연결된 것만으로 제어판 직업 통계와 같은 표를 만든다. 연결은 타이틀 탭과 같은 것을 쓴다.
-- 직업 목록·순서는 제어판과 같은 `common/team-battle-role-book.js` 를 읽는다.
+- 직업 목록·순서는 제어판과 같은 `common/team-battle-role-book.js` 를 읽는다. 단, **대회 패치에 있던 캐릭터만** 나온다(아래).
 - **밴은 보관소에 없다.** `녹화에서 밴 기록 읽기` 를 누를 때만 다시보기 녹화에서 읽고, 결과는 그 기기 `localStorage`(`contest_bans_v1`)에 남긴다. 읽기 전에는 밴픽률이 `-` 이고, 읽은 뒤에는 녹화를 읽은 경기만으로 밴픽률을 계산한다. 다른 칸은 연결된 경기 전부로 계산한다.
 - DB 규칙은 바뀌지 않았다. 검사는 `node tools/contest-titles-unit.js`, 화면 시험은 `contest-board-lab.html?c=contest&view=chars&role=teacher&seed=titles`.
 - 실제 대회 자료의 수치는 교사 로그인이 필요해 만들 때 확인하지 못했다.

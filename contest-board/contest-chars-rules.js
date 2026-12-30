@@ -65,9 +65,12 @@ class ContestCharRow {
     }
 }
 class ContestCharTally {
-    constructor(matches, bans) {
+    constructor(matches, bans, patch) {
+        this.patch = patch;
+        this.outsidePicks = 0;
+        this.outsideBans = 0;
         this.byRole = new Map();
-        TeamBattleRoleBook.ordered().forEach((role) => this.byRole.set(role.id, new ContestCharRow(role)));
+        patch.roles().forEach((role) => this.byRole.set(role.id, new ContestCharRow(role)));
         this.games = matches.length;
         this.banGames = matches.filter((match) => bans.bansOf(match.id)).length;
         this.blueWins = matches.filter((match) => match.winner === 0).length;
@@ -82,11 +85,15 @@ class ContestCharTally {
             const row = this.byRole.get(line.char);
             if (row)
                 row.add(line, line.team === match.winner, bans !== null);
+            else
+                this.outsidePicks += 1;
         }
         for (const id of bans || []) {
             const row = this.byRole.get(id);
             if (row)
                 row.bans += 1;
+            else
+                this.outsideBans += 1;
         }
     }
 }

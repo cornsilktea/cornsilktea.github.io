@@ -32,6 +32,11 @@ class ContestCharTable {
     return "진영 승률: 레드 " + ContestCharTable.percent(tally.redWins, tally.games) + " · 블루 " + ContestCharTable.percent(tally.blueWins, tally.games) + " (" + tally.games + "경기)";
   }
 
+  static outsideText(tally: ContestCharTally): string {
+    if (!tally.outsidePicks && !tally.outsideBans) return "";
+    return tally.patch.label + "에 없던 캐릭터 기록(픽 " + tally.outsidePicks + "번, 밴 " + tally.outsideBans + "번)은 표에서 뺐습니다.";
+  }
+
   static percent(part: number, whole: number): string {
     return whole ? ((part / whole) * 100).toFixed(1) + "%" : "-";
   }
@@ -86,6 +91,7 @@ class ContestCharTable {
 class ContestCharsTab extends ContestRecordTab {
   private static readonly NOTES: ReadonlyArray<string> = [
     "대회 기록에 입력했고 30번 경기 기록과 연결된 경기만 집계합니다. 몰수 경기와 집계에서 뺀 경기는 들어가지 않습니다.",
+    "대회를 만든 날의 30번 패치에 있던 캐릭터만 보여 줍니다.",
     "게임 수는 모든 직업이 같습니다. 픽 수가 적은 직업은 한두 판 결과에 승률이 크게 달라집니다.",
     "밴은 다시보기 녹화에서 읽습니다. 녹화를 읽은 경기만으로 밴픽률을 계산하므로 게임 수가 전체 경기 수보다 적을 수 있습니다.",
     "스킬 비율은 입힌 피해 중 기본 공격이 아닌 피해의 비율입니다.",
@@ -103,9 +109,10 @@ class ContestCharsTab extends ContestRecordTab {
 
   bodyHtml(links: ContestLinkedGame[], tournament: ContestTournament): string {
     const matches = ContestLinkList.matchesOf(links);
-    const tally = new ContestCharTally(matches, this.bans);
+    const tally = new ContestCharTally(matches, this.bans, ContestPatch.of(tournament));
+    const outside = ContestCharTable.outsideText(tally);
     return (
-      '<section class="cb-chars"><h2>' + ContestHtml.escape(tournament.meta.title) + " — 직업 통계 (대회 경기)</h2><p>" + ContestCharTable.sidesText(tally) + "</p>" + this.bans.footHtml(matches) +
+      '<section class="cb-chars"><h2>' + ContestHtml.escape(tournament.meta.title) + " — 직업 통계 (대회 경기 · " + tally.patch.label + " 패치)</h2><p>" + ContestCharTable.sidesText(tally) + "</p>" + (outside ? '<p class="cb-strong">' + outside + "</p>" : "") + this.bans.footHtml(matches) +
       ContestCharTable.html(tally) + "<ul>" + ContestCharsTab.NOTES.map((note) => "<li>" + note + "</li>").join("") + "</ul></section>"
     );
   }
