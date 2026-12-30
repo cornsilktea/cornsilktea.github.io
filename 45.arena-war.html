@@ -33,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123007">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123008">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123007">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123008">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2206,7 +2206,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123007;
+    static NUMBER = 2026123008;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -6153,6 +6153,8 @@ SinglePassMaterials.enable(THREE);
     static ALT_KEY = "victorLarge";
     static SWING_CLIP = "Melee_1H_Attack_Slice_Horizontal";
     static SWING_SPEED = 1.5;
+    static SWING_FROM_SEC = 0.2;
+    static SWING_FADE_SEC = 0.04;
     static SLAM_CLIP = "Melee_2H_Slam";
     static SLAM_FROM_SEC = 0.78;
     static SLAM_SPEED = 2.0;
@@ -6223,7 +6225,7 @@ SinglePassMaterials.enable(THREE);
     }
     attackClip(v, E, t) {
       if (v.forms && v.activeForm === v.forms.alt) return [VictorType.SLAM_CLIP, VictorType.SLAM_SPEED, null, VictorType.SLAM_FROM_SEC];
-      return [VictorType.SWING_CLIP, VictorType.SWING_SPEED];
+      return [VictorType.SWING_CLIP, VictorType.SWING_SPEED, null, VictorType.SWING_FROM_SEC, VictorType.SWING_FADE_SEC];
     }
     poseHeldProp(v, E, t) { this.services.victorBodySwap.pose(v, E, t); }
     addMarkers(v, root, body) { this.services.victorAwakeView.attach(v, root); }
