@@ -30,10 +30,10 @@ class TestField {
 class ResultCollector {
   constructor(api) { this.api = api; }
 
-  static useLiveDraftRules(api) {
-    if (!api.TRIAL.active) return;
+  static useTwoRoundBanDraft(api) {
     var names = { draft: "DRAFT", draftView: "DRAFT_VIEW", mockDraft: "MOCK_DRAFT", mockDraftView: "MOCK_DRAFT_VIEW" };
-    Object.keys(names).forEach(function (name) { api.TRIAL.use(name, api[names[name]] = api.TRIAL.make(api.TRIAL.live[name])); });
+    Object.keys(names).forEach(function (name) { api.TRIAL.use(name, api[names[name]] = api.TRIAL.make(api.TRIAL.twoRound[name])); });
+    api.DRAFT_STEPS = api.DRAFT.steps();
     api.TRIAL.server.fitsHere = function () { return true; };
     document.getElementById("scrDraft").classList.remove("sharedBan");
     document.getElementById("scrMockDraft").classList.remove("sharedBan");
@@ -41,7 +41,7 @@ class ResultCollector {
   collect() {
   var api = this.api;
   var serverFits = api.TRIAL.server.fitsHere;
-  ResultCollector.useLiveDraftRules(api);
+  ResultCollector.useTwoRoundBanDraft(api);
   var T0 = 1700000000000;
   var FRAME = 1000 / 60;
   var OPEN_Y = { testfield: 575, river: 575, dungeon: 525, windhill: 575 };
@@ -725,7 +725,7 @@ class ResultCollector {
     done(g === ticks ? "pass" : "fail", ticks + "틱 적중 → 게이지 +" + g + " (여러 명이 같은 틱에 맞아도 +1)");
   });
 
-  run(GAUGE, "최대 체력 비례 피해가 붙은 공격에 맞아도 전사의 피격 게이지는 +1 만 오르는가", function (done) {
+  run(GAUGE, "빙결 피해가 붙은 공격에 맞아도 전사의 피격 게이지는 +1 만 오르는가", function (done) {
     var W = world("testfield", [
       { id: "fr", team: "red", char: "frost", x: 450, y: OPEN_Y.testfield },
       { id: "kn", team: "blue", char: "knight", x: 250, y: OPEN_Y.testfield }
@@ -733,12 +733,12 @@ class ResultCollector {
     var kn = W.ent("kn");
     kn.hp = kn.maxHp = 1e9;
     kn.gauge = 0;
-    api.damage(kn, 10, "fr", true, null, { extraHit: api.maxHpHit(0.01) });
+    api.damage(kn, 10, "fr", true, null, { extraHit: api.fixedHit(60) });
     var plain = W.ent("kn").gauge;
     kn.gauge = 0;
     api.damage(kn, 10, "fr", true, null, null);
     var base = kn.gauge;
-    done(plain === base && base === 1 ? "pass" : "fail", "최대 체력 비례 피해 포함 +" + plain + " · 일반 피격 +" + base);
+    done(plain === base && base === 1 ? "pass" : "fail", "빙결 피해 포함 +" + plain + " · 일반 피격 +" + base);
   });
 
   run(GAUGE, "피해가 0 으로 깎인 맞음(기사 방어력·보호막)에는 피격 게이지가 오르지 않고, 피해가 들어간 맞음은 +1 인가", function (done) {
@@ -2000,7 +2000,7 @@ class ResultCollector {
     var n0 = near.hp, f0 = far.hp;
     sh.cdUntil = 0; api.fireBasic(sh, Math.PI);
     W.step(100);
-    if (n0 - near.hp !== api.strikeHitOn(near)) bad.push("따라온 영역 안 적 번개 피해(최대 체력 비례) " + (n0 - near.hp));
+    if (n0 - near.hp !== api.strikeHitOn(near)) bad.push("따라온 영역 안 적 번개 피해 " + (n0 - near.hp));
     if (far.hp !== f0) bad.push("영역 밖 적이 맞음");
     if (near.curse !== 1) bad.push("영역 안 번개로 저주 1회여야 함: " + near.curse);
     var strikeStunLeft = near.stunUntil - W.t();
@@ -2148,7 +2148,7 @@ class ResultCollector {
     V.view.reset();
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "랜덤 방 맵 이름 '" + name + "', 승률·캐릭터 표시");
   });
-  var TRIALG = "테스트서버(초안 7 수치·동시 밴)";
+  var TRIALG = "동시 밴·한 명만 맞는 판정";
   function withTrialDraft(aiPositions, fn) {
     var TR = api.TRIAL, services = DR.services, liveDraft = DR, liveView = services.draftView, draftScreen = document.getElementById("scrDraft"), nowBefore = services.screens.now;
     DR = TR.make(TR.Draft);
@@ -2163,13 +2163,9 @@ class ResultCollector {
     }
   }
   function banAs(S, seat, c) { S.as(seat); DR.draftPick(c); return S.room.draft.bans && S.room.draft.bans[seat]; }
-  run(TRIALG, "수치: 테스트서버에서만 초안 7 값이고, 일반 화면 수치 표에는 하나도 섞이지 않는가", function (done) {
-    var bad = [], rows = api.TRIAL.balance.changes(), same = 0, total = 0;
-    rows.forEach(function (row) { Object.keys(row[1]).forEach(function (k) { total++; if (row[0][k] === row[1][k]) same++; if (api.TRIAL.active && row[0][k] !== row[1][k]) bad.push((row[0].name || "스킬") + " " + k + " " + row[0][k]); }); });
-    var C = api.CHARS, live = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, api.ULT.lnDmg, api.ULT.cuBoomDmg, C.mage.burn.tickDmg, api.ULT.frFreezeDmg, api.ULT.dmStrikeDmg].join();
-    if (!api.TRIAL.active && live !== "100,20,400,150,75,40,,,") bad.push("일반 수치 " + live);
-    if (rows.length !== 45) bad.push("바꾸는 줄 수 " + rows.length);
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : (api.TRIAL.active ? "테스트서버: " : "일반 화면: ") + total + "개 값 중 초안 7 과 같은 값 " + same + "개");
+  run(TRIALG, "수치: v8 패치 값이 능력치 표에 그대로 들어 있는가", function (done) {
+    var C = api.CHARS, U = api.ULT, now = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, U.lnDmg, U.cuBoomDmg, C.mage.burn.tickDmg, U.frFreezeDmg, U.dmStrikeDmg].join(), want = "150,16,430,170,60,55,3,40,35";
+    done(now === want ? "pass" : "fail", now === want ? now : now + " (기대 " + want + ")");
   });
   run(TRIALG, "방 섞임 막기: 서로 다른 서버의 방에는 못 들어가고, 이어하기 기록도 따로 두는가", function (done) {
     var bad = [], server = api.TRIAL.server, on = api.TRIAL.active, room = server.markRoom({});
@@ -2180,10 +2176,8 @@ class ResultCollector {
   });
   class ShotClaimCheck {
     static ULTS = [["wraith", "hook"], ["hitman", "execute"], ["sniper", "giant"]];
-    constructor(on) { this.on = on; }
-    during(fn) { var Kind = api.TRIAL.claims.Kind, before = Kind.ACTIVE;
-      Kind.ACTIVE = this.on;
-      try { return fn(); } finally { Kind.ACTIVE = before; api.TRIAL.claims.service.forget(); }
+    during(fn) {
+      try { return fn(); } finally { api.TRIAL.claims.service.forget(); }
     }
     cast(char, foes) {
       var y = OPEN_Y.testfield, list = [{ id: "sh", team: "blue", char: char, x: 300, y: y, gauge: api.GAUGE_MAX }].concat(foes.map(function (f) { return { id: f.id, team: "red", char: f.char || "warrior", x: 300 + f.dx, y: y + (f.dy || 0), angle: Math.PI }; }));
@@ -2207,29 +2201,29 @@ class ResultCollector {
       return answers;
     }
   }
-  function claimCase(name, on, fn) {
+  function claimCase(name, fn) {
     run(TRIALG, "한 명만 맞는 판정(사슬 갈고리·처형·거대 탄환): " + name, function (done) {
-      var check = new ShotClaimCheck(on), bad = check.each(function (char, key) { return fn(check, char, key); });
+      var check = new ShotClaimCheck(), bad = check.each(function (char, key) { return fn(check, char, key); });
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "세 스킬 모두 맞음");
     });
   }
-  claimCase("겹쳐 선 두 명 중 먼저 닿은 한 명만 맞는가", true, function (C, char) {
+  claimCase("겹쳐 선 두 명 중 먼저 닿은 한 명만 맞는가", function (C, char) {
     var W = C.cast(char, [{ id: "back", dx: 210 }, { id: "front", dx: 190 }]); W.untilShot(); W.step(900);
     return W.hurt() === "front" ? "" : "맞은 사람 [" + W.hurt() + "]";
   });
-  claimCase("다른 기기가 먼저 맞았다고 등록했으면 이 기기에서는 아무도 안 맞는가", true, function (C, char) {
+  claimCase("다른 기기가 먼저 맞았다고 등록했으면 이 기기에서는 아무도 안 맞는가", function (C, char) {
     var W = C.cast(char, [{ id: "foe", dx: 260 }]), id = W.untilShot();
     if (!id) return "투사체 없음";
     api.TRIAL.claims.service.onTaken(id, { v: "someone", t: W.t() }); W.step(900);
     return W.hurt() === "" ? "" : "맞은 사람 " + W.hurt();
   });
-  claimCase("화면에서만 앞사람에게 닿아 사라졌어도 실제로 닿은 사람은 맞는가", true, function (C, char) {
+  claimCase("화면에서만 앞사람에게 닿아 사라졌어도 실제로 닿은 사람은 맞는가", function (C, char) {
     var W = C.cast(char, [{ id: "foe", dx: 260 }]), id = W.untilShot();
     if (!id) return "투사체 없음";
     api.MATCH.remoteShots[id].gone = true; W.step(900);
     return W.hurt() === "foe" ? "" : "안 맞음";
   });
-  claimCase("등록 답을 기다리는 동안에는 피해가 없고, 이겼을 때만 피해가 들어가는가(진 경우·답이 없는 경우·새 경기는 없음)", true, function (C, char) {
+  claimCase("등록 답을 기다리는 동안에는 피해가 없고, 이겼을 때만 피해가 들어가는가(진 경우·답이 없는 경우·새 경기는 없음)", function (C, char) {
     var bad = [], endings = { "이김": function (a) { a.ok({ committed: true }); }, "짐": function (a) { a.ok({ committed: false }); }, "실패": function (a) { a.fail(new Error("x")); }, "답 없음": function () {},
       "너무 늦음": function (a, W) { W.step(1500); a.ok({ committed: true }); }, "새 경기": function (a) { api.TRIAL.claims.service.forget(); a.ok({ committed: true }); } };
     Object.keys(endings).forEach(function (name) {
@@ -2242,7 +2236,7 @@ class ResultCollector {
     });
     return bad.join(", ");
   });
-  claimCase("방패가 막으면 뒤에 선 사람이 안 맞고, 화면에서 사라진 투사체도 막는가", true, function (C, char) {
+  claimCase("방패가 막으면 뒤에 선 사람이 안 맞고, 화면에서 사라진 투사체도 막는가", function (C, char) {
     var bad = [];
     [false, true].forEach(function (gone) {
       var W = C.cast(char, [{ id: "foe", dx: 330 }, { id: "sd", char: "shielder", dx: 240 }]), sd = W.ent("sd");
@@ -2252,10 +2246,6 @@ class ResultCollector {
       if (W.hurt().indexOf("foe") >= 0) bad.push((gone ? "사라진 뒤 " : "") + "뒤 사람이 맞음");
     });
     return bad.join(", ");
-  });
-  claimCase("본서버에서는 등록하지 않고 예전 판정 그대로인가", false, function (C, char) {
-    var W = C.cast(char, [{ id: "foe", dx: 220 }]), answers = C.holdAnswers(W); W.untilShot(); W.step(900);
-    return answers.length === 0 && W.hurt() === "foe" ? "" : "등록 " + answers.length + "번, 맞은 사람 [" + W.hurt() + "]";
   });
   function rogueSlashWorld() {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "rg", team: "blue", char: "rogue", x: 300, y: y, gauge: 0 }, { id: "foe", team: "red", char: "warrior", x: 370, y: y }]);
@@ -5017,7 +5007,7 @@ class ResultCollector {
     seen("기본 공격", 10, 0, function () { api.damage(T, 10, "a", true, null, null); });
     seen("강화 기본 공격", 10, 10, function () { api.damage(T, 10, "a", true, "skill", null); });
     seen("스킬", 10, 10, function () { api.damage(T, 10, "a", false, "blizzard", null); });
-    seen("3중첩 최대 체력 피해", 1010, 1000, function () { api.damage(T, 10, "a", true, null, { extraHit: api.maxHpHit(0.01) }); });
+    seen("3중첩 빙결 피해", 70, 60, function () { api.damage(T, 10, "a", true, null, { extraHit: api.fixedHit(60) }); });
     seen("평상시 튕기는 번개", 10, 10, function () { api.onZap({ pts: [[T.x, T.y]], tgt: ["b"], team: "blue", owner: "a", dmg: 10, over: 0, createdAt: api.now ? api.now() : Date.now() }); });
     seen("선봉장 추가 피해(bd)", 7, 7, function () { W.room.ref.child("hits/a").push({ d: 0, b: 0, t: W.room.startAt + 1000, bd: 7 }); });
     var shotDamage = function (buffed) {
@@ -5569,7 +5559,7 @@ class ResultCollector {
     if (api.CLOCK.scale !== 0.7) bad.push("시계 배율 " + api.CLOCK.scale);
     if (api.matchMs() !== 90000 * 0.7) bad.push("경기 시간 " + api.matchMs());
     if (T.matchMs !== 90000 * 0.7 || T.respawnMs !== 3000 * 0.7 || T.respawnProtectMs !== 2500 * 0.7 || T.burnTickMs !== 700 || T.regenTickMs !== 700) bad.push("시간 필드 " + JSON.stringify([T.matchMs, T.respawnMs, T.respawnProtectMs, T.burnTickMs, T.regenTickMs]));
-    if (K.cd !== Math.round(1.5 * 1000 * 0.7) || K.speed !== Math.round(150 / 0.7) || K.hp !== (api.TRIAL.active ? 430 : 400)) bad.push("기사 수치 " + JSON.stringify([K.cd, K.speed, K.hp]));
+    if (K.cd !== Math.round(1.5 * 1000 * 0.7) || K.speed !== Math.round(150 / 0.7) || K.hp !== 430) bad.push("기사 수치 " + JSON.stringify([K.cd, K.speed, K.hp]));
     if (api.ULT.rmDur !== Math.round(4 * 1000 * 0.7)) bad.push("스킬 수치 rmDur " + api.ULT.rmDur);
     if (api.secs(K.cd) !== "1.5초" || api.shownSpeed(K.speed) !== 150) bad.push("카드 표기 " + api.secs(K.cd) + " " + api.shownSpeed(K.speed));
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "배율 0.7·경기 63초·기사 공격 간격 1.5초 이동속도 150 표기");
@@ -6596,7 +6586,7 @@ class ShielderTests {
       var bad = [], text = api.ultDesc("shielder"), basic = api.basicDesc("shielder");
       [api.secs(U.sgDur) + "간", String(U.sgPush) + " 밀어", U.sgPushDmg + "의 피해", "가장 가까운 아군"].forEach(function (k) { if (text.indexOf(k) < 0) bad.push("스킬 설명에 " + k + " 없음"); });
       [String(C.range), String(C.width), String(C.dmg)].forEach(function (k) { if (basic.indexOf(k) < 0) bad.push("기본 공격 설명에 " + k + " 없음"); });
-      if (C.hp !== (api.TRIAL.active ? 460 : 450) || C.dmg !== (api.TRIAL.active ? 24 : 20) || C.range !== 150 || C.width !== 200 || Math.abs(api.secs(C.cd).replace("초", "") - 1.6) > 1e-9) bad.push("능력치 " + C.hp + "·" + C.dmg + "·" + C.range + "·" + api.secs(C.cd));
+      if (C.hp !== 460 || C.dmg !== 24 || C.range !== 150 || C.width !== 200 || Math.abs(api.secs(C.cd).replace("초", "") - 1.6) > 1e-9) bad.push("능력치 " + C.hp + "·" + C.dmg + "·" + C.range + "·" + api.secs(C.cd));
       var pas = api.passiveDesc("shielder");
       if (pas.indexOf(Math.round(C.takenCut * 100) + "% 감소") < 0) bad.push("패시브 설명 " + pas);
       if (/\.$/.test(text)) bad.push("설명 끝에 마침표");
@@ -8157,7 +8147,7 @@ class BannerBearerTests {
       if (p !== "반경 " + ULT.bnMarchR + " 안의 아군과 자신은 이동속도 40 증가") bad.push(p);
       if (b.indexOf(String(C.range)) < 0 || b.indexOf(String(C.width)) < 0 || b.indexOf(String(C.dmg)) < 0) bad.push(b);
       if (/undefined|NaN/.test(u + p + b)) bad.push("글자 오류");
-      if (C.hp !== (api.TRIAL.active ? 430 : 400) || C.blocks !== true || C.windup) bad.push("능력치");
+      if (C.hp !== 430 || C.blocks !== true || C.windup) bad.push("능력치");
       if (Math.round(C.speed * api.timeScale()) !== 140 || C.range !== 160) bad.push("이동·사거리");
       self.verdict(done, bad, u);
     });
@@ -10929,12 +10919,11 @@ class ArrowLookTests {
 }
 class GerrardTests {
   static GROUP = "제라드";
-  static HIDDEN_GROUP = "숨김 캐릭터";
+  static ROSTER_GROUP = "새 캐릭터 공개";
   static AUTO = "자동 난전";
   constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
   get C() { return this.api.CHARS.gerrard; }
   get U() { return this.api.GerrardType.ULT; }
-  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("gerrard"); }
   foe(id, x, dy, char) { return { id: id, team: "red", char: char || "warrior", x: x, y: this.y + (dy || 0) }; }
   mate(id, x, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: x, y: this.y + (dy || 0) }; }
   scene(list, gauge) { return this.kit.world("testfield", [{ id: "ge", team: "blue", char: "gerrard", x: 400, y: this.y, angle: 0, gauge: gauge || 0 }].concat(list || [])); }
@@ -10943,21 +10932,20 @@ class GerrardTests {
   smoke(W, ang, reach) { var ge = W.ent("ge"); ge.gauge = this.api.GAUGE_MAX; this.api.useUlt(ge, ang, reach); }
   smokes() { return this.api.FIELD.smokes || []; }
   register() {
-    this.registerHidden();
-    if (!this.unlocked) return;
+    this.registerRoster();
     this.registerBasic();
     this.registerPassive();
     this.registerSmoke();
     this.registerBot();
   }
-  registerHidden() {
+  registerRoster() {
     var self = this, api = this.api;
-    this.kit.run(GerrardTests.HIDDEN_GROUP, "제라드는 테스트 서버(?c=testserver 또는 &hidden=gerrard)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
-      var want = self.unlocked, bad = [];
-      if (!!api.CHARS.gerrard !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
-      if ((api.CHAR_LIST.indexOf("gerrard") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
-      if (api.CHAR_TYPES.availableIds().indexOf("gerrard") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : want ? "테스트 서버: 제라드가 목록·능력치·뽑기에 있음" : "일반 화면: 제라드가 목록·능력치·뽑기 어디에도 없음");
+    this.kit.run(GerrardTests.ROSTER_GROUP, "제라드는 어느 반에서든 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var bad = [];
+      if (!api.CHARS.gerrard) bad.push("능력치 표에 없음");
+      if (api.CHAR_LIST.indexOf("gerrard") < 0) bad.push("캐릭터 목록에 없음");
+      if (api.CHAR_TYPES.availableIds().indexOf("gerrard") < 0) bad.push("뽑을 수 있는 목록에 없음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "제라드가 목록·능력치·뽑기에 있음");
     });
   }
   registerBasic() {
@@ -11085,14 +11073,13 @@ class GerrardTests {
 class AresTests {
   static GROUP = "아레스";
   static AUTO = "자동 난전";
-  static HIDDEN_GROUP = "숨김 캐릭터";
+  static ROSTER_GROUP = "새 캐릭터 공개";
   static AX = 400;
   constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
   get C() { return this.api.AresType.STATS; }
   get U() { return this.api.AresType.ULT; }
   get R() { return this.api.BODY_R; }
   get combo() { return this.api.ARES_COMBO; }
-  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("ares"); }
   foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: AresTests.AX + dx, y: this.y + (dy || 0) }; }
   polar(id, dist, ang) { return this.foe(id, Math.cos(ang) * dist, Math.sin(ang) * dist); }
   mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: AresTests.AX + dx, y: this.y + (dy || 0) }; }
@@ -11105,8 +11092,7 @@ class AresTests {
   near(a, b, eps) { return Math.abs(a - b) <= (eps || 1); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
   register() {
-    this.registerHidden();
-    if (!this.unlocked) return;
+    this.registerRoster();
     this.registerCombo();
     this.registerDirections();
     this.registerWindup();
@@ -11118,14 +11104,14 @@ class AresTests {
     this.registerBot();
     this.registerAuto();
   }
-  registerHidden() {
+  registerRoster() {
     var self = this, api = this.api;
-    this.kit.run(AresTests.HIDDEN_GROUP, "아레스는 테스트 서버(?c=testserver 또는 &hidden=ares)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
-      var want = self.unlocked, bad = [];
-      if (!!api.CHARS.ares !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
-      if ((api.CHAR_LIST.indexOf("ares") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
-      if (api.CHAR_TYPES.availableIds().indexOf("ares") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
-      self.verdict(done, bad, want ? "테스트 서버: 아레스가 목록·능력치·뽑기에 있음" : "일반 화면: 아레스가 목록·능력치·뽑기 어디에도 없음");
+    this.kit.run(AresTests.ROSTER_GROUP, "아레스는 어느 반에서든 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var bad = [];
+      if (!api.CHARS.ares) bad.push("능력치 표에 없음");
+      if (api.CHAR_LIST.indexOf("ares") < 0) bad.push("캐릭터 목록에 없음");
+      if (api.CHAR_TYPES.availableIds().indexOf("ares") < 0) bad.push("뽑을 수 있는 목록에 없음");
+      self.verdict(done, bad, "아레스가 목록·능력치·뽑기에 있음");
     });
   }
   registerCombo() {
@@ -11411,7 +11397,7 @@ class AresTests {
 
 class VictorTests {
   static GROUP = "빅터";
-  static HIDDEN_GROUP = "숨김 캐릭터";
+  static ROSTER_GROUP = "새 캐릭터 공개";
   static AUTO = "자동 난전";
   static VX = 400;
   static STORM_WORDS = /BoltFx|StormEffects|stormView|StormbowType|stormbow|overcharge|ocRate|k: "bolt"/;
@@ -11419,7 +11405,6 @@ class VictorTests {
   get C() { return this.api.CHARS.victor; }
   get U() { return this.api.VictorType.ULT; }
   get R() { return this.api.BODY_R; }
-  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("victor"); }
   get type() { return this.api.CHAR_TYPES.of("victor"); }
   foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: VictorTests.VX + dx, y: this.y + (dy || 0) }; }
   mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: VictorTests.VX + dx, y: this.y + (dy || 0) }; }
@@ -11431,8 +11416,7 @@ class VictorTests {
   boltEffects(W) { return W.log.filter(function (p) { return p.path === "effects" && p.v.type === "victorAwake"; }); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
   register() {
-    this.registerHidden();
-    if (!this.unlocked) return;
+    this.registerRoster();
     this.registerCode();
     this.registerSlam();
     this.registerHeal();
@@ -11440,14 +11424,14 @@ class VictorTests {
     this.registerForm();
     this.registerBot();
   }
-  registerHidden() {
+  registerRoster() {
     var self = this, api = this.api;
-    this.kit.run(VictorTests.HIDDEN_GROUP, "빅터는 테스트 서버(?c=testserver 또는 &hidden=victor)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
-      var want = self.unlocked, bad = [];
-      if (!!api.CHARS.victor !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
-      if ((api.CHAR_LIST.indexOf("victor") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
-      if (api.CHAR_TYPES.availableIds().indexOf("victor") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
-      self.verdict(done, bad, want ? "테스트 서버: 빅터가 목록·능력치·뽑기에 있음" : "일반 화면: 빅터가 목록·능력치·뽑기 어디에도 없음");
+    this.kit.run(VictorTests.ROSTER_GROUP, "빅터는 어느 반에서든 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var bad = [];
+      if (!api.CHARS.victor) bad.push("능력치 표에 없음");
+      if (api.CHAR_LIST.indexOf("victor") < 0) bad.push("캐릭터 목록에 없음");
+      if (api.CHAR_TYPES.availableIds().indexOf("victor") < 0) bad.push("뽑을 수 있는 목록에 없음");
+      self.verdict(done, bad, "빅터가 목록·능력치·뽑기에 있음");
     });
   }
   registerCode() {
@@ -11655,7 +11639,7 @@ class VictorTests {
 }
 class JupiterTests {
   static GROUP = "유피테르";
-  static HIDDEN_GROUP = "숨김 캐릭터";
+  static ROSTER_GROUP = "새 캐릭터 공개";
   static AUTO = "자동 난전";
   static JX = 120;
   static STORM_WORDS = /BoltFx|StormEffects|stormView|StormbowType|stormbow|overcharge|ocRate|k: "bolt"/;
@@ -11664,7 +11648,6 @@ class JupiterTests {
   get C() { return this.api.CHARS.jupiter; }
   get U() { return this.api.JupiterType.ULT; }
   get R() { return this.api.BODY_R; }
-  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("jupiter"); }
   get type() { return this.api.CHAR_TYPES.of("jupiter"); }
   get FRAME() { return this.kit.FRAME; }
   foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: JupiterTests.JX + dx, y: this.y + (dy || 0) }; }
@@ -11691,8 +11674,7 @@ class JupiterTests {
     return null;
   }
   register() {
-    this.registerHidden();
-    if (!this.unlocked) return;
+    this.registerRoster();
     this.registerCode();
     this.registerBasic();
     this.registerStorm();
@@ -11700,14 +11682,14 @@ class JupiterTests {
     this.registerMark();
     this.registerBot();
   }
-  registerHidden() {
+  registerRoster() {
     var self = this, api = this.api;
-    this.kit.run(JupiterTests.HIDDEN_GROUP, "유피테르는 테스트 서버(?c=testserver 또는 &hidden=jupiter)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
-      var want = self.unlocked, bad = [];
-      if (!!api.CHARS.jupiter !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
-      if ((api.CHAR_LIST.indexOf("jupiter") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
-      if (api.CHAR_TYPES.availableIds().indexOf("jupiter") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
-      self.verdict(done, bad, want ? "테스트 서버: 유피테르가 목록·능력치·뽑기에 있음" : "일반 화면: 유피테르가 목록·능력치·뽑기 어디에도 없음");
+    this.kit.run(JupiterTests.ROSTER_GROUP, "유피테르는 어느 반에서든 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var bad = [];
+      if (!api.CHARS.jupiter) bad.push("능력치 표에 없음");
+      if (api.CHAR_LIST.indexOf("jupiter") < 0) bad.push("캐릭터 목록에 없음");
+      if (api.CHAR_TYPES.availableIds().indexOf("jupiter") < 0) bad.push("뽑을 수 있는 목록에 없음");
+      self.verdict(done, bad, "유피테르가 목록·능력치·뽑기에 있음");
     });
   }
   registerCode() {
@@ -11960,7 +11942,7 @@ class JupiterTests {
       if (marks.sprite !== sprite || !(sprite instanceof HTMLCanvasElement)) bad.push("그림을 새로 만듦");
       self.verdict(done, bad, "대전 중에만 보임, 스킬 적중에 사라짐, 해골·쓰러진 적 없음, 그림 한 장 재사용(" + sprite.width + "×" + sprite.height + ")");
     });
-    run(G, "대전 마크: 상태 문자열 맨 끝 칸으로 다른 기기에 전해지고, 그 칸이 없는 옛 문자열은 대전 없음(0)으로 읽는가", function (done) {
+    run(G, "대전 마크: 상태 문자열의 현상금 앞 칸으로 다른 기기에 전해지고, 그 칸이 없는 옛 문자열은 대전 없음(0)으로 읽는가", function (done) {
       api.MATCH.stateByKey = {};
       var bad = [], W = self.scene([self.foe("a", 300)]), a = W.ent("a"), start = W.room.startAt, key = api.stKey("red", api.players().a.slot);
       a.chargedUntil = start + 2500;
@@ -11968,7 +11950,7 @@ class JupiterTests {
       api.MATCH.stateByKey[key] = s;
       var o = api.stateOf(api.players().a);
       if (Math.abs(o.chargedUntil - a.chargedUntil) > 1) bad.push("새 문자열 " + (o.chargedUntil - start));
-      api.MATCH.stateByKey[key] = s.slice(0, s.lastIndexOf(","));
+      api.MATCH.stateByKey[key] = s.split(",").slice(0, -2).join(",");
       var old = api.stateOf(api.players().a);
       if (old.chargedUntil !== 0) bad.push("옛 문자열 " + old.chargedUntil);
       a.chargedUntil = 0; api.MATCH.stateByKey[key] = api.packState(a);
@@ -12008,13 +11990,12 @@ class JupiterTests {
 class VegaTests {
   static GROUP = "베가";
   static AUTO = "자동 난전";
-  static HIDDEN_GROUP = "숨김 캐릭터";
+  static ROSTER_GROUP = "새 캐릭터 공개";
   static VX = 300;
   constructor(api, kit) { this.api = api; this.kit = kit; this.y = kit.OPEN_Y.testfield; }
   get C() { return this.api.VegaType.STATS; }
   get U() { return this.api.VegaType.ULT; }
   get R() { return this.api.BODY_R; }
-  get unlocked() { return this.api.CharacterRegistry.hiddenAllowed("vega"); }
   foe(id, dx, dy, char) { return { id: id, team: "red", char: char || "warrior", x: VegaTests.VX + dx, y: this.y + (dy || 0) }; }
   mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: VegaTests.VX + dx, y: this.y + (dy || 0) }; }
   scene(list, map) { return this.kit.world(map || "testfield", [{ id: "vg", team: "blue", char: "vega", x: VegaTests.VX, y: this.y, angle: 0 }].concat(list || [])); }
@@ -12025,8 +12006,7 @@ class VegaTests {
   gaugeHits(W) { return W.log.filter(function (p) { return p.path === "hits/vg" && p.v.b; }).map(function (p) { return p.v; }); }
   verdict(done, bad, okText) { done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : okText); }
   register() {
-    this.registerHidden();
-    if (!this.unlocked) return;
+    this.registerRoster();
     this.registerShot();
     this.registerPierce();
     this.registerAim();
@@ -12034,14 +12014,14 @@ class VegaTests {
     this.registerBot();
     this.registerAuto();
   }
-  registerHidden() {
+  registerRoster() {
     var self = this, api = this.api;
-    this.kit.run(VegaTests.HIDDEN_GROUP, "베가는 테스트 서버(?c=testserver 또는 &hidden=vega)에서만 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
-      var want = self.unlocked, bad = [];
-      if (!!api.CHARS.vega !== want) bad.push("능력치 표 " + (want ? "없음" : "있음"));
-      if ((api.CHAR_LIST.indexOf("vega") >= 0) !== want) bad.push("캐릭터 목록 " + (want ? "없음" : "있음"));
-      if (api.CHAR_TYPES.availableIds().indexOf("vega") >= 0 !== want) bad.push("뽑을 수 있는 목록 " + (want ? "없음" : "있음"));
-      self.verdict(done, bad, want ? "테스트 서버: 베가가 목록·능력치·뽑기에 있음" : "일반 화면: 베가가 목록·능력치·뽑기 어디에도 없음");
+    this.kit.run(VegaTests.ROSTER_GROUP, "베가는 어느 반에서든 캐릭터 목록·능력치·뽑기에 나오는가", function (done) {
+      var bad = [];
+      if (!api.CHARS.vega) bad.push("능력치 표에 없음");
+      if (api.CHAR_LIST.indexOf("vega") < 0) bad.push("캐릭터 목록에 없음");
+      if (api.CHAR_TYPES.availableIds().indexOf("vega") < 0) bad.push("뽑을 수 있는 목록에 없음");
+      self.verdict(done, bad, "베가가 목록·능력치·뽑기에 있음");
     });
   }
   registerShot() {

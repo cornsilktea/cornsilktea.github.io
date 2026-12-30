@@ -40,5 +40,10 @@ TeamBattleRoleBook.ROLES = [
     { id: "dancer", name: "검무희", icon: "🌸", group: "assassin" },
     { id: "rogue", name: "은신자", icon: "🗡️", group: "assassin" },
     { id: "phantom", name: "팬텀", icon: "👻", group: "assassin" },
-    { id: "hitman", name: "자객", icon: "🔪", group: "assassin" }
+    { id: "hitman", name: "자객", icon: "🔪", group: "assassin" },
+    { id: "gerrard", name: "제라드", icon: "💨", group: "shooter" },
+    { id: "vega", name: "베가", icon: "🛰️", group: "shooter", heal: true },
+    { id: "jupiter", name: "유피테르", icon: "🌩️", group: "caster" },
+    { id: "victor", name: "빅터", icon: "👹", group: "fighter", heal: true },
+    { id: "ares", name: "아레스", icon: "😈", group: "fighter", heal: true }
 ];

@@ -876,7 +876,7 @@
   .sdv-face { flex: none; display: block; overflow: hidden; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.28); }
   .sdv-face.blank { border: 2px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); }
   .sdv-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  /* 테스트서버 동시 밴(TrialDraftView): 팀 이름 사이 밴 목록 박스 + 밴 공개 화면. .sharedBan·.banHead·#banReveal 은 테스트서버에서만 만들어진다 */
+  /* 6명 동시 밴(SharedBanDraftView): 팀 이름 사이 밴 목록 박스 + 밴 공개 화면. .sharedBan·.banHead·#banReveal 은 이 화면에서만 만들어진다(45번은 밴이 없어 만들지 않는다) */
   .sharedBan .dfTeamCard .team h3 { display: none; }
   .banHead { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
   .banTeam { flex: 0 0 auto; font-size: 21px; font-weight: 800; }

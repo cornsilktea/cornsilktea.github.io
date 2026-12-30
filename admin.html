@@ -872,7 +872,7 @@
 <!-- 반 별 통계에서 학생 이름을 누르면 여는 개인 통계 창이 게임과 같은 계산·되살리기·표 클래스를 쓰려고 불러온다.
      30번은 StudentStatsWindow(common/account-stats.js), 나머지는 각 게임 통계 모듈의 Profile·View + AccountStatsDialog(StudentAccountWindow).
      통계가 있는 새 게임을 만들면 그 게임의 통계 .js 를 여기 한 줄 더하고 ClassRankPanel.GAMES 에 account 를 넘긴다. -->
-<script charset="utf-8" src="common/team-battle-role-book.js?v=20261230a"></script>
+<script charset="utf-8" src="common/team-battle-role-book.js?v=20261230b"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261224a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
@@ -2672,7 +2672,8 @@ const STATS_GAMES = {
       { id: "v2", path: "teambattle/patchstats/v2" },
       { id: "v3", path: "teambattle/patchstats/v3" }, { id: "v4", path: "teambattle/patchstats/v4" }, { id: "v5", path: "teambattle/patchstats/v5" },
       { id: "v6", path: "teambattle/patchstats/v6" },
-      { id: "v7", path: "teambattle/patchstats/v7" }
+      { id: "v7", path: "teambattle/patchstats/v7" },
+      { id: "v8", path: "teambattle/patchstats/v8" }
     ],
     /* 직업 표는 대회 캐릭터 통계와 같이 쓰려고 공용 모듈(ts/common/team-battle-role-book.ts)에 둔다. 새 캐릭터는 그 파일에 한 줄 추가한다 */
     groups: TeamBattleRoleBook.GROUPS,
