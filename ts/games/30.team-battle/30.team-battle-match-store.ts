@@ -420,6 +420,18 @@ class TeamBattleMatchBrowser {
   }
 }
 
+class ReplayKeepRule {
+  static readonly MIN_HUMANS = 3;
+
+  static keeps(humanCount: number): boolean {
+    return humanCount >= ReplayKeepRule.MIN_HUMANS;
+  }
+
+  static keepsMatch(match: TeamBattleArchivedMatch): boolean {
+    return ReplayKeepRule.keeps(match.players.filter((line) => !line.ai).length);
+  }
+}
+
 class ReplayStore {
   static readonly HOST = "https://firebasestorage.googleapis.com/v0/b/";
   static readonly FOLDER = "replays/teambattle/";

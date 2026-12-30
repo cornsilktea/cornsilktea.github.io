@@ -1,7 +1,7 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/30.team-battle/30.team-battle-replay-library.js"];
-const names = ["TeamBattleArchive", "ReplayLibraryLoader", "ReplayLibraryFilter", "ReplayLibraryRow", "ReplayLibraryPager"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "common/lan-tree.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "games/30.team-battle/30.team-battle-replay-library.js"];
+const names = ["TeamBattleArchive", "ReplayLibraryLoader", "ReplayLibraryFilter", "ReplayLibraryRow", "ReplayLibraryPager", "ReplayKeepRule", "ReplayAudience", "ReplayCleaner", "ReplayCleanerPanel"];
 const src = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n;({" + names.join(",") + "})";
 const fakeStorage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
 const K = vm.runInNewContext(src, { Event, CustomEvent, localStorage: fakeStorage, console, Math, Set, Map, Array, Object, Number, String, JSON, isFinite, Date, Promise, window: { dispatchEvent: () => true, addEventListener: () => {}, localStorage: fakeStorage, setTimeout: (fn) => { fn(); return 0; } } });
@@ -95,6 +95,41 @@ const io = {
   const empty = new K.ReplayLibraryLoader({ query: () => Promise.resolve(null) });
   await empty.loadMore();
   check("빈 보관소", empty.matches.length === 0 && empty.hasOlder === false);
+
+  const seat = (team, isAI) => ({ team, isAI: !!isAI });
+  const recorded = (players, ev) => ({ init: { players }, ev: ev || [] });
+  check("AI·관전자는 사람 수에서 뺀다", K.ReplayAudience.humanCount(recorded({ a: seat("blue"), b: seat("red"), c: seat("red", true), d: seat("spec") })) === 2);
+  check("중간에 나간 사람도 센다", K.ReplayAudience.humanCount(recorded({ a: seat("blue"), b: seat("red"), c: seat("red") }, [[10, "players/c", null]])) === 3);
+  check("같은 사람을 두 번 세지 않는다", K.ReplayAudience.humanCount(recorded({ a: seat("blue") }, [[10, "players/a", seat("blue")]])) === 1);
+  check("3명부터 저장한다", !K.ReplayKeepRule.keeps(1) && !K.ReplayKeepRule.keeps(2) && K.ReplayKeepRule.keeps(3));
+
+  const small = {}, dropped = [];
+  [1, 2, 3, 6].forEach((humans) => {
+    const players = [0, 1, 2, 3, 4, 5].map((i) => Object.assign(lineOf(i, 1), i < humans ? { ai: false } : { ai: true, uid: "", cls: "" }));
+    small["h" + humans] = Object.assign(K.TeamBattleArchive.encode({ mode: "cup", winnerTeam: 0, players, score: [1, 0], build: 1 }, START + humans), { rp: 1 });
+  });
+  small.noReplay = Object.assign({}, small.h1);
+  delete small.noReplay.rp;
+  let broken = true;
+  const cleanIo = {
+    query: () => Promise.resolve(JSON.parse(JSON.stringify(small))),
+    dropReplay: (key) => key === "h2" && broken ? Promise.reject(new Error("500")) : (dropped.push(key), Promise.resolve()),
+    patch: (values) => { Object.keys(values).forEach((p) => { const [key, field] = p.split("/").slice(-2); if (field === "rp" && values[p] === null) delete small[key].rp; }); return Promise.resolve(); }
+  };
+  const button = {}, msg = {};
+  let answer = false, asked = "", reloaded = 0;
+  const panel = new K.ReplayCleanerPanel(cleanIo, { button, msg }, (text) => { asked = text; return answer; }, () => { reloaded++; return Promise.resolve(); });
+  await panel.run();
+  check("취소하면 아무것도 지우지 않는다", asked.indexOf("다시보기 2개") >= 0 && !dropped.length && small.h1.rp === 1 && !button.disabled, asked);
+  answer = true;
+  await panel.run();
+  check("파일을 못 지운 판은 표시를 남긴다", small.h2.rp === 1 && small.h1.rp === undefined && msg.textContent.indexOf("1개는 지우지 못했어요") >= 0, msg.textContent);
+  broken = false;
+  await panel.run();
+  check("다시 누르면 남은 것만 지운다", small.h2.rp === undefined && JSON.stringify(dropped) === '["h1","h2"]' && reloaded === 2, dropped);
+  check("3명 이상 판과 경기 결과는 남는다", small.h3.rp === 1 && small.h6.rp === 1 && Object.keys(small).length === 5);
+  await panel.run();
+  check("지울 것이 없으면 안내만 한다", msg.textContent === K.ReplayCleanerPanel.NOTHING);
 
   console.log("통과 " + passed + " / " + (passed + failures.length));
   failures.forEach((f) => console.log("실패: " + f));

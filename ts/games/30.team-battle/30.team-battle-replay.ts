@@ -288,6 +288,22 @@ class ReplayUploaderChoice {
   }
 }
 
+class ReplayAudience {
+  static humanCount(file: ReplayFile): number {
+    const start = LanTree.plain(file.init) as { players?: Record<string, ReplaySeat> } | null;
+    const seats: Array<[string, unknown]> = Object.entries((start && start.players) || {});
+    file.ev.forEach(([, path, value]) => {
+      const parts = path.split("/");
+      if (parts.length === 2 && parts[0] === "players") seats.push([parts[1], value]);
+    });
+    return new Set(seats.filter(([, seat]) => ReplayAudience.isHumanFighter(seat as ReplaySeat | null)).map(([id]) => id)).size;
+  }
+
+  private static isHumanFighter(seat: ReplaySeat | null): boolean {
+    return !!seat && !seat.isAI && ReplayUploaderChoice.TEAMS.indexOf(String(seat.team)) >= 0;
+  }
+}
+
 class ReplayUploadJob {
   static readonly RETRY_MS = 5000;
 
@@ -1077,6 +1093,7 @@ class ArenaReplayCenter {
 
   private uploadIfMine(file: ReplayFile, facts: ReplayRoomFacts): void {
     if (!ReplayUploaderChoice.decided(facts.winner)) return;
+    if (!ReplayKeepRule.keeps(ReplayAudience.humanCount(file))) return;
     if (ReplayUploaderChoice.pick(facts.players, facts.host) !== this.port.myId()) return;
     if (!file.ev.length || !file.key) return;
     const store = ReplayStore.current();
