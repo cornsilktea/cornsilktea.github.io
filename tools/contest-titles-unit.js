@@ -3,11 +3,11 @@ const fs = require("fs"), vm = require("vm"), path = require("path");
 const { ContestTitlesSeed: Seed } = require("./contest-titles-seed.js");
 
 class ContestTitlesCheck {
-  static NAMES = ["ContestTournamentFactory", "ContestStandings", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader", "ContestCharTally", "ContestCharTable", "ContestBanLoader", "ContestBanList", "TeamBattleRoleBook", "TeamBattleScore"];
+  static NAMES = ["ContestTournamentFactory", "ContestStandings", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader", "ContestCharTally", "ContestCharTable", "ContestBanLoader", "ContestBanList", "ContestTitlesTab", "ContestCharsTab", "TeamBattleRoleBook", "TeamBattleScore"];
 
   constructor() {
     const root = path.join(__dirname, "..");
-    const files = ["common/team-battle-role-book.js", "common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-titles-rules.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "contest-board/contest-replay-reader.js", "contest-board/contest-streaks.js", "contest-board/contest-titles-view.js", "contest-board/contest-chars-rules.js", "contest-board/contest-chars-view.js"];
+    const files = ["common/team-battle-role-book.js", "common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-board-board.js", "contest-board/contest-titles-rules.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "contest-board/contest-replay-reader.js", "contest-board/contest-streaks.js", "contest-board/contest-records-view.js", "contest-board/contest-print-sheet.js", "contest-board/contest-titles-sheet.js", "contest-board/contest-titles-view.js", "contest-board/contest-chars-rules.js", "contest-board/contest-chars-view.js", "contest-board/contest-chars-sheet.js"];
     const source = files.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n") + "\n;({" + ContestTitlesCheck.NAMES.join(",") + "})";
     this.kept = {};
     const page = { console, setTimeout, clearTimeout, document: { addEventListener() {} }, Response, Blob, CompressionStream, DecompressionStream, localStorage: { getItem: (key) => this.kept[key] || null, setItem: (key, value) => { this.kept[key] = value; } } };
@@ -177,6 +177,22 @@ class ContestTitlesCheck {
     this.expect("연속 킬 타이틀에 값과 경기가 나옴", [/^\d+연속$/.test(best.value), /경기$/.test(best.note)], [true, true]);
   }
 
+  printing() {
+    const { links, tournament } = this.scene();
+    links[0].match.replay = false;
+    links[1].match = null;
+    links[1].status = "missing";
+    const now = new Date(2026, 11, 30);
+    const titles = new this.K.ContestTitlesTab(() => undefined), chars = new this.K.ContestCharsTab(() => undefined);
+    const care = "연결되지 않은 경기 1개";
+    this.expect("타이틀 PDF 전에 빠진 기록을 알림", Array.from(titles.gapTexts(links)), [care, "연속 킬을 계산하지 않은 경기 13개 (연속 킬 카드의 버튼으로 계산)"]);
+    this.expect("캐릭터 통계 PDF 전에 빠진 기록을 알림", Array.from(chars.gapTexts(links)), [care, "밴을 읽지 않은 경기 13개 (표 위의 버튼으로 읽기)"]);
+    const titlesSheet = titles.sheet(links, tournament).html(now), charsSheet = chars.sheet(links, tournament).html(now);
+    this.expect("두 PDF 모두 집계 경기 수를 적음", [titlesSheet, charsSheet].map((html) => html.includes("입력한 15경기 중 14경기 집계")), [true, true]);
+    this.expect("타이틀 PDF 는 모든 타이틀을 담음", titlesSheet.split("<section>").length - 1, this.K.ContestTitleBook.TITLES.length);
+    this.expect("캐릭터 통계 PDF 는 모든 직업을 담음", this.K.TeamBattleRoleBook.ROLES.filter((role) => !charsSheet.includes("<td>" + role.name + "</td>")).length, 0);
+  }
+
   async chars() {
     const scene = this.scene();
     const matches = scene.links.map((link) => link.match);
@@ -223,6 +239,7 @@ class ContestTitlesCheck {
     this.totals();
     this.extras();
     this.mvpTies();
+    this.printing();
     await this.streaks();
     await this.chars();
     await this.paging();

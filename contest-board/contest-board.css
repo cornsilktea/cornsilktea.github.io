@@ -180,6 +180,8 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 }
 
 /* 대회 타이틀: 시상 때 스크린에 띄워도 1위가 먼저 읽히게 크게. */
+.cb-tabs { display: flex; gap: 10px; margin: 0 0 12px; }
+.cb-tabs .cb-item { width: auto; min-width: 180px; justify-content: center; }
 .cb-titlestatus { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 20px; }
 .cb-titlestatus p { margin: 0; }
 .cb-titles { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; margin: 0 0 12px; }
@@ -231,7 +233,7 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-chars ul { margin: var(--sg-s1) 0 0; padding-left: var(--sg-s5); font-size: var(--sg-fs-sm); line-height: 1.7; color: var(--sg-ink-soft); }
 @media (max-width: 1100px) { .cb-chars { overflow-x: auto; } }
 
-/* 타이틀 PDF: A4 세로 한 장. 화면에서는 보이지 않게 두고 인쇄할 때만 나온다. 글자 크기는 한 장에 들어갈 때까지 스크립트가 줄인다. */
+/* 타이틀·캐릭터 통계 PDF: A4 세로 한 장. 화면에서는 보이지 않게 두고 인쇄할 때만 나온다. 글자 크기는 한 장에 들어갈 때까지 스크립트가 줄인다. */
 .cb-sheet { position: fixed; left: -300mm; top: 0; box-sizing: border-box; width: 194mm; height: 280mm; overflow: hidden; background: #fff; color: #1B241F; line-height: 1.35; }
 .cb-sheet header { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; margin-bottom: .8em; padding-bottom: .4em; border-bottom: 3px solid #D97B4F; }
 .cb-sheet h1 { margin: 0; font-size: 1.9em; }
@@ -250,6 +252,13 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 .cb-sheet .cb-sheettop { background: #FBE9DF; font-weight: 800; }
 .cb-sheet .cb-sheettop b { color: #B4552B; }
 .cb-sheet .cb-sheettop small { font-weight: 400; }
+.cb-sheetchars p { margin: 0 0 .5em; font-size: .85em; color: #4A574F; }
+.cb-sheetchars table { width: 100%; margin: 0 0 .6em; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cb-sheetchars th, .cb-sheetchars td { padding: .22em .4em; border-bottom: 1px solid #DCE3DE; text-align: right; white-space: nowrap; line-height: 1.2; }
+.cb-sheetchars th { vertical-align: bottom; white-space: normal; font-size: .8em; border-bottom: 2px solid #B9C4BC; }
+.cb-sheetchars th small, .cb-sheetchars td small { display: block; font-size: .75em; font-weight: 400; color: #4A574F; }
+.cb-sheetchars th:first-child, .cb-sheetchars td:first-child { text-align: left; font-weight: 800; }
+.cb-sheetchars .cb-chargroup td { background: #FBE9DF; border-bottom: 2px solid #D97B4F; }
 @page { size: A4 portrait; margin: 8mm; }
 @media print {
   :root { color-scheme: light; }
