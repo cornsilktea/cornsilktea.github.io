@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123005">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123005">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123006">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123006">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2190,7 +2190,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123005;
+    static NUMBER = 2026123006;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -6116,19 +6116,20 @@ SinglePassMaterials.enable(THREE);
       return "지정한 곳에 연막탄을 발사. 닿은 자리의 반경 " + u.geR + " 안 적에게 " + u.geDmg + "의 피해. 연막이 " + services.skilltext.secs(u.geDur) + "간 남고, 안에 있는 적은 이동속도 " + Math.round((1 - u.geSlowMul) * 100) + "% 감소·시야 반경 " + u.geSight + "으로 좁아짐";
     }
   }
-  class VictorType extends CharacterType {
+  class VictorType extends ArcMeleeType {
+    get meleeTrail() { return 44; }
+    static MELEE = { color: 0xB7CF7A, spark: "#D97B4F" };
     static MODEL = ArenaModelBook.CHARACTERS.victor;
     static FORM_MODELS = { victorLarge: ArenaModelBook.FORMS.victorLarge };
     static ULT = {
       vtBoltMs: GameTime.gameMs(0.4), vtWarnMs: GameTime.gameMs(0.35), vtRiseMs: GameTime.gameMs(0.5), vtDur: GameTime.gameMs(8), vtReturnMs: GameTime.gameMs(0.6),
       vtHealRate: 0.6, vtHealTicks: 8, vtTick: GameTime.gameMs(1), vtBoltR: 300, vtBoltDmg: 40, vtGrowMs: GameTime.gameMs(0.3), vtShakeMs: GameTime.gameMs(1)
     };
-    static STATS = { name: "빅터", role: "fighter", icon: "👹", hp: 500, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.8), dmg: 30, range: 120, arc: Math.PI * 2, slamRadiusAwake: 180,
+    static STATS = { name: "빅터", role: "fighter", icon: "👹", hp: 500, speed: GameTime.gameSpeed(150), cd: GameTime.gameMs(1.8), dmg: 30, range: 120, arc: Math.PI * 0.6, slamRadiusAwake: 180,
                regenRate: 0.01, botUltHpRate: 0.5, growsBody: true, ultName: "각성", heals: true };
     static ALT_KEY = "victorLarge";
-    static CHOP_CLIP = "Melee_1H_Attack_Jump_Chop";
-    static CHOP_FROM_SEC = 0.55;
-    static CHOP_SPEED = 1.8;
+    static SWING_CLIP = "Melee_1H_Attack_Slice_Horizontal";
+    static SWING_SPEED = 1.5;
     static SLAM_CLIP = "Melee_2H_Slam";
     static SLAM_FROM_SEC = 0.78;
     static SLAM_SPEED = 2.0;
@@ -6144,18 +6145,22 @@ SinglePassMaterials.enable(THREE);
     usesAltModel(E, t) { var U = VictorType.ULT; return this.hasAwakened(E) && t >= this.boltAt(E) + U.vtRiseMs / 2 && t < E.buffUntil + U.vtReturnMs * 0.75; }
     bodyRadius(E, t) { return this.isGrown(E, t) ? GiantType.STATS.bodyR : ArenaSize.BODY_R; }
     headYOf(E, t) { return this.isGrown(E, t) ? GiantType.HEAD_Y : CameraRig.HEAD_Y; }
-    slamRadius(E, t) { return this.isAwake(E, t) ? this.data.slamRadiusAwake : this.data.range; }
+    basicRadius(E, t) { return this.isAwake(E, t) ? this.data.slamRadiusAwake : this.data.range; }
     rangeRingOf(E, t) { var U = VictorType.ULT, c = this.data;
-      if (!this.hasAwakened(E)) return c.range;
+      if (!this.hasAwakened(E)) return 0;
       var grow = MathKit.clamp((t - this.boltAt(E)) / U.vtGrowMs, 0, 1) * MathKit.clamp((E.buffUntil + U.vtGrowMs - t) / U.vtGrowMs, 0, 1);
-      return c.range + (c.slamRadiusAwake - c.range) * grow;
+      return c.slamRadiusAwake * grow;
     }
     isRooted(E, t) { return E.ultUntil > t; }
     cannotAttack(E, t) { return E.ultUntil > t; }
-    overrideBasic(E, ang, reach, t) { this.services.groundSlam.slam(E, t); return true; }
+    overrideBasic(E, ang, reach, t) {
+      if (!this.isAwake(E, t)) return false;
+      this.services.groundSlam.slam(E, t);
+      return true;
+    }
     drawsOwnStrike(d) { return !!d.vslam; }
-    onStrikeShown(d) { this.services.victorSlamView.add(d); }
-    wantsBasicNow(B, t) { return this.services.victorBot.wantsSlam(B, t); }
+    onStrikeShown(d) { if (d.vslam) this.services.victorSlamView.add(d); }
+    wantsBasicNow(B, t) { return this.isAwake(B, t) && this.services.victorBot.wantsSlam(B, t); }
     botAct(B, target, enemies, t) { return this.services.victorBot.act(B, t); }
     botUltAllowed(B, target) { return false; }
     stepPassive(T, t) { var services = this.services;
@@ -6195,24 +6200,22 @@ SinglePassMaterials.enable(THREE);
     }
     attackClip(v, E, t) {
       if (v.forms && v.activeForm === v.forms.alt) return [VictorType.SLAM_CLIP, VictorType.SLAM_SPEED, null, VictorType.SLAM_FROM_SEC];
-      return [VictorType.CHOP_CLIP, VictorType.CHOP_SPEED, null, VictorType.CHOP_FROM_SEC];
+      return [VictorType.SWING_CLIP, VictorType.SWING_SPEED];
     }
     poseHeldProp(v, E, t) { this.services.victorBodySwap.pose(v, E, t); }
     addMarkers(v, root, body) { this.services.victorAwakeView.attach(v, root); }
     renderMarkers(v, E, t, nowMs) { this.services.victorAwakeView.render(v, E, t, nowMs); }
     skillGlow(E, t) { return this.isAwake(E, t) ? 0x2A3A12 : 0; }
     aimRange(btn) { return [0, 1]; }
-    showAimGuide(E, ult, c) { var services = this.services, t = services.clock.now();
-      services.aimGuide.showAimArea(E, { x: E.x, y: E.y }, (ult ? VictorType.ULT.vtBoltR : this.slamRadius(E, t)) + AimGuide.HALF_IN);
+    showAimGuide(E, ult, c) { var services = this.services;
+      if (!ult && !this.isAwake(E, services.clock.now())) return false;
+      services.aimGuide.showAimArea(E, { x: E.x, y: E.y }, (ult ? VictorType.ULT.vtBoltR : c.slamRadiusAwake) + AimGuide.HALF_IN);
       return true;
     }
     statRangeText(c) { return c.range + " / " + c.slamRadiusAwake; }
-    basicDesc() { var c = this.data;
-      return "자신을 중심으로 땅을 내려찍어 반경 " + c.range + " 안의 모든 적에게 " + c.dmg + "의 피해";
-    }
     passiveDesc() { return "1초마다 최대 체력의 " + Math.round(this.data.regenRate * 100) + "% 회복"; }
     ultDesc() { var services = this.services, U = VictorType.ULT;
-      return "자신에게 번개를 떨어뜨려 반경 " + U.vtBoltR + " 안의 적에게 " + U.vtBoltDmg + "의 피해. 잃은 체력의 " + Math.round(U.vtHealRate * 100) + "%를 " + services.skilltext.secs(U.vtDur) + " 동안 나눠 회복하고, 그동안 몸이 커지며 기본 공격 반경이 " + this.data.slamRadiusAwake + "으로 늘어남";
+      return "자신에게 번개를 떨어뜨려 반경 " + U.vtBoltR + " 안의 적에게 " + U.vtBoltDmg + "의 피해. 잃은 체력의 " + Math.round(U.vtHealRate * 100) + "%를 " + services.skilltext.secs(U.vtDur) + " 동안 나눠 회복하고, 그동안 몸이 커지며 기본 공격이 주변 반경 " + this.data.slamRadiusAwake + " 안의 적 모두를 때리는 내려찍기로 바뀜";
     }
   }
   class JupiterType extends CharacterType {
@@ -10891,7 +10894,7 @@ SinglePassMaterials.enable(THREE);
   class GroundSlamSystem {
     constructor(services) { this.services = services; }
     strikeOf(E, t) { var type = this.services.charTypes.of(E.char);
-      return { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(E.angle), radius: type.slamRadius(E, t), arc: Math.PI * 2, dmg: type.data.dmg,
+      return { team: E.team, owner: E.id, x: MathKit.r1(E.x), y: MathKit.r1(E.y), angle: MathKit.r1(E.angle), radius: type.data.slamRadiusAwake, arc: Math.PI * 2, dmg: type.data.dmg,
                thruWall: 1, spareStealth: 1, vslam: 1, createdAt: t };
     }
     slam(E, t) { var services = this.services;
@@ -10953,7 +10956,7 @@ SinglePassMaterials.enable(THREE);
     constructor(services) { this.services = services; }
     wantsSlam(B, t) { var services = this.services, type = services.charTypes.of(B.char);
       if (t < B.cdUntil || type.cannotAttack(B, t)) return false;
-      var R = type.slamRadius(B, t);
+      var R = type.data.slamRadiusAwake;
       return services.targets.everyone(t).some(function (o) { return o && o.alive && o.team !== B.team && !o.isProtected(t) && services.vision.visibleTo(o, B, t) && MathKit.hyp(o.x - B.x, o.y - B.y) <= R + o.hitR; });
     }
     wantsAwake(B) { return B.alive && B.gauge >= MatchRules.GAUGE_MAX && B.hp <= B.maxHp * VictorType.STATS.botUltHpRate; }

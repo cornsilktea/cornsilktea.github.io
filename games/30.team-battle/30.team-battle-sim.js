@@ -128,7 +128,7 @@ class VictorSimMeter {
     casts.forEach((v) => { skillHeal += v.healTotal; hpShare += 1 - v.healTotal / U.vtHealRate / C.hp; });
     log.forEach((p) => {
       var v = p.v;
-      if (p.path === "meleeHits" && v.owner === e.id && v.vslam) { slams++; if (casts.some((c) => v.createdAt >= c.createdAt + c.boltMs && v.createdAt < c.createdAt + c.boltMs + c.durMs)) awakeSlams++; }
+      if (p.path === "meleeHits" && v.owner === e.id) { slams++; if (v.vslam) awakeSlams++; }
       else if (p.path === "hits/" + e.id && !v.mn && v.d > 0) { if (v.u === VictorSimMeter.BOLT_KEY) { boltHits++; boltDmg += v.d; } else if (v.s) swings[v.s] = (swings[v.s] || 0) + 1; }
     });
     var hitSlams = Object.keys(swings).length, slamHits = Object.keys(swings).reduce((a, k) => a + swings[k], 0);
@@ -651,7 +651,7 @@ class ReportRenderer {
     if (!V) return "";
     var fixed = ReportRenderer.fixed;
     var cells = [[fixed(V.casts, 2), "판당 각성(스킬) 사용"], [fixed(V.castHp * 100, 1) + "%", "각성 쓸 때 평균 체력 비율"], [fixed(V.boltHits, 2), "판당 번개 피해막에 맞은 적"], [fixed(V.boltDmg, 1), "판당 번개 피해 합"],
-                 [fixed(V.slams, 1), "판당 내려찍기"], [fixed(V.perSlam, 2) + "명", "맞힌 내려찍기 한 번에 맞은 평균 적"], [fixed(V.awakeShare * 100, 1) + "%", "각성 중 내려찍기 비율"], [fixed(V.passiveHeal, 1), "판당 패시브 회복 합"], [fixed(V.skillHeal, 1), "판당 각성 회복 합(저장값)"]];
+                 [fixed(V.slams, 1), "판당 기본 공격"], [fixed(V.perSlam, 2) + "명", "맞힌 기본 공격 한 번에 맞은 평균 적"], [fixed(V.awakeShare * 100, 1) + "%", "각성 중 내려찍기 비율"], [fixed(V.passiveHeal, 1), "판당 패시브 회복 합"], [fixed(V.skillHeal, 1), "판당 각성 회복 합(저장값)"]];
     return "<h2>👹 빅터 전용 지표</h2><div class=\"cards\">" + cells.map(function (c) { return "<div class=\"card\"><b>" + c[0] + "</b><span>" + c[1] + "</span></div>"; }).join("") + "</div>" +
       "<p class=\"note\">빅터가 나온 " + V.n + "자리 평균입니다. 맞은 적 수는 영웅만 셉니다(해골 병사 제외). 각성 회복은 시전 때 저장한 값의 합이라 도중에 죽으면 실제보다 조금 많고, 패시브 회복은 전체 회복에서 그 값을 뺀 것입니다. 이 지표는 시뮬레이션 쪽에서만 셉니다(게임 규칙에는 없음).</p>";
   }
