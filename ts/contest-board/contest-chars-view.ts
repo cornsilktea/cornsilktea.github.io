@@ -28,6 +28,10 @@ class ContestCharTable {
     return "<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>";
   }
 
+  static sidesText(tally: ContestCharTally): string {
+    return "진영 승률: 레드 " + ContestCharTable.percent(tally.redWins, tally.games) + " · 블루 " + ContestCharTable.percent(tally.blueWins, tally.games) + " (" + tally.games + "경기)";
+  }
+
   static percent(part: number, whole: number): string {
     return whole ? ((part / whole) * 100).toFixed(1) + "%" : "-";
   }
@@ -79,7 +83,7 @@ class ContestCharTable {
   }
 }
 
-class ContestCharsView extends ContestLinkedGamesView {
+class ContestCharsTab extends ContestRecordTab {
   private static readonly NOTES: ReadonlyArray<string> = [
     "대회 기록에 입력했고 30번 경기 기록과 연결된 경기만 집계합니다. 몰수 경기와 집계에서 뺀 경기는 들어가지 않습니다.",
     "게임 수는 모든 직업이 같습니다. 픽 수가 적은 직업은 한두 판 결과에 승률이 크게 달라집니다.",
@@ -88,23 +92,34 @@ class ContestCharsView extends ContestLinkedGamesView {
     "평균 MVP 점수는 결과 화면의 환산 점수를 판마다 평균 낸 값입니다.",
     "둔화 점수는 적에게 새로 건 둔화 시간(초) × 둔화율의 합입니다."
   ];
-  private readonly bans = new ContestBanLoader(() => ReplayStore.current(), () => this.render());
+  readonly id = "chars";
+  readonly name = "캐릭터 통계";
+  private readonly bans: ContestBanLoader;
 
-  protected bodyHtml(links: ContestLinkedGame[], tournament: ContestTournament): string {
-    const matches = ContestTitleCards.matchesOf(links);
+  constructor(changed: () => void) {
+    super();
+    this.bans = new ContestBanLoader(() => ReplayStore.current(), changed);
+  }
+
+  bodyHtml(links: ContestLinkedGame[], tournament: ContestTournament): string {
+    const matches = ContestLinkList.matchesOf(links);
     const tally = new ContestCharTally(matches, this.bans);
-    const sides = "진영 승률: 레드 " + ContestCharTable.percent(tally.redWins, tally.games) + " · 블루 " + ContestCharTable.percent(tally.blueWins, tally.games) + " (" + tally.games + "경기)";
     return (
-      '<section class="cb-chars"><h2>' + ContestHtml.escape(tournament.meta.title) + " — 직업 통계 (대회 경기)</h2><p>" + sides + "</p>" + this.bans.footHtml(matches) +
-      ContestCharTable.html(tally) + "<ul>" + ContestCharsView.NOTES.map((note) => "<li>" + note + "</li>").join("") + "</ul></section>"
+      '<section class="cb-chars"><h2>' + ContestHtml.escape(tournament.meta.title) + " — 직업 통계 (대회 경기)</h2><p>" + ContestCharTable.sidesText(tally) + "</p>" + this.bans.footHtml(matches) +
+      ContestCharTable.html(tally) + "<ul>" + ContestCharsTab.NOTES.map((note) => "<li>" + note + "</li>").join("") + "</ul></section>"
     );
   }
 
-  protected handlers(): Record<string, () => void> {
-    return { bans: () => { this.bans.load(ContestTitleCards.matchesOf(this.links)); } };
+  sheet(links: ContestLinkedGame[], tournament: ContestTournament): ContestPrintSheet {
+    return new ContestCharsSheet(tournament, links, this.bans);
   }
 
-  protected careHtml(): string {
-    return ' <a class="cb-btn cb-small" href="contest-board.html?c=contest&view=titles">타이틀 화면에서 고르기</a>';
+  handlers(links: ContestLinkedGame[]): Record<string, () => void> {
+    return { bans: () => { this.bans.load(ContestLinkList.matchesOf(links)); } };
+  }
+
+  protected unreadText(matches: TeamBattleArchivedMatch[]): string {
+    const unread = matches.filter((match) => match.replay && !this.bans.bansOf(match.id)).length;
+    return unread ? "밴을 읽지 않은 경기 " + unread + "개 (표 위의 버튼으로 읽기)" : "";
   }
 }

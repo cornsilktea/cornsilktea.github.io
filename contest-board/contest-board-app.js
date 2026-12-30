@@ -23,7 +23,7 @@ class ContestMenuView {
         this.roles = roles;
     }
     render() {
-        const admin = this.roles.teacher ? '<a class="cb-menubtn" href="contest-board.html?c=contest&view=admin">관리<small>대회 만들기 · 기록 담당 · 마감 · 플레이오프 · 실격</small></a><a class="cb-menubtn" href="contest-board.html?c=contest&view=titles">타이틀<small>대회 경기만 모은 최다 킬 · 어시스트 · 피해량 · MVP</small></a><a class="cb-menubtn" href="contest-board.html?c=contest&view=chars">캐릭터 통계<small>대회 경기만 모은 캐릭터별 승률 · 밴픽률 · KDA · 평균 기록</small></a>' : "";
+        const admin = this.roles.teacher ? '<a class="cb-menubtn" href="contest-board.html?c=contest&view=admin">관리<small>대회 만들기 · 기록 담당 · 마감 · 플레이오프 · 실격</small></a><a class="cb-menubtn" href="contest-board.html?c=contest&view=titles">타이틀 · 캐릭터 통계<small>대회 경기만 모은 타이틀 14종과 캐릭터별 승률 · 밴픽률 · PDF 저장</small></a>' : "";
         this.root.innerHTML =
             '<header class="cb-head"><h1>대회 관리</h1><a class="cb-back" href="contest.html">← 대회서버</a></header><div class="cb-menu">' +
                 '<a class="cb-menubtn" href="contest-board.html?c=contest&view=record">기록 입력<small>경기마다 두 반의 스코어를 입력합니다</small></a>' +
@@ -72,13 +72,9 @@ class ContestBoardApp {
             this.root.innerHTML = '<header class="cb-head"><h1>대회 관리 — 관리</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-admin"></div>';
             new ContestAdminView(document.getElementById("cb-admin"), this.store).start();
         }
-        else if (view === "titles" && roles.teacher) {
-            this.root.innerHTML = '<header class="cb-head"><h1>대회 타이틀</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-titles"></div>';
-            new ContestTitlesView(document.getElementById("cb-titles"), this.store).start();
-        }
-        else if (view === "chars" && roles.teacher) {
-            this.root.innerHTML = '<header class="cb-head"><h1>대회 캐릭터 통계</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-chars"></div>';
-            new ContestCharsView(document.getElementById("cb-chars"), this.store).start();
+        else if (ContestBoardApp.RECORD_VIEWS.includes(view) && roles.teacher) {
+            this.root.innerHTML = '<header class="cb-head"><h1>대회 기록</h1><a class="cb-back" href="contest-board.html?c=contest">← 대회 관리</a></header><div id="cb-records"></div>';
+            new ContestRecordsView(document.getElementById("cb-records"), this.store, view).start();
         }
         else {
             new ContestMenuView(this.root, roles).render();
@@ -86,4 +82,5 @@ class ContestBoardApp {
     }
 }
 ContestBoardApp.VIEW_PARAM = "view";
+ContestBoardApp.RECORD_VIEWS = ["titles", "chars"];
 new ContestBoardApp().start();

@@ -15,9 +15,11 @@
 | `ts/contest-board/contest-titles-rules.ts` | 타이틀 규칙(경기 찾기 `ContestGameLinker`·합산 `ContestPlayerTally`·타이틀 표 `ContestTitleBook`) |
 | `ts/contest-board/contest-replay-reader.ts` | 다시보기 녹화에서 값 뽑기의 공통 부모(`ContestReplayReader`: 4개씩 받기·기기 저장·읽은 판 수 안내) |
 | `ts/contest-board/contest-streaks.ts` | 연속 킬(녹화 읽기 `ContestStreakLoader`·계산 `ContestStreakCounter`·기기 저장 `ContestStreakShelf`) |
-| `ts/contest-board/contest-titles-view.ts` | 타이틀 화면(카드·경기 연결 고르기)과, 경기 기록 읽기를 맡는 부모 `ContestLinkedGamesView` |
+| `ts/contest-board/contest-records-view.ts` | `대회 기록` 화면(`ContestRecordsView`: 탭·경기 기록 읽기·경기 연결 고르기·PDF 버튼)과 탭의 부모 `ContestRecordTab` |
+| `ts/contest-board/contest-titles-view.ts` | 타이틀 탭(`ContestTitlesTab`·카드 `ContestTitleCards`) |
+| `ts/contest-board/contest-print-sheet.ts` | A4 한 장 출력의 부모 `ContestPrintSheet`(자식: `contest-titles-sheet.ts`·`contest-chars-sheet.ts`) |
 | `ts/contest-board/contest-chars-rules.ts` | 캐릭터 통계 규칙(합산 `ContestCharTally`·한 줄 `ContestCharRow`·밴 목록 `ContestBanList`) |
-| `ts/contest-board/contest-chars-view.ts` | 캐릭터 통계 화면(`ContestCharsView`·표 `ContestCharTable`·밴 읽기 `ContestBanLoader`) |
+| `ts/contest-board/contest-chars-view.ts` | 캐릭터 통계 탭(`ContestCharsTab`·표 `ContestCharTable`·밴 읽기 `ContestBanLoader`) |
 | `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
 | `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
 | `contest-board/contest-board.css` | 화면 스타일(2026-12-27 HTML 에서 분리). 고치면 HTML 의 `?v=` 를 올린다 |
@@ -83,8 +85,13 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 ## 전체화면 버튼 (2026-12-28 선생님 요청)
 - 메뉴·기록 입력·관리·전광판 모두 오른쪽 위에 공용 전체화면 버튼(`common/fullscreen-keeper.js`)이 있다. 태블릿은 아무 곳이나 누르면 저절로 켜지고, 화면을 옮겨 풀려도 다음 터치에 다시 켜진다. 머리 줄(`.cb-head`)은 버튼 자리만큼 비켜 준다.
 
+## 대회 기록 화면 (2026-12-30 선생님 요청으로 통합)
+- `대회 관리` → `타이틀 · 캐릭터 통계`(교사만). 한 화면의 탭 두 개이고, 옛 주소 `view=titles`·`view=chars` 는 그 탭을 연다. 탭을 바꾸면 주소도 바뀐다. 경기 기록은 화면을 열 때 한 번만 읽어 두 탭이 함께 쓴다.
+- `경기 연결` 목록은 두 탭 모두 맨 아래에 있다. `… PDF로 저장 (A4 1장)` 은 지금 열린 탭을 출력한다. 연결되지 않은 경기, 계산하지 않은 연속 킬, 읽지 않은 밴이 있으면 먼저 묻는다.
+- 탭을 더하려면 `ContestRecordTab` 자식과 `ContestPrintSheet` 자식을 만들고 `ContestRecordsView` 의 `tabs` 에 넣는다.
+
 ## 대회 타이틀 (2026-12-29 선생님 요청)
-- `대회 관리` → `타이틀`(교사만, `?c=contest&view=titles`). 14종을 5위까지 보여 주고, 같은 값이면 모두 같은 순위다.
+- 주소 `?c=contest&view=titles`. 14종을 5위까지 보여 주고, 같은 값이면 모두 같은 순위다.
 - 순위 기준(같은 날 선생님 결정): 킬·어시스트·MVP 는 대회 **총합**, 피해량·회복량·막은 피해는 **경기당**, KDA 는 총합으로 계산, 한 경기 최다 킬은 가장 많이 넣은 한 판이다. KDA 는 가장 많이 뛴 선수의 절반 이상 경기를 뛴 선수만 센다. 경기당 3종에도 같은 제한을 둔 것은 한 판만 뛴 선수가 1위가 되는 일을 막으려는 제안이다(`ContestRegularTitle`).
 - **MVP 최다의 동수 기준**(같은 날 선생님 결정): 횟수 → 경기 수가 적은 선수 → 승률 → 팀 순위(리그 순위표). 넷이 모두 같을 때만 공동 순위다. 승률은 연결된 30번 경기의 승패로 센다. 반별 최다 MVP 는 그대로 KDA 로 가린다.
 - 추가 6종(같은 날 선생님 요청): 반별 최다 MVP(반마다 한 명, 횟수가 같으면 KDA), 경기당 최소 데스·경기당 받은 피해(절반 이상 출전 제한), 한 경기 최다 피해량, 한 경기 최다 연속 킬, 만능 플레이어(한 판 이상 쓴 캐릭터 종류). 받은 피해가 저장되지 않은 옛 판은 0으로 보지 않고 그 판을 빼고 나눈다.
@@ -99,7 +106,7 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - 실제 Firebase 의 대회 기록으로는 아직 확인하지 못했다.
 
 ## 대회 캐릭터 통계 (2026-12-30 선생님 요청)
-- `대회 관리` → `캐릭터 통계`(교사만, `?c=contest&view=chars`). 대회에 입력한 경기 중 30번 판과 연결된 것만으로 제어판 직업 통계와 같은 표를 만든다. 연결은 타이틀 화면과 같은 것을 쓰므로, `확인 필요` 경기를 타이틀 화면에서 고르면 여기에도 들어간다.
+- 주소 `?c=contest&view=chars`. 대회에 입력한 경기 중 30번 판과 연결된 것만으로 제어판 직업 통계와 같은 표를 만든다. 연결은 타이틀 탭과 같은 것을 쓴다.
 - 직업 목록·순서는 제어판과 같은 `common/team-battle-role-book.js` 를 읽는다.
 - **밴은 보관소에 없다.** `녹화에서 밴 기록 읽기` 를 누를 때만 다시보기 녹화에서 읽고, 결과는 그 기기 `localStorage`(`contest_bans_v1`)에 남긴다. 읽기 전에는 밴픽률이 `-` 이고, 읽은 뒤에는 녹화를 읽은 경기만으로 밴픽률을 계산한다. 다른 칸은 연결된 경기 전부로 계산한다.
 - DB 규칙은 바뀌지 않았다. 검사는 `node tools/contest-titles-unit.js`, 화면 시험은 `contest-board-lab.html?c=contest&view=chars&role=teacher&seed=titles`.
