@@ -2191,7 +2191,7 @@ class ResultCollector {
   }
   function banAs(S, seat, c) { S.as(seat); DR.draftPick(c); return S.room.draft.bans && S.room.draft.bans[seat]; }
   run(TRIALG, "수치: v8 패치 값이 능력치 표에 그대로 들어 있는가", function (done) {
-    var C = api.CHARS, U = api.ULT, now = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, U.lnDmg, U.cuBoomDmg, C.mage.burn.tickDmg, U.frFreezeDmg, U.dmStrikeDmg, U.mkDmg, C.sniper.dmg, C.engineer.dmg, U.trGauge, U.trSelfGauge].join(), want = "150,18,430,170,60,55,3,40,35,36,35,10,0.5,1";
+    var C = api.CHARS, U = api.ULT, now = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, U.lnDmg, U.cuBoomDmg, C.mage.burn.tickDmg, U.frFreezeDmg, U.dmStrikeDmg, U.mkDmg, C.sniper.dmg, C.engineer.dmg, U.trGauge, U.trSelfGauge, U.dmStrikeFighterDmg, U.smHp].join(), want = "150,18,430,170,60,55,3,40,35,36,35,10,0.5,1,80,100";
     done(now === want ? "pass" : "fail", now === want ? now : now + " (기대 " + want + ")");
   });
   run(TRIALG, "방 섞임 막기: 서로 다른 서버의 방에는 못 들어가고, 이어하기 기록도 따로 두는가", function (done) {

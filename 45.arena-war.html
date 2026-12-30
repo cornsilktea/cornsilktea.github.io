@@ -33,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123010">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123011">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123010">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123011">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2206,7 +2206,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123010;
+    static NUMBER = 2026123011;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -3823,7 +3823,7 @@ SinglePassMaterials.enable(THREE);
     static FRENZY_GLOW = 0x6A0E0E;
     static MODEL = ArenaModelBook.CHARACTERS.necro;
     static ULT = {
-      smCount: 3, smAhead: ArenaSize.KEY * 1, smSide: 38, smHp: 90, smSpeed: GameTime.gameSpeed(180), smGauge: 0.5, smDmg: 12, smCd: 800, smRange: 80,
+      smCount: 3, smAhead: ArenaSize.KEY * 1, smSide: 38, smHp: 100, smSpeed: GameTime.gameSpeed(180), smGauge: 0.5, smDmg: 12, smCd: 800, smRange: 80,
       smSwingFromSec: 0.3, smSwingImpactSec: 0.62, smSwingLeadMs: 120, smFollow: ArenaSize.KEY * 1.5, smRiseMs: 1100, smCorpseMs: 1400,
       smLeash: 600, smFrenzyMs: GameTime.gameMs(3), smFrenzyRate: 0.5, smMarkMs: GameTime.gameMs(4), smLeapMax: 300, smLeapMs: 380, smLeapH: 45
     };
@@ -4072,7 +4072,7 @@ SinglePassMaterials.enable(THREE);
     static MELEE = { color: 0x241C2E, spark: "#8A1420" };
     static MODEL = ArenaModelBook.CHARACTERS.shaman;
     static ULT = {
-      dmR: 320, dmGrowMs: GameTime.gameMs(2), dmDur: GameTime.gameMs(8), dmStunMs: GameTime.gameMs(1), dmBoltDmg: 30, dmStrikeDmg: 35, dmStrikeFighterDmg: 55,
+      dmR: 320, dmGrowMs: GameTime.gameMs(2), dmDur: GameTime.gameMs(8), dmStunMs: GameTime.gameMs(1), dmBoltDmg: 30, dmStrikeDmg: 35, dmStrikeFighterDmg: 80,
       dmStrikeStunMs: GameTime.gameMs(0.7), dmStunGraceMs: 40, cuStacks: 3, cuBoomDmg: 55, cuBoomMs: 500, cuExpireMs: GameTime.gameMs(4)
     };
     static STATS = { name: "주술사", role: "shooter", icon: "👊", hp: 150, speed: GameTime.gameSpeed(160), cd: GameTime.gameMs(1.3), dmg: 6, range: 400, width: 100, ultName: "영역전개" };
