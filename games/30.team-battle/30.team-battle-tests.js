@@ -88,7 +88,7 @@ class ResultCollector {
   }
 
   function fakeRoom(mapId, log) {
-    var n = 0;
+    var n = 0, kept = {};
     function snap(path, key, val) {
       var parts = path.split("/");
       return { key: key, val: function () { return val; }, ref: { parent: { key: parts[parts.length - 1] }, remove: function () {} } };
@@ -106,6 +106,11 @@ class ResultCollector {
       return {
         child: function (p) { return node(path ? path + "/" + p : p); },
         push: function (v) { rejectUndefined(v, path); var key = "k" + (++n); dispatch(path, key, v); return { key: key }; },
+        transaction: function (update) {
+          var before = path in kept ? kept[path] : null, next = update(before), committed = next !== undefined;
+          if (committed) kept[path] = next;
+          return { then: function (ok) { ok({ committed: committed, snapshot: { val: function () { return committed ? next : before; } } }); } };
+        },
         set: function () {}, update: function () {}, remove: function () {}, on: function () {}, off: function () {},
         once: function () { return Promise.resolve({ val: function () { return null; } }); }
       };
@@ -2172,6 +2177,85 @@ class ResultCollector {
     if (!!room.trial !== on) bad.push("새 방 표시 " + room.trial);
     if (/_trial$/.test(api.RESUME_KEY) !== on || /_trial$/.test(api.SEAT_KEY) !== on) bad.push("이어하기 이름 " + api.RESUME_KEY + "·" + api.SEAT_KEY);
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "표시 " + room.trial + ", " + api.SEAT_KEY);
+  });
+  class ShotClaimCheck {
+    static ULTS = [["wraith", "hook"], ["hitman", "execute"], ["sniper", "giant"]];
+    constructor(on) { this.on = on; }
+    during(fn) { var Kind = api.TRIAL.claims.Kind, before = Kind.ACTIVE;
+      Kind.ACTIVE = this.on;
+      try { return fn(); } finally { Kind.ACTIVE = before; api.TRIAL.claims.service.forget(); }
+    }
+    cast(char, foes) {
+      var y = OPEN_Y.testfield, list = [{ id: "sh", team: "blue", char: char, x: 300, y: y, gauge: api.GAUGE_MAX }].concat(foes.map(function (f) { return { id: f.id, team: "red", char: f.char || "warrior", x: 300 + f.dx, y: y + (f.dy || 0), angle: Math.PI }; }));
+      var W = world("testfield", list), hp0 = {};
+      foes.forEach(function (f) { hp0[f.id] = W.ent(f.id).hp; });
+      api.useUlt(W.ent("sh"), 0);
+      W.shotId = function () { return Object.keys(api.MATCH.remoteShots).filter(function (id) { return api.MATCH.remoteShots[id].d.isSkill; })[0]; };
+      W.untilShot = function () { for (var i = 0; i < 80 && !W.shotId(); i++) W.step(16); return W.shotId(); };
+      W.hurt = function () { return foes.filter(function (f) { return W.ent(f.id).hp < hp0[f.id]; }).map(function (f) { return f.id; }).join(); };
+      return W;
+    }
+    each(fn) { var bad = [], self = this;
+      ShotClaimCheck.ULTS.forEach(function (u) { self.during(function () { var why = fn(u[0], u[1]); if (why) bad.push(u[1] + ": " + why); }); });
+      return bad;
+    }
+    holdAnswers(W) { var answers = [], plain = W.room.ref.child;
+      W.room.ref.child = function (p) { var node = plain(p);
+        if (p.indexOf("shotClaims/") === 0) node.transaction = function () { return { then: function (ok, fail) { answers.push({ ok: ok, fail: fail }); } }; };
+        return node;
+      };
+      return answers;
+    }
+  }
+  function claimCase(name, on, fn) {
+    run(TRIALG, "한 명만 맞는 판정(사슬 갈고리·처형·거대 탄환): " + name, function (done) {
+      var check = new ShotClaimCheck(on), bad = check.each(function (char, key) { return fn(check, char, key); });
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "세 스킬 모두 맞음");
+    });
+  }
+  claimCase("겹쳐 선 두 명 중 먼저 닿은 한 명만 맞는가", true, function (C, char) {
+    var W = C.cast(char, [{ id: "back", dx: 210 }, { id: "front", dx: 190 }]); W.untilShot(); W.step(900);
+    return W.hurt() === "front" ? "" : "맞은 사람 [" + W.hurt() + "]";
+  });
+  claimCase("다른 기기가 먼저 맞았다고 등록했으면 이 기기에서는 아무도 안 맞는가", true, function (C, char) {
+    var W = C.cast(char, [{ id: "foe", dx: 260 }]), id = W.untilShot();
+    if (!id) return "투사체 없음";
+    api.TRIAL.claims.service.onTaken(id, { v: "someone", t: W.t() }); W.step(900);
+    return W.hurt() === "" ? "" : "맞은 사람 " + W.hurt();
+  });
+  claimCase("화면에서만 앞사람에게 닿아 사라졌어도 실제로 닿은 사람은 맞는가", true, function (C, char) {
+    var W = C.cast(char, [{ id: "foe", dx: 260 }]), id = W.untilShot();
+    if (!id) return "투사체 없음";
+    api.MATCH.remoteShots[id].gone = true; W.step(900);
+    return W.hurt() === "foe" ? "" : "안 맞음";
+  });
+  claimCase("등록 답을 기다리는 동안에는 피해가 없고, 이겼을 때만 피해가 들어가는가(진 경우·답이 없는 경우·새 경기는 없음)", true, function (C, char) {
+    var bad = [], endings = { "이김": function (a) { a.ok({ committed: true }); }, "짐": function (a) { a.ok({ committed: false }); }, "실패": function (a) { a.fail(new Error("x")); }, "답 없음": function () {},
+      "너무 늦음": function (a, W) { W.step(1500); a.ok({ committed: true }); }, "새 경기": function (a) { api.TRIAL.claims.service.forget(); a.ok({ committed: true }); } };
+    Object.keys(endings).forEach(function (name) {
+      var W = C.cast(char, [{ id: "foe", dx: 220 }]), answers = C.holdAnswers(W);
+      W.untilShot(); W.step(500);
+      if (answers.length !== 1) { bad.push(name + " 등록 " + answers.length + "번"); return; }
+      if (W.hurt()) bad.push(name + " 답 전에 피해");
+      endings[name](answers[0], W); W.step(300);
+      if ((W.hurt() === "foe") !== (name === "이김")) bad.push(name + " 결과 [" + W.hurt() + "]");
+    });
+    return bad.join(", ");
+  });
+  claimCase("방패가 막으면 뒤에 선 사람이 안 맞고, 화면에서 사라진 투사체도 막는가", true, function (C, char) {
+    var bad = [];
+    [false, true].forEach(function (gone) {
+      var W = C.cast(char, [{ id: "foe", dx: 330 }, { id: "sd", char: "shielder", dx: 240 }]), sd = W.ent("sd");
+      sd.guardAng = Math.PI; sd.guarding = true;
+      var id = W.untilShot(); if (id && gone) api.MATCH.remoteShots[id].gone = true;
+      W.step(900);
+      if (W.hurt().indexOf("foe") >= 0) bad.push((gone ? "사라진 뒤 " : "") + "뒤 사람이 맞음");
+    });
+    return bad.join(", ");
+  });
+  claimCase("본서버에서는 등록하지 않고 예전 판정 그대로인가", false, function (C, char) {
+    var W = C.cast(char, [{ id: "foe", dx: 220 }]), answers = C.holdAnswers(W); W.untilShot(); W.step(900);
+    return answers.length === 0 && W.hurt() === "foe" ? "" : "등록 " + answers.length + "번, 맞은 사람 [" + W.hurt() + "]";
   });
   function rogueSlashWorld() {
     var y = OPEN_Y.testfield, W = world("testfield", [{ id: "rg", team: "blue", char: "rogue", x: 300, y: y, gauge: 0 }, { id: "foe", team: "red", char: "warrior", x: 370, y: y }]);
