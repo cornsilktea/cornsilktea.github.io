@@ -377,6 +377,7 @@ SinglePassMaterials.enable(THREE);
     status;
     fieldFx;
     effectIntake;
+    earlyRecords;
     stormFx;
     domainFx;
     turrets;
@@ -1219,7 +1220,7 @@ SinglePassMaterials.enable(THREE);
       services.session.room = { code: code, ref: ref, mode: null, map: "random", vsAt: 0, status: "lobby", host: null, startAt: 0, winner: null, overtimeAt: null, endedAt: 0, final: null, roster: null, draft: null, lineup: null, bans: null, statsNote: null, pauseAt: null, resumeAt: null, pausedMs: 0, teamNames: null, matchId: null };
       TeamNameSet.shared().reset();
       services.fxView.clear3d();
-      services.session.players = {}; services.match.leave();
+      services.session.players = {}; services.match.leave(); services.earlyRecords.clear();
       ref.child("players/" + services.session.myId).onDisconnect().remove();
       ref.child("ping/" + services.session.myId).onDisconnect().remove();
       ref.child("pong/" + services.session.myId).onDisconnect().remove();
@@ -7752,6 +7753,7 @@ SinglePassMaterials.enable(THREE);
       services.bannerAura.forget();
       services.quality.restoreOnce();
       Dom.show(Dom.$("endOv"), false);
+      services.earlyRecords.deliver();
     }
     isSpec() { var services = this.services; return !!services.session.players[services.session.myId] && services.session.players[services.session.myId].team === "spec"; }
     grantStartGauge(E) { var services = this.services;
@@ -7895,6 +7897,7 @@ SinglePassMaterials.enable(THREE);
     againOrBackToLobby() { var services = this.services; Dom.show(Dom.$("scoreHelpModal"), false); if (services.flow.specHeld) services.flow.releaseSpecResult(); else services.flow.restart(); }
   }
   class CupOvertime {
+    static ANNOUNCE_WITHIN_MS = 3000;
     constructor(services) { this.services = services; this.announcedFor = 0; }
     static REASON = "연장전 — 먼저 처치한 팀 승리";
     applies(mode) { return mode === "cup"; }
@@ -7915,8 +7918,9 @@ SinglePassMaterials.enable(THREE);
       if (!on) return;
       Dom.setText(timer, "연장전");
       if (st === "playing") Dom.setHtml(Dom.$("hudCount"), '<span class="otHint">먼저 처치하면 승리</span>');
-      if (st === "playing" && this.announcedFor !== room.overtimeAt) { this.announcedFor = room.overtimeAt; this.announce(); }
+      if (st === "playing" && this.announcedFor !== room.overtimeAt) { this.announcedFor = room.overtimeAt; if (this.justOpened(room)) this.announce(); }
     }
+    justOpened(room) { return this.services.clock.now() - room.overtimeAt < CupOvertime.ANNOUNCE_WITHIN_MS; }
     announce() { var services = this.services, banner = Dom.$("killBanner");
       Dom.setHtml(banner, '<span class="kbHead">연장전!</span>먼저 처치하는 팀이 승리해요');
       banner.className = "";
@@ -8020,12 +8024,17 @@ SinglePassMaterials.enable(THREE);
       services.damage.creditHelpAssists(k);
       services.bounty.noteKill(k);
     }
+    count(k) { var game = this.services.match.game;
+      this.tally(k);
+      return this.multiKillCount(game.killChains || (game.killChains = {}), k);
+    }
     bountyTag(k) { return k.p > BountyRule.BASE ? '<span class="kfBounty">+' + k.p + "점</span>" : ""; }
     onKillFeed(s) { var services = this.services;
-      var k = s.val(); if (!k || !services.match.game || services.match.handled[s.key]) return;
+      var k = s.val(); if (!k) return;
+      if (!services.match.game) { services.earlyRecords.keepKill(s.key, k); return; }
+      if (services.match.handled[s.key]) return;
       services.match.handled[s.key] = 1;
-      services.killfeed.tally(k);
-      var streak = services.killfeed.multiKillCount(services.match.game.killChains || (services.match.game.killChains = {}), k);
+      var streak = services.killfeed.count(k);
       if (!(k.t > services.clock.now() - KillFeed.KILL_FEED_MS)) return;
       var killer = services.session.players[k.k] || {}, victim = services.session.players[k.v] || {}, feed = Dom.$("killFeed");
       var nameTag = function (d, E) {
@@ -8067,10 +8076,13 @@ SinglePassMaterials.enable(THREE);
   class BountyLedger {
     constructor(services) { this.services = services; }
     streaks() { var game = this.services.match.game; return game ? (game.bountyStreaks || (game.bountyStreaks = {})) : {}; }
-    noteKill(k) { var services = this.services, streaks = this.streaks();
+    teamOf(id) { var session = this.services.session, seat = session.players[id] || (session.room && session.room.roster && session.room.roster[id]);
+      return seat ? seat.team : null;
+    }
+    noteKill(k) { var streaks = this.streaks();
       streaks[k.v] = 0;
-      var killer = services.session.players[k.k], victim = services.session.players[k.v];
-      if (killer && victim && k.k !== k.v && killer.team !== victim.team) streaks[k.k] = (streaks[k.k] || 0) + 1;
+      var killerTeam = this.teamOf(k.k), victimTeam = this.teamOf(k.v);
+      if (killerTeam && victimTeam && killerTeam !== victimTeam) streaks[k.k] = (streaks[k.k] || 0) + 1;
     }
     streakOf(id) { return this.streaks()[id] || 0; }
     pointsOf(id) { return BountyRule.pointsFor(this.streakOf(id)); }
@@ -8768,6 +8780,10 @@ SinglePassMaterials.enable(THREE);
       services.field.barriers = services.field.barriers.filter(function (b) { if (b.e.owner !== e.owner) return true; self.dropEntry(b); return false; });
       services.field.barriers.push({ e: e, vis: null, deployed: false, bound: {}, lost: {}, edges: {}, jolts: {}, strikeMs: 0 });
     }
+    addLate(e, now) { this.add(e, now);
+      var b = this.entryOf(e.owner, e.createdAt);
+      if (b) b.deployed = now >= this.startOf(e);
+    }
     entryOf(owner, bid) { var services = this.services;
       for (var i = 0; i < services.field.barriers.length; i++) { var b = services.field.barriers[i]; if (b.e.owner === owner && b.e.createdAt === bid) return b; }
       return null;
@@ -9194,9 +9210,14 @@ SinglePassMaterials.enable(THREE);
   class EffectHandler {
     constructor(services) { this.services = services; }
     handle(e, now) {}
+    handleLate(e, now) {}
   }
 
-  class ListedEffect extends EffectHandler {
+  class LastingEffect extends EffectHandler {
+    handleLate(e, now) { this.handle(e, now); }
+  }
+
+  class ListedEffect extends LastingEffect {
     get listName() { return ""; }
     endsAt(e) { return e.createdAt + e.dur; }
     entry(e) { return { e: e, vis: null }; }
@@ -9236,11 +9257,11 @@ SinglePassMaterials.enable(THREE);
     entry(e) { return { e: e, vis: null, touched: {} }; }
   }
 
-  class TurretEffect extends EffectHandler {
+  class TurretEffect extends LastingEffect {
     handle(e, now) { this.services.turrets.add(e, now); }
   }
 
-  class GroveEffect extends EffectHandler {
+  class GroveEffect extends LastingEffect {
     handle(e, now) { this.services.groves.add(e, now); }
   }
 
@@ -9264,11 +9285,11 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.turrets.onShot(e); }
   }
 
-  class CurseEffect extends EffectHandler {
+  class CurseEffect extends LastingEffect {
     handle(e, now) { this.services.field.curses[e.tgt] = { n: e.n, at: e.createdAt }; }
   }
 
-  class RevCutEffect extends EffectHandler {
+  class RevCutEffect extends LastingEffect {
     handle(e, now) { var services = this.services;
       services.field.revs.forEach(function (r) { if (r.e.owner === e.owner && r.e.createdAt <= e.createdAt) r.cut = true; });
     }
@@ -9290,11 +9311,12 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.marinaStreams.add(e, now); }
   }
 
-  class BarrierEffect extends EffectHandler {
+  class BarrierEffect extends LastingEffect {
     handle(e, now) { this.services.barriers.add(e, now); }
+    handleLate(e, now) { this.services.barriers.addLate(e, now); }
   }
 
-  class BarrierBindEffect extends EffectHandler {
+  class BarrierBindEffect extends LastingEffect {
     handle(e, now) { this.services.barriers.onBind(e); }
   }
 
@@ -9302,8 +9324,9 @@ SinglePassMaterials.enable(THREE);
     handle(e, now) { this.services.barriers.onEdge(e); }
   }
 
-  class GerrardSmokeEffect extends EffectHandler {
+  class GerrardSmokeEffect extends LastingEffect {
     handle(e, now) { this.services.gerrardSmoke.add(e, now); }
+    handleLate(e, now) { this.services.gerrardSmoke.addLate(e, now); }
   }
 
   class VictorAwakeEffect extends EffectHandler {
@@ -9339,12 +9362,38 @@ SinglePassMaterials.enable(THREE);
       var handler = this.handlers.get(e.type);
       if (handler) handler.handle(e, now);
     }
+    takeLate(e, now) {
+      var handler = this.handlers.get(e.type);
+      if (handler) handler.handleLate(e, now);
+    }
+  }
+
+  class EarlyRecords {
+    constructor(services) { this.services = services; this.clear(); }
+    clear() { this.kills = []; this.effects = []; }
+    keepKill(key, k) { this.kills.push({ key: key, value: k }); }
+    keepEffect(key, e) { this.effects.push({ key: key, value: e }); }
+    deliver() { var services = this.services, kills = this.kills, effects = this.effects, handled = services.match.handled, startAt = services.match.game.startAt, now = services.clock.now();
+      this.clear();
+      kills.forEach(function (row) {
+        if (handled[row.key] || !(row.value.t >= startAt)) return;
+        handled[row.key] = 1;
+        services.killfeed.count(row.value);
+      });
+      effects.forEach(function (row) {
+        if (handled[row.key] || !(row.value.createdAt >= startAt)) return;
+        handled[row.key] = 1;
+        services.effectIntake.takeLate(row.value, now);
+      });
+    }
   }
 
   class FieldEffects {
     constructor(services) { this.services = services; }
     onEffect(s) { var services = this.services;
-      var e = s.val(); if (!e || !services.match.game || services.match.handled[s.key]) return;
+      var e = s.val(); if (!e) return;
+      if (!services.match.game) { services.earlyRecords.keepEffect(s.key, e); return; }
+      if (services.match.handled[s.key]) return;
       services.match.handled[s.key] = 1;
       services.effectIntake.take(e, services.clock.now());
     }
@@ -10604,6 +10653,9 @@ SinglePassMaterials.enable(THREE);
       services.field.smokes = services.field.smokes.filter(function (s) { if (s.e.owner !== e.owner) return true; self.dropEntry(s); return false; });
       services.field.smokes.push({ e: e, landed: false, shell: null, cloud: null, muzzled: false });
       this.quietAfter = Math.max(this.quietAfter, this.endAt(e) + GerrardType.ULT.geLingerMs);
+    }
+    addLate(e, now) { this.add(e, now);
+      this.services.field.smokes.forEach(function (s) { if (s.e === e) s.landed = now >= s.e.createdAt + s.e.flightMs; });
     }
     dropEntry(s) { this.services.gerrardSmokeView.drop(s); }
     inside(s, x, y, hitR) { return MathKit.hyp(x - s.e.x, y - s.e.y) <= s.e.r + hitR * 0.5; }
@@ -20160,6 +20212,7 @@ SinglePassMaterials.enable(THREE);
       DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: Draft.STEPS, TRIAL: { claims: { Kind: ShotClaims, service: services.shotClaims }, active: TrialServer.ACTIVE, server: TrialServer, balance: TrialBalance, Draft: TrialDraft, View: TrialDraftView, MockDraft: TrialMockDraft, live: { draft: Draft, draftView: DraftView, mockDraft: MockDraft, mockDraftView: MockDraftView }, REVEAL_MS: TrialDraft.REVEAL_MS, make: function (Kind) { return new Kind(services); }, use: function (name, value) { var before = services[name]; services[name] = value; return before; } }, hitOverTime: function (dot, T) { return HitRule.overTime(dot).amountOn(services, T); }, hitTextOverTime: function (dot) { return HitRule.overTime(dot).text(services); }, freezeHitOn: function (T) { return FrostType.freezeHit().amountOn(services, T); }, strikeHitOn: function (T) { return ShamanType.strikeHit().amountOn(services, T); }, strikeHitText: function () { return ShamanType.strikeHit().text(services); }, maxHpHit: function (rate) { return new MaxHpHit(rate); }, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
       CLOCK: services.clock, PAUSE: services.matchPause, DAMAGE: services.damage, GameClock: GameClock, CLOCK_KEEP: GameClock.KEEP, CLOCK_PINGS: GameClock.PINGS,
+      BOUNTY: services.bounty, OVERTIME: services.overtime,
       MATCH: services.match, FIELD: services.field, resetLocal: services.session.resetLocal.bind(services.session), backToLobby: services.flow.backToLobby.bind(services.flow), stKey: services.netstate.stKey.bind(services.netstate),
       KEY_ON: services.input.keys, joy: services.input.joy, aim: services.input.aim, keyName: services.input.keyName.bind(services.input), joyBase: services.input.joyBase.bind(services.input), joyRadius: function () { return services.input.joyR; }, DRAG_MIN: services.input.dragMin, canAct: services.input.canAct.bind(services.input), flip: services.input.flip.bind(services.input),
       localTargets: services.targets.localTargets.bind(services.targets), hear: services.targets.hear.bind(services.targets), pruneLocal: services.world.pruneLocal.bind(services.world), revealedTo: services.vision.revealedTo.bind(services.vision), inBush: services.vision.inBush.bind(services.vision), STEALTH_REVEAL_DIST: VisionRules.STEALTH_REVEAL_DIST,
@@ -20533,6 +20586,7 @@ SinglePassMaterials.enable(THREE);
       services.status = new StatusEffects(services);
       services.fieldFx = new FieldEffects(services);
       services.effectIntake = new EffectIntake(services);
+      services.earlyRecords = new EarlyRecords(services);
       services.stormFx = new StormEffects(services);
       services.domainFx = new DomainEffects(services);
       services.turrets = new TurretSystem(services);
