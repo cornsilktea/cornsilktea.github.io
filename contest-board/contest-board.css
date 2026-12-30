@@ -212,3 +212,21 @@ body.cb-boardmode { --u: min(1vw, 1.8vh); padding: calc(var(--u) * 1); height: 1
 @media (max-width: 900px) {
   .cb-linkrow, .cb-choice { grid-template-columns: 1fr auto; }
 }
+
+/* 대회 캐릭터 통계: 제어판(admin.html .stats-box) 직업 통계 표와 같은 모양 */
+.cb-chars { color-scheme: light; --cb-soft: var(--sg-ink-soft); --cb-line: var(--sg-line-mid); max-width: 1160px; margin: 0 auto; padding: var(--sg-s6); background: var(--sg-panel); color: var(--sg-ink); border-radius: var(--sg-radius); }
+.cb-chars h2 { margin: 0 0 var(--sg-s2); font-size: 22px; font-weight: 800; }
+.cb-chars p { margin: 0 0 var(--sg-s1); font-size: 16px; color: var(--sg-ink-mid); }
+.cb-chars .cb-btn { background: var(--sg-panel-alt); color: var(--sg-ink); font-size: 16px; padding: 6px 14px; }
+.cb-chars table { width: 100%; margin: var(--sg-s4) 0; border-collapse: separate; border-spacing: 0; font-size: var(--sg-fs-md); font-variant-numeric: tabular-nums; }
+.cb-chars th, .cb-chars td { padding: var(--sg-s2) var(--sg-s3); border-bottom: 1px solid var(--sg-line); text-align: right; white-space: nowrap; }
+.cb-chars th { position: sticky; top: 0; z-index: 1; background: var(--sg-panel); white-space: normal; vertical-align: bottom; line-height: 1.3; font-size: var(--sg-fs-xs); font-weight: 700; color: var(--sg-ink-soft); border-bottom: 2px solid var(--sg-line-mid); }
+.cb-chars th small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; }
+.cb-chars td small { display: block; margin-top: 2px; font-size: var(--sg-fs-xs); color: var(--sg-ink-soft); }
+.cb-chars td b { font-size: var(--sg-fs-lg); }
+.cb-chars tbody tr:hover td { background: var(--sg-bg); }
+.cb-chars th:first-child { text-align: left; border-right: 2px solid var(--sg-line-mid); }
+.cb-chars td:first-child { text-align: left; font-weight: 700; font-size: var(--sg-fs-lg); padding-left: var(--sg-s5); background: var(--sg-bg); border-right: 2px solid var(--sg-line-mid); }
+.cb-chars tr.cb-chargroup td, .cb-chars tr.cb-chargroup:hover td { padding: var(--sg-s3); font-size: var(--sg-fs-xl); font-weight: 800; color: var(--sg-ink); background: rgba(217, 123, 79, 0.12); border-top: var(--sg-s4) solid var(--sg-panel); border-right: 0; border-bottom: 2px solid #D97B4F; }
+.cb-chars ul { margin: var(--sg-s1) 0 0; padding-left: var(--sg-s5); font-size: var(--sg-fs-sm); line-height: 1.7; color: var(--sg-ink-soft); }
+@media (max-width: 1100px) { .cb-chars { overflow-x: auto; } }
