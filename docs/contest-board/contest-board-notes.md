@@ -13,8 +13,11 @@
 | `ts/contest-board/contest-board-recorder.ts` | 기록 입력 화면 |
 | `ts/contest-board/contest-board-admin.ts` | 관리 화면(대회 만들기·마감·플레이오프 시작·실격·기록 담당) |
 | `ts/contest-board/contest-titles-rules.ts` | 타이틀 규칙(경기 찾기 `ContestGameLinker`·합산 `ContestPlayerTally`·타이틀 표 `ContestTitleBook`) |
-| `ts/contest-board/contest-streaks.ts` | 연속 킬(다시보기 녹화 읽기 `ContestStreakLoader`·계산 `ContestStreakCounter`·기기 저장 `ContestStreakShelf`) |
-| `ts/contest-board/contest-titles-view.ts` | 타이틀 화면(경기 기록 읽기·카드·경기 연결 고르기) |
+| `ts/contest-board/contest-replay-reader.ts` | 다시보기 녹화에서 값 뽑기의 공통 부모(`ContestReplayReader`: 4개씩 받기·기기 저장·읽은 판 수 안내) |
+| `ts/contest-board/contest-streaks.ts` | 연속 킬(녹화 읽기 `ContestStreakLoader`·계산 `ContestStreakCounter`·기기 저장 `ContestStreakShelf`) |
+| `ts/contest-board/contest-titles-view.ts` | 타이틀 화면(카드·경기 연결 고르기)과, 경기 기록 읽기를 맡는 부모 `ContestLinkedGamesView` |
+| `ts/contest-board/contest-chars-rules.ts` | 캐릭터 통계 규칙(합산 `ContestCharTally`·한 줄 `ContestCharRow`·밴 목록 `ContestBanList`) |
+| `ts/contest-board/contest-chars-view.ts` | 캐릭터 통계 화면(`ContestCharsView`·표 `ContestCharTable`·밴 읽기 `ContestBanLoader`) |
 | `ts/contest-board/contest-board-app.ts` | 시작점·메뉴·권한 판단 |
 | `ts/contest-board/contest-entry.ts` | `contest.html` 의 `대회 관리` 버튼 표시 판단 |
 | `contest-board/contest-board.css` | 화면 스타일(2026-12-27 HTML 에서 분리). 고치면 HTML 의 `?v=` 를 올린다 |
@@ -93,3 +96,10 @@ cd C:\Users\user\Documents\GitHub\cornsilktea.github.io; npx tsc -p .; node tool
 - 보관소는 화면을 열 때 한 번, `경기 기록 다시 읽기` 를 누를 때 한 번 읽는다(대회 만든 날 0시부터, 300판씩). 주기적으로 읽지 않는다.
 - 검사: `node tools/contest-titles-unit.js`. 화면 시험은 `contest-board-lab.html?c=contest&view=titles&role=teacher&seed=titles`(시험 자료는 `tools/contest-titles-seed.js`).
 - 실제 Firebase 의 대회 기록으로는 아직 확인하지 못했다.
+
+## 대회 캐릭터 통계 (2026-12-30 선생님 요청)
+- `대회 관리` → `캐릭터 통계`(교사만, `?c=contest&view=chars`). 대회에 입력한 경기 중 30번 판과 연결된 것만으로 제어판 직업 통계와 같은 표를 만든다. 연결은 타이틀 화면과 같은 것을 쓰므로, `확인 필요` 경기를 타이틀 화면에서 고르면 여기에도 들어간다.
+- 직업 목록·순서는 제어판과 같은 `common/team-battle-role-book.js` 를 읽는다.
+- **밴은 보관소에 없다.** `녹화에서 밴 기록 읽기` 를 누를 때만 다시보기 녹화에서 읽고, 결과는 그 기기 `localStorage`(`contest_bans_v1`)에 남긴다. 읽기 전에는 밴픽률이 `-` 이고, 읽은 뒤에는 녹화를 읽은 경기만으로 밴픽률을 계산한다. 다른 칸은 연결된 경기 전부로 계산한다.
+- DB 규칙은 바뀌지 않았다. 검사는 `node tools/contest-titles-unit.js`, 화면 시험은 `contest-board-lab.html?c=contest&view=chars&role=teacher&seed=titles`.
+- 실제 대회 자료의 수치는 교사 로그인이 필요해 만들 때 확인하지 못했다.
