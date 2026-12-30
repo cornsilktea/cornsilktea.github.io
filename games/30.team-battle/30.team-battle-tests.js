@@ -3664,6 +3664,28 @@ class ResultCollector {
       } finally { clearKillFeed(); }
     });
   });
+  run(KILLG, "알림 다시 띄우기: 똑같은 알림이 지워진 뒤 연달아 나와도 글자가 비지 않는가(내 처치·연속 처치 모두)", function (done) {
+    var y = OPEN_Y.testfield, bad = [], streak = document.getElementById("streakBanner"), mine = document.getElementById("myKillBanner");
+    withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (W) {
+      try {
+        [0, 60000].forEach(function (later, n) {
+          api.KILL_FEED.clear();
+          api.onKillFeed(killRow(W, "again" + n, api.myId, "foe", W.t() + later));
+          if (mine.hidden || mine.textContent.indexOf("처치!") < 0) bad.push("내 처치 알림 " + (n + 1) + "번째 글자 없음");
+        });
+      } finally { api.KILL_FEED.clear(); }
+    });
+    var V = world("testfield", [{ id: "a", team: "blue", char: "knight", x: 300, y: y }, { id: "b", team: "red", char: "knight", x: 400, y: y }]);
+    try {
+      [0, 60000].forEach(function (later, n) {
+        api.KILL_FEED.clear();
+        api.onKillFeed(killRow(V, "pair" + n, "a", "b", V.t() + later));
+        api.onKillFeed(killRow(V, "pairb" + n, "a", "b", V.t() + later + 500));
+        if (streak.hidden || streak.textContent.indexOf("더블 킬") < 0) bad.push("연속 처치 알림 " + (n + 1) + "번째 글자 없음");
+      });
+    } finally { api.KILL_FEED.clear(); }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "두 번째에도 글자가 그대로 나옴");
+  });
   run(KILLG, "내 처치: 내가 처치하면 위쪽 가운데에 킬 로그와 같은 줄의 처치 알림이 뜨고, 내가 쓰러지면 뜨지 않는가", function (done) {
     var y = OPEN_Y.testfield;
     withMe([meEntry("ranger", "red", 300, y), { id: "foe", team: "blue", char: "knight", x: 500, y: y }], function (W, me) {
@@ -9993,6 +10015,19 @@ class AccountStatsTests {
       var midLists = mid.lists.map(function (w) { return w[0]; }).join();
       if (midLists !== "kills/k1") bad.push("최근 목록 " + midLists);
       if (end.base.players.a.hp !== 3 || end.base.status !== "ended" || end.next !== 5) bad.push("끝 상태");
+      var stale = new ReplayFolder(Object.assign({}, file, { init: { status: "countdown", effects: { old: { type: "curse", tgt: "a" } }, kills: { ok: { k: "a", v: "b" } } }, ev: [[100, "status", "playing"]] })).at(500);
+      if (stale.lists.length || stale.base.effects || stale.base.kills) bad.push("앞 경기 효과가 섞임 " + JSON.stringify(stale.lists));
+      var feeds = {}, saved = null, recorder = new ReplayRecorder({ real: function () { return Date.now(); }, canRecord: function () { return true; }, matchKey: function () { return "m"; }, build: function () { return "b"; }, patch: function () { return "p"; }, finished: function (f) { saved = f; } });
+      recorder.watch({ child: function (name) { return name; } }, function (name, ev, fn) { feeds[name + ":" + ev] = fn; });
+      var send = function (name, ev, key, v) { feeds[name + ":" + ev]({ key: key, val: function () { return v; } }); };
+      send("status", "value", "status", "draft");
+      send("effects", "child_added", "old", { type: "curse", tgt: "a" });
+      send("players", "child_added", "a", { team: "blue" });
+      send("status", "value", "status", "countdown");
+      send("effects", "child_added", "fresh", { type: "curse", tgt: "b" });
+      send("status", "value", "status", "ended");
+      send("status", "value", "status", "lobby");
+      if (!saved || (saved.init && saved.init.effects) || !saved.init.players || !saved.ev.some(function (e) { return e[1] === "effects/fresh"; })) bad.push("녹화 시작 자료 " + JSON.stringify(saved && saved.init));
       var bytes = new Uint8Array(await packed.arrayBuffer());
       var kinds = [
         (await ReplayFormat.decode(new Blob([bytes.slice(0, Math.floor(bytes.length / 2))]))).kind,
