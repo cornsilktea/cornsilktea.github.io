@@ -759,6 +759,33 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "방어력·보호막으로 피해 0 → 게이지 그대로, 피해가 들어가면 +1");
   });
 
+  run(GAUGE, "1초마다 들어가는 지속 피해(화상·중독·독병·독안개·눈보라·요한계시록·골렘 폭풍)로는 전사의 피격 게이지가 오르지 않고, 직접 맞으면 +1 인가", function (done) {
+    var y = OPEN_Y.testfield, bad = [], seen = [];
+    function sustained(name, attacker, distance, start) {
+      var W = world("testfield", [
+        { id: "at", team: "red", char: attacker, x: 250, y: y, gauge: api.GAUGE_MAX },
+        { id: "wa", team: "blue", char: "warrior", x: 250 + distance, y: y }
+      ]), wa = W.ent("wa");
+      wa.hp = wa.maxHp = 5000; wa.gauge = 0;
+      start(W, W.ent("at"), wa);
+      W.step(4500);
+      var lost = wa.maxHp - wa.hp;
+      if (!lost) bad.push(name + " 피해가 안 들어감");
+      if (wa.gauge !== 0) bad.push(name + " 게이지 +" + wa.gauge);
+      seen.push(name + " " + lost);
+      api.damage(wa, 10, "at", true, null, null);
+      if (wa.gauge !== 1) bad.push(name + " 뒤 직접 피격 게이지 " + wa.gauge);
+    }
+    sustained("화상", "mage", 600, function (W, at, wa) { wa.burnUntil = W.t() + 4000; wa.burnNext = W.t() + 1; wa.burnOwner = "at"; });
+    sustained("중독", "thrower", 600, function (W, at, wa) { wa.poisonUntil = W.t() + 4000; wa.poisonNext = W.t() + 1; wa.poisonOwner = "at"; });
+    sustained("독병", "thrower", 200, function (W, at) { api.fireBasic(at, 0, 200); });
+    sustained("독안개", "thrower", 200, function (W, at) { api.useUlt(at, 0, 200); });
+    sustained("눈보라", "frost", 60, function (W, at) { api.useUlt(at, 0); });
+    sustained("요한계시록", "cleric", 60, function (W, at) { api.useUlt(at, 0); });
+    sustained("골렘 폭풍", "giant", 60, function (W, at) { api.useUlt(at, 0); });
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "피해 " + seen.join("·") + " → 게이지 0, 직접 맞으면 +1");
+  });
+
   run(GAUGE, "게이지가 0~" + api.GAUGE_MAX + " 범위를 벗어나지 않는가 (피격 200번)", function (done) {
     var W = world("testfield", [
       { id: "kn", team: "red", char: "knight", x: 450, y: OPEN_Y.testfield },
@@ -2164,7 +2191,7 @@ class ResultCollector {
   }
   function banAs(S, seat, c) { S.as(seat); DR.draftPick(c); return S.room.draft.bans && S.room.draft.bans[seat]; }
   run(TRIALG, "수치: v8 패치 값이 능력치 표에 그대로 들어 있는가", function (done) {
-    var C = api.CHARS, U = api.ULT, now = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, U.lnDmg, U.cuBoomDmg, C.mage.burn.tickDmg, U.frFreezeDmg, U.dmStrikeDmg].join(), want = "150,16,430,170,60,55,3,40,35";
+    var C = api.CHARS, U = api.ULT, now = [C.ranger.hp, C.ranger.dmg, C.knight.hp, C.rogue.hp, U.lnDmg, U.cuBoomDmg, C.mage.burn.tickDmg, U.frFreezeDmg, U.dmStrikeDmg, U.mkDmg, C.sniper.dmg, C.engineer.dmg, U.trGauge, U.trSelfGauge].join(), want = "150,18,430,170,60,55,3,40,35,36,35,10,0.5,1";
     done(now === want ? "pass" : "fail", now === want ? now : now + " (기대 " + want + ")");
   });
   run(TRIALG, "방 섞임 막기: 서로 다른 서버의 방에는 못 들어가고, 이어하기 기록도 따로 두는가", function (done) {
@@ -8882,7 +8909,8 @@ class EngineerDruidTests {
       W = self.engineerWorld([{ id: "near", x: 150 + C.range - 60 }]); eg = W.ent("eg"); eg.gauge = 0;
       api.fireBasic(eg, 0); W.step(2500);
       if (self.lost(W, "near") !== C.dmg) bad.push("사거리 안 피해 " + self.lost(W, "near") + " (기대 " + C.dmg + ")");
-      if (eg.gauge !== api.roleGauge("engineer")) bad.push("게이지 " + eg.gauge + " (기대 " + api.roleGauge("engineer") + ")");
+      var hitGauge = eg.gauge - Math.floor(2500 / api.TIMESCALE.regenTickMs) * ULT.trSelfGauge;
+      if (hitGauge !== api.roleGauge("engineer")) bad.push("패시브를 뺀 게이지 " + hitGauge + " (기대 " + api.roleGauge("engineer") + ")");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "사거리 안 " + C.dmg + "의 피해·게이지 " + api.roleGauge("engineer") + ", 사거리 밖은 맞지 않음");
     });
     run(G, "공학자 스킬: 자신의 자리에 포탑이 생기고 게이지가 0이 되며, 포탑은 최대 " + ULT.trMax + "개라 더 설치하면 가장 오래된 포탑이 사라지는가", function (done) {
@@ -8926,6 +8954,14 @@ class EngineerDruidTests {
       W.step(ULT.trCd);
       if (self.shotsOf(W).length !== count + 1) bad.push(api.secs(ULT.trCd) + " 동안 사격 " + (self.shotsOf(W).length - count) + "번");
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "반경 안 두 적 " + ULT.trDmg + "씩, 게이지 +" + ULT.trGauge * 2 + ", 기절 없음");
+    });
+    run(G, "공학자 패시브: 1초마다 스킬 게이지가 " + ULT.trSelfGauge + " 차오르고, 포탑이 있어도 멈추지 않는가", function (done) {
+      var bad = [], tick = api.TIMESCALE.regenTickMs, W = self.engineerWorld([]), eg = W.ent("eg");
+      eg.gauge = 0; W.step(tick * 3 + 100);
+      if (eg.gauge !== 3 * ULT.trSelfGauge) bad.push("3초 게이지 " + eg.gauge + " (기대 " + 3 * ULT.trSelfGauge + ")");
+      eg.gauge = api.GAUGE_MAX; api.useUlt(eg, 0); W.step(tick * 3);
+      if (eg.gauge !== 3 * ULT.trSelfGauge) bad.push("포탑 설치 뒤 3초 게이지 " + eg.gauge);
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "3초에 +" + 3 * ULT.trSelfGauge + ", 포탑 설치 뒤에도 같음");
     });
     run(G, "포탑 곡사 포격: 비행 시간이 " + ULT.trFlyNear + " 안은 " + api.secs(ULT.trFlyMs) + ", 사거리 끝은 " + api.secs(ULT.trFlyFarMs) + "이고 그 사이는 거리에 비례하는가", function (done) {
       var bad = [], sys = api.TURRETS;
