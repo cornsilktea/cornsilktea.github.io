@@ -131,17 +131,18 @@ ContestLinkList.LABELS = {
     skipped: ["제외함", "cb-wait"],
     forfeit: ["몰수 (선수 기록 없음)", "cb-wait"]
 };
-class ContestTitlesView {
+class ContestLinkedGamesView {
     constructor(root, store) {
         this.root = root;
         this.store = store;
-        this.list = new ContestLinkList();
-        this.streaks = new ContestStreakLoader(() => ReplayStore.current(), () => this.render());
         this.links = [];
         this.loading = false;
         this.loadedFor = "";
         this.failed = false;
         this.loader = new ContestArchiveLoader(store);
+    }
+    careHtml() {
+        return "";
     }
     start() {
         this.store.onChange(() => this.onStoreChange());
@@ -186,7 +187,7 @@ class ContestTitlesView {
         }
         const links = new ContestGameLinker(matches).link(tournament);
         this.links = links;
-        this.root.innerHTML = this.statusHtml(links) + ContestTitleCards.html(links, tournament, this.streaks) + this.list.html(links, tournament);
+        this.root.innerHTML = this.statusHtml(links) + this.bodyHtml(links, tournament);
     }
     failHtml() {
         return this.failed ? '<p class="cb-fail" role="status">경기 기록을 읽지 못했습니다. 인터넷 연결과 로그인을 확인하고 다시 눌러 주세요.</p>' : "";
@@ -198,16 +199,31 @@ class ContestTitlesView {
         const joined = links.filter((link) => link.match).length;
         const care = links.filter((link) => ContestLinkList.needsCare(link)).length;
         const out = links.length - joined - care;
-        const text = "입력한 " + links.length + "경기 중 <b>" + joined + "경기</b> 집계" + (care ? ' · <b class="cb-strong">' + care + "경기는 확인 필요</b>" : "") + (out ? " · 몰수·제외 " + out + "경기" : "");
+        const text = "입력한 " + links.length + "경기 중 <b>" + joined + "경기</b> 집계" + (care ? ' · <b class="cb-strong">' + care + "경기는 확인 필요</b>" + this.careHtml() : "") + (out ? " · 몰수·제외 " + out + "경기" : "");
         return '<div class="cb-card cb-titlestatus"><p>' + text + "</p>" + this.reloadHtml() + this.failHtml() + "</div>";
     }
     onClick(event) {
         const button = event.target.closest("button");
         if (!button)
             return;
+        const handlers = Object.assign({ reload: () => { this.load(); } }, this.handlers(button));
+        const act = button.getAttribute("data-act");
+        if (act && handlers[act])
+            handlers[act]();
+    }
+}
+class ContestTitlesView extends ContestLinkedGamesView {
+    constructor() {
+        super(...arguments);
+        this.list = new ContestLinkList();
+        this.streaks = new ContestStreakLoader(() => ReplayStore.current(), () => this.render());
+    }
+    bodyHtml(links, tournament) {
+        return ContestTitleCards.html(links, tournament, this.streaks) + this.list.html(links, tournament);
+    }
+    handlers(button) {
         const key = button.getAttribute("data-key") || "";
-        const handlers = {
-            reload: () => { this.load(); },
+        return {
             streaks: () => { this.streaks.load(ContestTitleCards.matchesOf(this.links)); },
             all: () => { this.list.toggleAll(); this.render(); },
             open: () => { this.list.toggle(key); this.render(); },
@@ -215,9 +231,6 @@ class ContestTitlesView {
             skip: () => this.saveLink(key, ContestGameLinker.SKIP),
             auto: () => this.saveLink(key, null)
         };
-        const act = button.getAttribute("data-act");
-        if (act && handlers[act])
-            handlers[act]();
     }
     saveLink(key, value) {
         this.list.close();

@@ -57,7 +57,7 @@ const lab = page
   .replace('<script charset="utf-8" src="common/account-login.js"></script>', "")
   .replace(/href="common\/theme.css"/, 'href="../common/theme.css"')
   .replace(/href="contest-board\/contest-board.css/, 'href="../contest-board/contest-board.css')
-  .replace(/src="common\/(account-match-kit|account-stats|fullscreen-keeper)/g, 'src="../common/$1')
+  .replace(/src="common\/(team-battle-role-book|account-match-kit|account-stats|fullscreen-keeper)/g, 'src="../common/$1')
   .replace(/src="games\//g, 'src="../games/')
   .replace(/src="contest-board\//g, 'src="../contest-board/');
 fs.writeFileSync(path.join(root, ".claude", "contest-board-lab.html"), lab);

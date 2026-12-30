@@ -24,9 +24,10 @@ class ContestTitlesSeed {
   static replay(match, kills = null) {
     const players = {}, teams = ["blue", "red"];
     match.p.forEach((line, i) => { players["p" + i] = { nickname: line[2], team: teams[line[3]], acct: { u: line[0], k: line[1] } }; });
+    const bans = ["hunter", match.w ? "mage" : "phantom"];
     const order = kills || match.p.flatMap((line, i) => Array.from({ length: line[5] }, (_, n) => [i, (i < 3 ? 3 : 0) + (n % 3)]));
     const ev = order.map(([killer, victim], n) => [1000 * (n + 1), "kills/k" + n, { k: "p" + killer, v: "p" + victim, t: n }]);
-    return { v: 1, key: "", b: 1, d: 1000 * (ev.length + 1), at: match.at, build: "1", patch: "v7", init: { players }, ev };
+    return { v: 1, key: "", b: 1, d: 1000 * (ev.length + 1), at: match.at, build: "1", patch: "v7", init: { players, bans }, ev };
   }
 
   static fill(rules) {
