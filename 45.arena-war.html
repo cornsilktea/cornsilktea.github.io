@@ -33,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123008">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123010">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123008">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123010">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2206,7 +2206,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123008;
+    static NUMBER = 2026123010;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -3337,7 +3337,17 @@ SinglePassMaterials.enable(THREE);
     afterProjectileHit(d, T, immune) {}
     skillGuard(T, amount, t) { return amount; }
     tallyBlocked(T, unguarded, amount) { T.blocked = (T.blocked || 0) + Math.min(unguarded, T.hp) - Math.min(amount, T.hp); }
-    stepPassive(T, t) {}
+    get gaugePerSecond() { return 0; }
+    stepPassive(T, t) { this.regainGauge(T, t); }
+    regainGauge(T, t) { var services = this.services, gain = this.gaugePerSecond;
+      if (!gain) return;
+      if (!T.alive) { T.gaugeRegainNext = 0; return; }
+      if (!T.gaugeRegainNext) T.gaugeRegainNext = t + services.timescale.regenTickMs;
+      if (t < T.gaugeRegainNext) return;
+      T.gaugeRegainNext += services.timescale.regenTickMs;
+      if (!T.isGaugeLocked(t)) T.gauge = Math.min(MatchRules.GAUGE_MAX, T.gauge + gain);
+      services.match.game.forceNet = true;
+    }
     afterDealtDamage(T, owner, ultKey, t) {}
     afterStrike(T, d) {}
     skillShotFx(ox, oy, dx, dy) {}
@@ -3658,9 +3668,9 @@ SinglePassMaterials.enable(THREE);
   class RangerType extends CharacterType {
     static MODEL = ArenaModelBook.CHARACTERS.ranger;
     static ULT = {
-      mkCount: 10, mkGap: 115, mkDmg: 40, mkRefund: 1, mkSpeed: GameTime.gameSpeed(600), mkRange: ArenaSize.KEY * 8, mkPr: 8
+      mkCount: 10, mkGap: 115, mkDmg: 36, mkRefund: 1, mkSpeed: GameTime.gameSpeed(600), mkRange: ArenaSize.KEY * 8, mkPr: 8
     };
-    static STATS = { name: "궁수", role: "shooter", icon: "🏹", hp: 150, speed: GameTime.gameSpeed(130), haste: { add: 10 / MatchRules.GAME_SPEED, ms: GameTime.gameMs(6), max: 50 / MatchRules.GAME_SPEED }, cd: GameTime.gameMs(0.8), dmg: 16, range: 500, pSpeed: GameTime.gameSpeed(500), pr: 12, shots: 2, gap: 70, ultName: "난사", ultAim: true };
+    static STATS = { name: "궁수", role: "shooter", icon: "🏹", hp: 150, speed: GameTime.gameSpeed(130), haste: { add: 10 / MatchRules.GAME_SPEED, ms: GameTime.gameMs(6), max: 50 / MatchRules.GAME_SPEED }, cd: GameTime.gameMs(0.8), dmg: 18, range: 500, pSpeed: GameTime.gameSpeed(500), pr: 12, shots: 2, gap: 70, ultName: "난사", ultAim: true };
     get idleClip() { return "Ranged_Bow_Idle"; }
     basicHitMark(d) { return d.isSkill ? false : d.swingAt; }
     static VOLLEY_COLOR = 0xFF8A3D;
@@ -3859,7 +3869,7 @@ SinglePassMaterials.enable(THREE);
     static ULT = {
       pnDmg: 90, pnSpeed: GameTime.gameSpeed(700), pnRange: 900, pnPr: 16, pnRefund: 4, pnScale: 2.3
     };
-    static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 150, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 33, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 탄환", ultAim: true };
+    static STATS = { name: "저격수", role: "shooter", icon: "🎯", hp: 150, speed: GameTime.gameSpeed(130), cd: GameTime.gameMs(1), dmg: 35, range: 600, pSpeed: 800, pr: 12, farDist: 400, farBonus: 0.5, ultName: "거대 탄환", ultAim: true };
     get idleClip() { return "Ranged_2H_Aiming"; }
     get runClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.RUN, "Running_A"); }
     get walkClip() { return AresTwoHandClips.nameOr(this.clips, RifleCarryClips.WALK, "Walking_A"); }
@@ -4398,11 +4408,12 @@ SinglePassMaterials.enable(THREE);
     static ULT = {
       trDur: GameTime.gameMs(15), trR: 500, trCd: GameTime.gameMs(1.2), trScanMs: 120, trWarmMs: 300, trDmg: 20, trFlyMs: GameTime.gameMs(0.4), trFlyFarMs: GameTime.gameMs(0.8), trFlyNear: 300,
       trBlastR: 50, trArcH: 140, trMarkMs: GameTime.gameMs(4),
-      trMax: 2, trGauge: 1, trCast: 300, trCastMs: 450
+      trMax: 2, trGauge: 0.5, trSelfGauge: 1, trCast: 300, trCastMs: 450
     };
-    static STATS = { name: "공학자", role: "shooter", icon: "🔧", hp: 150, speed: GameTime.gameSpeed(140), cd: GameTime.gameMs(1), dmg: 12, range: 350, pSpeed: 760, pr: 9, ultName: "포탑 설치", ultAim: true, startGauge: MatchRules.GAUGE_MAX };
+    static STATS = { name: "공학자", role: "shooter", icon: "🔧", hp: 150, speed: GameTime.gameSpeed(140), cd: GameTime.gameMs(1), dmg: 10, range: 350, pSpeed: 760, pr: 9, ultName: "포탑 설치", ultAim: true, startGauge: MatchRules.GAUGE_MAX };
     static WRENCH_SCALE = 0.9;
     get startsSkillTimer() { return false; }
+    get gaugePerSecond() { return EngineerType.ULT.trSelfGauge; }
     get shotSound() { return "star"; }
     get shotName() { return "렌치"; }
     onShotHitShown(d, T) { this.services.focusMarks.note(d, T); }
@@ -4445,11 +4456,11 @@ SinglePassMaterials.enable(THREE);
       services.vision.revealBriefly(E.id, t);
     }
     ultDesc() { var services = this.services;
-      return "거리 " + EngineerType.ULT.trCast + " 안에 " + services.skilltext.secs(EngineerType.ULT.trDur) + "간 유지되는 포탑 설치(최대 " + EngineerType.ULT.trMax + "개). 포탑은 사거리 " + EngineerType.ULT.trR + " 안의 가장 가까운 적에게 " + services.skilltext.secs(EngineerType.ULT.trCd) + "마다 포탄을 쏘아 " +
-      services.skilltext.secs(EngineerType.ULT.trFlyMs) + "~" + services.skilltext.secs(EngineerType.ULT.trFlyFarMs) + " 뒤 반경 " + EngineerType.ULT.trBlastR + "에 " + EngineerType.ULT.trDmg + "의 피해. 적중마다 게이지 " + EngineerType.ULT.trGauge + " 회복";
+      var u = EngineerType.ULT;
+      return "거리 " + u.trCast + " 안에 포탑 설치(" + services.skilltext.secs(u.trDur) + "간, 최대 " + u.trMax + "개). 사거리 " + u.trR + " 안의 가장 가까운 적에게 " + services.skilltext.secs(u.trCd) + "마다 포탄을 쏘아 반경 " + u.trBlastR + "에 " + u.trDmg + "의 피해. 적중마다 게이지 " + u.trGauge + " 회복";
     }
     passiveDesc() { var services = this.services;
-      return "게이지가 가득 찬 채로 시작. 렌치에 맞은 적은 " + services.skilltext.secs(EngineerType.ULT.trMarkMs) + "간 포탑이 먼저 포격";
+      return "게이지가 가득 찬 채로 시작, 1초당 " + EngineerType.ULT.trSelfGauge + " 회복. 렌치에 맞은 적은 " + services.skilltext.secs(EngineerType.ULT.trMarkMs) + "간 포탑이 먼저 포격";
     }
     basicDesc() {
       var c = this.data;
@@ -4495,14 +4506,7 @@ SinglePassMaterials.enable(THREE);
       services.vision.revealBriefly(E.id, t);
     }
     projectileEffect(d, T, immune, fx) { return !d.isSkill && !immune && !T.minion ? { snareMs: DruidType.ULT.drSnareMs } : fx; }
-    stepPassive(T, t) { var services = this.services;
-      if (!T.alive) { T.groveNext = 0; return; }
-      if (!T.groveNext) T.groveNext = t + services.timescale.regenTickMs;
-      if (t < T.groveNext) return;
-      T.groveNext += services.timescale.regenTickMs;
-      if (!T.isGaugeLocked(t)) T.gauge = Math.min(MatchRules.GAUGE_MAX, T.gauge + DruidType.ULT.drSelfGauge);
-      services.match.game.forceNet = true;
-    }
+    get gaugePerSecond() { return DruidType.ULT.drSelfGauge; }
     ultDesc() { var services = this.services;
       return services.skilltext.secs(DruidType.ULT.drDur) + "간 유지되는 " + GroveSystem.TILES_PER_SIDE + "×" + GroveSystem.TILES_PER_SIDE + " 크기의 부쉬를 설치함. 부쉬 내의 아군은 1초당 체력 " + DruidType.ULT.drHeal + " 회복";
     }
@@ -4662,14 +4666,7 @@ SinglePassMaterials.enable(THREE);
     projectileEffect(d, T, immune, fx) { var services = this.services; return d.isSkill ? services.hookPull.stunFor(d, T, immune) : fx; }
     afterProjectileHit(d, T, immune) { var services = this.services; if (d.isSkill) services.hookPull.afterHit(d, T, immune); }
     onHitLate(owner, h) { var services = this.services; if (h.hk != null) services.hookPull.onCasterTold(owner, h); }
-    stepPassive(T, t) { var services = this.services;
-      if (!T.alive) { T.hookGaugeNext = 0; return; }
-      if (!T.hookGaugeNext) T.hookGaugeNext = t + services.timescale.regenTickMs;
-      if (t < T.hookGaugeNext) return;
-      T.hookGaugeNext += services.timescale.regenTickMs;
-      if (!T.isGaugeLocked(t)) T.gauge = Math.min(MatchRules.GAUGE_MAX, T.gauge + WraithType.ULT.hkPassiveGauge);
-      services.match.game.forceNet = true;
-    }
+    get gaugePerSecond() { return WraithType.ULT.hkPassiveGauge; }
     playSkillClip(v, E, t) { var services = this.services; services.fighterMotion.playOnce(v, "Melee_1H_Attack_Stab", WraithType.STAB_PEAK_SEC * 1000 / WraithType.ULT.hkWind, t); }
     attackClip(v, E, t) { return ["Melee_1H_Attack_Chop", (WraithType.CHOP_IMPACT_SEC - WraithType.CHOP_FROM_SEC) * 1000 / this.data.windup, null, WraithType.CHOP_FROM_SEC]; }
     addMarkers(v, root, body) { var services = this.services; if (v.kit) v.chainRig = new WraithChainRig(services, v, root); }
@@ -8557,7 +8554,7 @@ SinglePassMaterials.enable(THREE);
       E.angle = ang; E.pending = null; E.slash = null; E.lance = null; E.windUntil = 0;
       E.ultUntil = until; E.hookRootUntil = until; E.cdUntil = Math.max(E.cdUntil, until);
       E.hookCast = { ang: ang, x: E.x, y: E.y, fireAt: t + WraithType.ULT.hkWind };
-      E.hookGaugeNext = t + services.timescale.regenTickMs;
+      E.gaugeRegainNext = t + services.timescale.regenTickMs;
       services.vision.revealBriefly(E.id, t);
     }
     stepCast(E, t) { var services = this.services;
@@ -9181,7 +9178,7 @@ SinglePassMaterials.enable(THREE);
       if (E.burnNext > E.burnUntil + 1) { E.burnNext = 0; return; }
       if (t < E.burnNext) return;
       E.burnNext += services.timescale.burnTickMs;
-      services.damage.damage(E, HitRule.overTime(MageType.STATS.burn).amountOn(services, E), E.burnOwner, false, "burn");
+      services.damage.damageOverTime(E, HitRule.overTime(MageType.STATS.burn).amountOn(services, E), E.burnOwner, false, "burn");
     }
     infectPoison(T, owner, t) { var services = this.services;
       if (!(T.poisonUntil > t)) T.poisonNext = t + services.timescale.burnTickMs;
@@ -9193,7 +9190,7 @@ SinglePassMaterials.enable(THREE);
       if (E.poisonNext > E.poisonUntil + 1) { E.poisonNext = 0; return; }
       if (t < E.poisonNext) return;
       E.poisonNext += services.timescale.burnTickMs;
-      services.damage.damage(E, HitRule.overTime(ThrowerType.STATS.poison).amountOn(services, E), E.poisonOwner, false, "poison");
+      services.damage.damageOverTime(E, HitRule.overTime(ThrowerType.STATS.poison).amountOn(services, E), E.poisonOwner, false, "poison");
     }
     stepRally(E, t) { var services = this.services;
       if (!E.regenNext || !E.alive) return;
@@ -9457,8 +9454,8 @@ SinglePassMaterials.enable(THREE);
           var key = e.owner + (e.u ? ">fog>" : ">") + T.id;
           if (services.field.poolHit[key] && t - services.field.poolHit[key] < ThrowerType.ULT.plTick) return;
           services.field.poolHit[key] = t;
-          if (e.u) services.damage.damage(T, e.dmg, e.owner, false, "fog");
-          else services.damage.damage(T, e.dmg, e.owner, e.createdAt + Math.floor((t - start) / ThrowerType.ULT.plTick), null, null, ThrowerType.ULT.plGauge);
+          if (e.u) services.damage.damageOverTime(T, e.dmg, e.owner, false, "fog");
+          else services.damage.damageOverTime(T, e.dmg, e.owner, e.createdAt + Math.floor((t - start) / ThrowerType.ULT.plTick), null, null, ThrowerType.ULT.plGauge);
         });
         return true;
       });
@@ -9504,7 +9501,7 @@ SinglePassMaterials.enable(THREE);
         services.targets.localTargets().forEach(function (T) {
           if (!T.alive || T.team === e.team || T.isProtected(t) || MathKit.hyp(T.x - center.x, T.y - center.y) > e.r + T.hitR * 0.5) return;
           if (services.shieldWalls.shrug(T, center.x, center.y, e.dmg, t)) return;
-          services.damage.damage(T, e.dmg, e.owner, false, "gale");
+          services.damage.damageOverTime(T, e.dmg, e.owner, false, "gale");
         });
         return true;
       });
@@ -9576,7 +9573,7 @@ SinglePassMaterials.enable(THREE);
           r.ticked[T.id] = tick;
           if (!T.alive || T.isProtected(t)) return;
           if (T.team === e.team) services.fieldFx.healAlly(T, e.owner, e.heal, healAt);
-          else if (!services.fieldFx.revBlocked(T, e, t)) services.damage.damage(T, e.dmg, e.owner, false, "revelation");
+          else if (!services.fieldFx.revBlocked(T, e, t)) services.damage.damageOverTime(T, e.dmg, e.owner, false, "revelation");
         });
     }
     potionFlightMs(dist) {
@@ -9702,7 +9699,7 @@ SinglePassMaterials.enable(THREE);
         foesInside.forEach(function (T) {
           if (services.shieldWalls.shrug(T, c.x, c.y, FrostType.ULT.frBzDmg, t)) return;
           var stack = !T.minion && !T.isProtected(t) && !T.isFrostFrozen(t) ? services.status.frostStackFx(T) : null;
-          services.damage.damage(T, FrostType.ULT.frBzDmg, e.owner, false, "blizzard", stack);
+          services.damage.damageOverTime(T, FrostType.ULT.frBzDmg, e.owner, false, "blizzard", stack);
         });
         return true;
       });
@@ -10292,6 +10289,7 @@ SinglePassMaterials.enable(THREE);
       services.damage.pushHit(owner, dm, basic, ultKey, false, gaugeGain, true);
       services.match.game.forceNet = true;
     }
+    damageOverTime(T, amount, owner, basic, ultKey, fx, gaugeGain) { this.damage(T, amount, owner, basic, ultKey, fx, gaugeGain, true); }
     damage(T, amount, owner, basic, ultKey, fx, gaugeGain, noHurtGauge, ownBonus, skillCredit, minionSpot) { var services = this.services;
       if (services.session.room.status === "ended") return;
       if (T.minion) { services.damage.damageMinion(T, amount, owner, basic, ultKey, gaugeGain); return; }
