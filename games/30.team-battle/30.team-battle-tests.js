@@ -6215,7 +6215,7 @@ class ShieldSweepTests {
     "phantom:both": "잔영섬으로 방패 뒤로 넘어감",
     "jupiter:basic": "번개가 방패 위에서 떨어짐", "jupiter:skill": "번개가 방패 위에서 떨어짐", "jupiter:both": "번개가 방패 위에서 떨어짐"
   };
-  static ALLY_ONLY = { "cleric:skill": "요한계시록은 방패병 본인만 막고 아군은 맞음", "cleric:both": "요한계시록은 방패병 본인만 막고 아군은 맞음", "thrower:basic": "독병 웅덩이는 땅에 깔려 뒤 아군만 맞음", "thrower:skill": "독안개는 땅에 깔려 뒤 아군만 맞음", "thrower:both": "독병·독안개는 땅에 깔려 뒤 아군만 맞음", "gerrard:skill": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "gerrard:both": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "victor:basic": "내려찍기는 방패병 본인만 막고 뒤 아군은 맞음", "victor:skill": "번개 피해막은 방패병 본인만 막고 뒤 아군은 맞음", "victor:both": "내려찍기·번개는 방패병 본인만 막고 뒤 아군은 맞음", "ares:basic": "3단 공격은 방패병 본인만 막고 뒤 아군은 맞음", "ares:both": "3단 공격은 방패병 본인만 막고 뒤 아군은 맞음" };
+  static ALLY_ONLY = { "cleric:skill": "요한계시록은 방패병 본인만 막고 아군은 맞음", "cleric:both": "요한계시록은 방패병 본인만 막고 아군은 맞음", "thrower:basic": "독병 웅덩이는 땅에 깔려 뒤 아군만 맞음", "thrower:skill": "독안개는 땅에 깔려 뒤 아군만 맞음", "thrower:both": "독병·독안개는 땅에 깔려 뒤 아군만 맞음", "gerrard:skill": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "gerrard:both": "연막탄은 땅에 떨어져 퍼져 뒤 아군만 맞음", "victor:skill": "번개 피해막은 방패병 본인만 막고 뒤 아군은 맞음", "victor:both": "내려찍기·번개는 방패병 본인만 막고 뒤 아군은 맞음", "ares:basic": "3단 공격은 방패병 본인만 막고 뒤 아군은 맞음", "ares:both": "3단 공격은 방패병 본인만 막고 뒤 아군은 맞음" };
   constructor(api, kit) { this.api = api; this.kit = kit; }
 
   attackers() { var api = this.api; return api.CHAR_LIST.filter(function (c) { return c !== "shielder"; }); }
@@ -11410,7 +11410,14 @@ class VictorTests {
   mate(id, dx, dy, char) { return { id: id, team: "blue", char: char || "warrior", x: VictorTests.VX + dx, y: this.y + (dy || 0) }; }
   scene(list, map) { return this.kit.world(map || "testfield", [{ id: "vi", team: "blue", char: "victor", x: VictorTests.VX, y: this.y, angle: 0 }].concat(list || [])); }
   lost(E) { return E.maxHp - E.hp; }
-  slam(W) { var vi = W.ent("vi"); vi.cdUntil = 0; this.api.fireBasic(vi, 0, 0); }
+  attack(W, ang) { var vi = W.ent("vi"); vi.cdUntil = 0; this.api.fireBasic(vi, ang || 0, 0); }
+  awakenFully(W, foeIds) { var vi = this.awaken(W); W.step(this.U.vtBoltMs + this.U.vtRiseMs + 50); (foeIds || []).forEach(function (id) { W.ent(id).hp = W.ent(id).maxHp; }); return vi; }
+  wallSpot() { var self = this, api = this.api, q = null, map = null, R = this.R;
+    api.MAP_IDS.some(function (m) { api.loadMapData(m); q = self.kit.singleRowWall(); map = m; return !!q; });
+    return q ? { map: map, x: q.x, below: q.y + q.h / 2 + R + 2, above: q.y - q.h / 2 - R - 2 } : null;
+  }
+  wallScene(spot) { return this.kit.world(spot.map, [{ id: "vi", team: "blue", char: "victor", x: spot.x, y: spot.below }, { id: "f", team: "red", char: "warrior", x: spot.x, y: spot.above }]); }
+  strikes(W) { return W.log.filter(function (p) { return p.path === "meleeHits" && p.v.owner === "vi"; }).map(function (p) { return p.v; }); }
   awaken(W) { var vi = W.ent("vi"); vi.gauge = this.api.GAUGE_MAX; this.api.useUlt(vi, 0); return vi; }
   noRegen(W) { return function () { W.ent("vi").victorRegenNext = Infinity; }; }
   boltEffects(W) { return W.log.filter(function (p) { return p.path === "effects" && p.v.type === "victorAwake"; }); }
@@ -11418,6 +11425,7 @@ class VictorTests {
   register() {
     this.registerRoster();
     this.registerCode();
+    this.registerSwing();
     this.registerSlam();
     this.registerHeal();
     this.registerBolt();
@@ -11443,51 +11451,83 @@ class VictorTests {
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "빅터 클래스 " + blocks.length + "개 모두 뇌전사수 코드를 쓰지 않음");
     });
   }
+  registerSwing() {
+    var self = this, api = this.api, run = this.kit.run, G = VictorTests.GROUP, C = this.C;
+    run(G, "평상시 공격: 앞쪽 부채꼴 " + Math.round(C.arc * 180 / Math.PI) + "도·반경 " + C.range + " 안 적만 " + C.dmg + "의 피해, 바깥·옆·뒤는 0이고 공격 간격은 " + C.cd / 1000 + "초인가", function (done) {
+      var R = self.R, W = self.scene([self.foe("in", C.range + R - 1), self.foe("side", 0, 80), self.foe("back", -80)]), vi = W.ent("vi"), bad = [];
+      self.attack(W); W.step(300);
+      if (self.lost(W.ent("in")) !== C.dmg) bad.push("앞 피해 " + self.lost(W.ent("in")));
+      if (self.lost(W.ent("side"))) bad.push("옆 피해 " + self.lost(W.ent("side")));
+      if (self.lost(W.ent("back"))) bad.push("뒤 피해 " + self.lost(W.ent("back")));
+      if (Math.abs(vi.cdDur - C.cd) > 1) bad.push("공격 간격 " + vi.cdDur);
+      var sent = self.strikes(W).pop();
+      if (!sent || sent.vslam || sent.arc !== C.arc) bad.push("부채꼴 공격이 나가지 않음");
+      if (self.type.rangeRingOf(vi, W.t())) bad.push("평상시에 발밑 원이 보임");
+      var W2 = self.scene([self.foe("out", C.range + R + 1)]);
+      self.attack(W2); W2.step(300);
+      if (self.lost(W2.ent("out"))) bad.push("사거리 바깥 피해 " + self.lost(W2.ent("out")));
+      self.verdict(done, bad, "앞 " + C.dmg + ", 옆·뒤·바깥 0, 간격 " + Math.round(vi.cdDur) + "ms");
+    });
+    run(G, "평상시 공격: 부채꼴 안 여러 적이 모두 맞아도 게이지는 한 번만 오르고, 벽 너머는 안 맞는가", function (done) {
+      var bad = [], W1 = self.scene([self.foe("a", 100)]), one = W1.ent("vi");
+      self.attack(W1); W1.step(300);
+      var W = self.scene([self.foe("a", 100), self.foe("b", 90, 50), self.foe("c", 90, -50)]), vi = W.ent("vi");
+      self.attack(W); W.step(300);
+      ["a", "b", "c"].forEach(function (id) { if (self.lost(W.ent(id)) !== C.dmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
+      if (vi.gauge !== one.gauge || !one.gauge) bad.push("게이지 여럿 " + vi.gauge + " / 하나 " + one.gauge);
+      var spot = self.wallSpot();
+      if (!spot) bad.push("한 줄짜리 벽을 찾지 못함");
+      else {
+        var Ww = self.wallScene(spot);
+        self.attack(Ww, -Math.PI / 2); Ww.step(300);
+        if (self.lost(Ww.ent("f"))) bad.push("벽 너머 적 피해 " + self.lost(Ww.ent("f")));
+      }
+      self.verdict(done, bad, "적 3명 모두 " + C.dmg + ", 게이지 +" + vi.gauge + "(한 명일 때와 같음), 벽 너머 0");
+    });
+    run(G, "평상시 공격: 방패병이 막으면 방패병과 뒤 아군 모두 맞지 않는가", function (done) {
+      var bad = [], W = self.scene([self.foe("sh", 60, 0, "shielder"), self.foe("al", 115, 0)]), sh = W.ent("sh");
+      sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0;
+      self.attack(W); W.step(300);
+      if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
+      if (self.lost(W.ent("al"))) bad.push("방패 뒤 적 피해 " + self.lost(W.ent("al")));
+      self.verdict(done, bad, "방패병 0·뒤 적 0");
+    });
+  }
   registerSlam() {
     var self = this, api = this.api, run = this.kit.run, G = VictorTests.GROUP, C = this.C;
-    run(G, "내려찍기: 반경 " + C.range + "(몸 가장자리 기준) 안 적은 " + C.dmg + "의 피해, 1 바깥은 0이고 공격 간격은 " + C.cd / 1000 + "초인가", function (done) {
-      var R = self.R, W = self.scene([self.foe("in", C.range + R - 1), self.foe("out", -(C.range + R + 1))]), vi = W.ent("vi"), bad = [];
-      self.slam(W); W.step(300);
-      if (self.lost(W.ent("in")) !== C.dmg) bad.push("안쪽(" + (C.range - 1) + ") 피해 " + self.lost(W.ent("in")));
-      if (self.lost(W.ent("out"))) bad.push("바깥(" + (C.range + 1) + ") 피해 " + self.lost(W.ent("out")));
-      if (Math.abs(vi.cdDur - C.cd) > 1) bad.push("공격 간격 " + vi.cdDur);
-      self.verdict(done, bad, "179 → " + C.dmg + ", 181 → 0, 간격 " + Math.round(vi.cdDur) + "ms");
-    });
-    run(G, "내려찍기: 범위 안 여러 적이 모두 맞고 게이지는 한 번만 오르며, 해골 병사도 맞는가", function (done) {
-      var W1 = self.scene([self.foe("a", 120)]), one = W1.ent("vi");
-      self.slam(W1); W1.step(300);
-      var W = self.scene([self.foe("a", 120), self.foe("b", -100, 60), self.foe("c", 0, -110), { id: "nc", team: "red", char: "necro", x: VictorTests.VX, y: self.y + 700, gauge: api.GAUGE_MAX }]), vi = W.ent("vi"), nc = W.ent("nc"), bad = [];
+    run(G, "각성 중 내려찍기: 앞·옆·뒤 적과 해골 병사가 모두 맞는가", function (done) {
+      var bad = [], ids = ["a", "b", "c"];
+      var W = self.scene([self.foe("a", 120), self.foe("b", -100, 60), self.foe("c", 0, -110), { id: "nc", team: "red", char: "necro", x: VictorTests.VX, y: self.y + 700, gauge: api.GAUGE_MAX }]), nc = W.ent("nc");
+      self.awakenFully(W, ids);
       api.useUlt(nc, -Math.PI / 2); W.step(api.ULT.smRiseMs + 50);
       if (!nc.minions || !nc.minions.length) { done("fail", "해골 병사가 나오지 않음"); return; }
       var M = nc.minions[0], hp0;
       nc.minions.forEach(function (m, i) { m.x = i ? VictorTests.VX + 600 + i * 40 : VictorTests.VX + 90; m.y = i ? self.y + 400 : self.y + 90; m.cdUntil = Infinity; });
-      hp0 = M.hp; vi.gauge = 0;
-      self.slam(W); W.step(300);
-      ["a", "b", "c"].forEach(function (id) { if (self.lost(W.ent(id)) !== C.dmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
+      hp0 = M.hp;
+      self.attack(W); W.step(300);
+      ids.forEach(function (id) { if (self.lost(W.ent(id)) !== C.dmg) bad.push(id + " 피해 " + self.lost(W.ent(id))); });
       if (hp0 - M.hp !== Math.min(hp0, C.dmg)) bad.push("해골 병사 피해 " + (hp0 - M.hp));
-      if (vi.gauge !== one.gauge || !one.gauge) bad.push("게이지 여럿 " + vi.gauge + " / 하나 " + one.gauge);
-      self.verdict(done, bad, "적 3명·해골 모두 " + C.dmg + ", 게이지 +" + vi.gauge + "(한 명 맞혔을 때와 같음)");
+      self.verdict(done, bad, "앞·옆·뒤 적 3명과 해골 모두 " + C.dmg);
     });
-    run(G, "내려찍기: 방패병은 본인만 막고 뒤 아군은 맞으며, 벽 너머도 맞고, 은신 적은 맞지 않는가", function (done) {
+    run(G, "각성 중 내려찍기: 방패병은 본인만 막고 뒤 아군은 맞으며, 벽 너머도 맞고, 은신 적은 맞지 않는가", function (done) {
       var bad = [], W = self.scene([self.foe("sh", 60, 0, "shielder"), self.foe("al", 115, 0), self.foe("hid", -100, 0, "rogue")]), sh = W.ent("sh"), hid = W.ent("hid");
+      self.awakenFully(W, ["sh", "al", "hid"]);
       sh.gauge = api.GAUGE_MAX; api.useUlt(sh, Math.PI); sh.gauge = 0;
       hid.stealthUntil = W.t() + api.ULT.asDur;
-      self.slam(W); W.step(300);
+      self.attack(W); W.step(300);
       if (self.lost(sh)) bad.push("방패병 피해 " + self.lost(sh));
       if (self.lost(W.ent("al")) !== C.dmg) bad.push("방패 뒤 적 피해 " + self.lost(W.ent("al")));
       if (self.lost(hid)) bad.push("은신 적 피해 " + self.lost(hid));
-      var q = null, map = null;
-      api.MAP_IDS.some(function (m) { api.loadMapData(m); q = self.kit.singleRowWall(); map = m; return !!q; });
-      if (!q) bad.push("한 줄짜리 벽을 찾지 못함");
+      var spot = self.wallSpot();
+      if (!spot) bad.push("한 줄짜리 벽을 찾지 못함");
       else {
-        var R = self.R, below = q.y + q.h / 2 + R + 2, above = q.y - q.h / 2 - R - 2;
-        var Ww = self.kit.world(map, [{ id: "vi", team: "blue", char: "victor", x: q.x, y: below }, { id: "f", team: "red", char: "warrior", x: q.x, y: above }]);
-        if (below - above > C.range + R) bad.push("벽 두께가 반경보다 큼");
-        self.slam(Ww); Ww.step(300);
+        var Ww = self.wallScene(spot);
+        self.awakenFully(Ww, ["f"]);
+        self.attack(Ww); Ww.step(300);
         if (self.lost(Ww.ent("f")) !== C.dmg) bad.push("벽 너머 적 피해 " + self.lost(Ww.ent("f")));
-        if (api.losClear(q.x, below, q.x, above)) bad.push("시험 위치 사이에 벽이 없음");
+        if (api.losClear(spot.x, spot.below, spot.x, spot.above)) bad.push("시험 위치 사이에 벽이 없음");
       }
-      self.verdict(done, bad, "방패병 0·뒤 적 " + C.dmg + "·은신 적 0·" + map + " 벽 너머 " + C.dmg);
+      self.verdict(done, bad, "방패병 0·뒤 적 " + C.dmg + "·은신 적 0·벽 너머 " + C.dmg);
     });
   }
   registerHeal() {
@@ -11574,32 +11614,37 @@ class VictorTests {
   }
   registerForm() {
     var self = this, api = this.api, run = this.kit.run, G = VictorTests.GROUP, C = this.C, U = this.U;
-    run(G, "각성 중 내려찍기 반경 " + C.slamRadiusAwake + "(" + (C.slamRadiusAwake - 1) + " 맞음·" + (C.slamRadiusAwake + 1) + " 안 맞음), 몸 반지름이 커지고 " + U.vtDur / 1000 + "초 뒤 원래 반경 " + C.range + "으로 돌아오는가", function (done) {
+    run(G, "각성 중 내려찍기 반경 " + C.slamRadiusAwake + "(" + (C.slamRadiusAwake - 1) + " 맞음·" + (C.slamRadiusAwake + 1) + " 안 맞음), 몸 반지름이 커지고 " + U.vtDur / 1000 + "초 뒤 반경 " + C.range + " 부채꼴 공격으로 돌아오는가", function (done) {
       var R = self.R, bad = [], W = self.scene([]), vi = W.ent("vi"), type = self.type;
       self.awaken(W); W.step(U.vtBoltMs + U.vtRiseMs + 50);
       var t = W.t(), bigR = vi.hitR;
-      if (type.slamRadius(vi, t) !== C.slamRadiusAwake) bad.push("각성 중 반경 " + type.slamRadius(vi, t));
+      if (type.basicRadius(vi, t) !== C.slamRadiusAwake) bad.push("각성 중 반경 " + type.basicRadius(vi, t));
       if (!(bigR > R)) bad.push("몸 반지름 " + bigR);
       var W2 = self.scene([self.foe("in", C.slamRadiusAwake + R - 1), self.foe("out", -(C.slamRadiusAwake + R + 1))]), v2 = W2.ent("vi");
       self.awaken(W2); W2.step(U.vtBoltMs + U.vtRiseMs + 50);
       var lin = self.lost(W2.ent("in")), lout = self.lost(W2.ent("out"));
-      self.slam(W2); W2.step(300);
+      self.attack(W2); W2.step(300);
       if (self.lost(W2.ent("in")) - lin !== C.dmg) bad.push((C.slamRadiusAwake - 1) + " 피해 " + (self.lost(W2.ent("in")) - lin));
       if (self.lost(W2.ent("out")) - lout) bad.push((C.slamRadiusAwake + 1) + " 피해 " + (self.lost(W2.ent("out")) - lout));
       W.step(U.vtDur + U.vtReturnMs);
       t = W.t();
-      if (type.slamRadius(vi, t) !== C.range) bad.push("끝난 뒤 반경 " + type.slamRadius(vi, t));
+      if (type.basicRadius(vi, t) !== C.range) bad.push("끝난 뒤 반경 " + type.basicRadius(vi, t));
       if (vi.hitR !== R) bad.push("끝난 뒤 몸 반지름 " + vi.hitR);
+      var W3 = self.scene([]);
+      self.awaken(W3); W3.step(U.vtBoltMs + U.vtRiseMs + U.vtDur + U.vtReturnMs + 100);
+      self.attack(W3);
+      var last = self.strikes(W3).pop();
+      if (!last || last.vslam || last.arc !== C.arc) bad.push("끝난 뒤 공격이 부채꼴이 아님");
       self.verdict(done, bad, "각성 중 반경 " + C.slamRadiusAwake + "·몸 " + bigR + ", " + (C.slamRadiusAwake - 1) + " 맞음·" + (C.slamRadiusAwake + 1) + " 안 맞음, 끝나면 " + C.range + "·몸 " + R);
     });
     run(G, "각성 중에는 게이지가 오르지 않고, 끝난 뒤 다시 오르는가", function (done) {
       var bad = [], W = self.scene([self.foe("f", 120)]), vi = W.ent("vi"), f = W.ent("f");
       f.hp = f.maxHp = 100000;
       self.awaken(W); W.step(U.vtBoltMs + U.vtRiseMs + 50);
-      vi.gauge = 0; self.slam(W); W.step(300);
+      vi.gauge = 0; self.attack(W); W.step(300);
       if (vi.gauge) bad.push("각성 중 게이지 " + vi.gauge);
       W.step(U.vtDur);
-      self.slam(W); W.step(300);
+      self.attack(W); W.step(300);
       if (!vi.gauge) bad.push("끝난 뒤 게이지가 안 오름");
       self.verdict(done, bad, "각성 중 0, 끝난 뒤 +" + vi.gauge);
     });
