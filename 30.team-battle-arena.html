@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123004">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123004">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123005">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123005">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2190,7 +2190,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123004;
+    static NUMBER = 2026123005;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -3694,7 +3694,7 @@ SinglePassMaterials.enable(THREE);
       mbDelay: GameTime.gameMs(1), mbR: 250, mbDmg: 110, mbDmgMin: 75, mbCast: 550, mbMin: 0, mbStunMs: GameTime.gameMs(1.7),
       mbStunMin: GameTime.gameMs(0.9), mbSteps: 5
     };
-    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(4), tickDmg: 3 }, ultName: "메테오", ultAim: true };
+    static STATS = { name: "화염술사", role: "caster", icon: "🔥", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 5, range: 350, pSpeed: 1000, pr: 9, burn: { ms: GameTime.gameMs(4), tickDmg: 3 }, ultName: "메테오", ultAim: true };
     showAimGuide(E, ult, c) { var services = this.services;
       if (!ult) return false;
       services.aimGuide.showAimArea(E, this.skillSpot(E, E.angle, services.input.aimReach(E, "ult")), MageType.ULT.mbR + AimGuide.EDGE_HIT);
@@ -3794,7 +3794,7 @@ SinglePassMaterials.enable(THREE);
       smSwingFromSec: 0.3, smSwingImpactSec: 0.62, smSwingLeadMs: 120, smFollow: ArenaSize.KEY * 1.5, smRiseMs: 1100, smCorpseMs: 1400,
       smLeash: 600, smFrenzyMs: GameTime.gameMs(3), smFrenzyRate: 0.5, smMarkMs: GameTime.gameMs(4), smLeapMax: 300, smLeapMs: 380, smLeapH: 45
     };
-    static STATS = { name: "네크로", role: "caster", icon: "💀", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 350, pSpeed: 1000, pr: 9, ultName: "해골 소환", blocks: true };
+    static STATS = { name: "네크로", role: "caster", icon: "💀", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 350, pSpeed: 1000, pr: 9, ultName: "해골 소환", blocks: true };
     get smokeColor() { return Palette.NECRO_SMOKE_COLOR; }
     hitColor(d) { return "#B07CFF"; }
     get tintsHit() { return true; }
@@ -4087,7 +4087,7 @@ SinglePassMaterials.enable(THREE);
     static ULT = {
       rvDur: GameTime.gameMs(3), rvTick: GameTime.gameMs(1), rvHeal: 20, rvDmg: 20, rvCastMs: 600, grLife: 650
     };
-    static STATS = { name: "클레릭", role: "caster", icon: "✝️", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 0, graceHeal: 20, range: 400, noAim: true, healGauge: 400, ultName: "요한계시록", heals: true };
+    static STATS = { name: "클레릭", role: "caster", icon: "✝️", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 0, graceHeal: 20, range: 400, noAim: true, healGauge: 400, ultName: "요한계시록", heals: true };
     isRevealing(E, t) { return E.buffUntil > t; }
     latePose(E, t) { return this.isRevealing(E, t) ? ["Ranged_Magic_Spellcasting", 1] : null; }
     isRooted(E, t) { return this.isRevealing(E, t); }
@@ -4230,7 +4230,7 @@ SinglePassMaterials.enable(THREE);
       frSlowMs: GameTime.gameMs(2), frSlowMul: 0.7, frSlowStep: 0.3, frFreezeMs: GameTime.gameMs(1), frFreezeDmg: 40, frFreezeFighterDmg: 60, frBzHides: true, frBzR: 300,
       frBzDur: GameTime.gameMs(9), frBzDmg: 5, frBzTick: GameTime.gameMs(1), frBzDelay: 400
     };
-    static STATS = { name: "얼음술사", role: "caster", icon: "❄️", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 11, range: 350, pSpeed: 1000, pr: 8, ultName: "눈보라" };
+    static STATS = { name: "얼음술사", role: "caster", icon: "❄️", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 11, range: 350, pSpeed: 1000, pr: 8, ultName: "눈보라" };
     static freezeHit() { var u = FrostType.ULT; return HitRule.byRole(u.frFreezeDmg, u.frFreezeFighterDmg); }
     projectileEffect(d, T, immune, fx) { var services = this.services; return !d.isSkill && !immune && !T.minion ? services.status.frostStackFx(T) : fx; }
     hitColor(d) { return "#BFEFFF"; }
@@ -4441,7 +4441,7 @@ SinglePassMaterials.enable(THREE);
     static ULT = {
       drR: 175, drDur: GameTime.gameMs(10), drTick: GameTime.gameMs(1), drHeal: 22, drCast: 450, drMin: 0, drSelfGauge: 1, drSnareMs: GameTime.gameMs(0.5), drRiseMs: 350, drCastMs: 500
     };
-    static STATS = { name: "드루이드", role: "caster", icon: "🌿", hp: 115, speed: GameTime.gameSpeed(165), cd: GameTime.gameMs(1.4), dmg: 10, range: 350, pSpeed: 1000, pr: 12, lanes: 2,
+    static STATS = { name: "드루이드", role: "caster", icon: "🌿", hp: 125, speed: GameTime.gameSpeed(165), cd: GameTime.gameMs(1.4), dmg: 10, range: 350, pSpeed: 1000, pr: 12, lanes: 2,
                ultName: "덩굴 부쉬", ultAim: true, heals: true };
     get shotName() { return "덩굴 가시"; }
     get tintsHit() { return true; }
@@ -4497,7 +4497,7 @@ SinglePassMaterials.enable(THREE);
       sfMin: 0, sfDelay: GameTime.gameMs(0.6 / 1.3), sfR: 90, sfStunEvery: 4, sfStunMs: GameTime.gameMs(1), agCast: 400, agMin: 0, agDur: GameTime.gameMs(2.5),
       agR: 280, agPull: 260, agGap: 70, agBoomDmg: 25, agCcRate: 0.8
     };
-    static STATS = { name: "점성술사", role: "caster", icon: "🌠", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 15, range: 380, ultName: "가르강튀아", ultAim: true };
+    static STATS = { name: "점성술사", role: "caster", icon: "🌠", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 15, range: 380, ultName: "가르강튀아", ultAim: true };
     skillMoves(E, t) { return true; }
     aimRange(btn) { return btn === "ult" ? [AstrologerType.ULT.agMin, AstrologerType.ULT.agCast] : [AstrologerType.ULT.sfMin, this.data.range]; }
     showAimGuide(E, ult, c) { var services = this.services;
@@ -4833,7 +4833,7 @@ SinglePassMaterials.enable(THREE);
       mrFlyMs: GameTime.gameMs(0.3), mrHeal: 12, mrChainR: 300, mrDmg: 30, mrKb: 150, mrStunMs: GameTime.gameMs(0.5), mrWaveHeal: 10, mrLanes: 6, mrLen: 600,
       mrBotPushR: 150, mrBotMinFoes: 2, mrBotAllyHp: 0.5, mrWindMs: GameTime.gameMs(0.5)
     };
-    static STATS = { name: "마리나", role: "caster", icon: "🌊", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 12, range: 380, noAim: true, ultName: "해일", ultAim: true, heals: true };
+    static STATS = { name: "마리나", role: "caster", icon: "🌊", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 12, range: 380, noAim: true, ultName: "해일", ultAim: true, heals: true };
     static WAVE = { travel: GameTime.gameMs(3), life: GameTime.gameMs(3) + 300 };
     get showsHealRange() { return true; }
     get startsSkillTimer() { return false; }
@@ -5879,7 +5879,7 @@ SinglePassMaterials.enable(THREE);
       akCast: 450, akMin: 0, akR: 180, akDelay: GameTime.gameMs(0.4), akDur: GameTime.gameMs(5), akDmg: 30, akEdgeDmg: 20, akStunMs: GameTime.gameMs(1),
       akPullMs: GameTime.gameMs(0.3), akEdgeGapMs: GameTime.gameMs(1), akSlowMul: 0.6
     };
-    static STATS = { name: "아르카", role: "caster", icon: "🏮", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 20, range: 350, pSpeed: 1000, pr: 9,
+    static STATS = { name: "아르카", role: "caster", icon: "🏮", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 20, range: 350, pSpeed: 1000, pr: 9,
                impededBonus: 0.5, ultName: "결계", ultAim: true };
     constructor(services, id) { super(services, id); this.lantern = new ArcaLantern(); }
     get shotName() { return "등불 구슬"; }
@@ -6222,7 +6222,7 @@ SinglePassMaterials.enable(THREE);
       jpRows: 6, jpPerRow: 3, jpFirstMs: GameTime.gameMs(0.8), jpFarMs: GameTime.gameMs(2.5), jpFarCurve: 1, jpWindMs: GameTime.gameMs(0.5), jpDmg: 55, jpStunMs: GameTime.gameMs(1), jpMaxHits: 1,
       jpBotPredictMs: 400, jpBotMinFoes: 2
     };
-    static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 115, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
+    static STATS = { name: "유피테르", role: "caster", icon: "🌩️", hp: 125, speed: GameTime.gameSpeed(170), cd: GameTime.gameMs(1.4), dmg: 10, range: 380, ultName: "낙뢰 폭풍", ultAim: true };
     static BASIC_CLIP = "Ranged_Magic_Raise";
     static BASIC_SPEED = 2.6;
     static SKILL_CLIP = "Ranged_Magic_Spellcasting";
