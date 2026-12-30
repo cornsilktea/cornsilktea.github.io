@@ -43,6 +43,93 @@ class ReplayLibraryLoader {
 }
 ReplayLibraryLoader.BATCH = 1000;
 ReplayLibraryLoader.FIRST_REPLAY_AT = Date.UTC(2026, 11, 11, 15);
+class ReplayCleaner {
+    constructor(io) {
+        this.io = io;
+    }
+    async findSmall() {
+        const loader = new ReplayLibraryLoader(this.io);
+        while (loader.hasOlder)
+            await loader.loadMore();
+        return loader.replayable.filter((match) => !ReplayKeepRule.keepsMatch(match));
+    }
+    async remove(matches, onProgress) {
+        const result = { removed: 0, failed: 0 };
+        let next = 0;
+        const worker = async () => {
+            while (next < matches.length) {
+                if (await this.removeOne(matches[next++].id))
+                    result.removed++;
+                else
+                    result.failed++;
+                onProgress(result.removed + result.failed);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(ReplayCleaner.PARALLEL, matches.length) }, () => worker()));
+        return result;
+    }
+    async removeOne(key) {
+        try {
+            await this.io.dropReplay(key);
+            await this.io.patch({ [TeamBattleArchive.pathOf(key) + "/rp"]: null });
+            return true;
+        }
+        catch (error) {
+            return false;
+        }
+    }
+}
+ReplayCleaner.PARALLEL = 6;
+class ReplayCleanerPanel {
+    constructor(io, parts, ask, afterClean) {
+        this.parts = parts;
+        this.ask = ask;
+        this.afterClean = afterClean;
+        this.cleaner = new ReplayCleaner(io);
+    }
+    static confirmText(count) {
+        return "사람이 1~2명만 뛴 경기의 다시보기 " + count + "개를 지울까요?\n경기 결과와 통계는 그대로 남고 다시보기만 사라집니다.\n지운 다시보기는 되돌릴 수 없습니다.";
+    }
+    static resultText(result) {
+        return "다시보기 " + result.removed + "개를 지웠어요." + (result.failed ? " " + result.failed + "개는 지우지 못했어요. 버튼을 다시 눌러 주세요." : "");
+    }
+    bind() {
+        this.parts.button.onclick = () => { void this.run(); };
+    }
+    async run() {
+        this.parts.button.disabled = true;
+        try {
+            await this.clean();
+        }
+        catch (error) {
+            this.say(ReplayCleanerPanel.FAILED);
+        }
+        finally {
+            this.parts.button.disabled = false;
+        }
+    }
+    async clean() {
+        this.say(ReplayCleanerPanel.SEARCHING);
+        const small = await this.cleaner.findSmall();
+        if (!small.length) {
+            this.say(ReplayCleanerPanel.NOTHING);
+            return;
+        }
+        if (!this.ask(ReplayCleanerPanel.confirmText(small.length))) {
+            this.say("");
+            return;
+        }
+        const result = await this.cleaner.remove(small, (done) => this.say("지우는 중… " + done + " / " + small.length));
+        this.say(ReplayCleanerPanel.resultText(result));
+        await this.afterClean();
+    }
+    say(text) {
+        this.parts.msg.textContent = text;
+    }
+}
+ReplayCleanerPanel.SEARCHING = "지울 다시보기를 찾는 중…";
+ReplayCleanerPanel.NOTHING = "사람이 1~2명만 뛴 다시보기가 없어요.";
+ReplayCleanerPanel.FAILED = "경기 보관소를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
 class ReplayLibraryFilter {
     constructor() {
         this.cls = "";

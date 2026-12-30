@@ -753,13 +753,16 @@
         <div id="replayLibBody" hidden>
           <p class="hint">
             대회모드 경기 중 <b>다시보기가 있는 경기만</b> 최신순으로 보여 줍니다. 경기를 누르면 결과표가 펼쳐지고, <b>▶ 다시보기</b>를 누르면 새 탭에서 경기를 다시 봅니다.
+            다시보기는 <b>사람이 3명 이상</b> 뛴 경기만 저장됩니다(AI 제외).
             반·캐릭터·이름 거르기는 <b>불러온 경기 안에서만</b> 찾습니다. 찾는 경기가 없으면 아래 버튼으로 더 오래된 경기를 불러오세요.
           </p>
           <div class="actions">
             <select id="replayLibCls"></select>
             <input id="replayLibSearch" type="search" autocomplete="off">
             <button id="replayLibRefresh" type="button">새로고침</button>
+            <button id="replayLibClean" type="button">1~2명 경기 다시보기 지우기</button>
           </div>
+          <p class="msg" id="replayLibCleanMsg"></p>
           <div id="replayLibChars" class="rpl-chips"></div>
           <p class="msg" id="replayLibMsg"></p>
           <div id="replayLibList" class="rpl-list"></div>
@@ -875,9 +878,9 @@
 <script charset="utf-8" src="common/team-battle-role-book.js?v=20261230c"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261224a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261212f"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261230a"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261222a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261230a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261221b"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
@@ -3628,6 +3631,9 @@ const replayLibPanel = new ReplayLibraryPanel(new AdminRestIo(), {
   openReplay: (key) => ReplayLibraryLinks.open(key)
 });
 replayLibPanel.bind();
+/* 사람이 1~2명만 뛴 판은 다시보기를 저장하지 않는다(2026-12-30 선생님 요청, 기준은 ReplayKeepRule). 그 전에 저장된 것은 이 버튼으로 개수를 확인받고 지운다.
+   녹화 파일과 rp 표시만 지우고 경기 결과·통계는 남긴다. 누를 때만 보관소를 끝까지 한 번 읽는다. */
+new ReplayCleanerPanel(new AdminRestIo(), { button: $("replayLibClean"), msg: $("replayLibCleanMsg") }, (text) => window.confirm(text), () => replayLibPanel.reload()).bind();
 $("replayLibToggle").addEventListener("click", () => {
   const open = $("replayLibBody").hidden;
   $("replayLibBody").hidden = !open;

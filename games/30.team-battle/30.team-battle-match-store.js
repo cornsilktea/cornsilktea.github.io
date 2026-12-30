@@ -409,6 +409,15 @@ TeamBattleMatchBrowser.STYLE = [
     "@media (max-width:640px){.tbm-search{flex-basis:100%;margin-left:0;}}",
     ".tbm-more{display:block;width:100%;margin-top:10px;}"
 ].join("\n");
+class ReplayKeepRule {
+    static keeps(humanCount) {
+        return humanCount >= ReplayKeepRule.MIN_HUMANS;
+    }
+    static keepsMatch(match) {
+        return ReplayKeepRule.keeps(match.players.filter((line) => !line.ai).length);
+    }
+}
+ReplayKeepRule.MIN_HUMANS = 3;
 class ReplayStore {
     constructor(bucket, token) {
         this.bucket = bucket;
