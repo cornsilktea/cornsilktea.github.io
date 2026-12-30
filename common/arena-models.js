@@ -58,11 +58,14 @@ ArenaModelBook.CHARACTERS = {
     victor: { file: "Monster" },
     jupiter: { file: "Lorekeeper", launchTip: "mainhand", portraitPlant: true, right: "Lorekeeper_Staff", rightTurn: Math.PI,
         recolor: [[1, 3, 1, "#5E6884", "#2A3048"], [0, 3, 1, "#FFD93D", "#C79A12"], [0, 6, 1, "#2A2E40", "#101220"], [0, 5, 1, "#4A4F66", "#23273A"], [0, 7, 1, "#3A3F55", "#1A1D2B"], [1, 7, 1, "#FFD93D", "#C79A12"]],
-        rightRecolor: [[0, 5, 1, "#9AA3BD", "#4A5270"], [0, 3, 1, "#FFD93D", "#C79A12"], [1, 1, 1, "#FFF7C2", "#FFD93D"], [1, 0, 1, "#FFF7C2", "#FFD93D"], [1, 5, 1, "#FFF7C2", "#FFD93D"]] }
+        rightRecolor: [[0, 5, 1, "#9AA3BD", "#4A5270"], [0, 3, 1, "#FFD93D", "#C79A12"], [1, 1, 1, "#FFF7C2", "#FFD93D"], [1, 0, 1, "#FFF7C2", "#FFD93D"], [1, 5, 1, "#FFF7C2", "#FFD93D"]] },
+    ares: { file: "Tiefling", right: "sword_2handed" },
+    vega: { file: "SpaceRanger", portraitForm: "vegaFlight", portraitClip: "Vega_Hover", portraitTurn: -0.35, right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] }
 };
 ArenaModelBook.FORMS = {
     giantGolem: { file: "Skeleton_Golem", right: "Skeleton_Mace_Large", scale: 0.85 },
-    victorLarge: { file: "Monstrosity", right: "Monstrosity_Pitchfork_Large", left: "Monstrosity_BarndoorShield_Large", scale: 0.85 }
+    victorLarge: { file: "Monstrosity", right: "Monstrosity_Pitchfork_Large", left: "Monstrosity_BarndoorShield_Large", scale: 0.85 },
+    vegaFlight: { file: "SpaceRanger_FlightMode", right: "SpaceRanger_Rifle", rightTurn: Math.PI / 2, muzzle: [0, 0.1, 1.12] }
 };
 class ArenaModelStyle {
     constructor(THREE) {

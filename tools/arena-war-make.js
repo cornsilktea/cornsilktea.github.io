@@ -265,11 +265,9 @@ class ArenaWarBuilder {
     this.rep('    static RELOAD_KEY = "tba_gl_reload_v1";', '    static RELOAD_KEY = "arw_gl_reload_v1";');
     this.rep('    static FILE = "games/30.team-battle/build.json";', '    static FILE = "games/45.arena-war/build.json";');
     this.rep('    static MEMO_KEY = "tba_build_v1";', '    static MEMO_KEY = "arw_build_v1";');
-    this.rep('    static HIDDEN_QUEUE = "teambattle_testserver";', '    static HIDDEN_QUEUE = "arenawar_testserver";');
     this.rep('    static PATH = "perfDiag/teambattle/";', '    static PATH = "perfDiag/arenawar/";');
     this.rep('    static STORAGE_KEY = "teambattle_quality_v2";', '    static STORAGE_KEY = "arenawar_quality_v1";');
-    this.rep('gameRoot: "teambattle", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "teambattle"',
-      'gameRoot: "arenawar", queue: CharacterRegistry.hiddenUnlocked() ? CharacterRegistry.HIDDEN_QUEUE : "arenawar"');
+    this.rep('gameRoot: "teambattle", queue: TrialServer.queueName("teambattle")', 'gameRoot: "arenawar", queue: TrialServer.queueName("arenawar")');
     this.rep('new PatchNoteNotice("teambattle", "팀 배틀 아레나")', 'new PatchNoteNotice("teambattle", "15대15 아레나 대전")');
     this.rep('    static ROUTES = "games/30.team-battle/lan-routes.json";', '    static ROUTES = "games/45.arena-war/lan-routes.json";');
     this.accountAndReplay();
@@ -302,8 +300,10 @@ class ArenaWarBuilder {
 
   draftMode() {
     const nl = this.nl;
-    /* 30번 테스트서버의 시험 수치·동시 밴은 45번에서 쓰지 않는다 */
+    /* 30번 테스트서버의 방 나누기는 45번에서 쓰지 않는다 */
     this.rep("static AVAILABLE = true;", "static AVAILABLE = false;");
+    /* 45번은 밴이 없으므로 30번의 동시 밴(SharedBan…) 대신 바탕 드래프트를 쓴다 */
+    ["DraftView", "Draft", "MockDraftView", "MockDraft"].forEach((kind) => this.rep("new SharedBan" + kind + "(services)", "new " + kind + "(services)"));
     this.rep('<div class="dfTitle">🏆 대회모드<span class="dfTitleTail">', '<div class="dfTitle">🏆 드래프트 모드<span class="dfTitleTail">');
     this.rep("  class Draft {", [
       "  class DraftOrder {",
