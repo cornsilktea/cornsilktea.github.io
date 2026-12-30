@@ -7,7 +7,8 @@ class ContestCharsSheet extends ContestPrintSheet {
   }
 
   protected bodyHtml(): string {
-    const tally = new ContestCharTally(ContestLinkList.matchesOf(this.links), this.bans);
-    return '<div class="cb-sheetchars"><p>' + ContestCharTable.sidesText(tally) + "</p>" + ContestCharTable.html(tally) + "<p>" + ContestCharsSheet.NOTES + "</p></div>";
+    const tally = new ContestCharTally(ContestLinkList.matchesOf(this.links), this.bans, ContestPatch.of(this.tournament));
+    const outside = ContestCharTable.outsideText(tally);
+    return '<div class="cb-sheetchars"><p>' + ContestCharTable.sidesText(tally) + "</p>" + ContestCharTable.html(tally) + "<p>" + ContestCharsSheet.NOTES + (outside ? " " + outside : "") + "</p></div>";
   }
 }

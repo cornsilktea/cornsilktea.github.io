@@ -3,11 +3,11 @@ const fs = require("fs"), vm = require("vm"), path = require("path");
 const { ContestTitlesSeed: Seed } = require("./contest-titles-seed.js");
 
 class ContestTitlesCheck {
-  static NAMES = ["ContestTournamentFactory", "ContestStandings", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader", "ContestCharTally", "ContestCharTable", "ContestBanLoader", "ContestBanList", "ContestTitlesTab", "ContestCharsTab", "TeamBattleRoleBook", "TeamBattleScore"];
+  static NAMES = ["ContestPatch", "ContestTournamentFactory", "ContestStandings", "ContestGameLinker", "ContestPlayerTally", "ContestTitleBook", "ContestArchiveLoader", "TeamBattleArchive", "ContestBoardPaths", "ContestStreakCounter", "ContestStreakLoader", "ContestCharTally", "ContestCharTable", "ContestBanLoader", "ContestBanList", "ContestTitlesTab", "ContestCharsTab", "TeamBattleRoleBook", "TeamBattleScore"];
 
   constructor() {
     const root = path.join(__dirname, "..");
-    const files = ["common/team-battle-role-book.js", "common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-board-board.js", "contest-board/contest-titles-rules.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "contest-board/contest-replay-reader.js", "contest-board/contest-streaks.js", "contest-board/contest-records-view.js", "contest-board/contest-print-sheet.js", "contest-board/contest-titles-sheet.js", "contest-board/contest-titles-view.js", "contest-board/contest-chars-rules.js", "contest-board/contest-chars-view.js", "contest-board/contest-chars-sheet.js"];
+    const files = ["common/team-battle-role-book.js", "common/account-match-kit.js", "common/account-stats.js", "contest-board/contest-board-rules.js", "contest-board/contest-board-api.js", "contest-board/contest-board-board.js", "contest-board/contest-patch.js", "contest-board/contest-titles-rules.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "contest-board/contest-replay-reader.js", "contest-board/contest-streaks.js", "contest-board/contest-records-view.js", "contest-board/contest-print-sheet.js", "contest-board/contest-titles-sheet.js", "contest-board/contest-titles-view.js", "contest-board/contest-chars-rules.js", "contest-board/contest-chars-view.js", "contest-board/contest-chars-sheet.js"];
     const source = files.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n") + "\n;({" + ContestTitlesCheck.NAMES.join(",") + "})";
     this.kept = {};
     const page = { console, setTimeout, clearTimeout, document: { addEventListener() {} }, Response, Blob, CompressionStream, DecompressionStream, localStorage: { getItem: (key) => this.kept[key] || null, setItem: (key, value) => { this.kept[key] = value; } } };
@@ -190,17 +190,19 @@ class ContestTitlesCheck {
     const titlesSheet = titles.sheet(links, tournament).html(now), charsSheet = chars.sheet(links, tournament).html(now);
     this.expect("두 PDF 모두 집계 경기 수를 적음", [titlesSheet, charsSheet].map((html) => html.includes("입력한 15경기 중 14경기 집계")), [true, true]);
     this.expect("타이틀 PDF 는 모든 타이틀을 담음", titlesSheet.split("<section>").length - 1, this.K.ContestTitleBook.TITLES.length);
-    this.expect("캐릭터 통계 PDF 는 모든 직업을 담음", this.K.TeamBattleRoleBook.ROLES.filter((role) => !charsSheet.includes("<td>" + role.name + "</td>")).length, 0);
+    this.expect("캐릭터 통계 PDF 는 v7 에 있던 직업만 담음", this.K.TeamBattleRoleBook.ROLES.filter((role) => !charsSheet.includes("<td>" + role.name + "</td>")).map((role) => role.name), ["제라드", "베가", "유피테르", "빅터", "아레스"]);
+    this.expect("두 PDF 모두 패치를 적음", [titlesSheet, charsSheet].map((html) => html.includes("v7 패치 · ")), [true, true]);
   }
 
   async chars() {
     const scene = this.scene();
+    const patch = this.K.ContestPatch.of(scene.tournament);
     const matches = scene.links.map((link) => link.match);
     const lines = matches.flatMap((match) => match.players.map((line) => ({ line, match })));
     const knights = lines.filter(({ line }) => line.char === "knight");
     const wins = knights.filter(({ line, match }) => line.team === match.winner).length;
     const sum = (key) => knights.reduce((total, { line }) => total + line[key], 0);
-    const empty = new this.K.ContestCharTally(matches, { bansOf: () => null });
+    const empty = new this.K.ContestCharTally(matches, { bansOf: () => null }, patch);
     const knight = empty.rows().find((row) => row.role.id === "knight");
     this.expect("픽·승리·KDA 재료가 직접 센 값과 같음", [knight.picks, knight.wins, knight.kills, knight.deaths, knight.assists], [knights.length, wins, sum("kills"), sum("deaths"), sum("assists")]);
     this.expect("모든 직업 픽의 합은 경기 수 × 6", empty.rows().reduce((total, row) => total + row.picks, 0), matches.length * 6);
@@ -208,7 +210,7 @@ class ContestTitlesCheck {
     this.expect("진영 승리의 합은 경기 수", empty.blueWins + empty.redWins, matches.length);
     const untaken = this.scene((t, a) => { a.m11.p.forEach((line) => { line.length = 17; }); }).links.map((link) => link.match);
     const kept = untaken.flatMap((match) => match.players).filter((line) => line.char === "knight" && line.taken !== undefined);
-    this.expect("받은 피해가 없는 판은 빼고 평균", new this.K.ContestCharTally(untaken, { bansOf: () => null }).rows().find((row) => row.role.id === "knight").taken.value(), kept.reduce((total, line) => total + line.taken, 0) / kept.length);
+    this.expect("받은 피해가 없는 판은 빼고 평균", new this.K.ContestCharTally(untaken, { bansOf: () => null }, patch).rows().find((row) => row.role.id === "knight").taken.value(), kept.reduce((total, line) => total + line.taken, 0) / kept.length);
     this.expect("녹화를 읽기 전에는 밴픽률을 비움", this.K.ContestCharTable.html(empty).includes("<b>-</b><small>(픽 " + knight.picks + " / 15)</small>"), true);
 
     const seed = Seed.fill(this.K), asked = [];
@@ -216,12 +218,26 @@ class ContestTitlesCheck {
     matches[0].replay = false;
     const loader = new this.K.ContestBanLoader(() => store, () => undefined);
     await loader.load(matches);
-    const read = new this.K.ContestCharTally(matches, loader);
+    const read = new this.K.ContestCharTally(matches, loader, patch);
     const row = (id) => read.rows().find((item) => item.role.id === id);
     this.expect("녹화를 읽은 판만 밴픽률에 셈", [asked.length, read.banGames, row("hunter").bans, row("knight").banKnownPicks], [14, 14, 14, matches.slice(1).flatMap((m) => m.players).filter((line) => line.char === "knight").length]);
     this.expect("밴만 된 직업의 밴픽률", this.K.ContestCharTable.html(read).includes("<b>100.0%</b><small>(밴 14 + 픽 0 / 14)</small>"), true);
     this.expect("경기 중 들어온 밴도 읽고 끝난 뒤 지워진 값은 무시", Array.from(this.K.ContestBanList.of({ init: {}, ev: [[0, "bans", { 0: "hunter", 1: "none" }], [9, "bans", null]] })), ["hunter"]);
     this.expect("직업 순서는 직업군 → 가나다", read.rows().slice(0, 3).map((item) => item.role.name), ["거신", "광전사", "기사"]);
+  }
+
+  patches() {
+    const Patch = this.K.ContestPatch;
+    const at = (createdAt) => Patch.of({ meta: { createdAt } });
+    const v8 = Date.UTC(2026, 11, 30, 4, 46);
+    this.expect("대회를 만든 때의 패치", [Seed.CREATED, v8 - 1, v8, 0].map((time) => at(time).label), ["v7", "v7", "v8", "v7"]);
+    this.expect("패치마다 직업 수", [at(Seed.CREATED).roles().length, at(v8).roles().length], [29, 34]);
+    const game = fs.readFileSync(path.join(__dirname, "..", "30.team-battle-arena.html"), "utf8");
+    const newest = [...game.matchAll(/id: "v(\d+)", path: "teambattle\/patchstats/g)].map((found) => Number(found[1])).pop();
+    this.expect("30번의 최신 패치가 대회 패치 표에 있음", Patch.LIST[Patch.LIST.length - 1].number, newest);
+    const scene = this.scene((t, a) => { a.m11.p[0][4] = "ares"; });
+    const tally = new this.K.ContestCharTally(scene.links.map((link) => link.match), { bansOf: () => ["vega"] }, at(Seed.CREATED));
+    this.expect("그 패치에 없던 캐릭터는 표에서 빼고 알림", [tally.rows().some((row) => row.role.id === "ares"), this.K.ContestCharTable.outsideText(tally)], [false, "v7에 없던 캐릭터 기록(픽 1번, 밴 15번)은 표에서 뺐습니다."]);
   }
 
   async paging() {
@@ -240,6 +256,7 @@ class ContestTitlesCheck {
     this.extras();
     this.mvpTies();
     this.printing();
+    this.patches();
     await this.streaks();
     await this.chars();
     await this.paging();
