@@ -44,7 +44,7 @@ class FaBalance {
   static readonly FLASH_DELAY = 2;
   static readonly FLASH_SECONDS = 1.6;
   static readonly SCAN_RADIUS = 6.8;
-  static readonly SCAN_EVERY = 15;
+  static readonly SCAN_EVERY = 12;
   static readonly SCAN_SWEEP = 0.6;
   static readonly SCAN_SHOW = 3;
   static readonly UNMASK_SECONDS = 1;

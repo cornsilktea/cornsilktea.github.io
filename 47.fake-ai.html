@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="fakeai" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026123103" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026123104" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -225,7 +225,7 @@
         <li>처음 <b>8초</b> 동안 감별사는 가운데 원 안에 갇혀 있고, 요원도 작업할 수 없어요.</li>
         <li>요원이 임무를 끝내면 <b>2초 뒤</b> 그 작업대가 번쩍여요. AI가 일한 작업대는 번쩍이지 않아요.</li>
         <li><b>노란 바닥으로 모여!</b>가 뜨면 AI 로봇은 모두 가운데 노란 바닥으로 가요. 요원도 같이 가야 들키지 않아요.</li>
-        <li>감별사에게는 <b>15초마다</b> 주변 7m 안에 요원이 몇 명 있는지 나오고, 그 요원은 <b>1초</b> 동안 원래 캐릭터 모습으로 보여요.</li>
+        <li>감별사에게는 <b>12초마다</b> 주변 7m 안에 요원이 몇 명 있는지 나오고, 그 요원은 <b>1초</b> 동안 원래 캐릭터 모습으로 보여요.</li>
         <li>검거된 요원은 <b>5초 뒤</b> 다른 로봇의 몸으로 돌아와요.</li>
         <li>감별사는 오래 못 해 본 사람부터 맡아요.</li>
       </ul>
@@ -268,20 +268,20 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=7"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261231c"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261231c"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261231d"></script>
 <script type="module">
 new FaBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
