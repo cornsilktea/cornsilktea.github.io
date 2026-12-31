@@ -2250,6 +2250,21 @@ class ResultCollector {
     api.MATCH.remoteShots[id].gone = true; W.step(900);
     return W.hurt() === "foe" ? "" : "안 맞음";
   });
+  claimCase("화면에서 엉뚱한 사람에게 터졌으면 실제로 맞은 사람에게 한 번 더 터지고, 맞게 터졌으면 다시 터지지 않는가", function (C, char) {
+    var bad = [];
+    [["other", "foe"], ["foe", ""]].forEach(function (row) {
+      var W = C.cast(char, [{ id: "foe", dx: 260 }, { id: "other", dx: 200, dy: 200 }]), id = W.untilShot(), system = api.TRIAL.claims.projectiles, shown = [];
+      if (!id) { bad.push("투사체 없음"); return; }
+      system.showImpact = function (p, T) { shown.push(T.id); };
+      try {
+        system.showStop(api.MATCH.remoteShots[id], W.ent(row[0]), W.t());
+        api.TRIAL.claims.service.onTaken(id, { v: "foe", t: W.t() }); W.step(300);
+      } finally { delete system.showImpact; }
+      var want = [row[0]].concat(row[1] || []).join();
+      if (shown.join() !== want) bad.push("터진 곳 [" + shown + "], 기대 [" + want + "]");
+    });
+    return bad.join(", ");
+  });
   claimCase("등록 답을 기다리는 동안에는 피해가 없고, 이겼을 때만 피해가 들어가는가(진 경우·답이 없는 경우·새 경기는 없음)", function (C, char) {
     var bad = [], endings = { "이김": function (a) { a.ok({ committed: true }); }, "짐": function (a) { a.ok({ committed: false }); }, "실패": function (a) { a.fail(new Error("x")); }, "답 없음": function () {},
       "너무 늦음": function (a, W) { W.step(1500); a.ok({ committed: true }); }, "새 경기": function (a) { api.TRIAL.claims.service.forget(); a.ok({ committed: true }); } };
@@ -10190,6 +10205,31 @@ class AccountStatsTests {
       if (sumAll !== "8승 4패 · MVP 2회(16.7%)" || sumChar !== "3승 2패 · MVP 1회(20%)" || sumNone !== "" || sumSearch !== "" || sumEmpty !== "") bad.push("필터 요약 " + [sumAll, sumChar, sumNone, sumSearch, sumEmpty].join("|"));
       if (spaced !== 9 || trimmed !== 9 || nobody !== 0 || self0 !== 0 || both !== 3 || aiHits !== 0) bad.push("친구 검색 " + [spaced, trimmed, nobody, self0, both, aiHits].join());
       done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "보관 칸 uid·반·반 이름·빌드, 다른 학생 시점 승패, 나간 판은 목록 줄만, 옛 칸은 목록에서 숨김, 옛 칸 옮기기 2번, 캐릭터 " + counts + "·이름 검색, 친구 검색(띄어쓰기 무시·앞뒤 공백·이름은 5글자까지·긴 검색어도 앞 5글자로, 45판 전체에서 9판·캐릭터와 함께 3판·내 이름과 AI 는 안 걸림), 필터 옆 요약(전체·캐릭터 승패·MVP율, 이름 검색 중엔 숨김)");
+    });
+
+    run(G, "다시보기 투사체: 화면에서 닿은 사람은 안 다치고 뒤 사람이 다쳤으면 뒤 사람을, 닿은 사람이 다쳤거나 근거가 없으면 원래대로, 맞은 사람 기록이 있으면 그 기록을 따르는가", function (done) {
+      var bad = [], pack = function (x, dealt, taken) { return [x, 0, 1, dealt, taken].join(); };
+      var read = function (text) { var f = text.split(",").map(Number); return { x: f[0], y: f[1], alive: f[2] === 1, dealt: f[3], taken: f[4], blocked: 0, shield: false }; };
+      var seats = { sh: { team: "blue", slot: 1 }, front: { team: "red", slot: 1 }, back: { team: "red", slot: 2 } };
+      var flight = { id: "s1_0", owner: "sh", team: "blue", elapsed: 100, life: 600, pace: 1, at: function (e) { return { x: e, y: 0 }; }, touches: function (a, b, id, spot) { return spot.x >= a.x - 20 && spot.x <= b.x + 20; } };
+      var pick = function (hurt, claim, credited) {
+        var ev = [[0, "st/b1", pack(0, 0, 0)], [0, "st/r1", pack(120, 0, 0)], [0, "st/r2", pack(300, 0, 0)]];
+        if (claim) ev.push([1290, "shotClaims/s1_0", { v: claim, t: 0 }]);
+        if (hurt) ev.push([1370, "st/" + hurt, pack(hurt === "r1" ? 120 : 300, 0, 40)]);
+        if (credited) ev.push([1400, "st/b1", pack(0, 40, 0)]);
+        return new ReplayHitRecord({ init: { players: seats }, ev: ev }, read).victimInsteadOf("front", flight, 1100);
+      };
+      [["뒤 사람 피해", pick("r2", "", true), "back"], ["닿은 사람 피해", pick("r1", "", true), ""], ["피해 없음", pick("", "", true), ""], ["다른 사람이 준 피해", pick("r2", "", false), ""], ["뒤 사람 기록", pick("", "back", false), "back"], ["닿은 사람 기록", pick("r2", "front", true), ""]].forEach(function (row) {
+        if (row[1] !== row[2]) bad.push(row[0] + " → [" + row[1] + "]");
+      });
+      var shared = new ReplayHitRecord({ init: { players: seats }, ev: [[0, "st/b1", pack(0, 0, 0)], [0, "st/r1", pack(120, 0, 0)], [0, "st/r2", pack(300, 0, 0)], [1370, "st/r2", pack(300, 0, 40)], [1400, "st/b1", pack(0, 40, 0)]] }, read);
+      var picks = ["s1_0", "s2_0", "s1_0"].map(function (id) { return shared.victimInsteadOf("front", Object.assign({}, flight, { id: id }), 1100); }).join();
+      if (picks !== "back,,back") bad.push("피해 한 번을 여러 투사체가 나눠 씀 " + picks);
+      var folder = new ReplayFolder({ init: {}, d: 2000, ev: [[100, "shots/-a_b", { o: "sh" }], [120, "shots/-c", { o: "sh" }], [500, "shotClaims/-a_b_0", { v: "back" }]] });
+      var before = folder.at(300).lists.map(function (w) { return w[0]; }).join(), after = folder.at(600).lists.map(function (w) { return w[0]; }).join();
+      if (before !== "shots/-a_b,shots/-c" || after !== "shots/-c,shotClaims/-a_b_0") bad.push("건너뛰기 " + before + " → " + after);
+      if (ReplayRecorder.ADDED.indexOf("shotClaims") < 0) bad.push("맞은 사람 기록을 녹화하지 않음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "판단 6가지, 피해 한 번은 투사체 하나에만, 이미 맞은 투사체는 건너뛴 뒤 다시 터지지 않음");
     });
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {

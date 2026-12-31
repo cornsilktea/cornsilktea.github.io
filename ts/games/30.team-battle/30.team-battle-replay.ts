@@ -81,6 +81,39 @@ interface ReplayHostPort {
   build(): string;
   patch(): string;
   matchKey(): string;
+  bodyFacts(packed: string): ReplayBodyFacts;
+}
+
+interface ReplayBodyFacts {
+  x: number;
+  y: number;
+  alive: boolean;
+  dealt: number;
+  taken: number;
+  blocked: number;
+  shield: boolean;
+}
+
+interface ReplayHurt {
+  t: number;
+  amount: number;
+  shotId: string;
+}
+
+interface ReplayPoint {
+  x: number;
+  y: number;
+}
+
+interface ReplayFlight {
+  id: string;
+  owner: string;
+  team: string;
+  elapsed: number;
+  life: number;
+  pace: number;
+  at(elapsed: number): ReplayPoint;
+  touches(from: ReplayPoint, to: ReplayPoint, targetId: string, spot: ReplayPoint): boolean;
 }
 
 class ReplayFormat {
@@ -124,7 +157,7 @@ class ReplayFormat {
 class ReplayRecorder {
   static readonly VALUES = ["mode", "teamNames", "map", "arena", "hostPlayerId", "startAt", "pauseAt", "resumeAt", "pausedMs", "winner", "overtimeAt", "bans", "endedAt", "final", "roster", "status"];
   static readonly CHANGING = ["players", "st"];
-  static readonly ADDED = ["shots", "meleeHits", "effects", "kills"];
+  static readonly ADDED = ["shots", "shotClaims", "meleeHits", "effects", "kills"];
   static readonly STATE_GAP_MS = 100;
   static readonly TAIL_MS = 2500;
   static readonly BEFORE_START = ["lobby", "draft"];
@@ -342,7 +375,7 @@ class ReplayTimeline {
 }
 
 class ReplayFolder {
-  static readonly LIST_WINDOW_MS: Record<string, number> = { shots: 3000, meleeHits: 5000, effects: 40000, kills: Number.POSITIVE_INFINITY };
+  static readonly LIST_WINDOW_MS: Record<string, number> = { shots: 3000, shotClaims: 3000, meleeHits: 5000, effects: 40000, kills: Number.POSITIVE_INFINITY };
 
   constructor(private readonly file: ReplayFile) {}
 
@@ -359,15 +392,170 @@ class ReplayFolder {
         else items.set(path, { t, value });
       } else tree.set(path, value);
     }
-    const lists: LanWrite[] = [];
+    const lists: LanWrite[] = [], landed = ReplayFolder.landedShots(items.keys());
     items.forEach((item, path) => {
+      if (landed.has(path)) return;
       if (position - item.t <= ReplayFolder.LIST_WINDOW_MS[path.split("/")[0]]) lists.push([path, item.value]);
     });
     return { base: tree.get(""), lists, next };
   }
 
+  private static landedShots(paths: Iterable<string>): Set<string> {
+    const claims = ReplayHitRecord.CLAIMS;
+    return new Set(Array.from(paths).filter((path) => path.indexOf(claims) === 0).map((path) => "shots/" + path.slice(claims.length, path.lastIndexOf("_"))));
+  }
+
   static isList(path: string): boolean {
     return Object.prototype.hasOwnProperty.call(ReplayFolder.LIST_WINDOW_MS, path.split("/")[0]);
+  }
+}
+
+class ReplayBodyTrack {
+  static readonly GLIDE_MS = 250;
+  static readonly JUMP_DISTANCE = 250;
+
+  readonly hurts: ReplayHurt[] = [];
+  readonly dealt: Array<{ t: number; amount: number }> = [];
+  readonly guards: number[] = [];
+  private readonly states: Array<{ t: number; facts: ReplayBodyFacts }> = [];
+
+  constructor(readonly id: string, readonly team: string) {}
+
+  add(t: number, facts: ReplayBodyFacts): void {
+    const last = this.states[this.states.length - 1];
+    if (last) {
+      const before = last.facts;
+      if (facts.taken > before.taken) this.hurts.push({ t, amount: facts.taken - before.taken, shotId: "" });
+      if (facts.dealt > before.dealt) this.dealt.push({ t, amount: facts.dealt - before.dealt });
+      if (facts.blocked > before.blocked || (before.shield && !facts.shield)) this.guards.push(t);
+    }
+    this.states.push({ t, facts });
+  }
+
+  spotAt(t: number): ReplayPoint | null {
+    const index = this.indexAt(t);
+    if (index < 0) return null;
+    const from = this.states[index], to = this.states[index + 1];
+    if (!to) return from.facts;
+    const start = Math.max(from.t, to.t - ReplayBodyTrack.GLIDE_MS), dx = to.facts.x - from.facts.x, dy = to.facts.y - from.facts.y;
+    if (t <= start || Math.hypot(dx, dy) > ReplayBodyTrack.JUMP_DISTANCE) return from.facts;
+    const share = (t - start) / (to.t - start);
+    return { x: from.facts.x + dx * share, y: from.facts.y + dy * share };
+  }
+
+  aliveAt(t: number): boolean {
+    const index = this.indexAt(t);
+    return index >= 0 && this.states[index].facts.alive;
+  }
+
+  private indexAt(t: number): number {
+    let low = 0, high = this.states.length - 1;
+    if (high < 0 || t < this.states[0].t) return -1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (this.states[middle].t <= t) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+}
+
+class ReplayHitRecord {
+  static readonly CLAIMS = "shotClaims/";
+  static readonly STEP_MS = 16;
+  static readonly LEADS_MS = [20, 60, 100, 140];
+  static readonly TOUCHED_BEFORE_MS = 250;
+  static readonly TOUCHED_AFTER_MS = 450;
+  static readonly STRUCK_BEFORE_MS = 20;
+  static readonly STRUCK_AFTER_MS = 260;
+  static readonly USUAL_LAG_MS = 90;
+  static readonly CREDIT_BEFORE_MS = 120;
+  static readonly CREDIT_AFTER_MS = 700;
+  static readonly CREDIT_SHARE = 0.5;
+
+  private readonly claims = new Map<string, string>();
+  private readonly tracks = new Map<string, ReplayBodyTrack>();
+
+  constructor(file: ReplayFile, read: (packed: string) => ReplayBodyFacts) {
+    const bySeat = new Map<string, ReplayBodyTrack>();
+    const start = LanTree.plain(file.init) as { players?: Record<string, ReplaySeat>; st?: Record<string, unknown> } | null;
+    Object.entries((start && start.players) || {}).forEach(([id, seat]) => this.seat(bySeat, id, seat));
+    Object.entries((start && start.st) || {}).forEach(([key, packed]) => this.note(bySeat, key, 0, packed, read));
+    file.ev.forEach(([t, path, value]) => {
+      const [list, key, deeper] = path.split("/");
+      if (!key || deeper || value === null) return;
+      if (list === "players") this.seat(bySeat, key, value as ReplaySeat);
+      else if (list === "st") this.note(bySeat, key, t, value, read);
+      else if (list === "shotClaims") this.claims.set(key, String((value as { v?: LanJson }).v || ""));
+    });
+  }
+
+  victimInsteadOf(touchedId: string, flight: ReplayFlight, now: number): string {
+    const claimed = this.claims.get(flight.id);
+    if (claimed) return claimed === touchedId ? "" : claimed;
+    const touched = this.tracks.get(touchedId), owner = this.tracks.get(flight.owner);
+    if (!touched || !owner || this.wasStruck(touched, owner, flight, now)) return "";
+    let victim = "", closest: { hurt: ReplayHurt; gap: number } | null = null;
+    for (const track of this.tracks.values()) {
+      if (track.id === touchedId || track.team === flight.team) continue;
+      const strike = this.strikeOn(track, owner, flight, now);
+      if (strike && (!closest || strike.gap < closest.gap)) { closest = strike; victim = track.id; }
+    }
+    if (closest) closest.hurt.shotId = flight.id;
+    return victim;
+  }
+
+  private seat(bySeat: Map<string, ReplayBodyTrack>, id: string, seat: ReplaySeat): void {
+    if (!seat || !seat.slot || ReplayUploaderChoice.TEAMS.indexOf(String(seat.team)) < 0) return;
+    const team = String(seat.team), track = this.tracks.get(id) || new ReplayBodyTrack(id, team);
+    this.tracks.set(id, track);
+    bySeat.set(team.charAt(0) + seat.slot, track);
+  }
+
+  private note(bySeat: Map<string, ReplayBodyTrack>, key: string, t: number, packed: unknown, read: (packed: string) => ReplayBodyFacts): void {
+    const track = bySeat.get(key);
+    if (track && typeof packed === "string") track.add(t, read(packed));
+  }
+
+  private wasStruck(track: ReplayBodyTrack, owner: ReplayBodyTrack, flight: ReplayFlight, now: number): boolean {
+    const near = (t: number) => t >= now - ReplayHitRecord.TOUCHED_BEFORE_MS && t <= now + ReplayHitRecord.TOUCHED_AFTER_MS;
+    const hurts = track.hurts.filter((hurt) => near(hurt.t) && this.credited(owner, hurt));
+    const own = hurts.filter((hurt) => this.isFreeFor(hurt, flight)).sort((a, b) => Math.abs(a.t - now) - Math.abs(b.t - now))[0];
+    if (own) own.shotId = flight.id;
+    return hurts.length > 0 || track.guards.some(near);
+  }
+
+  private isFreeFor(hurt: ReplayHurt, flight: ReplayFlight): boolean {
+    return !hurt.shotId || hurt.shotId === flight.id;
+  }
+
+  private credited(owner: ReplayBodyTrack, hurt: ReplayHurt): boolean {
+    return owner.dealt.some((dealt) => dealt.t >= hurt.t - ReplayHitRecord.CREDIT_BEFORE_MS && dealt.t <= hurt.t + ReplayHitRecord.CREDIT_AFTER_MS && dealt.amount >= hurt.amount * ReplayHitRecord.CREDIT_SHARE);
+  }
+
+  private strikeOn(track: ReplayBodyTrack, owner: ReplayBodyTrack, flight: ReplayFlight, now: number): { hurt: ReplayHurt; gap: number } | null {
+    let best: { hurt: ReplayHurt; gap: number } | null = null;
+    for (const lead of ReplayHitRecord.LEADS_MS) {
+      const contact = this.contactAt(track, flight, now, lead);
+      if (contact === null) continue;
+      for (const hurt of track.hurts) {
+        const late = hurt.t - contact, gap = Math.abs(late - ReplayHitRecord.USUAL_LAG_MS);
+        if (late < -ReplayHitRecord.STRUCK_BEFORE_MS || late > ReplayHitRecord.STRUCK_AFTER_MS || !this.isFreeFor(hurt, flight) || !this.credited(owner, hurt)) continue;
+        if (!best || gap < best.gap) best = { hurt, gap };
+      }
+    }
+    return best;
+  }
+
+  private contactAt(track: ReplayBodyTrack, flight: ReplayFlight, now: number, lead: number): number | null {
+    let from = flight.at(0);
+    for (let elapsed = 0; elapsed < flight.life + ReplayHitRecord.STEP_MS; elapsed += ReplayHitRecord.STEP_MS) {
+      const reached = Math.min(elapsed, flight.life), to = flight.at(reached), t = now + (reached - flight.elapsed) / flight.pace;
+      const spot = track.spotAt(t + lead);
+      if (spot && track.aliveAt(t) && flight.touches(from, to, track.id, spot)) return t;
+      from = to;
+    }
+    return null;
   }
 }
 
@@ -820,6 +1008,7 @@ class ReplaySession {
   readonly view: ReplayViewPicker;
   private file: ReplayFile | null = null;
   private marks: ReplayKillMark[] = [];
+  private hits: ReplayHitRecord | null = null;
   private pos = 0;
   private cursor = 0;
   private paused = false;
@@ -851,6 +1040,10 @@ class ReplaySession {
     return this.marks;
   }
 
+  victimInsteadOf(touchedId: string, flight: ReplayFlight): string {
+    return this.hits ? this.hits.victimInsteadOf(touchedId, flight, this.pos) : "";
+  }
+
   get controlsView(): ReplayControls {
     return this.controls;
   }
@@ -858,6 +1051,7 @@ class ReplaySession {
   begin(file: ReplayFile, followUid: string): void {
     this.file = file;
     this.marks = ReplayTimeline.marks(file);
+    this.hits = new ReplayHitRecord(file, (packed) => this.port.bodyFacts(packed));
     this.speed = 1;
     this.paused = false;
     this.view.pick(ReplayViewPicker.AUTO);
@@ -984,6 +1178,10 @@ class ArenaReplayCenter {
 
   cameraFrame(): ReplayCameraFrame | null {
     return this.session.cameraFrame();
+  }
+
+  victimInsteadOf(touchedId: string, flight: ReplayFlight): string {
+    return this.active() ? this.session.victimInsteadOf(touchedId, flight) : "";
   }
 
   watchRoom(ref: FirebaseRef, subscribe: ReplaySubscribe): void {
