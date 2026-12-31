@@ -31,11 +31,11 @@ class FaBalance {
   static readonly TASK_GAIN = 1;
   static readonly MISS_GAIN = 1;
   static readonly CATCH_LOSS = 2;
-  static readonly DETECTIVE_SPEED = 4.4;
+  static readonly DETECTIVE_SPEED = 6.6;
   static readonly HAMMER_REACH = 2;
-  static readonly HAMMER_SLACK = 1.8;
+  static readonly HAMMER_SLACK = 2.7;
   static readonly CHARGES = 2;
-  static readonly CHARGE_SECONDS = 7.5;
+  static readonly CHARGE_SECONDS = 5;
   static readonly STUN_SECONDS = 2;
   static readonly BROKEN_SECONDS = 3;
   static readonly SAME_BODY_SECONDS = 0.6;
@@ -47,6 +47,7 @@ class FaBalance {
   static readonly SCAN_EVERY = 10;
   static readonly SCAN_SWEEP = 0.6;
   static readonly SCAN_SHOW = 3;
+  static readonly SCAN_MARGIN = 1.5;
   static readonly TASK_SLACK = 2.4;
   static readonly AWAY_SECONDS = 1;
 
@@ -194,12 +195,12 @@ class FaMatch {
 
   visible(slot: number, time: number): boolean { return time >= this.bodies[slot].hiddenUntil; }
 
-  agentsWithin(x: number, z: number, radius: number, time: number): number {
+  agentsWithin(x: number, z: number, radius: number, time: number): number[] {
     return this.bodies.filter((body) => {
       if (body.owner < 0 || !this.visible(body.slot, time)) return false;
       const pose = this.pose(body.slot, time);
       return (pose.x - x) * (pose.x - x) + (pose.z - z) * (pose.z - z) <= radius * radius;
-    }).length;
+    }).map((body) => body.slot);
   }
 
   flashingAt(time: number): FaFlash[] { return this.flashes.filter((f) => time >= f.at && time < f.at + FaBalance.FLASH_SECONDS); }
@@ -423,7 +424,32 @@ class FaReferee {
   }
 }
 
+class FaRadar {
+  private pulse = 0;
+  private seat = -1;
+  private found: Array<{ slot: number; owner: number }> = [];
+
+  constructor(private readonly radius: number, private readonly onSweep: (pose: FaPose) => void = () => undefined) {}
+
+  static startOf(pulse: number): number { return FaBalance.GATE_SECONDS + pulse * FaBalance.SCAN_EVERY; }
+
+  watch(match: FaMatch, seat: number, pose: FaPose, time: number): number | null {
+    const pulse = Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY), age = time - FaRadar.startOf(pulse);
+    if (pulse < 1 || age >= FaBalance.SCAN_SWEEP + FaBalance.SCAN_SHOW) { this.found = []; return null; }
+    if (pulse !== this.pulse || seat !== this.seat) {
+      this.pulse = pulse;
+      this.seat = seat;
+      this.found = match.agentsWithin(pose.x, pose.z, this.radius, time).map((slot) => ({ slot, owner: match.bodies[slot].owner }));
+      this.onSweep(pose);
+    }
+    return age >= FaBalance.SCAN_SWEEP ? this.found.length : null;
+  }
+
+  unmasked(match: FaMatch): number[] { return this.found.filter((one) => match.bodies[one.slot].owner === one.owner).map((one) => one.slot); }
+}
+
 class FaBotSleuth {
+  static readonly KEEP_TRACK = 0.5;
   static readonly SIGHT = 9;
   static readonly ATTENTION = 0.35;
   static readonly FALSE_ALARM = 0.1;
@@ -446,6 +472,8 @@ class FaBotSleuth {
   private lastSwing = FaBalance.GATE_SECONDS;
   private nextLook = 0;
   private target = -1;
+  private readonly radar = new FaRadar(FaBalance.SCAN_RADIUS);
+  private unmasked: number[] = [];
 
   constructor(private readonly match: FaMatch, private readonly seat: FaSeat, start: FaPose, private readonly random: FaRandom) {
     this.pose = { x: start.x, z: start.z, dir: start.dir, motion: FaMotion.IDLE };
@@ -453,9 +481,19 @@ class FaBotSleuth {
 
   tick(time: number, dt: number): number {
     if (time < FaBalance.GATE_SECONDS || time < this.seat.stunUntil) { this.pose = { x: this.pose.x, z: this.pose.z, dir: this.pose.dir, motion: FaMotion.IDLE }; return -1; }
-    if (time >= this.nextLook) { this.nextLook = time + 0.2; this.observe(time); this.decide(time); }
+    if (time >= this.nextLook) { this.nextLook = time + 0.2; this.observe(time); this.scan(time); this.decide(time); }
     this.move(Math.min(0.25, dt));
     return this.swing(time);
+  }
+
+  private scan(time: number): void {
+    const seen = this.radar.watch(this.match, this.seat.index, this.pose, time) === null ? [] : this.radar.unmasked(this.match);
+    this.unmasked.forEach((slot) => { if (seen.indexOf(slot) < 0) this.suspicion.set(slot, this.random.chance(FaBotSleuth.KEEP_TRACK) ? FaBotSleuth.SURE + 0.2 : 0); });
+    seen.forEach((slot) => {
+      const pose = this.match.pose(slot, time);
+      this.suspicion.set(slot, 3 - Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) / FaMap.HALF_X);
+    });
+    this.unmasked = seen;
   }
 
   private noticed(slot: number, moment: number): boolean {

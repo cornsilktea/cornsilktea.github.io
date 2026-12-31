@@ -187,24 +187,3 @@ class FaHammerAim {
     }
 }
 FaHammerAim.FACING_WORTH = 0.9;
-class FaRadar {
-    constructor(onSweep) {
-        this.onSweep = onSweep;
-        this.pulse = 0;
-        this.seat = -1;
-        this.count = 0;
-    }
-    static startOf(pulse) { return FaBalance.GATE_SECONDS + pulse * FaBalance.SCAN_EVERY; }
-    watch(match, seat, pose, time) {
-        const pulse = Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY), age = time - FaRadar.startOf(pulse);
-        if (pulse < 1 || age >= FaBalance.SCAN_SWEEP + FaBalance.SCAN_SHOW)
-            return null;
-        if (pulse !== this.pulse || seat !== this.seat) {
-            this.pulse = pulse;
-            this.seat = seat;
-            this.count = match.agentsWithin(pose.x, pose.z, FaBalance.SCAN_RADIUS, time);
-            this.onSweep(pose);
-        }
-        return age >= FaBalance.SCAN_SWEEP ? this.count : null;
-    }
-}

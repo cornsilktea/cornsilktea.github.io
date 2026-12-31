@@ -111,7 +111,22 @@ class FakeAiUnit {
     this.check("시작 2번", c.at(8) === 2);
     c.spend(8); c.spend(9);
     this.check("2번 쓰면 0", c.at(10) === 0);
-    this.check("7.5초 뒤 1번, 15초 뒤 2번", c.at(15.4) === 0 && c.at(15.5) === 1 && c.at(23) === 2 && c.at(80) === 2);
+    this.check("5초 뒤 1번, 10초 뒤 2번", c.at(12.9) === 0 && c.at(13) === 1 && c.at(18) === 2 && c.at(80) === 2);
+  }
+
+  radar() {
+    const poses = new Map(), match = this.match(77, this.humans(8), { pose: (seat) => poses.get(seat) || null }), radar = new K.FaRadar(K.FaBalance.SCAN_RADIUS);
+    for (let seat = 2; seat < 8; seat++) poses.set(seat, { x: seat < 4 ? 3 : 24, z: 0, dir: 0, motion: 0 });
+    const from = { x: 0, z: 0, dir: 0, motion: 0 }, first = K.FaRadar.startOf(1), show = first + K.FaBalance.SCAN_SWEEP;
+    this.check("출동 직후에는 알림 없음", radar.watch(match, 0, from, 9) === null && radar.unmasked(match).length === 0);
+    this.check("원이 퍼지는 동안은 아직", radar.watch(match, 0, from, first + 0.1) === null);
+    poses.set(4, { x: 2, z: 0, dir: 0, motion: 0 });
+    this.check("알림 수와 드러난 요원이 같음", radar.watch(match, 0, from, show + 0.01) === 2 && radar.unmasked(match).slice().sort().join() === [match.seats[2].body, match.seats[3].body].sort().join());
+    this.check("3초 가까이 드러나 있음", radar.watch(match, 0, from, show + 2.95) === 2 && radar.unmasked(match).length === 2);
+    const slot = match.seats[2].body;
+    match.apply({ k: "hit", t: show + 2.96, d: 0, b: slot, a: 2, x: 3, z: 0, r: 0, c: 1 });
+    this.check("검거된 몸은 더 드러나지 않음", radar.unmasked(match).indexOf(slot) < 0 && radar.unmasked(match).length === 1);
+    this.check("3초 뒤 다시 로봇", radar.watch(match, 0, from, show + 3.01) === null && radar.unmasked(match).length === 0);
   }
 
   hits() {
@@ -216,7 +231,7 @@ class FakeAiUnit {
   }
 
   run() {
-    ["mapPaths", "tiles", "plans", "commands", "turns", "charges", "hits", "tasks", "replay", "away", "awards", "codec"].forEach((name) => this[name]());
+    ["mapPaths", "tiles", "plans", "commands", "turns", "charges", "radar", "hits", "tasks", "replay", "away", "awards", "codec"].forEach((name) => this[name]());
     console.log("47번 규칙 검사: 통과 " + this.passed + " · 실패 " + this.failed);
     process.exit(this.failed ? 1 : 0);
   }
