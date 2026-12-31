@@ -10225,11 +10225,15 @@ class AccountStatsTests {
       var shared = new ReplayHitRecord({ init: { players: seats }, ev: [[0, "st/b1", pack(0, 0, 0)], [0, "st/r1", pack(120, 0, 0)], [0, "st/r2", pack(300, 0, 0)], [1370, "st/r2", pack(300, 0, 40)], [1400, "st/b1", pack(0, 40, 0)]] }, read);
       var picks = ["s1_0", "s2_0", "s1_0"].map(function (id) { return shared.victimInsteadOf("front", Object.assign({}, flight, { id: id }), 1100); }).join();
       if (picks !== "back,,back") bad.push("피해 한 번을 여러 투사체가 나눠 씀 " + picks);
+      var fall = function (alive, credited) { return new ReplayHitRecord({ init: { players: seats }, ev: [[0, "st/b1", pack(0, 0, 0)], [0, "st/r1", pack(120, 0, 0)], [1070, "st/r1", [120, 0, alive, 0, 40].join()], [1090, "st/b1", pack(0, credited, 0)]] }, read); };
+      var second = Object.assign({}, flight, { id: "s2_0" }), fallen = fall(0, 40);
+      var falls = [fallen.felledBy("front", flight, 1100), fallen.felledBy("front", second, 1110), fallen.felledBy("front", flight, 1120), fall(0, 40).felledBy("front", flight, 1400), fall(0, 0).felledBy("front", flight, 1100), fall(1, 40).felledBy("front", flight, 1100)].join();
+      if (falls !== "true,false,true,false,false,false") bad.push("닿기 직전에 쓰러진 사람 " + falls);
       var folder = new ReplayFolder({ init: {}, d: 2000, ev: [[100, "shots/-a_b", { o: "sh" }], [120, "shots/-c", { o: "sh" }], [500, "shotClaims/-a_b_0", { v: "back" }]] });
       var before = folder.at(300).lists.map(function (w) { return w[0]; }).join(), after = folder.at(600).lists.map(function (w) { return w[0]; }).join();
       if (before !== "shots/-a_b,shots/-c" || after !== "shots/-c,shotClaims/-a_b_0") bad.push("건너뛰기 " + before + " → " + after);
       if (ReplayRecorder.ADDED.indexOf("shotClaims") < 0) bad.push("맞은 사람 기록을 녹화하지 않음");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "판단 6가지, 피해 한 번은 투사체 하나에만, 이미 맞은 투사체는 건너뛴 뒤 다시 터지지 않음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "판단 6가지, 닿기 직전에 쓰러진 사람에게서도 멈춤, 피해 한 번은 투사체 하나에만, 이미 맞은 투사체는 건너뛴 뒤 다시 터지지 않음");
     });
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {
