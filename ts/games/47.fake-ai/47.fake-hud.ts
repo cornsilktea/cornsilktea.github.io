@@ -185,6 +185,7 @@ class FaGaugeBar {
 
   constructor() {
     const box = FaDom.el("gaugeCells");
+    box.style.gridTemplateColumns = "repeat(" + FaBalance.GAUGE + ", 1fr)";
     for (let k = 0; k < FaBalance.GAUGE; k++) { const cell = document.createElement("i"); box.appendChild(cell); this.cells.push(cell); }
   }
 
@@ -206,6 +207,45 @@ class FaGaugeBar {
   private paint(): void {
     this.cells.forEach((cell, k) => FaDom.flag(cell, "on", k < this.shown));
     FaDom.text(this.number, this.shown + "/" + FaBalance.GAUGE);
+  }
+}
+
+class FaScanGauge {
+  private readonly root = FaDom.el("scanGauge");
+  private readonly fill = FaDom.el("scanFill");
+  private readonly seconds = FaDom.el("scanSeconds");
+
+  constructor() { FaDom.text(FaDom.el("scanName"), FaWords.SCAN); }
+
+  paint(time: number): void {
+    const next = FaRadar.nextAt(time), left = next === null ? 0 : next - Math.max(0, time);
+    FaDom.flag(this.root, "over", next === null);
+    this.fill.style.transform = "scaleX(" + (next === null ? 0 : Math.max(0, 1 - left / FaBalance.SCAN_EVERY)).toFixed(3) + ")";
+    FaDom.text(this.seconds, next === null ? "" : String(Math.ceil(left)));
+    FaDom.flag(this.root, "soon", next !== null && left <= 3);
+  }
+}
+
+class FaLiveBoard {
+  private readonly root = FaDom.el("liveBoard");
+  private readonly body = FaDom.el("liveBoardBody");
+
+  hide(): void { FaDom.show(this.root, false); }
+
+  show(match: FaMatch, mySeat: number): void {
+    FaDom.html(this.body, this.group("detective", match, mySeat) + this.group("agent", match, mySeat));
+    FaDom.show(this.root, true);
+  }
+
+  private group(role: FaRole, match: FaMatch, mySeat: number): string {
+    const [first, second] = FaWords.BOARD[role];
+    return "<tr class=\"head " + role + "\"><th>" + FaWords.ROLE[role] + "</th><th>" + first + "</th><th>" + second + "</th></tr>"
+      + match.seats.filter((seat) => seat.role === role).map((seat) => this.row(seat, mySeat)).join("");
+  }
+
+  private row(seat: FaSeat, mySeat: number): string {
+    const [first, second] = seat.role === "detective" ? [seat.catches, seat.misses] : [seat.tasks, seat.caught];
+    return "<tr class=\"" + seat.role + (seat.index === mySeat ? " mine" : "") + "\"><td>" + FaDom.esc(seat.record.nick) + "</td><td>" + first + "</td><td>" + second + "</td></tr>";
   }
 }
 
@@ -374,6 +414,8 @@ class FaResultPanel {
 
 class FaHud {
   readonly gauge = new FaGaugeBar();
+  readonly radar = new FaScanGauge();
+  readonly board = new FaLiveBoard();
   readonly feed = new FaKillFeed();
   readonly center = new FaFlashText(FaDom.el("centerText"));
   readonly sound = new FaSound();
@@ -398,6 +440,7 @@ class FaHud {
 
   reset(playing: boolean): void {
     this.gauge.reset();
+    this.board.hide();
     this.feed.clear();
     this.center.hide();
     this.mini.close();
@@ -413,6 +456,7 @@ class FaHud {
     const left = Math.max(0, Math.ceil(FaBalance.MATCH_SECONDS - Math.max(0, seconds)));
     FaDom.text(this.clock, Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"));
     FaDom.flag(this.clock, "late", left <= FaBalance.LAST_SECONDS);
+    this.radar.paint(seconds);
   }
 
   roleCard(role: FaRole | null, left: number): void {

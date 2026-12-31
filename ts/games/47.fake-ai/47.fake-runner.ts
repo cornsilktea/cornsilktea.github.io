@@ -41,6 +41,7 @@ class FaRunner {
     this.feed.localPose = (seat) => this.localPose(seat);
     this.match = this.fresh();
     stage.hud.reset(true);
+    stage.hud.board.show(this.match, link.mySeat);
     stage.hud.onWatch = (seat) => { this.watched = seat; this.snap(); };
     stage.world.cast(this.match, looks, true);
     this.board();
@@ -134,6 +135,7 @@ class FaRunner {
     this.match = this.fresh();
     this.referee = null;
     events.forEach((event) => this.match.apply(event));
+    this.stage.hud.board.show(this.match, this.link.mySeat);
     this.board();
     if (pose && this.pilot) this.pilot.restore(pose);
     this.quiet = false;
@@ -172,6 +174,7 @@ class FaRunner {
 
   private happened(event: FaEvent): void {
     this.stage.hud.gauge.set(this.match.gauge);
+    this.stage.hud.board.show(this.match, this.link.mySeat);
     if (event.k === "end") { this.finish(); return; }
     const mine = this.link.mySeat, pilot = this.pilot;
     if (event.k === "enter" && event.a === mine) window.setTimeout(() => { if (!this.ended) this.snap(); }, 0);

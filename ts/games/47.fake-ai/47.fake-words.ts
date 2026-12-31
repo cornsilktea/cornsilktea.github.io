@@ -10,6 +10,8 @@ class FaWords {
   static readonly WORK = "작업";
   static readonly HAMMER = "뿅망치";
   static readonly NEARBY: readonly [string, string] = ["현재 ", "명이 근처에 있습니다"];
+  static readonly SCAN = "탐지";
+  static readonly BOARD: Readonly<Record<FaRole, readonly [string, string]>> = { detective: ["탐지", "오판"], agent: ["수행", "발각"] };
   static readonly BACK_IN = "초 뒤 복귀";
   static readonly DOOR = "감별사 출동";
   static readonly AWARD = { robot: "가장 로봇 같은 사람", sleuth: "명탐정", worker: "일꾼" } as const;

@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js" data-game="fakeai" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026123104" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2026123106" data-file="games/47.fake-ai/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPracticeAgent, #btnPracticeDetective" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -44,11 +44,23 @@
   #hudClock.late { color: #FF6B5A; animation: faBeat 1s infinite; }
   @keyframes faBeat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.16); } }
   #gauge { position: relative; flex: 1; min-width: 0; }
-  #gaugeCells { display: grid; grid-template-columns: repeat(25, 1fr); gap: 2px; }
+  #gaugeCells { display: grid; gap: 2px; }
   #gaugeCells i { height: 16px; border-radius: 2px; background: rgba(255, 255, 255, .15); transition: background-color .15s; }
   #gaugeCells i:nth-child(5n) { margin-right: 2px; }
   #gaugeCells i.on { background: #4FD18B; }
   #gaugeNumber { font-size: 16px; font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
+  #hudTop .hud-box { flex-wrap: wrap; row-gap: 5px; }
+  #scanGauge { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1; color: #A9EBFF; }
+  #scanName { min-width: 50px; text-align: center; } #scanSeconds { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+  .scanTrack { flex: 1; min-width: 0; height: 7px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .15); }
+  #scanFill { display: block; width: 100%; height: 100%; border-radius: 4px; background: #4CC9F0; transform-origin: left; transform: scaleX(0); }
+  #scanGauge.soon { color: #FFD84A; } #scanGauge.soon #scanFill { background: #FFD84A; } #scanGauge.over { opacity: .4; }
+  #liveBoard { position: fixed; left: 8px; top: 8px; z-index: 5; padding: 6px 8px 7px; border-radius: 6px; border-left: 3px solid #D97B4F; background: rgba(20, 26, 34, .78); pointer-events: none; white-space: nowrap; }
+  #liveBoard table { border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.2; }
+  #liveBoard th { padding: 0 6px 3px; font-size: 12px; font-weight: 800; color: #A9B7C6; } #liveBoard th:first-child, #liveBoard td:first-child { text-align: left; }
+  #liveBoard .head.detective th:first-child { color: #FFB33A; } #liveBoard .head.agent th:first-child { color: #6BFFAE; } #liveBoard .head.agent th { padding-top: 8px; }
+  #liveBoard td { padding: 3px 6px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; } #liveBoard td:first-child { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+  #liveBoard .mine td { background: rgba(242, 208, 107, .2); } #liveBoard .mine td:first-child { border-radius: 4px 0 0 4px; } #liveBoard .mine td:last-child { border-radius: 0 4px 4px 0; }
   #gaugeFx { position: absolute; inset: 0; }
   #gaugeFx b { position: absolute; top: 14px; font-size: 24px; text-shadow: 0 2px 4px #000; animation: faDrop .9s ease-out forwards; }
   #gaugeFx .up { color: #6BFFAE; } #gaugeFx .down { color: #FF7A6B; }
@@ -63,7 +75,7 @@
   .feedLine .icoHammer { color: #FFB33A; }
   .feedLine .prey { color: #FF9C8C; }
   @keyframes faSlide { from { transform: translateX(30px); opacity: 0; } }
-  #command { position: fixed; left: 50%; top: 84px; z-index: 6; transform: translateX(-50%); padding: 8px 26px; border-radius: 8px; background: #F2C230; color: #20262E; font-size: clamp(24px, 3.4vw, 42px); font-weight: 800; pointer-events: none; white-space: nowrap; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); }
+  #command { position: fixed; left: 50%; top: 90px; z-index: 6; transform: translateX(-50%); padding: 8px 26px; border-radius: 8px; background: #F2C230; color: #20262E; font-size: clamp(24px, 3.4vw, 42px); font-weight: 800; pointer-events: none; white-space: nowrap; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); }
   #command.pop { animation: faSign .35s cubic-bezier(.2, 1.6, .4, 1); }
   @keyframes faSign { from { transform: translateX(-50%) translateY(-40px) scale(.8); opacity: 0; } }
   .flashText { position: fixed; left: 50%; top: 34%; z-index: 9; transform: translate(-50%, -50%); font-size: clamp(38px, 6.4vw, 78px); font-weight: 800; pointer-events: none; white-space: nowrap; -webkit-text-stroke: 10px #1B222B; paint-order: stroke fill; }
@@ -75,7 +87,7 @@
   #roleCard b { display: block; font-size: clamp(40px, 6vw, 72px); line-height: 1.15; color: #6BFFAE; }
   #roleCard span { font-size: clamp(16px, 2vw, 24px); font-weight: 800; white-space: nowrap; }
   #roleCard[data-role=detective] { border-color: #FFB33A; } #roleCard[data-role=detective] b { color: #FFB33A; }
-  #scanTag { position: fixed; left: 50%; top: max(22%, 146px); z-index: 8; transform: translateX(-50%); padding: 6px 20px; border-radius: 999px; background: rgba(20, 60, 84, .9); border: 2px solid #7FE3FF; color: #CFF5FF; white-space: nowrap; font-size: clamp(18px, 2.3vw, 28px); font-weight: 800; pointer-events: none; }
+  #scanTag { position: fixed; left: 50%; top: max(22%, 154px); z-index: 8; transform: translateX(-50%); padding: 6px 20px; border-radius: 999px; background: rgba(20, 60, 84, .9); border: 2px solid #7FE3FF; color: #CFF5FF; white-space: nowrap; font-size: clamp(18px, 2.3vw, 28px); font-weight: 800; pointer-events: none; }
   #scanTag b { margin: 0 2px; color: #FFD84A; font-size: 1.3em; }
   #exposed { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 13vh; gap: 6px; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 16, 0) 30%, rgba(120, 20, 16, .65) 100%); font-weight: 800; }
   #exposed b { font-size: clamp(40px, 7vw, 84px); color: #FF8C7A; -webkit-text-stroke: 10px #1B222B; paint-order: stroke fill; }
@@ -153,12 +165,12 @@
   .fav-wait { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vh 1.2vw; width: min(1300px, 100%); }
   @keyframes favIn { from { transform: translateY(24px); opacity: 0; } }
   @media (max-width: 760px) {
-    #hudTop { width: calc(100vw - 250px); left: calc(50% - 6px); } #gaugeNumber { display: none; } #gaugeCells { gap: 1px; } #hudClock { font-size: 18px; min-width: 40px; } #hudTop .hud-box { gap: 6px; padding: 6px 8px; }
+    #hudTop { width: calc(100vw - 250px); left: calc(50% - 6px); } #gaugeNumber { display: none; } #scanName { min-width: 40px; } #scanSeconds { min-width: 18px; } #liveBoard { left: 4px; padding: 4px 4px 5px; } #liveBoard table { font-size: 11px; } #liveBoard th { font-size: 10px; padding: 0 2px 2px; } #liveBoard td { padding: 1px 3px; } #liveBoard td:first-child { max-width: 44px; } #liveBoard .head.agent th { padding-top: 4px; } #gaugeCells { gap: 1px; } #hudClock { font-size: 18px; min-width: 40px; } #hudTop .hud-box { gap: 6px; padding: 6px 8px; }
     #btnAct { width: 100px; height: 100px; right: 16px; bottom: 26px; font-size: 18px; } #joyBase { left: 18px; bottom: 28px; width: 112px; height: 112px; } #mini { bottom: 150px; width: 260px; } .feedLine { font-size: 13px; }
     #resultAwards { gap: 5px; } .award { padding: 6px 8px; } .award b { font-size: 15px; display: block; } #resultBox table { font-size: 12px; } #resultBox th, #resultBox td { padding: 4px 2px; } #resultBox .card { padding: 12px 10px; }
     .fav-side.agent .fav-list { grid-template-columns: 1fr; } .fav-card { padding: 7px 9px; } .detective .fav-card { padding: 16px 9px; } .fav-wait { grid-template-columns: 1fr 1fr; }
   }
-  @media (max-height: 520px) { #resultBox .card { padding-top: 8px; } #resultTitle { font-size: 24px; } .fav-card { padding: 5px 10px; } #command { top: 70px; } }
+  @media (max-height: 520px) { #resultBox .card { padding-top: 8px; } #resultTitle { font-size: 24px; } .fav-card { padding: 5px 10px; } #command { top: 80px; } }
 </style>
 </head>
 <body>
@@ -168,7 +180,8 @@
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="btnAct" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">K</span></div>
 </div>
-<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="gauge"><div id="gaugeCells"></div><div id="gaugeFx"></div></div><div id="gaugeNumber"></div></div><div class="room-code-tag" id="hudRoomCode"></div></div>
+<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="gauge"><div id="gaugeCells"></div><div id="gaugeFx"></div></div><div id="gaugeNumber"></div><div id="scanGauge"><span id="scanName"></span><div class="scanTrack"><i id="scanFill"></i></div><span id="scanSeconds"></span></div></div><div class="room-code-tag" id="hudRoomCode"></div></div>
+<div id="liveBoard" hidden><table><tbody id="liveBoardBody"></tbody></table></div>
 <div id="feed" hidden></div>
 <div id="command" hidden></div>
 <div id="scanTag" hidden></div>
@@ -220,12 +233,12 @@
       <h2>규칙</h2>
       <ul class="st-rules">
         <li>감별사 <b>2명</b>, 요원 <b>6명</b>, AI 로봇 <b>24대</b>. 요원은 AI와 똑같이 생긴 로봇이에요.</li>
-        <li>요원이 임무를 끝내면 게이지 <b>+1</b>. <b>90초</b> 안에 <b>25칸</b>을 채우면 요원 승리, 못 채우면 감별사 승리예요.</li>
+        <li>요원이 임무를 끝내면 게이지 <b>+1</b>. <b>90초</b> 안에 <b>27칸</b>을 채우면 요원 승리, 못 채우면 감별사 승리예요.</li>
         <li>감별사가 요원을 맞히면 게이지 <b>−2</b>, 진짜 로봇을 때리면 <b>+1</b>이고 2초 동안 움직이지 못해요.</li>
         <li>처음 <b>8초</b> 동안 감별사는 가운데 원 안에 갇혀 있고, 요원도 작업할 수 없어요.</li>
         <li>요원이 임무를 끝내면 <b>2초 뒤</b> 그 작업대가 번쩍여요. AI가 일한 작업대는 번쩍이지 않아요.</li>
         <li><b>노란 바닥으로 모여!</b>가 뜨면 AI 로봇은 모두 가운데 노란 바닥으로 가요. 요원도 같이 가야 들키지 않아요.</li>
-        <li>감별사에게는 <b>12초마다</b> 주변 7m 안에 요원이 몇 명 있는지 나오고, 그 요원은 <b>1초</b> 동안 원래 캐릭터 모습으로 보여요.</li>
+        <li>감별사에게는 <b>15초마다</b> 주변 7m 안에 요원이 몇 명 있는지 나오고, 그 요원은 <b>1초</b> 동안 원래 캐릭터 모습으로 보여요.</li>
         <li>검거된 요원은 <b>5초 뒤</b> 다른 로봇의 몸으로 돌아와요.</li>
         <li>감별사는 오래 못 해 본 사람부터 맡아요.</li>
       </ul>
@@ -268,20 +281,20 @@
 <script charset="utf-8" src="common/lan-link.js?v=6"></script>
 <script charset="utf-8" src="common/lan-session.js?v=7"></script>
 <script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261231d"></script>
-<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261231d"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-words.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-map.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-crowd.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-rules.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-track.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-views.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-stats.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-lan.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-net.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-hud.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-pilot.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-versus.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-runner.js?v=20261231e"></script>
+<script charset="utf-8" src="games/47.fake-ai/47.fake-ai.js?v=20261231e"></script>
 <script type="module">
 new FaBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);
