@@ -9,8 +9,8 @@ class FaPace {
 }
 FaPace.ROBOT = 3.6;
 FaPace.WORK = [2.5, 6];
-FaPace.REACT = [0.3, 1.6];
-FaPace.REACT_BOT = [0.7, 2.8];
+FaPace.REACT = [0.1, 0.5];
+FaPace.REACT_BOT = [0.3, 1];
 class FaCommandPlan {
     static forSeed(seed) {
         const random = new FaRandom(FaRandom.mix(seed, FaCommandPlan.SALT));
@@ -23,6 +23,7 @@ class FaCommandPlan {
 FaCommandPlan.TIMES = [20, 45, 70];
 FaCommandPlan.SPREAD = 4;
 FaCommandPlan.WINDOW = 8;
+FaCommandPlan.TOO_LATE = 1;
 FaCommandPlan.SALT = 0x51AB;
 class FaErrand {
     static next(map, x, z, last, random) {
@@ -41,6 +42,7 @@ class FaPlan {
         this.lastStation = -1;
         this.nextCommand = 0;
         this.cut = false;
+        this.hurrying = false;
         this.cursor = 0;
         this.random = new FaRandom(start.seed);
         this.stride = this.random.chance(FaPlan.KEYBOARD_SHARE) ? 2 : 1;
@@ -49,7 +51,7 @@ class FaPlan {
         this.z = start.z;
         this.dir = start.dir;
         this.pendingGoal = start.goal;
-        while (this.nextCommand < commands.length && commands[this.nextCommand].at + 2.4 < start.at + start.broken)
+        while (this.nextCommand < commands.length && commands[this.nextCommand].at + FaCommandPlan.WINDOW - FaCommandPlan.TOO_LATE < start.at + start.broken)
             this.nextCommand++;
         if (start.broken > 0)
             this.hold(start.broken, FaMotion.BROKEN);
@@ -173,7 +175,7 @@ class FaPlan {
             const route = this.navigator.route({ x: this.x, z: this.z }, goal, this.random) || [];
             let arrived = true;
             for (let k = 0; k < route.length && arrived; k++) {
-                if (k === 0 && this.random.chance(0.05) && !this.stepBack())
+                if (k === 0 && !this.hurrying && this.random.chance(0.05) && !this.stepBack())
                     return false;
                 if (!this.map.clearLine(this.x, this.z, route[k].x, route[k].z, FaMap.BODY)) {
                     arrived = false;
@@ -199,7 +201,7 @@ class FaPlan {
                 return true;
             if (!this.map.clearLine(this.x, this.z, target.x, target.z, FaMap.BODY))
                 return false;
-            if (this.random.chance(0.05) && !this.hold(this.random.between(0.08, 0.45), FaMotion.IDLE))
+            if (!this.hurrying && this.random.chance(0.05) && !this.hold(this.random.between(0.08, 0.45), FaMotion.IDLE))
                 return false;
             const chunk = Math.min(length, this.random.between(1.6, 4.4));
             if (!this.zigzag(dx * chunk / length, dz * chunk / length))
@@ -251,7 +253,10 @@ class FaPlan {
         const command = this.commands[this.nextCommand];
         this.nextCommand++;
         this.cut = false;
-        if (!this.walkTo(this.map.plazaSpot(this.random)))
+        this.hurrying = true;
+        const arrived = this.walkTo(this.map.plazaSpot(this.random));
+        this.hurrying = false;
+        if (!arrived)
             return;
         this.hold(Math.max(this.random.between(0.6, 1.8), command.at + FaCommandPlan.WINDOW - this.time + this.random.between(0, 1.4)), FaMotion.IDLE);
     }
