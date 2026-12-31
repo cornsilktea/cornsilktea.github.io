@@ -10222,11 +10222,14 @@ class AccountStatsTests {
       [["뒤 사람 피해", pick("r2", "", true), "back"], ["닿은 사람 피해", pick("r1", "", true), ""], ["피해 없음", pick("", "", true), ""], ["다른 사람이 준 피해", pick("r2", "", false), ""], ["뒤 사람 기록", pick("", "back", false), "back"], ["닿은 사람 기록", pick("r2", "front", true), ""]].forEach(function (row) {
         if (row[1] !== row[2]) bad.push(row[0] + " → [" + row[1] + "]");
       });
+      var shared = new ReplayHitRecord({ init: { players: seats }, ev: [[0, "st/b1", pack(0, 0, 0)], [0, "st/r1", pack(120, 0, 0)], [0, "st/r2", pack(300, 0, 0)], [1370, "st/r2", pack(300, 0, 40)], [1400, "st/b1", pack(0, 40, 0)]] }, read);
+      var picks = ["s1_0", "s2_0", "s1_0"].map(function (id) { return shared.victimInsteadOf("front", Object.assign({}, flight, { id: id }), 1100); }).join();
+      if (picks !== "back,,back") bad.push("피해 한 번을 여러 투사체가 나눠 씀 " + picks);
       var folder = new ReplayFolder({ init: {}, d: 2000, ev: [[100, "shots/-a_b", { o: "sh" }], [120, "shots/-c", { o: "sh" }], [500, "shotClaims/-a_b_0", { v: "back" }]] });
       var before = folder.at(300).lists.map(function (w) { return w[0]; }).join(), after = folder.at(600).lists.map(function (w) { return w[0]; }).join();
       if (before !== "shots/-a_b,shots/-c" || after !== "shots/-c,shotClaims/-a_b_0") bad.push("건너뛰기 " + before + " → " + after);
       if (ReplayRecorder.ADDED.indexOf("shotClaims") < 0) bad.push("맞은 사람 기록을 녹화하지 않음");
-      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "판단 6가지, 이미 맞은 투사체는 건너뛴 뒤 다시 터지지 않음");
+      done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "판단 6가지, 피해 한 번은 투사체 하나에만, 이미 맞은 투사체는 건너뛴 뒤 다시 터지지 않음");
     });
 
     runAsync(G, "다시보기 녹화 파일: gzip 으로 묶고 풀면 같은 내용이고, 원하는 시각으로 건너뛰면 그때 상태·최근 목록만 나오며, 잘린 파일·모르는 버전·빈 파일은 안내 종류로 구분되는가", async function (done) {

@@ -94,6 +94,12 @@ interface ReplayBodyFacts {
   shield: boolean;
 }
 
+interface ReplayHurt {
+  t: number;
+  amount: number;
+  shotId: string;
+}
+
 interface ReplayPoint {
   x: number;
   y: number;
@@ -408,7 +414,7 @@ class ReplayBodyTrack {
   static readonly GLIDE_MS = 250;
   static readonly JUMP_DISTANCE = 250;
 
-  readonly hurts: Array<{ t: number; amount: number }> = [];
+  readonly hurts: ReplayHurt[] = [];
   readonly dealt: Array<{ t: number; amount: number }> = [];
   readonly guards: number[] = [];
   private readonly states: Array<{ t: number; facts: ReplayBodyFacts }> = [];
@@ -419,7 +425,7 @@ class ReplayBodyTrack {
     const last = this.states[this.states.length - 1];
     if (last) {
       const before = last.facts;
-      if (facts.taken > before.taken) this.hurts.push({ t, amount: facts.taken - before.taken });
+      if (facts.taken > before.taken) this.hurts.push({ t, amount: facts.taken - before.taken, shotId: "" });
       if (facts.dealt > before.dealt) this.dealt.push({ t, amount: facts.dealt - before.dealt });
       if (facts.blocked > before.blocked || (before.shield && !facts.shield)) this.guards.push(t);
     }
@@ -488,13 +494,14 @@ class ReplayHitRecord {
     const claimed = this.claims.get(flight.id);
     if (claimed) return claimed === touchedId ? "" : claimed;
     const touched = this.tracks.get(touchedId), owner = this.tracks.get(flight.owner);
-    if (!touched || !owner || this.wasStruck(touched, owner, now)) return "";
-    let victim = "", closest = Number.POSITIVE_INFINITY;
-    this.tracks.forEach((track) => {
-      if (track.id === touchedId || track.team === flight.team) return;
-      const gap = this.strikeGap(track, owner, flight, now);
-      if (gap < closest) { closest = gap; victim = track.id; }
-    });
+    if (!touched || !owner || this.wasStruck(touched, owner, flight, now)) return "";
+    let victim = "", closest: { hurt: ReplayHurt; gap: number } | null = null;
+    for (const track of this.tracks.values()) {
+      if (track.id === touchedId || track.team === flight.team) continue;
+      const strike = this.strikeOn(track, owner, flight, now);
+      if (strike && (!closest || strike.gap < closest.gap)) { closest = strike; victim = track.id; }
+    }
+    if (closest) closest.hurt.shotId = flight.id;
     return victim;
   }
 
@@ -510,26 +517,33 @@ class ReplayHitRecord {
     if (track && typeof packed === "string") track.add(t, read(packed));
   }
 
-  private wasStruck(track: ReplayBodyTrack, owner: ReplayBodyTrack, now: number): boolean {
+  private wasStruck(track: ReplayBodyTrack, owner: ReplayBodyTrack, flight: ReplayFlight, now: number): boolean {
     const near = (t: number) => t >= now - ReplayHitRecord.TOUCHED_BEFORE_MS && t <= now + ReplayHitRecord.TOUCHED_AFTER_MS;
-    return track.guards.some(near) || track.hurts.some((hurt) => near(hurt.t) && this.credited(owner, hurt));
+    const hurts = track.hurts.filter((hurt) => near(hurt.t) && this.credited(owner, hurt));
+    const own = hurts.filter((hurt) => this.isFreeFor(hurt, flight)).sort((a, b) => Math.abs(a.t - now) - Math.abs(b.t - now))[0];
+    if (own) own.shotId = flight.id;
+    return hurts.length > 0 || track.guards.some(near);
   }
 
-  private credited(owner: ReplayBodyTrack, hurt: { t: number; amount: number }): boolean {
+  private isFreeFor(hurt: ReplayHurt, flight: ReplayFlight): boolean {
+    return !hurt.shotId || hurt.shotId === flight.id;
+  }
+
+  private credited(owner: ReplayBodyTrack, hurt: ReplayHurt): boolean {
     return owner.dealt.some((dealt) => dealt.t >= hurt.t - ReplayHitRecord.CREDIT_BEFORE_MS && dealt.t <= hurt.t + ReplayHitRecord.CREDIT_AFTER_MS && dealt.amount >= hurt.amount * ReplayHitRecord.CREDIT_SHARE);
   }
 
-  private strikeGap(track: ReplayBodyTrack, owner: ReplayBodyTrack, flight: ReplayFlight, now: number): number {
-    let best = Number.POSITIVE_INFINITY;
-    ReplayHitRecord.LEADS_MS.forEach((lead) => {
+  private strikeOn(track: ReplayBodyTrack, owner: ReplayBodyTrack, flight: ReplayFlight, now: number): { hurt: ReplayHurt; gap: number } | null {
+    let best: { hurt: ReplayHurt; gap: number } | null = null;
+    for (const lead of ReplayHitRecord.LEADS_MS) {
       const contact = this.contactAt(track, flight, now, lead);
-      if (contact === null) return;
-      track.hurts.forEach((hurt) => {
-        const late = hurt.t - contact;
-        if (late < -ReplayHitRecord.STRUCK_BEFORE_MS || late > ReplayHitRecord.STRUCK_AFTER_MS || !this.credited(owner, hurt)) return;
-        best = Math.min(best, Math.abs(late - ReplayHitRecord.USUAL_LAG_MS));
-      });
-    });
+      if (contact === null) continue;
+      for (const hurt of track.hurts) {
+        const late = hurt.t - contact, gap = Math.abs(late - ReplayHitRecord.USUAL_LAG_MS);
+        if (late < -ReplayHitRecord.STRUCK_BEFORE_MS || late > ReplayHitRecord.STRUCK_AFTER_MS || !this.isFreeFor(hurt, flight) || !this.credited(owner, hurt)) continue;
+        if (!best || gap < best.gap) best = { hurt, gap };
+      }
+    }
     return best;
   }
 
