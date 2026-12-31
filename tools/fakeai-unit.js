@@ -64,7 +64,7 @@ class FakeAiUnit {
       }
       Array.from(seen.keys()).reverse().filter((_, j) => j % 7 === 0).forEach((t) => { if (JSON.stringify(again.at(t)) !== JSON.stringify(seen.get(t))) reverse++; });
       commands.forEach((c) => {
-        if (plan.legs.some((l) => l.motion === K.FaMotion.WORK && l.t0 < c.at + K.FaCommandPlan.WINDOW && l.t1 > c.at + 1.61)) offset++;
+        if (plan.legs.some((l) => l.motion === K.FaMotion.WORK && l.t0 < c.at + K.FaCommandPlan.WINDOW && l.t1 > c.at + 0.51)) offset++;
         const there = plan.at(c.at + K.FaCommandPlan.WINDOW - 0.1);
         if (K.FaMap.zoneAt(there.x, there.z) !== "yellow") late++;
       });
@@ -75,9 +75,9 @@ class FakeAiUnit {
     this.check("감별사 출동 전에는 AI 도 작업하지 않음", early === 0, early);
     this.check("AI 가 순간 이동하지 않음", jump === 0, jump);
     this.check("시각을 거꾸로 물어도 같은 위치", reverse === 0, reverse);
-    this.check("명령이 나오면 1.6초 안에 일을 멈춤", offset === 0, offset);
+    this.check("명령이 나오면 0.5초 안에 일을 멈춤", offset === 0, offset);
     this.check("명령이 끝날 때 노란 바닥에 모여 있음(95% 이상)", late <= 180 * 0.05, late);
-    this.check("작업 시간 2.5~6초", works.every((w) => w >= 2.499 && w <= 6.001) && works.length > 240, works.length);
+    this.check("작업 시간 2.5~6초", works.every((w) => w >= 2.499 && w <= 6.001) && works.length > 220, works.length);
     this.check("걷는 시간 비율 30~65%", walk / total > 0.3 && walk / total < 0.65, walk / total);
   }
 

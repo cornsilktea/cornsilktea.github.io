@@ -31,9 +31,9 @@ class FaBalance {
   static readonly TASK_GAIN = 1;
   static readonly MISS_GAIN = 1;
   static readonly CATCH_LOSS = 2;
-  static readonly DETECTIVE_SPEED = 6.6;
+  static readonly DETECTIVE_SPEED = 5.7;
   static readonly HAMMER_REACH = 2;
-  static readonly HAMMER_SLACK = 2.7;
+  static readonly HAMMER_SLACK = 2.3;
   static readonly CHARGES = 2;
   static readonly CHARGE_SECONDS = 5;
   static readonly STUN_SECONDS = 2;
@@ -43,8 +43,8 @@ class FaBalance {
   static readonly REBOOT_SECONDS = 2.5;
   static readonly FLASH_DELAY = 2;
   static readonly FLASH_SECONDS = 1.6;
-  static readonly SCAN_RADIUS = 10.4;
-  static readonly SCAN_EVERY = 10;
+  static readonly SCAN_RADIUS = 6.8;
+  static readonly SCAN_EVERY = 15;
   static readonly SCAN_SWEEP = 0.6;
   static readonly SCAN_SHOW = 3;
   static readonly UNMASK_SECONDS = 1;
