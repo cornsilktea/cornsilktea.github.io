@@ -301,7 +301,7 @@ class FaRunner {
     const radars = this.myRole === "agent" ? this.warnings : [this.radar];
     return radars.reduce<number[]>((all, radar, k) => {
       const seat = this.myRole === "agent" ? k : this.spectating ? this.watched : this.link.mySeat;
-      return radar.watch(this.match, seat, this.detectivePose(seat), time) === null ? all : all.concat(radar.unmasked(this.match));
+      return radar.watch(this.match, seat, this.detectivePose(seat), time) === null ? all : all.concat(radar.unmasked(this.match, time));
     }, []);
   }
 
