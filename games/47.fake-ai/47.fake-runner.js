@@ -25,7 +25,9 @@ class FaRunner {
         this.lastTick = -1;
         this.gateOpened = false;
         this.quiet = false;
-        this.radar = new FaRadar((pose) => {
+        this.unmasked = new Set();
+        this.warnings = Array.from({ length: FaBalance.DETECTIVES }, () => new FaRadar(FaBalance.SCAN_RADIUS + FaBalance.SCAN_MARGIN));
+        this.radar = new FaRadar(FaBalance.SCAN_RADIUS, (pose) => {
             this.stage.world.markers.sweep(pose.x, pose.z, performance.now() / 1000);
             this.stage.hud.sound.scan();
         });
@@ -293,6 +295,7 @@ class FaRunner {
             this.tell(time);
             this.observer.watch(this.match, time, (slot) => this.drawPose(slot));
         }
+        this.unmask(time);
         this.drawCrowd(clock, dt);
         this.drawDetectives(clock, dt);
         if (this.ended)
@@ -329,10 +332,29 @@ class FaRunner {
                 this.stage.hud.sound.flash();
         });
     }
+    unmaskedSlots(time) {
+        if (this.ended)
+            return [];
+        const radars = this.myRole === "agent" ? this.warnings : [this.radar];
+        return radars.reduce((all, radar, k) => {
+            const seat = this.myRole === "agent" ? k : this.spectating ? this.watched : this.link.mySeat;
+            return radar.watch(this.match, seat, this.detectivePose(seat), time) === null ? all : all.concat(radar.unmasked(this.match));
+        }, []);
+    }
+    unmask(time) {
+        const before = this.unmasked, { world } = this.stage;
+        this.unmasked = new Set(this.unmaskedSlots(time));
+        this.match.seats.forEach((seat) => {
+            if (seat.role === "agent")
+                world.unmask(seat.index, seat.body >= 0 && this.unmasked.has(seat.body) ? this.drawPose(seat.body) : null);
+        });
+        this.match.bodies.forEach((body) => { if (body.owner >= 0 && before.has(body.slot) !== this.unmasked.has(body.slot))
+            world.sparkle(this.drawPose(body.slot)); });
+    }
     drawCrowd(clock, dt) {
         const crowd = this.stage.world.crowd;
         this.match.bodies.forEach((body) => {
-            const held = this.frozen.get(body.slot), visible = this.match.visible(body.slot, this.drawnTime) && !(held && this.drawnTime < held.until && body.hiddenUntil > held.until);
+            const held = this.frozen.get(body.slot), visible = !this.unmasked.has(body.slot) && this.match.visible(body.slot, this.drawnTime) && !(held && this.drawnTime < held.until && body.hiddenUntil > held.until);
             crowd.place(body.slot, this.drawPose(body.slot), visible, clock, dt);
         });
     }

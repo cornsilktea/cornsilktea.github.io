@@ -651,9 +651,9 @@ class FaFigure {
         this.label.material.depthTest = false;
         this.label.renderOrder = 8;
         this.label.scale.multiplyScalar(1.1);
-        this.shade.visible = false;
         this.label.position.y = 2.75;
     }
+    ground(on) { this.shade.visible = on; }
     update(pose, now, dt, stunned) {
         this.root.position.set(pose.x, 0, pose.z);
         let turn = (FaDir.yaw(pose.dir) - this.yaw) % (Math.PI * 2);
@@ -666,7 +666,7 @@ class FaFigure {
         const kick = Math.max(0, 1 - (now - this.bounceAt) / 0.35);
         this.body.rotation.x = -kick * 0.5;
         if (now >= this.swingUntil)
-            this.animator.play(stunned ? "Hit_B" : pose.motion === FaMotion.WALK ? "Running_A" : "Idle_A", { speed: stunned ? 0.6 : 1.15 });
+            this.animator.play(stunned ? "Hit_B" : pose.motion === FaMotion.WALK ? "Running_A" : pose.motion === FaMotion.WORK ? "Working_A" : "Idle_A", { speed: stunned ? 0.6 : 1.15 });
         this.animator.update(dt);
         this.stars.visible = stunned;
         this.stars.rotation.y = now * 4;
@@ -680,15 +680,28 @@ class FaPopUp {
         this.at = -10;
         this.x = 0;
         this.z = 0;
+        this.walking = null;
         figure.root.visible = false;
         figure.standOut();
     }
     start(x, z, now) { this.at = now; this.x = x; this.z = z; }
+    walk(pose) { this.walking = pose; }
+    stroll(pose, now, dt) {
+        this.figure.root.visible = true;
+        this.figure.root.scale.setScalar(1);
+        this.figure.ground(true);
+        this.figure.update(pose, now, dt, false);
+    }
     update(now, dt) {
+        if (this.walking && now - this.at >= FaPopUp.SECONDS) {
+            this.stroll(this.walking, now, dt);
+            return;
+        }
         const age = now - this.at, shown = age >= 0.18 && age < FaPopUp.SECONDS;
         this.figure.root.visible = shown;
         if (!shown)
             return;
+        this.figure.ground(false);
         const k = age - 0.18, rise = Math.min(1, k / FaPopUp.RISE_SECONDS), height = FaPopUp.HEIGHT * rise * (2 - rise) + Math.sin(k * 5) * 0.08, fade = Math.max(0, Math.min(1, (FaPopUp.SECONDS - age) / 0.25));
         this.figure.update({ x: this.x, z: this.z, dir: 0, motion: FaMotion.IDLE }, now, dt, false);
         this.figure.root.position.y = height;
@@ -919,6 +932,12 @@ class FaWorldView {
             this.particles.burst(pose.x, 1.4, pose.z, 8, FaWorldView.SPARK, 4, 0.16, 0.8, false);
         });
     }
+    unmask(seat, pose) {
+        const pop = this.popUps.get(seat);
+        if (pop)
+            pop.walk(pose);
+    }
+    sparkle(pose) { this.particles.burst(pose.x, 1, pose.z, 10, FaWorldView.SPARK, 3.6, 0.13, 0.5, false); }
     detective(index) { return this.detectives[index] || null; }
     later(at, run) { this.timers.push({ at, run }); }
     caught(seat, slot, x, z, now) {
