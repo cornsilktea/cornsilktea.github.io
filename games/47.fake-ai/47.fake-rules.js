@@ -32,6 +32,7 @@ FaBalance.SCAN_RADIUS = 10.4;
 FaBalance.SCAN_EVERY = 10;
 FaBalance.SCAN_SWEEP = 0.6;
 FaBalance.SCAN_SHOW = 3;
+FaBalance.UNMASK_SECONDS = 1;
 FaBalance.SCAN_MARGIN = 1.5;
 FaBalance.TASK_SLACK = 2.4;
 FaBalance.AWAY_SECONDS = 1;
@@ -433,7 +434,12 @@ class FaRadar {
         }
         return age >= FaBalance.SCAN_SWEEP ? this.found.length : null;
     }
-    unmasked(match) { return this.found.filter((one) => match.bodies[one.slot].owner === one.owner).map((one) => one.slot); }
+    unmasked(match, time) {
+        const age = time - FaRadar.startOf(this.pulse) - FaBalance.SCAN_SWEEP;
+        if (age < 0 || age >= FaBalance.UNMASK_SECONDS)
+            return [];
+        return this.found.filter((one) => match.bodies[one.slot].owner === one.owner).map((one) => one.slot);
+    }
 }
 class FaBotSleuth {
     constructor(match, seat, start, random) {
@@ -470,7 +476,7 @@ class FaBotSleuth {
         return this.swing(time);
     }
     scan(time) {
-        const seen = this.radar.watch(this.match, this.seat.index, this.pose, time) === null ? [] : this.radar.unmasked(this.match);
+        const seen = this.radar.watch(this.match, this.seat.index, this.pose, time) === null ? [] : this.radar.unmasked(this.match, time);
         this.unmasked.forEach((slot) => { if (seen.indexOf(slot) < 0)
             this.suspicion.set(slot, this.random.chance(FaBotSleuth.KEEP_TRACK) ? FaBotSleuth.SURE + 0.2 : 0); });
         seen.forEach((slot) => {

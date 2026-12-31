@@ -118,15 +118,15 @@ class FakeAiUnit {
     const poses = new Map(), match = this.match(77, this.humans(8), { pose: (seat) => poses.get(seat) || null }), radar = new K.FaRadar(K.FaBalance.SCAN_RADIUS);
     for (let seat = 2; seat < 8; seat++) poses.set(seat, { x: seat < 4 ? 3 : 24, z: 0, dir: 0, motion: 0 });
     const from = { x: 0, z: 0, dir: 0, motion: 0 }, first = K.FaRadar.startOf(1), show = first + K.FaBalance.SCAN_SWEEP;
-    this.check("출동 직후에는 알림 없음", radar.watch(match, 0, from, 9) === null && radar.unmasked(match).length === 0);
-    this.check("원이 퍼지는 동안은 아직", radar.watch(match, 0, from, first + 0.1) === null);
+    this.check("출동 직후에는 알림 없음", radar.watch(match, 0, from, 9) === null && radar.unmasked(match, 9).length === 0);
+    this.check("원이 퍼지는 동안은 아직", radar.watch(match, 0, from, first + 0.1) === null && radar.unmasked(match, first + 0.1).length === 0);
     poses.set(4, { x: 2, z: 0, dir: 0, motion: 0 });
-    this.check("알림 수와 드러난 요원이 같음", radar.watch(match, 0, from, show + 0.01) === 2 && radar.unmasked(match).slice().sort().join() === [match.seats[2].body, match.seats[3].body].sort().join());
-    this.check("3초 가까이 드러나 있음", radar.watch(match, 0, from, show + 2.95) === 2 && radar.unmasked(match).length === 2);
+    this.check("알림 수와 드러난 요원이 같음", radar.watch(match, 0, from, show + 0.01) === 2 && radar.unmasked(match, show + 0.01).slice().sort().join() === [match.seats[2].body, match.seats[3].body].sort().join());
     const slot = match.seats[2].body;
-    match.apply({ k: "hit", t: show + 2.96, d: 0, b: slot, a: 2, x: 3, z: 0, r: 0, c: 1 });
-    this.check("검거된 몸은 더 드러나지 않음", radar.unmasked(match).indexOf(slot) < 0 && radar.unmasked(match).length === 1);
-    this.check("3초 뒤 다시 로봇", radar.watch(match, 0, from, show + 3.01) === null && radar.unmasked(match).length === 0);
+    match.apply({ k: "hit", t: show + 0.5, d: 0, b: slot, a: 2, x: 3, z: 0, r: 0, c: 1 });
+    this.check("검거된 몸은 더 드러나지 않음", radar.unmasked(match, show + 0.95).indexOf(slot) < 0 && radar.unmasked(match, show + 0.95).length === 1);
+    this.check("1초 뒤 다시 로봇, 알림 글자는 남음", radar.unmasked(match, show + 1.01).length === 0 && radar.watch(match, 0, from, show + 2.95) === 2);
+    this.check("3초 뒤 알림도 사라짐", radar.watch(match, 0, from, show + 3.01) === null);
   }
 
   hits() {
