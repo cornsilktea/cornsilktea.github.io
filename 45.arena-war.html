@@ -326,7 +326,7 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261226back"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261230a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261230b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261231a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261221a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3" data-arena-war></script>
@@ -3193,6 +3193,9 @@ SinglePassMaterials.enable(THREE);
       }
       var sp = d && d.slot && (d.team === "blue" || d.team === "red") ? services.arenaMap.spawnOf(d.team, d.slot) : { x: 0, y: 0, angle: 0 };
       return { x: sp.x, y: sp.y, angle: sp.angle, mv: false, full: false };
+    }
+    bodyFacts(packed) { var f = packed.split(","), at = NetState.STATE_EXTRA_AT;
+      return { x: +f[0] || 0, y: +f[1] || 0, alive: f[5] !== "0", dealt: +f[7] || 0, blocked: +f[at + 5] || 0, shield: f[at + 7] === "1", taken: +f[at + 11] || 0 };
     }
     entFields(u, E) { var services = this.services;
       var d = services.session.players[E.id];
@@ -10424,8 +10427,8 @@ SinglePassMaterials.enable(THREE);
       this.takenBy[id] = claim.v;
       if (p && !p.claim) this.closeFor(p, claim.v);
     }
-    closeFor(p, targetId) { var services = this.services, T = services.targets.ent(targetId), unseen = !p.gone || !!p.claim;
-      p.dead = true; p.gone = true;
+    closeFor(p, targetId) { var services = this.services, T = services.targets.ent(targetId), unseen = !p.gone || !!p.claim || (!!p.shownOn && p.shownOn !== targetId);
+      p.dead = true; p.gone = true; p.shownOn = targetId;
       if (T && unseen) services.projectiles.showImpact(p, T, services.clock.now());
     }
     step(t) { var self = this, shots = this.services.match.remoteShots || {};
@@ -10609,15 +10612,37 @@ SinglePassMaterials.enable(THREE);
         if (!T || !T.alive || T.id === d.owner || T.team === d.team || (p.shownHit && p.shownHit[T.id])) continue;
         if (services.projectiles.touches(p, a, b, T)) {
           if (d.pierced) { (p.shownHit = p.shownHit || {})[T.id] = 1; if (!services.match.me || services.match.me.team === T.team || services.vision.visibleTo(T, services.match.me, t)) { services.fxView.spark(T.x, T.y, services.fxView.orbHitColor(d), 1); services.charTypes.of(d.ownerCharacterType).onShotHitShown(d, T); } continue; }
-          p.gone = true;
-          services.projectiles.showImpact(p, T, t);
+          if (services.shotReplayTruth.passesBy(p, T, e)) continue;
+          this.showStop(p, T, t);
           return;
         }
       }
+      var struck = services.shotReplayTruth.reached(p, e);
+      if (struck) this.showStop(p, struck, t);
+    }
+    showStop(p, T, t) {
+      p.gone = true; p.shownOn = T.id;
+      this.showImpact(p, T, t);
     }
     showImpact(p, T, t) { var services = this.services, d = p.d;
       if (d.ultKey === "execute") services.fxView.executeFx(T.x, T.y);
       if (!services.match.me || services.match.me.team === T.team || services.vision.visibleTo(T, services.match.me, t)) { services.fxView.spark(T.x, T.y, services.fxView.orbHitColor(d), d.ultKey === "giant" ? 2.2 : 1); services.charTypes.of(d.ownerCharacterType).onShotHitShown(d, T); }
+    }
+  }
+  class ShotReplayTruth {
+    constructor(services) { this.services = services; }
+    passesBy(p, T, elapsed) {
+      if (!this.services.replay.active() || p.path) return false;
+      if (!p.struckId && !T.isProtected()) p.struckId = this.services.replay.victimInsteadOf(T.id, this.flightOf(p, elapsed));
+      return !!p.struckId && p.struckId !== T.id;
+    }
+    reached(p, elapsed) { var T = p.struckId ? this.services.targets.ent(p.struckId) : null;
+      return T && (elapsed >= p.life || p.sp * elapsed / 1000 >= this.services.shotClaims.contactAlong(p, T)) ? T : null;
+    }
+    flightOf(p, elapsed) { var services = this.services, projectiles = services.projectiles;
+      return { id: p.id, owner: p.d.owner, team: p.d.team, elapsed: elapsed, life: p.life, pace: services.clock.scale,
+        at: function (e) { return projectiles.projAt(p, e); },
+        touches: function (from, to, targetId, spot) { var T = services.targets.ent(targetId); return !!T && projectiles.touches(p, from, to, { id: targetId, x: spot.x, y: spot.y, hitR: T.hitR }); } };
     }
   }
   class HomingBoltSystem {
@@ -18833,6 +18858,7 @@ SinglePassMaterials.enable(THREE);
     build() { return String(ArenaBuild.NUMBER); }
     patch() { return StatsPatches.current.id; }
     matchKey() { var room = this.services.session.room; return room ? AccountMatchKey.of(this.services.accountReport.matchIdOf(room)) : ""; }
+    bodyFacts(packed) { return this.services.netstate.bodyFacts(packed); }
     static markSaved(key) { return new AccountDatabase(window.PORTAL_USER).updateRoot({ [TeamBattleArchive.pathOf(key) + "/rp"]: 1 }); }
   }
   class RecentMatchWindow {
@@ -20240,7 +20266,7 @@ SinglePassMaterials.enable(THREE);
       setTestLink: function (flag) { var before = services.backend.isTestLink; services.backend.isTestLink = flag; return before; },
       MAP_X0: ArenaSize.MAP_X0, MAP_Y0: ArenaSize.MAP_Y0, TSUNAMI_LANES: services.tsunamiLanes, TSUNAMI_SHIELD_STOP: services.tsunamiView.shieldStop, TsunamiLanes: TsunamiLanes, MARINA_STREAMS: services.marinaStreams, MARINA_BOT: services.marinaBot, TridentProp: TridentProp, HOOK_PATH: services.hookPath, HOOK_PULL: services.hookPull, HOOK_VIEW: services.hookView, playersNow: function () { return services.session.players; }, HAMMER_STRIKES: services.hammerStrikes, HammerBasicBlast: HammerBasicBlast, BANNER_AURA: services.bannerAura, BANNER_LEDGER: services.bannerLedger, BannerCreditLedger: BannerCreditLedger, makeBannerGlow: function (d) { return new BannerStrikeGlow(services, d); }, BannerStrikeGlow: BannerStrikeGlow, BannerBearerRig: BannerBearerRig, DraggedChain: DraggedChain, WraithChainRig: WraithChainRig, ChainSlamBurst: ChainSlamBurst, FIGHTER_VIEW: services.fighterView, FIGHTER_MOTION: services.fighterMotion, GEO: services.geo, FRAME_RENDERER: services.frameRenderer, stage: services.stage, CHAR_TYPES: services.charTypes, SHIELD_WALLS: services.shieldWalls, TURRETS: services.turrets, TURRET_SHELLS: services.turretShells, BARRIERS: services.barriers, BARRIER_VIEW: services.barrierView, HUNTER_ROLL: services.hunterRoll, HUNTER_ECHOES: services.hunterEchoes, HUNTER_BOT: services.hunterBot, HunterEchoView: HunterEchoView, HunterType: HunterType, GerrardType: GerrardType, CharacterRegistry: CharacterRegistry, GERRARD_SMOKE: services.gerrardSmoke, GERRARD_BOT: services.gerrardBot, VictorType: VictorType, VICTOR_AWAKE: services.victorAwake, VICTOR_BOT: services.victorBot, JupiterType: JupiterType, AresType: AresType, AresAirZone: AresAirZone, VegaType: VegaType, VegaBeamZone: VegaBeamZone, StrikeZone: StrikeZone, VEGA_TRACE: services.vegaTrace, VEGA_AIM: services.vegaAim, VEGA_SHOTS: services.vegaShots, VEGA_FLIGHT: services.vegaFlight, VEGA_DODGE: services.vegaDodge, VEGA_BOT: services.vegaBot, AresBotMind: AresBotMind, ARES_COMBO: services.aresCombo, ARES_LIFE: services.aresLifeSteal, AIRBORNE_LIFT: services.airborneLift, ARES_BOT: services.aresBot, ARES_BLADE: services.aresBlade, StormRows: StormRows, SKY_BOLTS: services.skyBolts, JUPITER_STORM: services.jupiterStorm, JUPITER_SKY_VIEW: services.jupiterSkyView, JUPITER_BOT: services.jupiterBot, CHARGE_MARKS: services.chargeMarks, ChargeMarkView: ChargeMarkView, GROUND_SLAM: services.groundSlam, STATUS: services.status, AUTO_AIM: services.autoAim, AUTO_AIM_ERR: AutoAim.AUTO_AIM_ERR, AUTO_AIM_LEAD: AutoAim.AUTO_AIM_LEAD, FullscreenKeeper: FullscreenKeeper, DRAFT_AI: services.draftAi,
       MOCK_DRAFT: services.mockDraft, MOCK_DRAFT_VIEW: services.mockDraftView, DRAFT_SPACE_KEY: services.draftSpaceKey,
-      DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: services.draft.steps(), TRIAL: { claims: { Kind: ShotClaims, service: services.shotClaims }, active: TrialServer.ACTIVE, server: TrialServer, Draft: SharedBanDraft, View: SharedBanDraftView, MockDraft: SharedBanMockDraft, twoRound: { draft: Draft, draftView: DraftView, mockDraft: MockDraft, mockDraftView: MockDraftView }, REVEAL_MS: SharedBanDraft.REVEAL_MS, make: function (Kind) { return new Kind(services); }, use: function (name, value) { var before = services[name]; services[name] = value; return before; } }, hitOverTime: function (dot, T) { return HitRule.overTime(dot).amountOn(services, T); }, hitTextOverTime: function (dot) { return HitRule.overTime(dot).text(services); }, freezeHitOn: function (T) { return FrostType.freezeHit().amountOn(services, T); }, strikeHitOn: function (T) { return ShamanType.strikeHit().amountOn(services, T); }, fixedHit: function (base) { return new FixedHit(base); }, strikeHitText: function () { return ShamanType.strikeHit().text(services); }, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
+      DRAFT: services.draft, DRAFT_BAN: services.draftBan, DRAFT_VIEW: services.draftView, DRAFT_STEPS: services.draft.steps(), TRIAL: { claims: { Kind: ShotClaims, service: services.shotClaims, projectiles: services.projectiles }, active: TrialServer.ACTIVE, server: TrialServer, Draft: SharedBanDraft, View: SharedBanDraftView, MockDraft: SharedBanMockDraft, twoRound: { draft: Draft, draftView: DraftView, mockDraft: MockDraft, mockDraftView: MockDraftView }, REVEAL_MS: SharedBanDraft.REVEAL_MS, make: function (Kind) { return new Kind(services); }, use: function (name, value) { var before = services[name]; services[name] = value; return before; } }, hitOverTime: function (dot, T) { return HitRule.overTime(dot).amountOn(services, T); }, hitTextOverTime: function (dot) { return HitRule.overTime(dot).text(services); }, freezeHitOn: function (T) { return FrostType.freezeHit().amountOn(services, T); }, strikeHitOn: function (T) { return ShamanType.strikeHit().amountOn(services, T); }, fixedHit: function (base) { return new FixedHit(base); }, strikeHitText: function () { return ShamanType.strikeHit().text(services); }, DRAFT_STEP_MS: Draft.STEP_MS, DRAFT_AI_MS: Draft.AI_MS, DRAFT_AI_TRADE_MS: Draft.AI_TRADE_MS, DRAFT_ABSENT_WAIT_MS: Draft.ABSENT_WAIT_MS, NO_BAN: Draft.NO_BAN,
       STATS: services.stats, STATS_PATH: MatchStats.path, STATS_PATCHES: StatsPatches, STATS_PENDING: MatchStats.PENDING, STATS_SETTLE_MS: MatchStats.SETTLE_MS, STATS_HOLD_MAX_MS: MatchStats.HOLD_MAX_MS,
       CLOCK: services.clock, PAUSE: services.matchPause, DAMAGE: services.damage, GameClock: GameClock, CLOCK_KEEP: GameClock.KEEP, CLOCK_PINGS: GameClock.PINGS,
       BOUNTY: services.bounty, OVERTIME: services.overtime,
@@ -20633,6 +20659,7 @@ SinglePassMaterials.enable(THREE);
       services.damage = new DamageResolver(services);
       services.projectiles = new ProjectileSystem(services);
       services.shotClaims = new ShotClaims(services);
+      services.shotReplayTruth = new ShotReplayTruth(services);
       services.bladeSpins = new BladeSpins(services);
       services.melee = new MeleeSystem(services);
       services.shieldWalls = new ShieldWallSystem(services);

@@ -190,7 +190,7 @@ class ReplayRecorder {
 }
 ReplayRecorder.VALUES = ["mode", "teamNames", "map", "arena", "hostPlayerId", "startAt", "pauseAt", "resumeAt", "pausedMs", "winner", "overtimeAt", "bans", "endedAt", "final", "roster", "status"];
 ReplayRecorder.CHANGING = ["players", "st"];
-ReplayRecorder.ADDED = ["shots", "meleeHits", "effects", "kills"];
+ReplayRecorder.ADDED = ["shots", "shotClaims", "meleeHits", "effects", "kills"];
 ReplayRecorder.STATE_GAP_MS = 100;
 ReplayRecorder.TAIL_MS = 2500;
 ReplayRecorder.BEFORE_START = ["lobby", "draft"];
@@ -285,18 +285,175 @@ class ReplayFolder {
             else
                 tree.set(path, value);
         }
-        const lists = [];
+        const lists = [], landed = ReplayFolder.landedShots(items.keys());
         items.forEach((item, path) => {
+            if (landed.has(path))
+                return;
             if (position - item.t <= ReplayFolder.LIST_WINDOW_MS[path.split("/")[0]])
                 lists.push([path, item.value]);
         });
         return { base: tree.get(""), lists, next };
     }
+    static landedShots(paths) {
+        const claims = ReplayHitRecord.CLAIMS;
+        return new Set(Array.from(paths).filter((path) => path.indexOf(claims) === 0).map((path) => "shots/" + path.slice(claims.length, path.lastIndexOf("_"))));
+    }
     static isList(path) {
         return Object.prototype.hasOwnProperty.call(ReplayFolder.LIST_WINDOW_MS, path.split("/")[0]);
     }
 }
-ReplayFolder.LIST_WINDOW_MS = { shots: 3000, meleeHits: 5000, effects: 40000, kills: Number.POSITIVE_INFINITY };
+ReplayFolder.LIST_WINDOW_MS = { shots: 3000, shotClaims: 3000, meleeHits: 5000, effects: 40000, kills: Number.POSITIVE_INFINITY };
+class ReplayBodyTrack {
+    constructor(id, team) {
+        this.id = id;
+        this.team = team;
+        this.hurts = [];
+        this.dealt = [];
+        this.guards = [];
+        this.states = [];
+    }
+    add(t, facts) {
+        const last = this.states[this.states.length - 1];
+        if (last) {
+            const before = last.facts;
+            if (facts.taken > before.taken)
+                this.hurts.push({ t, amount: facts.taken - before.taken });
+            if (facts.dealt > before.dealt)
+                this.dealt.push({ t, amount: facts.dealt - before.dealt });
+            if (facts.blocked > before.blocked || (before.shield && !facts.shield))
+                this.guards.push(t);
+        }
+        this.states.push({ t, facts });
+    }
+    spotAt(t) {
+        const index = this.indexAt(t);
+        if (index < 0)
+            return null;
+        const from = this.states[index], to = this.states[index + 1];
+        if (!to)
+            return from.facts;
+        const start = Math.max(from.t, to.t - ReplayBodyTrack.GLIDE_MS), dx = to.facts.x - from.facts.x, dy = to.facts.y - from.facts.y;
+        if (t <= start || Math.hypot(dx, dy) > ReplayBodyTrack.JUMP_DISTANCE)
+            return from.facts;
+        const share = (t - start) / (to.t - start);
+        return { x: from.facts.x + dx * share, y: from.facts.y + dy * share };
+    }
+    aliveAt(t) {
+        const index = this.indexAt(t);
+        return index >= 0 && this.states[index].facts.alive;
+    }
+    indexAt(t) {
+        let low = 0, high = this.states.length - 1;
+        if (high < 0 || t < this.states[0].t)
+            return -1;
+        while (low < high) {
+            const middle = (low + high + 1) >> 1;
+            if (this.states[middle].t <= t)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+        return low;
+    }
+}
+ReplayBodyTrack.GLIDE_MS = 250;
+ReplayBodyTrack.JUMP_DISTANCE = 250;
+class ReplayHitRecord {
+    constructor(file, read) {
+        this.claims = new Map();
+        this.tracks = new Map();
+        const bySeat = new Map();
+        const start = LanTree.plain(file.init);
+        Object.entries((start && start.players) || {}).forEach(([id, seat]) => this.seat(bySeat, id, seat));
+        Object.entries((start && start.st) || {}).forEach(([key, packed]) => this.note(bySeat, key, 0, packed, read));
+        file.ev.forEach(([t, path, value]) => {
+            const [list, key, deeper] = path.split("/");
+            if (!key || deeper || value === null)
+                return;
+            if (list === "players")
+                this.seat(bySeat, key, value);
+            else if (list === "st")
+                this.note(bySeat, key, t, value, read);
+            else if (list === "shotClaims")
+                this.claims.set(key, String(value.v || ""));
+        });
+    }
+    victimInsteadOf(touchedId, flight, now) {
+        const claimed = this.claims.get(flight.id);
+        if (claimed)
+            return claimed === touchedId ? "" : claimed;
+        const touched = this.tracks.get(touchedId), owner = this.tracks.get(flight.owner);
+        if (!touched || !owner || this.wasStruck(touched, owner, now))
+            return "";
+        let victim = "", closest = Number.POSITIVE_INFINITY;
+        this.tracks.forEach((track) => {
+            if (track.id === touchedId || track.team === flight.team)
+                return;
+            const gap = this.strikeGap(track, owner, flight, now);
+            if (gap < closest) {
+                closest = gap;
+                victim = track.id;
+            }
+        });
+        return victim;
+    }
+    seat(bySeat, id, seat) {
+        if (!seat || !seat.slot || ReplayUploaderChoice.TEAMS.indexOf(String(seat.team)) < 0)
+            return;
+        const team = String(seat.team), track = this.tracks.get(id) || new ReplayBodyTrack(id, team);
+        this.tracks.set(id, track);
+        bySeat.set(team.charAt(0) + seat.slot, track);
+    }
+    note(bySeat, key, t, packed, read) {
+        const track = bySeat.get(key);
+        if (track && typeof packed === "string")
+            track.add(t, read(packed));
+    }
+    wasStruck(track, owner, now) {
+        const near = (t) => t >= now - ReplayHitRecord.TOUCHED_BEFORE_MS && t <= now + ReplayHitRecord.TOUCHED_AFTER_MS;
+        return track.guards.some(near) || track.hurts.some((hurt) => near(hurt.t) && this.credited(owner, hurt));
+    }
+    credited(owner, hurt) {
+        return owner.dealt.some((dealt) => dealt.t >= hurt.t - ReplayHitRecord.CREDIT_BEFORE_MS && dealt.t <= hurt.t + ReplayHitRecord.CREDIT_AFTER_MS && dealt.amount >= hurt.amount * ReplayHitRecord.CREDIT_SHARE);
+    }
+    strikeGap(track, owner, flight, now) {
+        let best = Number.POSITIVE_INFINITY;
+        ReplayHitRecord.LEADS_MS.forEach((lead) => {
+            const contact = this.contactAt(track, flight, now, lead);
+            if (contact === null)
+                return;
+            track.hurts.forEach((hurt) => {
+                const late = hurt.t - contact;
+                if (late < -ReplayHitRecord.STRUCK_BEFORE_MS || late > ReplayHitRecord.STRUCK_AFTER_MS || !this.credited(owner, hurt))
+                    return;
+                best = Math.min(best, Math.abs(late - ReplayHitRecord.USUAL_LAG_MS));
+            });
+        });
+        return best;
+    }
+    contactAt(track, flight, now, lead) {
+        let from = flight.at(0);
+        for (let elapsed = 0; elapsed < flight.life + ReplayHitRecord.STEP_MS; elapsed += ReplayHitRecord.STEP_MS) {
+            const reached = Math.min(elapsed, flight.life), to = flight.at(reached), t = now + (reached - flight.elapsed) / flight.pace;
+            const spot = track.spotAt(t + lead);
+            if (spot && track.aliveAt(t) && flight.touches(from, to, track.id, spot))
+                return t;
+            from = to;
+        }
+        return null;
+    }
+}
+ReplayHitRecord.CLAIMS = "shotClaims/";
+ReplayHitRecord.STEP_MS = 16;
+ReplayHitRecord.LEADS_MS = [20, 60, 100, 140];
+ReplayHitRecord.TOUCHED_BEFORE_MS = 250;
+ReplayHitRecord.TOUCHED_AFTER_MS = 450;
+ReplayHitRecord.STRUCK_BEFORE_MS = 20;
+ReplayHitRecord.STRUCK_AFTER_MS = 260;
+ReplayHitRecord.USUAL_LAG_MS = 90;
+ReplayHitRecord.CREDIT_BEFORE_MS = 120;
+ReplayHitRecord.CREDIT_AFTER_MS = 700;
+ReplayHitRecord.CREDIT_SHARE = 0.5;
 class ReplayFreeCamera {
     constructor(port, isOn) {
         this.port = port;
@@ -782,6 +939,7 @@ class ReplaySession {
         this.speed = 1;
         this.file = null;
         this.marks = [];
+        this.hits = null;
         this.pos = 0;
         this.cursor = 0;
         this.paused = false;
@@ -804,12 +962,16 @@ class ReplaySession {
     kills() {
         return this.marks;
     }
+    victimInsteadOf(touchedId, flight) {
+        return this.hits ? this.hits.victimInsteadOf(touchedId, flight, this.pos) : "";
+    }
     get controlsView() {
         return this.controls;
     }
     begin(file, followUid) {
         this.file = file;
         this.marks = ReplayTimeline.marks(file);
+        this.hits = new ReplayHitRecord(file, (packed) => this.port.bodyFacts(packed));
         this.speed = 1;
         this.paused = false;
         this.view.pick(ReplayViewPicker.AUTO);
@@ -933,6 +1095,9 @@ class ArenaReplayCenter {
     }
     cameraFrame() {
         return this.session.cameraFrame();
+    }
+    victimInsteadOf(touchedId, flight) {
+        return this.active() ? this.session.victimInsteadOf(touchedId, flight) : "";
     }
     watchRoom(ref, subscribe) {
         if (this.active())
