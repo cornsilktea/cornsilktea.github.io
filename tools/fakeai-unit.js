@@ -177,7 +177,7 @@ class FakeAiUnit {
     ref.press(4, { k: "task", s: 2, w: 3, n: 0 }, 7.5);
     this.check("감별사 출동 전 임무는 거부", match.gauge === 0);
     ref.press(4, { k: "task", s: 2, w: 3, n: 1 }, 10);
-    this.check("임무 +1, 2초 뒤 번쩍", match.gauge === 1 && match.flashingAt(11.9).length === 0 && match.flashingAt(12.1)[0].station === 2);
+    this.check("임무 +1, 끝낸 순간 번쩍", match.gauge === 1 && match.flashingAt(9.9).length === 0 && match.flashingAt(10)[0].station === 2 && match.flashingAt(10 + K.FaBalance.FLASH_SECONDS).length === 0);
     ref.press(4, { k: "task", s: 2, w: 3, n: 2 }, 10.5);
     ref.press(4, { k: "task", s: 7, w: 3, n: 3 }, 20);
     ref.press(0, { k: "task", s: 2, w: 3, n: 1 }, 20);

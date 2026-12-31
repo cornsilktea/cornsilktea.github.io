@@ -27,7 +27,7 @@ class FaBalance {
   static readonly INTRO_SECONDS = 4;
   static readonly GATE_SECONDS = 8;
   static readonly LAST_SECONDS = 15;
-  static readonly GAUGE = 27;
+  static readonly GAUGE = 25;
   static readonly TASK_GAIN = 1;
   static readonly MISS_GAIN = 1;
   static readonly CATCH_LOSS = 2;
@@ -41,7 +41,7 @@ class FaBalance {
   static readonly SAME_BODY_SECONDS = 0.6;
   static readonly RESPAWN_SECONDS = 5;
   static readonly REBOOT_SECONDS = 2.5;
-  static readonly FLASH_DELAY = 2;
+  static readonly FLASH_DELAY = 0;
   static readonly FLASH_SECONDS = 1.6;
   static readonly SCAN_RADIUS = 6.8;
   static readonly SCAN_EVERY = 15;
