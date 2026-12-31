@@ -317,7 +317,7 @@ class ReplayBodyTrack {
         if (last) {
             const before = last.facts;
             if (facts.taken > before.taken)
-                this.hurts.push({ t, amount: facts.taken - before.taken, shotId: "" });
+                this.hurts.push({ t, amount: facts.taken - before.taken, fatal: before.alive && !facts.alive, shotId: "" });
             if (facts.dealt > before.dealt)
                 this.dealt.push({ t, amount: facts.dealt - before.dealt });
             if (facts.blocked > before.blocked || (before.shield && !facts.shield))
@@ -398,6 +398,18 @@ class ReplayHitRecord {
         if (closest)
             closest.hurt.shotId = flight.id;
         return victim;
+    }
+    felledBy(fallenId, flight, now) {
+        const claimed = this.claims.get(flight.id);
+        if (claimed)
+            return claimed === fallenId;
+        const fallen = this.tracks.get(fallenId), owner = this.tracks.get(flight.owner);
+        if (!fallen || !owner)
+            return false;
+        const blow = fallen.hurts.find((hurt) => hurt.fatal && hurt.t <= now && hurt.t >= now - ReplayHitRecord.TOUCHED_BEFORE_MS && this.isFreeFor(hurt, flight) && this.credited(owner, hurt));
+        if (blow)
+            blow.shotId = flight.id;
+        return !!blow;
     }
     seat(bySeat, id, seat) {
         if (!seat || !seat.slot || ReplayUploaderChoice.TEAMS.indexOf(String(seat.team)) < 0)
@@ -975,6 +987,9 @@ class ReplaySession {
     victimInsteadOf(touchedId, flight) {
         return this.hits ? this.hits.victimInsteadOf(touchedId, flight, this.pos) : "";
     }
+    felledBy(fallenId, flight) {
+        return !!this.hits && this.hits.felledBy(fallenId, flight, this.pos);
+    }
     get controlsView() {
         return this.controls;
     }
@@ -1108,6 +1123,9 @@ class ArenaReplayCenter {
     }
     victimInsteadOf(touchedId, flight) {
         return this.active() ? this.session.victimInsteadOf(touchedId, flight) : "";
+    }
+    felledBy(fallenId, flight) {
+        return this.active() && this.session.felledBy(fallenId, flight);
     }
     watchRoom(ref, subscribe) {
         if (this.active())

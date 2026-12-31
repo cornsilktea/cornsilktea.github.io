@@ -33,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123101">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2026123102">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123101">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2026123102">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -326,7 +326,7 @@
 <script charset="utf-8" src="common/account-match-kit.js?v=20261226back"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261230a"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261231b"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20261231c"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-names.js?v=20261221a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-battle-versus.js?v=20261210a"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3" data-arena-war></script>
@@ -2206,7 +2206,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2026123101;
+    static NUMBER = 2026123102;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -10609,7 +10609,8 @@ SinglePassMaterials.enable(THREE);
       var list = services.targets.everyone(t);
       for (var i = 0; i < list.length; i++) {
         var T = list[i];
-        if (!T || !T.alive || T.id === d.owner || T.team === d.team || (p.shownHit && p.shownHit[T.id])) continue;
+        if (!T || T.id === d.owner || T.team === d.team || (p.shownHit && p.shownHit[T.id])) continue;
+        if (!T.alive) { if (services.shotReplayTruth.felled(p, T, a, b, e)) { this.showStop(p, T, t); return; } continue; }
         if (services.projectiles.touches(p, a, b, T)) {
           if (d.pierced) { (p.shownHit = p.shownHit || {})[T.id] = 1; if (!services.match.me || services.match.me.team === T.team || services.vision.visibleTo(T, services.match.me, t)) { services.fxView.spark(T.x, T.y, services.fxView.orbHitColor(d), 1); services.charTypes.of(d.ownerCharacterType).onShotHitShown(d, T); } continue; }
           if (services.shotReplayTruth.passesBy(p, T, e)) continue;
@@ -10638,6 +10639,9 @@ SinglePassMaterials.enable(THREE);
     }
     reached(p, elapsed) { var T = p.struckId ? this.services.targets.ent(p.struckId) : null;
       return T && (elapsed >= p.life || p.sp * elapsed / 1000 >= this.services.shotClaims.contactAlong(p, T)) ? T : null;
+    }
+    felled(p, T, from, to, elapsed) { var services = this.services;
+      return services.replay.active() && !p.path && !p.d.pierced && !p.struckId && services.projectiles.touches(p, from, to, T) && services.replay.felledBy(T.id, this.flightOf(p, elapsed));
     }
     flightOf(p, elapsed) { var services = this.services, projectiles = services.projectiles;
       return { id: p.id, owner: p.d.owner, team: p.d.team, elapsed: elapsed, life: p.life, pace: services.clock.scale,
