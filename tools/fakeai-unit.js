@@ -118,6 +118,7 @@ class FakeAiUnit {
     const poses = new Map(), match = this.match(77, this.humans(8), { pose: (seat) => poses.get(seat) || null }), radar = new K.FaRadar(K.FaBalance.SCAN_RADIUS);
     for (let seat = 2; seat < 8; seat++) poses.set(seat, { x: seat < 4 ? 3 : 24, z: 0, dir: 0, motion: 0 });
     const from = { x: 0, z: 0, dir: 0, motion: 0 }, first = K.FaRadar.startOf(1), show = first + K.FaBalance.SCAN_SWEEP;
+    this.check("다음 탐지까지 남은 시간", K.FaRadar.nextAt(0) === first && K.FaRadar.nextAt(first - 0.01) === first && K.FaRadar.nextAt(first) === K.FaRadar.startOf(2) && K.FaRadar.nextAt(K.FaBalance.MATCH_SECONDS - 1) === null);
     this.check("출동 직후에는 알림 없음", radar.watch(match, 0, from, 9) === null && radar.unmasked(match, 9).length === 0);
     this.check("원이 퍼지는 동안은 아직", radar.watch(match, 0, from, first + 0.1) === null && radar.unmasked(match, first + 0.1).length === 0);
     poses.set(4, { x: 2, z: 0, dir: 0, motion: 0 });

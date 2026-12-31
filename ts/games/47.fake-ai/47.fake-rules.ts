@@ -27,7 +27,7 @@ class FaBalance {
   static readonly INTRO_SECONDS = 4;
   static readonly GATE_SECONDS = 8;
   static readonly LAST_SECONDS = 15;
-  static readonly GAUGE = 25;
+  static readonly GAUGE = 27;
   static readonly TASK_GAIN = 1;
   static readonly MISS_GAIN = 1;
   static readonly CATCH_LOSS = 2;
@@ -44,7 +44,7 @@ class FaBalance {
   static readonly FLASH_DELAY = 2;
   static readonly FLASH_SECONDS = 1.6;
   static readonly SCAN_RADIUS = 6.8;
-  static readonly SCAN_EVERY = 12;
+  static readonly SCAN_EVERY = 15;
   static readonly SCAN_SWEEP = 0.6;
   static readonly SCAN_SHOW = 3;
   static readonly UNMASK_SECONDS = 1;
@@ -433,6 +433,11 @@ class FaRadar {
   constructor(private readonly radius: number, private readonly onSweep: (pose: FaPose) => void = () => undefined) {}
 
   static startOf(pulse: number): number { return FaBalance.GATE_SECONDS + pulse * FaBalance.SCAN_EVERY; }
+
+  static nextAt(time: number): number | null {
+    const pulse = Math.max(1, Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY) + 1), at = FaRadar.startOf(pulse);
+    return at < FaBalance.MATCH_SECONDS ? at : null;
+  }
 
   watch(match: FaMatch, seat: number, pose: FaPose, time: number): number | null {
     const pulse = Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY), age = time - FaRadar.startOf(pulse);

@@ -12,7 +12,7 @@ FaBalance.FINAL_HOLD = 0.6;
 FaBalance.INTRO_SECONDS = 4;
 FaBalance.GATE_SECONDS = 8;
 FaBalance.LAST_SECONDS = 15;
-FaBalance.GAUGE = 25;
+FaBalance.GAUGE = 27;
 FaBalance.TASK_GAIN = 1;
 FaBalance.MISS_GAIN = 1;
 FaBalance.CATCH_LOSS = 2;
@@ -29,7 +29,7 @@ FaBalance.REBOOT_SECONDS = 2.5;
 FaBalance.FLASH_DELAY = 2;
 FaBalance.FLASH_SECONDS = 1.6;
 FaBalance.SCAN_RADIUS = 6.8;
-FaBalance.SCAN_EVERY = 12;
+FaBalance.SCAN_EVERY = 15;
 FaBalance.SCAN_SWEEP = 0.6;
 FaBalance.SCAN_SHOW = 3;
 FaBalance.UNMASK_SECONDS = 1;
@@ -420,6 +420,10 @@ class FaRadar {
         this.found = [];
     }
     static startOf(pulse) { return FaBalance.GATE_SECONDS + pulse * FaBalance.SCAN_EVERY; }
+    static nextAt(time) {
+        const pulse = Math.max(1, Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY) + 1), at = FaRadar.startOf(pulse);
+        return at < FaBalance.MATCH_SECONDS ? at : null;
+    }
     watch(match, seat, pose, time) {
         const pulse = Math.floor((time - FaBalance.GATE_SECONDS) / FaBalance.SCAN_EVERY), age = time - FaRadar.startOf(pulse);
         if (pulse < 1 || age >= FaBalance.SCAN_SWEEP + FaBalance.SCAN_SHOW) {
