@@ -155,6 +155,46 @@ html.notchCleared { --sl: 12px; --sr: 12px; }
   .dfRole { font-size: 11px; margin-bottom: 2px; } .dfDetail .ultDesc, .dfDetail .ultDesc b { font-size: 11px; line-height: 1.35; }
   .dfTradeBox { grid-area: 2 / 2; z-index: 4; align-self: end; }
 
+  .sharedBan .draftCols { grid-template-rows: var(--ico) 32px minmax(0, 1fr) !important; row-gap: 7px !important; }
+  .sharedBan .dfTeamCard .team { grid-row: 3; padding: 5px; } .sharedBan .dfTeamCard .slot .pk { letter-spacing: -.08em; }
+  .sharedBan .dfCharCol, .sharedBan .dfTradeBox { grid-row: 3; }
+  .banHead, .specDraft .banHead { grid-area: 2 / 1 / 3 / 4; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
+  .banTeam, .specDraft .banTeam { width: 62px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .banTeam.b { text-align: left; } .banTeam.r { text-align: right; }
+  .banBox { display: flex; align-items: center; gap: 8px; height: 32px; min-height: 0; padding: 0 8px; border-radius: 8px; background: rgba(16,24,19,.82); }
+  .banBox em { flex: none; margin: 0; font-size: 11px; }
+  .banNote { flex: 1 1 auto; padding: 0; font-size: 13px; white-space: nowrap; }
+  .banChips, .specDraft .banChips { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  .banChip, .specDraft .banChip { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; }
+  .banChip .pface, .specDraft .banChip .pface { flex: none; width: 26px; max-width: none; height: 26px; margin: 0; }
+  .banChip b, .specDraft .banChip b { font-size: 11px; line-height: 14px; letter-spacing: -.6px; }
+
+  #scrDraft.specDraft { padding-top: 8px; padding-bottom: 8px; }
+  #scrDraft.specDraft .draftCols { height: calc(100dvh - 16px); min-height: 0; }
+  #scrDraft.specDraft .draftLeft { display: flex !important; gap: 7px; min-height: 0; width: 100%; }
+  #scrDraft.specDraft .dfTeamCard { display: none !important; }
+  #scrDraft.specDraft .dfTopCard { flex: none; flex-wrap: nowrap; height: var(--ico); overflow: visible; }
+  #scrDraft.specDraft .dfTopCard::before { display: none; }
+  #scrDraft.specDraft .dfTitle { order: 4; font-size: 0; } #scrDraft.specDraft .dfTitle .dfRoomCode { margin: 0; }
+  #scrDraft.specDraft .dfMap { order: 3; font-size: 13px; }
+  #scrDraft.specDraft .dfSteps { order: 2; flex: 1 1 0; } #scrDraft.specDraft .dfSteps span { padding: 6px 0; }
+  #scrDraft.specDraft .dfTimer { order: 1; font-size: 28px; }
+  #scrDraft.specDraft .dfBar { bottom: -5px; height: 3px; }
+  .specDraft .banHead { flex: none; }
+  .sdv { column-gap: 16px; margin-top: 0; } .sdv-vs { font-size: 13px; padding: 1px 6px; margin-top: -11px; }
+  .sdv-side { gap: 5px; padding: 5px; } .sdv-rows { gap: 5px; } .sdv-player { gap: 5px; }
+  .sdv-mosts { gap: 3px; } .sdv-most { flex: 0 1 60px; gap: 0; padding: 2px 1px; }
+  .sdv-most .sdv-face { width: min(34px, 9vh); height: min(34px, 9vh); } .sdv-most.banned .sdv-face::after { font-size: 26px; }
+  .sdv-most b, .sdv-most em { font-size: 11px; line-height: 14px; letter-spacing: -.5px; } .sdv-most small { font-size: 9px; letter-spacing: -.5px; } .sdv-rate { gap: 1px; }
+  .sdv-none { font-size: 12px; }
+  .sdv-slot, .sdv-side.red .sdv-slot { width: 134px; min-height: 0; column-gap: 5px; padding: 3px 6px; }
+  .sdv-slot .sdv-nick { font-size: 14px; } .sdv-slot .sdv-label { font-size: 11px; }
+  .sdv-slot .sdv-face { width: min(42px, 100cqh); }
+
+  #banReveal { gap: 8px; padding: 0 var(--sr) 0 var(--sl); }
+  #banReveal h2 { padding-bottom: 4px; border-bottom-width: 3px; font-size: 24px; }
+  .brSide h3 { margin-bottom: 6px; font-size: 17px; } .brNick { margin-bottom: 4px; font-size: 13px; }
+  .brSeat { width: min(12vw, 30vh); } .brCard b { padding: 5px 2px 6px; }
+
   .tbv-curtain { padding: 6px var(--sr) 6px var(--sl); }
   .tbv-head { display: inline-block; font-size: 17px; } .tbv-curtain-in { text-align: center; } .tbv { text-align: left; }
   .tbv-map { margin: 0 0 5px; font-size: 14px; }
@@ -178,7 +218,8 @@ html.notchCleared { --sl: 12px; --sr: 12px; }
   .modalBox { padding: 10px 12px; max-height: calc(100dvh - 16px) !important; overflow-y: auto; }
 
   .dfTeamCard .dfSlots { --face: 38px; --nick-size: 13px; --label-size: 10px; --line: 16px; --line-gap: 1px; }
-  .dfTeamCard .dfSlots .slot { padding: 0 5px; gap: 4px; }
+  .dfTeamCard .dfSlots .slot { padding: 0 4px 0 2px; gap: 2px; }
+  .dfTeamCard .dfSlots .slot .dfNick { padding: 0 2px; letter-spacing: -.05em; } .dfTeamCard .dfSlots .slot .pk.picked b, .dfTeamCard .dfSlots .slot .pk:not(.picked) { padding-left: 4px; }
   .dfTeamCard .slot .me { display: none; }
   #scrStart .charHead { padding-right: calc(var(--ico) + 14px); }
   #scrStart .charCard, #scrLobby .charCard { flex-basis: 84px; } #scrStart .cardIn, #scrLobby .cardIn { height: 112px !important; }
@@ -186,6 +227,7 @@ html.notchCleared { --sl: 12px; --sr: 12px; }
   #scrStart .charCard img, #scrLobby .charCard img { height: 74px !important; } .charCard .nm { font-size: 13px !important; }
   #scrStart .roleTag, #scrLobby .roleTag { flex-basis: 58px !important; } .roleTag i { font-size: 18px; } .roleTag b { font-size: 12px; } .roleTag small { font-size: 9px; margin: 0; }
 }
+@media (max-height: 500px) and (max-width: 760px) and (orientation: landscape) { .sdv-most small { display: none; } .sdv-most b { font-size: 9px; } }
 @media (max-height: 310px) and (orientation: landscape) { .spBar { height: 11px; } .spBar span { line-height: 11px; font-size: 9px; } .spCard { padding: 3px 6px; } .spName { line-height: 13px; } }
 @media (max-height: 325px) and (orientation: landscape) {
   .screen .card { padding: 6px 10px; }
