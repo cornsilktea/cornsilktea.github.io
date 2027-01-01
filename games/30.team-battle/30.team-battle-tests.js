@@ -3270,6 +3270,11 @@ class ResultCollector {
     } finally { scr.hidden = saved.hidden; scr.className = saved.cls; feed.innerHTML = saved.feed; specR.hidden = saved.specHidden; }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "오른쪽 끝 정렬, 선수 4줄·높이 절반 이하, 관전은 카드 위까지");
   });
+  run(FLOWG, "닉네임 창: 이름이 없으면 켤 때 뜨지만, 로그인 없는 다시보기 공유 주소에서는 뜨지 않는가", function (done) {
+    var asked = function (name, search) { var opened = 0; Object.getPrototypeOf(api.NICK).askAtLaunch.call({ name: name, openNick: function () { opened++; } }, search); return opened; };
+    var got = [asked("", "?c=1-1"), asked("", "?c=watch&share=a_1"), asked("가나", "?c=1-1")].join();
+    done(got === "1,0,0" ? "pass" : "fail", got);
+  });
   run(FLOWG, "큰 글자 경기 화면: 관전·선수가 같은 크기를 쓰고, 화면 크기에 비례하며, 빔프로젝터 버튼이 없는가", function (done) {
     var bad = [], S = api.HUD_SCALE, scaleOf = S.constructor.of, bars = api.HUD_BARS, savedMe = api.MATCH.me;
     if (document.getElementById("btnProjector")) bad.push("빔프로젝터 버튼이 남아 있음");

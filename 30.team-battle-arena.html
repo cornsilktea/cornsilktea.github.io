@@ -33,8 +33,8 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2027010104">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2027010104">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2027010105">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2027010105">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -957,6 +957,7 @@ SinglePassMaterials.enable(THREE);
       return before;
     }
     openNick() { CharacterMakerDialog.requestOpen(); }
+    askAtLaunch(search) { if (!this.name && !SharedReplayAddress.keyIn(search)) this.openNick(); }
     askFirst() { var services = this.services;
       if (this.name) return true;
       services.lobby.startMsg(PlayerProfile.NICK_REQUIRED_NOTICE);
@@ -2191,7 +2192,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2027010104;
+    static NUMBER = 2027010105;
     static FILE = "games/30.team-battle/build.json";
     static MEMO_KEY = "tba_build_v1";
   }
@@ -20203,7 +20204,7 @@ SinglePassMaterials.enable(THREE);
       startGame: services.launcher.startGame.bind(services.launcher), launchMatch: services.launcher.launchMatch.bind(services.launcher), practiceSpots: services.launcher.practiceSpots.bind(services.launcher), PRACTICE_BOTS: PracticeMode.BOTS, leavePractice: services.practice.leavePractice.bind(services.practice), fillPracticeGauge: services.practice.fillPracticeGauge.bind(services.practice),
       openPracticeChars: services.practice.openPracticeChars.bind(services.practice), changePracticeChar: services.practice.changePracticeChar.bind(services.practice), renderPracticeModal: services.practice.renderPracticeModal.bind(services.practice), showScreen: services.screens.showScreen.bind(services.screens),
       statsPct: services.statsView.statsPct.bind(services.statsView), statsRateCell: services.statsView.statsRateCell.bind(services.statsView), banPickCell: services.statsView.banPickCell.bind(services.statsView), kdaCell: services.statsView.kdaCell.bind(services.statsView), statsRowsHtml: services.statsView.statsRowsHtml.bind(services.statsView), loadStats: services.statsView.loadStats.bind(services.statsView), mapShotSrc: services.arenaMap.shotSrc.bind(services.arenaMap), statsPatchNow: function () { return services.statsView.patch; },
-      sfx: services.sound.sfx.bind(services.sound), killSound: services.sound.killSound.bind(services.sound), audio: services.sound.audio.bind(services.sound), openNick: services.nick.openNick.bind(services.nick), refreshNick: services.nick.refreshNick.bind(services.nick), nickNow: function () { return services.nick.name; }, NICK_MAX: PlayerProfile.MAX_NICK_LENGTH,
+      sfx: services.sound.sfx.bind(services.sound), killSound: services.sound.killSound.bind(services.sound), audio: services.sound.audio.bind(services.sound), openNick: services.nick.openNick.bind(services.nick), NICK: services.nick, refreshNick: services.nick.refreshNick.bind(services.nick), nickNow: function () { return services.nick.name; }, NICK_MAX: PlayerProfile.MAX_NICK_LENGTH,
       playable: services.catalog.playable.bind(services.catalog), pickable: services.catalog.pickable.bind(services.catalog), roleOf: services.catalog.roleOf.bind(services.catalog), roParticle: Korean.roParticle, josa: Korean.josa, charsInRole: services.catalog.charsInRole.bind(services.catalog), isMelee: services.catalog.isMelee.bind(services.catalog), charImgSrc: services.catalog.charImgSrc.bind(services.catalog),
       ultDesc: services.skilltext.ultDesc.bind(services.skilltext), passiveDesc: services.skilltext.passiveDesc.bind(services.skilltext), basicDesc: services.skilltext.basicDesc.bind(services.skilltext), skillBlocks: services.skilltext.skillBlocks.bind(services.skilltext), statTable: services.skilltext.statTable.bind(services.skilltext), roleGaugeText: services.skilltext.roleGaugeText.bind(services.skilltext), gaugeTextOf: services.skilltext.gaugeTextOf.bind(services.skilltext), num: services.skilltext.num.bind(services.skilltext), secs: services.skilltext.secs.bind(services.skilltext), shownSpeed: services.skilltext.shownSpeed.bind(services.skilltext),
       attackText: services.skilltext.attackText.bind(services.skilltext), pctOf: services.skilltext.pctOf.bind(services.skilltext), slowPct: services.skilltext.slowPct.bind(services.skilltext), healCutPct: services.skilltext.healCutPct.bind(services.skilltext), ultSpeedUpText: services.skilltext.ultSpeedUpText.bind(services.skilltext), teamHitColor: CharacterType.teamHitColor,
@@ -20898,7 +20899,7 @@ SinglePassMaterials.enable(THREE);
     services.nick.refreshNick();
     services.screens.showScreen("start");
     if (!services.backend.db) services.lobby.startMsg("온라인 연결을 준비하지 못했어요. 인터넷 연결을 확인해 주세요.");
-    if (!services.nick.name) services.nick.openNick();
+    services.nick.askAtLaunch(location.search);
     new ClassroomRoute(services).open();
     if (!Environment.SILENT_RUN) new FullscreenKeeper(document).watch();
     services.loop.start();
