@@ -435,7 +435,7 @@ class ReplayStore {
         return ReplayStore.FOLDER + key + ".gz";
     }
     async upload(key, blob) {
-        const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(ReplayStore.fileName(key));
+        const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(this.nameOf(key));
         const reply = await fetch(url, { method: "POST", headers: await this.headers({ "Content-Type": ReplayStore.MIME }), body: blob });
         if (!reply.ok)
             throw new Error("upload " + reply.status);
@@ -453,12 +453,15 @@ class ReplayStore {
         if (!reply.ok && reply.status !== 404)
             throw new Error("remove " + reply.status);
     }
+    nameOf(key) {
+        return ReplayStore.fileName(key);
+    }
     objectUrl(key) {
-        return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(ReplayStore.fileName(key));
+        return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(this.nameOf(key));
     }
     async headers(extra) {
         const token = await this.token();
-        return Object.assign({ Authorization: "Firebase " + token }, extra);
+        return token ? Object.assign({ Authorization: "Firebase " + token }, extra) : extra;
     }
 }
 ReplayStore.HOST = "https://firebasestorage.googleapis.com/v0/b/";

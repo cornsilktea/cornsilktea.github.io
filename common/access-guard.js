@@ -163,11 +163,16 @@
     ? { id: "testserver", grade: 0, cls: 0, label: "테스트서버", test: true, testserver: true }
     : /[?&]c=teacher(?:&|$)/.test(location.search)
     ? { id: "teacher", grade: 0, cls: 0, label: "교사용", test: true, teacher: true }
+    : /[?&]c=watch(?:&|$)/.test(location.search)
+    ? { id: "watch", grade: 0, cls: 0, label: "다시보기 공유", test: true, watch: true }
     : null);
   /* 교사용 링크(?c=teacher, 2026-12-12): 제어판에서 30번 다시보기를 열 때 쓴다. 배포용(?c=test) 주소가 선생님 화면에 드러나
      학생에게 알려지지 않도록 따로 두었다. 잠금 값(portal/classes)은 보지 않고, 로그인한 계정이 선생님 계정일 때만 열린다.
      학생이 이 주소를 알아도 로그인 뒤 막힌다. 기록 등록은 배포용처럼 막는다(test:true). 선생님 uid 는 account-login.ts 의 ADMIN_UIDS 와 같다. */
   var TEACHER_UIDS = ["use16pcii5RbEATuPtWhRDArmoj2", "HFcjiyXAl1YWzm3AyrZmzo4uMdG3"];
+  /* 공유 링크(?c=watch&share=열쇠, 2027-01-01): 선생님이 제어판에서 고른 30번 다시보기 한 판만 로그인 없이 보여 준다.
+     잠금 값은 보지 않고, 30번이면서 share= 가 있을 때만 열린다. 그 밖의 자료에 ?c=watch 를 붙이면 잠긴다.
+     화면은 다시보기만 나오고 시작 화면·방은 가려진다(30.team-battle-shared-replay.ts 의 SharedReplayCurtain). */
   window.PORTAL_CLASS = klass;
   /* 대회서버(?c=contest)에서 들어온 자료는 반 목록이 아니라 대회서버 화면(contest.html)으로 돌아갑니다 */
   var homeHref = !klass ? "index.html"
@@ -430,6 +435,11 @@
       if (TEACHER_UIDS.indexOf(window.PORTAL_USER.uid) >= 0) unlock();
       else lock("🔒", "선생님 계정만 열 수 있는 주소예요",
                 "우리 반 링크로 들어와 주세요.");
+      return;
+    }
+    if (klass.watch) {
+      if (slug === "teambattle" && /[?&]share=[^&]/.test(location.search)) unlock();
+      else lock("🔒", "다시보기 공유 전용 주소예요", "받은 공유 링크를 그대로 열어 주세요.");
       return;
     }
     function read(path) {
