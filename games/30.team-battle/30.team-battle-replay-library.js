@@ -169,16 +169,19 @@ class ReplayLibraryRow {
         const side = (team) => match.players.filter((line) => line.team === team)
             .map((line) => (line.ai ? "🤖 " : "") + esc(line.name) + " <small>" + esc(labelOf(line.char)) + "</small>" + (line.left ? "(나감)" : "")).join(" · ");
         const replay = '<span class="rpl-replay" role="button" data-replay="' + index + '">' + ReplayLibraryRow.REPLAY_TEXT + "</span>";
+        const share = '<span class="rpl-share" role="button" data-share="' + index + '">' + ReplayLibraryRow.SHARE_TEXT + "</span>";
         return '<div class="rpl-item ' + ReplayLibraryRow.outcomeClass(match) + '" data-match="' + index + '">'
             + '<span class="rpl-head"><b>' + esc(ReplayLibraryRow.outcomeText(match)) + "</b><small>" + esc(RecentBlockList.whenText(match.at)) + "</small></span>"
             + '<span class="rpl-score"><span class="b">' + match.score[0] + '</span> : <span class="r">' + match.score[1] + "</span></span>"
             + '<span class="rpl-teams"><span><i class="b">' + esc(ReplayLibraryRow.teamName(match, 0)) + "</i>" + side(0) + "</span>"
             + '<span><i class="r">' + esc(ReplayLibraryRow.teamName(match, 1)) + "</i>" + side(1) + "</span></span>"
-            + replay + "</div>"
+            + '<span class="rpl-acts">' + replay + share + "</span></div>"
+            + '<div class="rpl-sharebox" data-sharebox="' + index + '" hidden></div>'
             + '<div class="rpl-detail" data-detail="' + index + '" hidden></div>';
     }
 }
 ReplayLibraryRow.REPLAY_TEXT = "▶ 다시보기";
+ReplayLibraryRow.SHARE_TEXT = "공유 링크";
 class ReplayLibraryPager {
     static pageCount(total) {
         return Math.max(1, Math.ceil(total / ReplayLibraryPager.PAGE));
@@ -250,6 +253,11 @@ class ReplayLibraryPanel {
                     this.look.openReplay(match.id);
                 return;
             }
+            const share = ReplayLibraryPanel.closest(event, "[data-share]");
+            if (share) {
+                this.toggleShare(Number(share.getAttribute("data-share")));
+                return;
+            }
             const row = ReplayLibraryPanel.closest(event, "[data-match]");
             if (row)
                 this.toggleDetail(Number(row.getAttribute("data-match")));
@@ -316,6 +324,15 @@ class ReplayLibraryPanel {
         parts.older.textContent = this.filter.active() ? ReplayLibraryPanel.OLDER_SEARCH : ReplayLibraryPanel.OLDER;
         parts.refresh.disabled = this.loading;
     }
+    toggleShare(index) {
+        const holder = this.parts.list.querySelector('[data-sharebox="' + index + '"]');
+        const match = this.shown[index];
+        if (!holder || !match || !this.look.openShare)
+            return;
+        holder.hidden = !holder.hidden;
+        if (!holder.hidden)
+            this.look.openShare(match.id, holder);
+    }
     toggleDetail(index) {
         const holder = this.parts.list.querySelector('[data-detail="' + index + '"]');
         const match = this.shown[index];
@@ -369,6 +386,12 @@ ReplayLibraryPanel.STYLE = [
     ".rpl-teams i{font-style:normal;margin-right:6px;}",
     ".rpl-teams small{font-weight:400;opacity:.7;}",
     ".rpl-replay{padding:5px 12px;border-radius:999px;background:#D97B4F;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;}",
+    ".rpl-acts{display:flex;flex-direction:column;gap:5px;text-align:center;}",
+    ".rpl-share{padding:4px 12px;border-radius:999px;border:1px solid #D97B4F;color:#D97B4F;font-size:13px;font-weight:800;white-space:nowrap;}",
+    ".rpl-sharebox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(217,123,79,.5);}",
+    ".rpl-sharebox[hidden]{display:none;}",
+    ".rpl-sharebox input{flex:1 1 320px;min-width:0;}",
+    ".rpl-sharebox p{flex-basis:100%;margin:0;font-size:13px;}",
     ".rpl-detail{margin:0 0 6px;}",
     ".rpl-pager{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:10px;}",
     ".rpl-pager button.on{background:#D97B4F;color:#fff;border-color:#D97B4F;}",

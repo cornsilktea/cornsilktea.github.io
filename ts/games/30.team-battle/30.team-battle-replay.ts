@@ -1295,7 +1295,21 @@ class ArenaReplayCenter {
     if (after) after();
   }
 
+  private openShared(key: string): void {
+    void new SharedReplayVisit(key, (file, afterClose) => {
+      this.afterClose = afterClose;
+      try {
+        this.play(file, "");
+      } catch (error) {
+        console.warn("replay play", error);
+        this.session.close();
+      }
+    }).start();
+  }
+
   openFromAddress(): void {
+    const shared = SharedReplayAddress.keyIn(location.search);
+    if (shared) { this.openShared(shared); return; }
     const found = ArenaReplayCenter.URL_KEY.exec(location.search);
     if (!found) return;
     const key = decodeURIComponent(found[1]);

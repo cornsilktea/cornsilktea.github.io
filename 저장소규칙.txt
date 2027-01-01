@@ -5,6 +5,8 @@ rules_version = '2';
 // - 올리기: 학교 계정(@dongma.sen.ms.kr, 이메일 확인)과 교사 계정 둘만(교사 혼자 + AI 판도 녹화되게, 2026-12-12), 같은 이름 파일이 없을 때만(덮어쓰기 금지), gzip 2MB 미만만.
 // - 지우기: 교사 계정 둘만(경기 보관소 1만 경기 정리 때 제어판이 지운다).
 // - 45번 11대11 아레나 녹화(2026-12-18)는 replays/arenawar/ 에 같은 규칙으로, 22명이라 4MB 미만까지 받는다.
+// - 공유 링크(2027-01-01): replays/shared/ 에는 선생님이 제어판에서 고른 경기의 이름을 가린 사본만 들어간다. 주소를 아는 사람은 로그인 없이 읽고(목록 보기는 금지),
+//   올리기·지우기는 교사 계정 둘만 한다.
 // - 그 밖의 경로는 모두 막는다.
 service firebase.storage {
   match /b/{bucket}/o {
@@ -30,6 +32,16 @@ service firebase.storage {
             || request.auth.uid == 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')
         && resource == null
         && request.resource.size < 4 * 1024 * 1024
+        && request.resource.contentType == 'application/gzip';
+      allow delete: if request.auth != null
+        && (request.auth.uid == 'use16pcii5RbEATuPtWhRDArmoj2' || request.auth.uid == 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3');
+    }
+    match /replays/shared/{file} {
+      allow get: if true;
+      allow create: if request.auth != null
+        && (request.auth.uid == 'use16pcii5RbEATuPtWhRDArmoj2' || request.auth.uid == 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3')
+        && resource == null
+        && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType == 'application/gzip';
       allow delete: if request.auth != null
         && (request.auth.uid == 'use16pcii5RbEATuPtWhRDArmoj2' || request.auth.uid == 'HFcjiyXAl1YWzm3AyrZmzo4uMdG3');

@@ -454,7 +454,7 @@ class ReplayStore {
   }
 
   async upload(key: string, blob: Blob): Promise<void> {
-    const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(ReplayStore.fileName(key));
+    const url = ReplayStore.HOST + this.bucket + "/o?uploadType=media&name=" + encodeURIComponent(this.nameOf(key));
     const reply = await fetch(url, { method: "POST", headers: await this.headers({ "Content-Type": ReplayStore.MIME }), body: blob });
     if (!reply.ok) throw new Error("upload " + reply.status);
   }
@@ -471,12 +471,16 @@ class ReplayStore {
     if (!reply.ok && reply.status !== 404) throw new Error("remove " + reply.status);
   }
 
-  private objectUrl(key: string): string {
-    return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(ReplayStore.fileName(key));
+  protected nameOf(key: string): string {
+    return ReplayStore.fileName(key);
+  }
+
+  protected objectUrl(key: string): string {
+    return ReplayStore.HOST + this.bucket + "/o/" + encodeURIComponent(this.nameOf(key));
   }
 
   private async headers(extra: Record<string, string>): Promise<Record<string, string>> {
     const token = await this.token();
-    return Object.assign({ Authorization: "Firebase " + token }, extra);
+    return token ? Object.assign({ Authorization: "Firebase " + token }, extra) : extra;
   }
 }

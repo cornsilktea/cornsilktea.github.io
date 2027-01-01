@@ -753,6 +753,7 @@
         <div id="replayLibBody" hidden>
           <p class="hint">
             대회모드 경기 중 <b>다시보기가 있는 경기만</b> 최신순으로 보여 줍니다. 경기를 누르면 결과표가 펼쳐지고, <b>▶ 다시보기</b>를 누르면 새 탭에서 경기를 다시 봅니다.
+            <b>공유 링크</b>를 누르면 로그인 없이 볼 수 있는 주소를 만들고 끝낼 수 있습니다(학생 이름은 가려짐).
             다시보기는 <b>사람이 3명 이상</b> 뛴 경기만 저장됩니다(AI 제외).
             반·캐릭터·이름 거르기는 <b>불러온 경기 안에서만</b> 찾습니다. 찾는 경기가 없으면 아래 버튼으로 더 오래된 경기를 불러오세요.
           </p>
@@ -878,9 +879,13 @@
 <script charset="utf-8" src="common/team-battle-role-book.js?v=20261230c"></script>
 <script charset="utf-8" src="common/account-match-kit.js?v=20261224a"></script>
 <script charset="utf-8" src="common/account-stats.js?v=20261212b"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20261230a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-match-store.js?v=20270101a"></script>
 <script charset="utf-8" src="games/45.arena-war/45.arena-war.js?v=3"></script>
-<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20261230a"></script>
+<!-- 다시보기 공유 링크(2027-01-01)가 녹화 파일을 풀고 이름을 가린 뒤 다시 묶느라 재생기의 파일 형식(ReplayFormat)과 경로 도구(LanPath)를 빌려 쓴다 -->
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay.js?v=20270101a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-shared-replay.js?v=20270101a"></script>
+<script charset="utf-8" src="games/30.team-battle/30.team-battle-replay-library.js?v=20270101a"></script>
 <script charset="utf-8" src="games/30.team-battle/teambattle-stats-repair.js?v=20261221b"></script>
 <script charset="utf-8" src="games/30.team-battle/patch-notes.js?v=20261127a"></script>
 <script charset="utf-8" src="games/30.team-battle/30.team-formation.js?v=20261109b"></script>
@@ -3600,6 +3605,12 @@ class ReplayLibraryLinks {
   static PAGE = "30.team-battle-arena.html?c=teacher&replay=";
   static open(key) { window.open(ReplayLibraryLinks.PAGE + encodeURIComponent(key), "_blank"); }
 
+  /* 공유 링크(2027-01-01 선생님 요청): 고른 경기만 이름·계정을 지운 사본으로 replays/shared/ 에 올리고 로그인 없는 주소(?c=watch&share=)를 준다. 공유 끝내기는 사본만 지운다 */
+  static openShare(key, holder) {
+    const token = () => auth.currentUser.getIdToken(), source = ReplayStore.forToken(token), shared = SharedReplayStore.withToken(token);
+    if (source && shared) void new ReplayShareBox(new ReplaySharer(source, shared), key, holder, location.href).open();
+  }
+
   /* 결과표는 학생 창과 같은 그림(StudentStatsWindow.boardOf)을 빌리되, 교사 목록에는 "내 결과"가 없으니 이긴 팀 첫 선수 기준으로 그리고 제목만 이긴 팀 이름으로 바꾼다 */
   static boardOf(match) {
     const winner = match.winner === 0 || match.winner === 1 ? match.winner : -1;
@@ -3628,7 +3639,8 @@ const replayLibPanel = new ReplayLibraryPanel(new AdminRestIo(), {
   chars: ReplayLibraryLinks.chars(),
   labelOf: (id) => StudentStatsWindow.roleOf(id).name,
   boardOf: (match) => ReplayLibraryLinks.boardOf(match),
-  openReplay: (key) => ReplayLibraryLinks.open(key)
+  openReplay: (key) => ReplayLibraryLinks.open(key),
+  openShare: (key, holder) => ReplayLibraryLinks.openShare(key, holder)
 });
 replayLibPanel.bind();
 /* 사람이 1~2명만 뛴 판은 다시보기를 저장하지 않는다(2026-12-30 선생님 요청, 기준은 ReplayKeepRule). 그 전에 저장된 것은 이 버튼으로 개수를 확인받고 지운다.
