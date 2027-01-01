@@ -1022,11 +1022,12 @@
   }
   @media (max-height: 500px) { html.arenaHud body.rp-on #scrGame .specPanel { bottom: 48px; } }
   @media (max-width: 1700px) { html.arenaHud #scrGame #hudTop.hasClassBlue ~ #hudRight #hudRoomCode, html.arenaHud #scrGame #hudTop.hasClassRed ~ #hudRight #hudRoomCode { display: none; } }
-  html.arenaHud #scrGame #endOv { --u: min(1vw, 1.78vh); padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px)); }
+  html.arenaHud #scrGame #endOv { --u: min(1vw, 1.62vh); padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px)); }
   html.arenaHud #scrGame #endOv .endBox > .scoreRow { display: flex; }
   html.arenaHud #scrGame #endOv .mvpBox { height: auto; overflow: visible; }
-  html.arenaHud #scrGame .endBtns button { height: max(38px, calc(3*var(--u))); font-size: max(14px, calc(1.4*var(--u))); }
+  html.arenaHud #scrGame .endBtns button { height: max(38px, calc(4.4*var(--u))); font-size: max(15px, calc(2*var(--u))); }
   body.rp-on:has(#endOv:not([hidden])) #rpViews { display: none; }
+  body:has(#endOv:not([hidden])) > :is([data-fps-meter], [data-fps-tail], [data-phase-meter]) { visibility: hidden; }
   @media (min-width: 1280px) and (min-height: 620px) {
   html.arenaHud body.rp-on #scrGame #endOv { --u: min(1vw, calc((100vh - 104px)*.0188)); }
   html.arenaHud body.rp-on #scrGame .endBtns { height: 84px; align-items: flex-end; justify-content: space-between; }
@@ -1037,16 +1038,20 @@
   @media (max-height: 500px) and (orientation: landscape) {
     html.arenaHud #scrGame #hudRoomCode { right: calc(50% + 208px*var(--hs)); max-width: calc(50vw - 12px - var(--sl) - 548px*var(--hs)); overflow: hidden; text-overflow: ellipsis; }
     html.arenaHud #scrGame #endOv { --u: min(1vw, 1.9vh); padding: 6px var(--sr) 6px var(--sl); }
-    html.arenaHud #scrGame .endBox { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 12px; }
+    html.arenaHud #scrGame .endBox { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 0 12px; padding: 6px 12px; }
+    html.arenaHud #scrGame #endReason { grid-row: 2; } html.arenaHud #scrGame #endStats { grid-row: 3; } html.arenaHud #scrGame #endStreak { grid-row: 4; } html.arenaHud #scrGame .boardWrap { grid-row: 5; }
+    html.arenaHud #scrGame #endReason, html.arenaHud #scrGame #endStats, html.arenaHud #scrGame #endStreak { padding-top: 3px; font-size: 12px; line-height: 15px; }
+    html.arenaHud #scrGame #endOv .mvpBox, html.arenaHud #scrGame #endOv .endBtns { grid-row: 6; }
     html.arenaHud #scrGame #endOv .endBox > .scoreRow { display: contents; }
     html.arenaHud #scrGame #endTitle { font-size: max(22px, calc(3.6*var(--u))); }
     html.arenaHud #scrGame .scoreRow div { font-size: 15px; gap: 8px; padding: 2px 6px; } html.arenaHud #scrGame .scoreRow b { font-size: 24px; }
     html.arenaHud #scrGame #endOv .scoreRow .sr { margin-right: calc(var(--ico) + 4px); }
-    html.arenaHud #scrGame .boardWrap { align-self: center; overflow: auto; }
-    html.arenaHud #scrGame .board { font-size: 13px; } html.arenaHud #scrGame .board th { font-size: 10px; } html.arenaHud #scrGame .board td { padding: clamp(0px, .9vh, 5px) 3px; } html.arenaHud #scrGame .board td.nm { font-size: 14px; } html.arenaHud #scrGame .board td.job { font-size: 11px; }
+    html.arenaHud #scrGame .boardWrap { align-self: stretch; display: grid; align-items: center; padding: 3px 0; overflow: auto; }
+    html.arenaHud #scrGame .board { font-size: 13px; } html.arenaHud #scrGame .board th { font-size: 10px; } html.arenaHud #scrGame .board td { padding: clamp(0px, 5vh - 14px, 7px) 3px; } html.arenaHud #scrGame .board td.nm { font-size: 14px; } html.arenaHud #scrGame .board td.job { font-size: 11px; }
     html.arenaHud #scrGame #endOv .mvpBox { height: 38px; overflow: hidden; padding: 2px 8px; } html.arenaHud #scrGame .mvpBox .mvpLab { font-size: 12px; } html.arenaHud #scrGame .mvpBox .mvpName { font-size: 19px; } html.arenaHud #scrGame .mvpBox .mvpName small { font-size: 12px; }
   }
   @media (max-height: 340px) and (orientation: landscape) {
+    html.arenaHud #scrGame #endReason, html.arenaHud #scrGame #endStats, html.arenaHud #scrGame #endStreak { padding-top: 1px; line-height: 13px; }
     html.arenaHud #scrGame #liveBoard td { line-height: 13px; }
     html.arenaHud #scrGame .specPanel { top: calc(var(--st) + 92px); gap: 2px; }
     html.arenaHud body.rp-on #scrGame .specPanel.blue { bottom: 6px; } html.arenaHud body.rp-on #scrGame .specPanel.red { bottom: 50px; }
