@@ -4,14 +4,15 @@ const root = path.join(__dirname, "..");
 
 class ReplayShareCheck {
   static FILES = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "common/lan-tree.js", "games/30.team-battle/30.team-battle-match-store.js", "games/30.team-battle/30.team-battle-replay.js", "games/30.team-battle/30.team-battle-shared-replay.js"];
-  static NAMES = ["ReplayStore", "ReplayFormat", "ReplayNameVeil", "SharedReplayStore", "SharedReplayAddress", "ReplaySharer", "ReplayShareBox"];
+  static NAMES = ["ReplayStore", "ReplayFormat", "ReplayNameVeil", "SharedReplayStore", "SharedReplayAddress", "ReplaySharer", "ReplayShareButton"];
 
   constructor() {
     this.passed = 0; this.failures = []; this.files = new Map(); this.requests = []; this.blocked = false;
     const storage = { getItem: () => null, setItem: () => undefined };
     const source = ReplayShareCheck.FILES.map((file) => fs.readFileSync(path.join(root, file), "utf8")).join("\n") + "\n;({" + ReplayShareCheck.NAMES.join(",") + "})";
-    this.K = vm.runInNewContext(source, { Event, CustomEvent, localStorage: storage, console: { warn: () => undefined }, URL, Blob, Response, CompressionStream, DecompressionStream, fetch: (url, options) => this.reply(url, options || {}),
-      window: { PORTAL_CONFIG: { STORAGE_BUCKET: "bucket" }, dispatchEvent: () => true, addEventListener: () => undefined, localStorage: storage, setTimeout } });
+    this.context = { Event, CustomEvent, localStorage: storage, console: { warn: () => undefined }, URL, Blob, Response, CompressionStream, DecompressionStream, fetch: (url, options) => this.reply(url, options || {}),
+      window: { PORTAL_CONFIG: { STORAGE_BUCKET: "bucket" }, dispatchEvent: () => true, addEventListener: () => undefined, localStorage: storage, setTimeout: (work) => setTimeout(work, 0) } };
+    this.K = vm.runInNewContext(source, this.context);
   }
 
   check(name, ok, detail) { if (ok) this.passed++; else this.failures.push(name + (detail === undefined ? "" : " — " + JSON.stringify(detail))); }
@@ -53,18 +54,37 @@ class ReplayShareCheck {
   async checkSharing() {
     const K = this.K, token = () => Promise.resolve("t"), source = K.ReplayStore.forToken(token), shared = K.SharedReplayStore.withToken(token), sharer = new K.ReplaySharer(source, shared);
     await source.upload("k1", await K.ReplayFormat.encode(ReplayShareCheck.sample()));
-    this.check("처음에는 공유 안 됨", !(await sharer.isShared("k1")));
     await sharer.share("k1");
-    this.check("사본은 공개 폴더에", this.files.has("replays/shared/k1.gz") && this.files.has("replays/teambattle/k1.gz") && await sharer.isShared("k1"));
+    this.check("사본은 공개 폴더에", this.files.has("replays/shared/k1.gz") && this.files.has("replays/teambattle/k1.gz"));
+    this.requests = [];
+    await sharer.share("k1");
+    this.check("이미 공유한 경기는 다시 올리지 않는다", this.requests.length === 1 && this.requests[0].method === "GET", this.requests);
     this.requests = [];
     const opened = await K.ReplayFormat.decode(await K.SharedReplayStore.forVisitor().download("k1"));
     this.check("방문자는 로그인 표 없이 받는다", opened.kind === "ok" && opened.file.init.players.a.nickname === "블루 1" && this.requests.length === 1 && !this.requests[0].signed, this.requests);
-    await sharer.stop("k1");
-    this.check("공유 끝내기는 사본만 지운다", !this.files.has("replays/shared/k1.gz") && this.files.has("replays/teambattle/k1.gz"));
-    const failure = async (work) => { try { await work(); return ""; } catch (error) { return K.ReplayShareBox.errorText(error); } };
-    this.check("파일이 없으면 만들지 않는다", await failure(() => sharer.share("none")) === K.ReplayShareBox.NO_FILE);
+    const failure = async (work) => { try { await work(); return ""; } catch (error) { return K.ReplayShareButton.errorText(error); } };
+    this.check("파일이 없으면 만들지 않는다", await failure(() => sharer.share("none")) === K.ReplayShareButton.NO_FILE);
     this.blocked = true;
-    this.check("규칙 게시 전에는 게시 안내", await failure(() => sharer.isShared("k1")) === K.ReplayShareBox.NEEDS_RULE, await failure(() => sharer.isShared("k1")));
+    this.check("규칙 게시 전에는 게시 안내", await failure(() => sharer.share("k1")) === K.ReplayShareButton.NEEDS_RULE, await failure(() => sharer.share("k1")));
+  }
+
+  async checkButton() {
+    const K = this.K, token = () => Promise.resolve("t"), sharer = new K.ReplaySharer(K.ReplayStore.forToken(token), K.SharedReplayStore.withToken(token));
+    const press = async (canCopy) => {
+      const attributes = {}, texts = [], note = {}, copied = [];
+      const button = { set textContent(text) { texts.push(text); }, getAttribute: (name) => attributes[name], setAttribute: (name, value) => { attributes[name] = value; }, removeAttribute: (name) => { delete attributes[name]; } };
+      this.context.navigator = { clipboard: { writeText: async (text) => { if (!canCopy) throw new Error("막힘"); copied.push(text); } } };
+      await new K.ReplayShareButton(sharer, button, note).press("k1", "https://cornsilktea.github.io/admin.html");
+      return { texts, note, copied, busy: attributes["aria-busy"] };
+    };
+    this.blocked = false; this.files.delete("replays/shared/k1.gz");
+    const good = await press(true);
+    this.check("한 번 누르면 만들고 복사한다", good.copied[0].endsWith("?c=watch&share=k1") && this.files.has("replays/shared/k1.gz") && good.note.hidden && !good.busy && good.texts.join() === [K.ReplayShareButton.MAKING, K.ReplayShareButton.COPIED, K.ReplayShareButton.IDLE].join(), good);
+    const manual = await press(false);
+    this.check("복사가 막히면 주소를 보여 준다", manual.note.textContent.includes("share=k1") && !manual.note.hidden && !manual.texts.includes(K.ReplayShareButton.COPIED), manual);
+    this.blocked = true;
+    const denied = await press(true);
+    this.check("실패하면 복사했다고 하지 않는다", denied.note.textContent === K.ReplayShareButton.NEEDS_RULE && !denied.texts.includes(K.ReplayShareButton.COPIED), denied);
   }
 
   checkAddress() {
@@ -74,7 +94,7 @@ class ReplayShareCheck {
   }
 
   async run() {
-    this.checkVeil(); await this.checkSharing(); this.checkAddress();
+    this.checkVeil(); await this.checkSharing(); await this.checkButton(); this.checkAddress();
     console.log("통과 " + this.passed + " / " + (this.passed + this.failures.length));
     this.failures.forEach((failure) => console.log("실패: " + failure));
     process.exit(this.failures.length ? 1 : 0);

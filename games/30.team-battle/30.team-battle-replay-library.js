@@ -176,12 +176,12 @@ class ReplayLibraryRow {
             + '<span class="rpl-teams"><span><i class="b">' + esc(ReplayLibraryRow.teamName(match, 0)) + "</i>" + side(0) + "</span>"
             + '<span><i class="r">' + esc(ReplayLibraryRow.teamName(match, 1)) + "</i>" + side(1) + "</span></span>"
             + '<span class="rpl-acts">' + replay + share + "</span></div>"
-            + '<div class="rpl-sharebox" data-sharebox="' + index + '" hidden></div>'
+            + '<div class="rpl-sharenote" data-sharenote="' + index + '" hidden></div>'
             + '<div class="rpl-detail" data-detail="' + index + '" hidden></div>';
     }
 }
 ReplayLibraryRow.REPLAY_TEXT = "▶ 다시보기";
-ReplayLibraryRow.SHARE_TEXT = "공유 링크";
+ReplayLibraryRow.SHARE_TEXT = "🔗 공유 링크";
 class ReplayLibraryPager {
     static pageCount(total) {
         return Math.max(1, Math.ceil(total / ReplayLibraryPager.PAGE));
@@ -255,7 +255,7 @@ class ReplayLibraryPanel {
             }
             const share = ReplayLibraryPanel.closest(event, "[data-share]");
             if (share) {
-                this.toggleShare(Number(share.getAttribute("data-share")));
+                this.pressShare(share);
                 return;
             }
             const row = ReplayLibraryPanel.closest(event, "[data-match]");
@@ -324,14 +324,11 @@ class ReplayLibraryPanel {
         parts.older.textContent = this.filter.active() ? ReplayLibraryPanel.OLDER_SEARCH : ReplayLibraryPanel.OLDER;
         parts.refresh.disabled = this.loading;
     }
-    toggleShare(index) {
-        const holder = this.parts.list.querySelector('[data-sharebox="' + index + '"]');
-        const match = this.shown[index];
-        if (!holder || !match || !this.look.openShare)
-            return;
-        holder.hidden = !holder.hidden;
-        if (!holder.hidden)
-            this.look.openShare(match.id, holder);
+    pressShare(button) {
+        const index = button.getAttribute("data-share"), match = this.shown[Number(index)];
+        const note = this.parts.list.querySelector('[data-sharenote="' + index + '"]');
+        if (note && match && this.look.pressShare)
+            this.look.pressShare(match.id, button, note);
     }
     toggleDetail(index) {
         const holder = this.parts.list.querySelector('[data-detail="' + index + '"]');
@@ -385,16 +382,15 @@ ReplayLibraryPanel.STYLE = [
     ".rpl-teams{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:700;word-break:keep-all;}",
     ".rpl-teams i{font-style:normal;margin-right:6px;}",
     ".rpl-teams small{font-weight:400;opacity:.7;}",
-    ".rpl-replay{padding:5px 12px;border-radius:999px;background:#D97B4F;color:#fff;font-size:13px;font-weight:800;white-space:nowrap;}",
-    ".rpl-acts{display:flex;flex-direction:column;gap:5px;text-align:center;}",
-    ".rpl-share{padding:4px 12px;border-radius:999px;border:1px solid #D97B4F;color:#D97B4F;font-size:13px;font-weight:800;white-space:nowrap;}",
-    ".rpl-sharebox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(217,123,79,.5);}",
-    ".rpl-sharebox[hidden]{display:none;}",
-    ".rpl-sharebox input{flex:1 1 320px;min-width:0;}",
-    ".rpl-sharebox p{flex-basis:100%;margin:0;font-size:13px;}",
+    ".rpl-replay{background:#D97B4F;color:#fff;}",
+    ".rpl-acts{display:flex;gap:10px;}",
+    ".rpl-acts>span{display:flex;align-items:center;justify-content:center;min-width:150px;min-height:52px;box-sizing:border-box;padding:0 20px;border-radius:12px;border:2px solid #D97B4F;font-size:18px;font-weight:800;white-space:nowrap;}",
+    ".rpl-share{color:#D97B4F;}",
+    ".rpl-acts>span:hover{filter:brightness(1.12);}",
+    ".rpl-sharenote{padding:0 12px;font-size:14px;font-weight:700;color:#D97B4F;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;}",
     ".rpl-detail{margin:0 0 6px;}",
     ".rpl-pager{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:10px;}",
     ".rpl-pager button.on{background:#D97B4F;color:#fff;border-color:#D97B4F;}",
     ".rpl-older{display:block;margin:10px auto 0;}",
-    "@media (max-width:640px){.rpl-item{grid-template-columns:1fr auto;}.rpl-teams{grid-column:1 / -1;}}"
+    "@media (max-width:900px){.rpl-item{grid-template-columns:1fr auto;}.rpl-teams,.rpl-acts{grid-column:1 / -1;}.rpl-acts>span{flex:1;min-width:0;}}"
 ].join("\n");

@@ -166,108 +166,71 @@ class ReplaySharer {
 
   constructor(private readonly source: ReplayStore, private readonly shared: SharedReplayStore) {}
 
-  isShared(key: string): Promise<boolean> {
-    return this.shared.exists(key);
-  }
-
   async share(key: string): Promise<void> {
+    if (await this.shared.exists(key)) return;
     const packed = await this.source.download(key);
     const decoded: ReplayDecoded = packed ? await ReplayFormat.decode(packed) : { kind: "empty" };
     if (decoded.kind !== "ok") throw new Error(ReplaySharer.NO_FILE);
     await this.shared.upload(key, await ReplayFormat.encode(ReplayNameVeil.cover(decoded.file)));
   }
-
-  stop(key: string): Promise<void> {
-    return this.shared.remove(key);
-  }
 }
 
-class ReplayShareBox {
-  static readonly CHECKING = "공유 중인지 확인하는 중…";
-  static readonly MAKING = "이름을 가리고 공유 링크를 만드는 중…";
-  static readonly STOPPING = "공유를 끝내는 중…";
-  static readonly READY = "로그인 없이 누구나 볼 수 있는 주소예요. 학생 이름은 '블루 1', '레드 2'처럼 바뀌어 보입니다.";
-  static readonly OFF = "공유하지 않는 경기예요. 공유 링크를 만들면 로그인 없이 누구나 볼 수 있어요. 학생 이름은 가려집니다.";
-  static readonly STOPPED = "공유를 끝냈어요. 보냈던 주소는 이제 열리지 않습니다.";
-  static readonly COPIED = "주소를 복사했어요.";
-  static readonly COPY_BY_HAND = "주소를 길게 누르거나 Ctrl+C 로 복사해 주세요.";
-  static readonly NEEDS_RULE = "Firebase 콘솔 → Storage → 규칙에 저장소규칙.txt 내용을 먼저 게시해 주세요.";
+class ReplayShareButton {
+  static readonly IDLE = "🔗 공유 링크";
+  static readonly MAKING = "만드는 중…";
+  static readonly COPIED = "✓ 복사했어요";
+  static readonly SHOW_MS = 2500;
+  static readonly COPY_BY_HAND = "자동으로 복사하지 못했어요. 이 주소를 직접 복사해 주세요: ";
+  static readonly NEEDS_RULE = "Firebase 콘솔 → Storage → 규칙에 저장소규칙.txt 내용을 먼저 게시해 주세요. 방금 복사된 주소는 아직 열리지 않습니다.";
   static readonly NO_FILE = "이 경기는 다시보기 파일이 없어서 공유할 수 없어요.";
   static readonly LEAKED = "이름을 다 가리지 못해서 공유하지 않았어요.";
-  static readonly FAILED = "처리하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+  static readonly FAILED = "공유 링크를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
 
-  constructor(private readonly sharer: ReplaySharer, private readonly key: string, private readonly holder: HTMLElement, private readonly base: string) {}
+  constructor(private readonly sharer: ReplaySharer, private readonly button: HTMLElement, private readonly note: HTMLElement) {}
 
-  open(): Promise<void> {
-    return this.run(ReplayShareBox.CHECKING, async () => {
-      if (await this.sharer.isShared(this.key)) this.paintShared(ReplayShareBox.READY);
-      else this.paintOff(ReplayShareBox.OFF);
-    });
-  }
-
-  make(): Promise<void> {
-    return this.run(ReplayShareBox.MAKING, async () => {
-      await this.sharer.share(this.key);
-      this.paintShared(ReplayShareBox.READY);
-    });
-  }
-
-  stop(): Promise<void> {
-    return this.run(ReplayShareBox.STOPPING, async () => {
-      await this.sharer.stop(this.key);
-      this.paintOff(ReplayShareBox.STOPPED);
-    });
+  async press(key: string, base: string): Promise<void> {
+    if (this.button.getAttribute("aria-busy") === "true") return;
+    this.button.setAttribute("aria-busy", "true");
+    this.say("");
+    this.button.textContent = ReplayShareButton.MAKING;
+    const address = SharedReplayAddress.of(key, base);
+    const copied = ReplayShareButton.copy(address);
+    try {
+      await this.sharer.share(key);
+      if (await copied) await this.flashCopied();
+      else this.say(ReplayShareButton.COPY_BY_HAND + address);
+    } catch (error) {
+      console.warn("replay share", error);
+      this.say(ReplayShareButton.errorText(error));
+    }
+    this.button.textContent = ReplayShareButton.IDLE;
+    this.button.removeAttribute("aria-busy");
   }
 
   static errorText(error: unknown): string {
     const code = error instanceof Error ? error.message : "";
-    if (code === ReplaySharer.NO_FILE) return ReplayShareBox.NO_FILE;
-    if (code === ReplayNameVeil.LEAKED) return ReplayShareBox.LEAKED;
-    return /^(?:exists|upload|remove) 40[13]$/.test(code) ? ReplayShareBox.NEEDS_RULE : ReplayShareBox.FAILED;
+    if (code === ReplaySharer.NO_FILE) return ReplayShareButton.NO_FILE;
+    if (code === ReplayNameVeil.LEAKED) return ReplayShareButton.LEAKED;
+    return /^(?:exists|upload) 40[13]$/.test(code) ? ReplayShareButton.NEEDS_RULE : ReplayShareButton.FAILED;
   }
 
-  private async run(waiting: string, work: () => Promise<void>): Promise<void> {
-    this.holder.innerHTML = ReplayShareBox.noteHtml(waiting);
+  private static async copy(address: string): Promise<boolean> {
     try {
-      await work();
+      await navigator.clipboard.writeText(address);
+      return true;
     } catch (error) {
-      console.warn("replay share", error);
-      this.holder.innerHTML = ReplayShareBox.noteHtml(ReplayShareBox.errorText(error));
+      return false;
     }
   }
 
-  private paintShared(note: string): void {
-    const address = AccountHtml.esc(SharedReplayAddress.of(this.key, this.base));
-    this.holder.innerHTML = '<input type="text" readonly value="' + address + '"><button type="button" data-act="copy">주소 복사</button>'
-      + '<button type="button" data-act="stop">공유 끝내기</button>' + ReplayShareBox.noteHtml(note);
-    this.onPress("copy", () => this.copy());
-    this.onPress("stop", () => this.stop());
+  private async flashCopied(): Promise<void> {
+    this.button.textContent = ReplayShareButton.COPIED;
+    await new Promise((resolve) => window.setTimeout(resolve, ReplayShareButton.SHOW_MS));
   }
 
-  private paintOff(note: string): void {
-    this.holder.innerHTML = '<button type="button" data-act="make">공유 링크 만들기</button>' + ReplayShareBox.noteHtml(note);
-    this.onPress("make", () => this.make());
-  }
-
-  private async copy(): Promise<void> {
-    const field = this.holder.querySelector("input"), note = this.holder.querySelector("p");
-    if (!field || !note) return;
-    field.select();
-    try {
-      await navigator.clipboard.writeText(field.value);
-      note.textContent = ReplayShareBox.COPIED;
-    } catch (error) {
-      note.textContent = ReplayShareBox.COPY_BY_HAND;
-    }
-  }
-
-  private onPress(act: string, work: () => Promise<void>): void {
-    const button = this.holder.querySelector('[data-act="' + act + '"]') as HTMLButtonElement | null;
-    if (button) button.onclick = () => { void work(); };
-  }
-
-  private static noteHtml(text: string): string {
-    return "<p>" + AccountHtml.esc(text) + "</p>";
+  private say(text: string): void {
+    this.note.textContent = text;
+    this.note.hidden = !text;
   }
 }
 
