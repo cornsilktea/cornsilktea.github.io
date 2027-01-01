@@ -5488,6 +5488,7 @@ class ResultCollector {
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "5분 정리·결과 도착 기록·1.5초/통계 저장 중 잠금·다시하기");
   });
   run(JUDGEG, "랜덤 매칭 방: 끝난 뒤 스페이스바나 다시하기로 방이 대기 상태(매칭 화면)로 돌아가지 않는가", function (done) {
+    if (!GuardGate.keysReachGame()) { done("info", "잠긴 주소라 키 입력이 게임에 닿지 않음. 열린 주소에서 다시 검사"); return; }
     var W = world("testfield", [{ id: api.myId, team: "blue", char: "knight", x: 300, y: 600 }]), bad = [], cap = recordRef(W);
     var pressSpace = function () { window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true })); };
     api.showScreen("game"); W.room.status = "ended"; W.room.endedAt = 0; api.setClock(W.room.startAt + 99999);
@@ -9718,7 +9719,28 @@ export function runTeamBattleTests(api) {
     catch (err) { restore(); throw err; }
     results.pending.then(function () { restore(); TestPanel.render(results, performance.now() - started, once); }, function (err) { restore(); throw err; });
   }
-  once();
+  new GuardGate().whenOpen().then(once);
+}
+
+class GuardGate {
+  static WAIT_MS = 8000;
+  static CHECK_EVERY_MS = 50;
+  static keysReachGame() {
+    var reached = false, listener = function () { reached = true; };
+    window.addEventListener("keydown", listener);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "F24", key: "F24" }));
+    window.removeEventListener("keydown", listener);
+    return reached;
+  }
+  whenOpen() {
+    var giveUpAt = performance.now() + GuardGate.WAIT_MS;
+    return new Promise(function (resolve) {
+      (function check() {
+        if (GuardGate.keysReachGame() || performance.now() > giveUpAt) resolve();
+        else setTimeout(check, GuardGate.CHECK_EVERY_MS);
+      })();
+    });
+  }
 }
 
 class MinionSkillTests {
