@@ -3270,28 +3270,22 @@ class ResultCollector {
     } finally { scr.hidden = saved.hidden; scr.className = saved.cls; feed.innerHTML = saved.feed; specR.hidden = saved.specHidden; }
     done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "오른쪽 끝 정렬, 선수 4줄·높이 절반 이하, 관전은 카드 위까지");
   });
-  run(FLOWG, "빔프로젝터용 보기: 관전·넓은 화면에서 켰을 때만 큰 글자·긴 알림이 되고, 선수 화면과 끈 상태는 그대로인가", function (done) {
-    var bad = [], V = api.PROJECTOR_VIEW, bars = api.HUD_BARS, button = document.getElementById("btnProjector"), root = document.documentElement;
-    var saved = { on: V.on, remember: V.remember, fits: V.fits, hidden: button.hidden };
-    var expect = function (label, spec, active) {
-      V.sync(spec);
-      if (V.active !== active || root.classList.contains("projector") !== active) bad.push(label + " 켜짐 " + V.active);
-      if (V.noticeMs(2200) !== (active ? 3000 : 2200)) bad.push(label + " 알림 시간 " + V.noticeMs(2200));
-    };
-    try {
-      V.remember = function () {}; V.fits = function () { return true; };
-      V.on = false; V.paint(); expect("끈 관전", true, false);
-      if (button.hidden || button.classList.contains("on")) bad.push("끈 관전의 버튼 모양");
-      V.on = true; V.paint(); expect("켠 관전", true, true);
-      if (!button.classList.contains("on") || button.getAttribute("aria-pressed") !== "true") bad.push("켠 버튼 모양");
-      if (!bars.services.match.me && bars.look().tagFont !== 22) bad.push("머리 위 이름 " + bars.look().tagFont);
-      expect("켠 채 선수 화면", false, false);
-      if (!button.hidden) bad.push("선수 화면에 버튼이 보임");
-      if (bars.look().tagFont === 22) bad.push("선수 화면 이름이 커짐");
-      V.fits = function () { return false; }; expect("켠 채 좁은 화면", true, false);
-      if (!button.hidden) bad.push("좁은 화면에 버튼이 보임");
-    } finally { V.on = saved.on; V.remember = saved.remember; V.fits = saved.fits; V.paint(); V.sync(false); button.hidden = saved.hidden; }
-    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "관전에서 켰을 때만 적용, 선수·좁은 화면·끔은 그대로");
+  run(FLOWG, "큰 글자 경기 화면: 관전·선수가 같은 크기를 쓰고, 화면 크기에 비례하며, 빔프로젝터 버튼이 없는가", function (done) {
+    var bad = [], S = api.HUD_SCALE, scaleOf = S.constructor.of, bars = api.HUD_BARS, savedMe = api.MATCH.me;
+    if (document.getElementById("btnProjector")) bad.push("빔프로젝터 버튼이 남아 있음");
+    if (scaleOf(1920, 1080) !== 1 || scaleOf(1280, 800) !== 0.8 || !(scaleOf(852, 393) < 0.5) || scaleOf(3840, 2160) !== 2) bad.push("배율 " + [scaleOf(1920, 1080), scaleOf(1280, 800), scaleOf(852, 393), scaleOf(3840, 2160)]);
+    S.sync();
+    var small = api.MATCH_RULES ? api.MATCH_RULES.TEAM_MAX <= 3 : S.active;
+    if (S.active !== small) bad.push("켜짐 " + S.active);
+    if (S.active) {
+      if (!document.documentElement.classList.contains("arenaHud")) bad.push("화면 표시 없음");
+      if (S.noticeMs(2200) !== 3000) bad.push("알림 시간 " + S.noticeMs(2200));
+      try {
+        api.MATCH.me = null; var watching = bars.look(); api.MATCH.me = { id: "x" }; var playing = bars.look();
+        ["tagFont", "barWidth", "barHeight", "floatFont"].forEach(function (name) { if (watching[name] !== playing[name]) bad.push(name + " 관전 " + watching[name] + " 선수 " + playing[name]); });
+      } finally { api.MATCH.me = savedMe; }
+    }
+    done(bad.length ? "fail" : "pass", bad.length ? bad.join(" / ") : "관전·선수 같은 크기, 화면 비례, 버튼 없음");
   });
   run(FLOWG, "관전 자동 추적: 버튼이 관전 때만 보이고 '자동 추적'↔'전체 화면'으로 바뀌며, 살아 있는 선수 범위만큼 가까워지되 전체 화면보다 멀어지지 않는가", function (done) {
     var bad = [], F = api.SPEC_FOLLOW, R = api.CAMERA_RIG, btn = document.getElementById("btnSpecFollow"), view = R.view;

@@ -728,6 +728,8 @@ class ReplayControls {
     "#rpViews button.on{outline:3px solid #D97B4F;outline-offset:-3px;}",
     "body.rp-on .specPanel{bottom:92px;}",
     "@media (max-width:900px){#rpViews{gap:6px;}#rpViews button{height:34px;font-size:13px;border-radius:8px;}body.rp-on .specPanel{bottom:68px;}}",
+    "@media (max-height:500px){#rpBar{bottom:6px;padding:6px 8px 4px;font-size:12px;}#rpBar .rp-row{gap:4px;flex-wrap:nowrap;}#rpBar button{min-width:28px;height:28px;padding:0 5px;border-radius:6px;}#rpBar .rp-time{min-width:70px;}}",
+    "@media (max-height:500px) and (max-width:760px){#rpBar [data-speed='0.25'],#rpBar [data-speed='4']{display:none;}}",
     "#rpTrack{position:relative;height:22px;margin:8px 2px 2px;cursor:pointer;}",
     "#rpTrack .rp-rail{position:absolute;left:0;right:0;top:9px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);}",
     "#rpTrack .rp-fill{position:absolute;left:0;top:9px;height:5px;border-radius:3px;background:#D97B4F;}",

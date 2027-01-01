@@ -144,111 +144,80 @@ class ReplaySharer {
         this.source = source;
         this.shared = shared;
     }
-    isShared(key) {
-        return this.shared.exists(key);
-    }
     async share(key) {
+        if (await this.shared.exists(key))
+            return;
         const packed = await this.source.download(key);
         const decoded = packed ? await ReplayFormat.decode(packed) : { kind: "empty" };
         if (decoded.kind !== "ok")
             throw new Error(ReplaySharer.NO_FILE);
         await this.shared.upload(key, await ReplayFormat.encode(ReplayNameVeil.cover(decoded.file)));
     }
-    stop(key) {
-        return this.shared.remove(key);
-    }
 }
 ReplaySharer.NO_FILE = "no-file";
-class ReplayShareBox {
-    constructor(sharer, key, holder, base) {
+class ReplayShareButton {
+    constructor(sharer, button, note) {
         this.sharer = sharer;
-        this.key = key;
-        this.holder = holder;
-        this.base = base;
+        this.button = button;
+        this.note = note;
     }
-    open() {
-        return this.run(ReplayShareBox.CHECKING, async () => {
-            if (await this.sharer.isShared(this.key))
-                this.paintShared(ReplayShareBox.READY);
+    async press(key, base) {
+        if (this.button.getAttribute("aria-busy") === "true")
+            return;
+        this.button.setAttribute("aria-busy", "true");
+        this.say("");
+        this.button.textContent = ReplayShareButton.MAKING;
+        const address = SharedReplayAddress.of(key, base);
+        const copied = ReplayShareButton.copy(address);
+        try {
+            await this.sharer.share(key);
+            if (await copied)
+                await this.flashCopied();
             else
-                this.paintOff(ReplayShareBox.OFF);
-        });
-    }
-    make() {
-        return this.run(ReplayShareBox.MAKING, async () => {
-            await this.sharer.share(this.key);
-            this.paintShared(ReplayShareBox.READY);
-        });
-    }
-    stop() {
-        return this.run(ReplayShareBox.STOPPING, async () => {
-            await this.sharer.stop(this.key);
-            this.paintOff(ReplayShareBox.STOPPED);
-        });
+                this.say(ReplayShareButton.COPY_BY_HAND + address);
+        }
+        catch (error) {
+            console.warn("replay share", error);
+            this.say(ReplayShareButton.errorText(error));
+        }
+        this.button.textContent = ReplayShareButton.IDLE;
+        this.button.removeAttribute("aria-busy");
     }
     static errorText(error) {
         const code = error instanceof Error ? error.message : "";
         if (code === ReplaySharer.NO_FILE)
-            return ReplayShareBox.NO_FILE;
+            return ReplayShareButton.NO_FILE;
         if (code === ReplayNameVeil.LEAKED)
-            return ReplayShareBox.LEAKED;
-        return /^(?:exists|upload|remove) 40[13]$/.test(code) ? ReplayShareBox.NEEDS_RULE : ReplayShareBox.FAILED;
+            return ReplayShareButton.LEAKED;
+        return /^(?:exists|upload) 40[13]$/.test(code) ? ReplayShareButton.NEEDS_RULE : ReplayShareButton.FAILED;
     }
-    async run(waiting, work) {
-        this.holder.innerHTML = ReplayShareBox.noteHtml(waiting);
+    static async copy(address) {
         try {
-            await work();
+            await navigator.clipboard.writeText(address);
+            return true;
         }
         catch (error) {
-            console.warn("replay share", error);
-            this.holder.innerHTML = ReplayShareBox.noteHtml(ReplayShareBox.errorText(error));
+            return false;
         }
     }
-    paintShared(note) {
-        const address = AccountHtml.esc(SharedReplayAddress.of(this.key, this.base));
-        this.holder.innerHTML = '<input type="text" readonly value="' + address + '"><button type="button" data-act="copy">주소 복사</button>'
-            + '<button type="button" data-act="stop">공유 끝내기</button>' + ReplayShareBox.noteHtml(note);
-        this.onPress("copy", () => this.copy());
-        this.onPress("stop", () => this.stop());
+    async flashCopied() {
+        this.button.textContent = ReplayShareButton.COPIED;
+        await new Promise((resolve) => window.setTimeout(resolve, ReplayShareButton.SHOW_MS));
     }
-    paintOff(note) {
-        this.holder.innerHTML = '<button type="button" data-act="make">공유 링크 만들기</button>' + ReplayShareBox.noteHtml(note);
-        this.onPress("make", () => this.make());
-    }
-    async copy() {
-        const field = this.holder.querySelector("input"), note = this.holder.querySelector("p");
-        if (!field || !note)
-            return;
-        field.select();
-        try {
-            await navigator.clipboard.writeText(field.value);
-            note.textContent = ReplayShareBox.COPIED;
-        }
-        catch (error) {
-            note.textContent = ReplayShareBox.COPY_BY_HAND;
-        }
-    }
-    onPress(act, work) {
-        const button = this.holder.querySelector('[data-act="' + act + '"]');
-        if (button)
-            button.onclick = () => { void work(); };
-    }
-    static noteHtml(text) {
-        return "<p>" + AccountHtml.esc(text) + "</p>";
+    say(text) {
+        this.note.textContent = text;
+        this.note.hidden = !text;
     }
 }
-ReplayShareBox.CHECKING = "공유 중인지 확인하는 중…";
-ReplayShareBox.MAKING = "이름을 가리고 공유 링크를 만드는 중…";
-ReplayShareBox.STOPPING = "공유를 끝내는 중…";
-ReplayShareBox.READY = "로그인 없이 누구나 볼 수 있는 주소예요. 학생 이름은 '블루 1', '레드 2'처럼 바뀌어 보입니다.";
-ReplayShareBox.OFF = "공유하지 않는 경기예요. 공유 링크를 만들면 로그인 없이 누구나 볼 수 있어요. 학생 이름은 가려집니다.";
-ReplayShareBox.STOPPED = "공유를 끝냈어요. 보냈던 주소는 이제 열리지 않습니다.";
-ReplayShareBox.COPIED = "주소를 복사했어요.";
-ReplayShareBox.COPY_BY_HAND = "주소를 길게 누르거나 Ctrl+C 로 복사해 주세요.";
-ReplayShareBox.NEEDS_RULE = "Firebase 콘솔 → Storage → 규칙에 저장소규칙.txt 내용을 먼저 게시해 주세요.";
-ReplayShareBox.NO_FILE = "이 경기는 다시보기 파일이 없어서 공유할 수 없어요.";
-ReplayShareBox.LEAKED = "이름을 다 가리지 못해서 공유하지 않았어요.";
-ReplayShareBox.FAILED = "처리하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+ReplayShareButton.IDLE = "🔗 공유 링크";
+ReplayShareButton.MAKING = "만드는 중…";
+ReplayShareButton.COPIED = "✓ 복사했어요";
+ReplayShareButton.SHOW_MS = 2500;
+ReplayShareButton.COPY_BY_HAND = "자동으로 복사하지 못했어요. 이 주소를 직접 복사해 주세요: ";
+ReplayShareButton.NEEDS_RULE = "Firebase 콘솔 → Storage → 규칙에 저장소규칙.txt 내용을 먼저 게시해 주세요. 방금 복사된 주소는 아직 열리지 않습니다.";
+ReplayShareButton.NO_FILE = "이 경기는 다시보기 파일이 없어서 공유할 수 없어요.";
+ReplayShareButton.LEAKED = "이름을 다 가리지 못해서 공유하지 않았어요.";
+ReplayShareButton.FAILED = "공유 링크를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
 class SharedReplayCurtain {
     show(text, again) {
         const curtain = this.element();
