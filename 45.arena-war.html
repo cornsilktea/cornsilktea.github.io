@@ -33,9 +33,9 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2027010105">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-arena.css?v=2027010108">
 <link rel="stylesheet" href="games/45.arena-war/45.arena-war.css?v=9">
-<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2027010105">
+<link rel="stylesheet" href="games/30.team-battle/30.team-battle-phone.css?v=2027010108">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2208,7 +2208,7 @@ SinglePassMaterials.enable(THREE);
     }
   }
   class ArenaBuild {
-    static NUMBER = 2027010105;
+    static NUMBER = 2027010108;
     static FILE = "games/45.arena-war/build.json";
     static MEMO_KEY = "arw_build_v1";
   }
@@ -20076,7 +20076,7 @@ SinglePassMaterials.enable(THREE);
       return "최악 " + Math.round(w.frameMs) + "ms (코드 " + Math.round(w.js) + ", 나머지 " + Math.round(Math.max(0, w.frameMs - w.js)) + ")\n" + parts.join(" · ");
     }
     makeBox() {
-      var box = document.createElement("div");
+      var box = document.createElement("div"); box.setAttribute("data-phase-meter", "");
       box.style.cssText = "position:fixed;z-index:2147483000;padding:2px 8px;background:rgba(0,0,0,0.72);color:#fff;border-radius:0 4px 4px 4px;font:600 11px/14px 'Nanum Gothic','NanumGothic','나눔고딕','Malgun Gothic','맑은 고딕',sans-serif;white-space:pre;pointer-events:none";
       document.body.appendChild(box);
       return box;
