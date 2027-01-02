@@ -27,7 +27,7 @@ class PhGame {
     await this.gauge.phase("mansion");
     const factory = new CharacterModelFactory(this.libs, assets), clips = new Map(assets.clips);
     library.clips.forEach((clip, name) => clips.set(name, clip));
-    this.stage = { world: new PhWorldView(this.libs, PhDom.el<HTMLCanvasElement>("view"), this.touch, { library, factory, clips }, mansion), hud: new PhHud(() => this.act()), input: new PhInput(), mansion };
+    this.stage = { world: new PhWorldView(this.libs, PhDom.el<HTMLCanvasElement>("view"), this.touch, { library, factory, clips }, mansion), hud: new PhHud(mansion, () => this.act()), input: new PhInput(), mansion };
     this.stage.input.keyboard.onAct = () => this.act();
     this.backdrop = new PhMenuBackdrop(this.stage);
     this.profile = new PlayerProfile();
@@ -88,7 +88,7 @@ class PhGame {
     this.backdrop.stop();
     this.role = role;
     this.showGame(true);
-    const me: PhSeatRecord = { id: "me", nick: this.profile.nick, bot: false, look: this.profile.look }, seats = PhRoster.build([me], role === "hunter" ? ["me"] : []);
+    const me: PhSeatRecord = { id: "me", nick: this.profile.nick || PhWords.ME, bot: false, look: this.profile.look }, seats = PhRoster.build([me], role === "hunter" ? ["me"] : []);
     const record: PhMatchRecord = { id: ++this.matchId, seed, startAt: 0, seats }, looks = seats.map((seat) => seat.look || CharacterLooks.random());
     this.runner = new PhRunner(this.stage, record, new PhPracticeLink(seats.findIndex((seat) => seat.id === "me"), () => performance.now() / 1000), looks);
   }

@@ -10,6 +10,7 @@ class PhBot {
         this.navigator = new PhNavigator(match.ground);
     }
     refit() { return; }
+    warp(pose, time) { void pose; void time; }
     get travelling() { return this.route.length > 0; }
     halt() { this.route = []; }
     head(to) {
@@ -40,19 +41,28 @@ class PhHiderBot extends PhBot {
         this.lookAt = 0;
         this.frozen = false;
         this.disguised = true;
+        this.awaitedBolt = -1;
+        this.careless = false;
         this.glider = new PhGlider(match, seat);
         this.moveAt = random.between(0.4, 2.5);
     }
     get pose() { return this.glider.pose; }
     refit() { this.glider.refit(); }
+    warp(pose, time) {
+        this.glider.warp(pose);
+        this.halt();
+        this.frozen = false;
+        this.disguised = true;
+        this.moveAt = time + this.random.between(1, 4);
+    }
     tick(time, dt) {
         if (!this.seat.alive)
             return;
         if (time >= this.lookAt) {
             this.lookAt = time + PhHiderBot.LOOK_SECONDS;
-            this.frozen = this.threatened();
+            this.frozen = this.threatened() || this.sheltering(time);
         }
-        if (!this.travelling && !this.frozen && time >= this.moveAt)
+        if (!this.travelling && !this.frozen && time >= this.moveAt && !this.gathering())
             this.leave(time);
         const before = this.pose, way = this.frozen ? { x: 0, z: 0 } : this.heading();
         this.glider.step(way.x, way.z, dt);
@@ -69,10 +79,33 @@ class PhHiderBot extends PhBot {
             return this.match.sight.seesPoint(this.pose, this.seat.body, PhHiderBot.ALARM, at.x, at.z);
         });
     }
+    sheltering(time) {
+        if (PhStorm.on(time))
+            return !this.careless;
+        const next = PhStorm.next(time);
+        if (next === null || next - time > PhHiderBot.STORM_CARE)
+            return false;
+        if (next !== this.awaitedBolt) {
+            this.awaitedBolt = next;
+            this.careless = this.random.chance(PhHiderBot.FORGET_STORM);
+        }
+        return !this.careless;
+    }
+    gathering() {
+        const body = this.match.bodies[this.seat.body], room = this.match.mansion.roomAt(body.pose.x, body.pose.z);
+        return this.match.stars.some((star) => !!room && star.room === room.index && PhSpace.gap(body.solid.box, star.x, star.z) <= PhBalance.STAR_REACH);
+    }
+    chase() {
+        const far = (star) => Math.hypot(star.x - this.pose.x, star.z - this.pose.z), near = this.match.stars.slice().sort((a, b) => far(a) - far(b)).slice(0, 2);
+        if (!near.length || !this.random.chance(PhHiderBot.GREED))
+            return null;
+        const star = this.random.pick(near), spread = PhHiderBot.STAR_SPREAD;
+        return { x: star.x + this.random.between(-spread, spread), z: star.z + this.random.between(-spread, spread) };
+    }
     leave(time) {
         const wanted = this.random.pick(this.match.bodies.filter((body) => !body.gone && body.id !== this.seat.body && !PhKinds.LIST[body.kind].tall));
         this.moveAt = time + this.random.between(PhHiderBot.WAIT[0], PhHiderBot.WAIT[1]);
-        this.disguised = !this.head(this.beside(wanted));
+        this.disguised = !this.head(this.chase() || this.beside(wanted));
     }
     disguise(time) {
         this.disguised = true;
@@ -81,9 +114,13 @@ class PhHiderBot extends PhBot {
             this.press(this.seat.index, { k: "morph", b: target }, time);
     }
 }
-PhHiderBot.WAIT = [5, 14];
+PhHiderBot.WAIT = [1, 4];
 PhHiderBot.LOOK_SECONDS = 0.25;
 PhHiderBot.ALARM = 13;
+PhHiderBot.GREED = 1;
+PhHiderBot.STAR_SPREAD = 0.8;
+PhHiderBot.STORM_CARE = 1.2;
+PhHiderBot.FORGET_STORM = 0.3;
 class PhHunterBot extends PhBot {
     constructor(match, seat, random, press) {
         super(match, seat, random, press);
@@ -92,6 +129,8 @@ class PhHunterBot extends PhBot {
         this.lookAt = 0;
         this.swingAt = 0;
         this.cleared = new Set();
+        this.heard = null;
+        this.lead = null;
         this.walker = new PhWalker(match, seat);
         this.guessAt = PhBalance.HIDE_SECONDS + random.between(4, 9);
     }
@@ -115,15 +154,31 @@ class PhHunterBot extends PhBot {
     look(time) {
         if (this.target >= 0 && (this.match.bodies[this.target].gone || time - this.targetSince > PhHunterBot.GIVE_UP))
             this.target = -1;
-        const seen = this.match.bodies.filter((body) => !this.cleared.has(body.id) && this.match.sees(this.seat, body)), moving = seen.filter((body) => !body.pose.still);
-        if (moving.length && this.target < 0 && this.random.chance(PhHunterBot.NOTICE))
+        this.listen(time);
+        const bolt = PhStorm.on(time), seen = this.match.bodies.filter((body) => !this.cleared.has(body.id) && (this.match.sees(this.seat, body) || (bolt && !body.gone && Math.hypot(body.pose.x - this.pose.x, body.pose.z - this.pose.z) < PhHunterBot.BOLT_RANGE))), moving = seen.filter((body) => !body.pose.still);
+        if (moving.length && this.target < 0 && this.random.chance(bolt ? PhHunterBot.BOLT_NOTICE : PhHunterBot.NOTICE))
             this.pick(moving[0].id, time);
         else if (this.target < 0 && time >= this.guessAt && seen.length) {
             this.guessAt = time + this.random.between(PhHunterBot.GUESS_SECONDS[0], PhHunterBot.GUESS_SECONDS[1]);
-            this.pick(this.random.pick(seen).id, time);
+            this.pick(this.suspect(seen).id, time);
         }
         if (this.target >= 0)
             this.approach();
+    }
+    listen(time) {
+        const spark = this.match.sparks[this.match.sparks.length - 1];
+        if (!spark || spark === this.heard)
+            return;
+        this.heard = spark;
+        if (this.target >= 0 || !this.random.chance(PhHunterBot.CURIOUS) || !this.head(spark))
+            return;
+        this.lead = spark;
+        this.guessAt = time + Math.max(0, Math.hypot(spark.x - this.pose.x, spark.z - this.pose.z) - 4) / PhBalance.HUNTER_SPEED;
+    }
+    suspect(seen) {
+        const lead = this.lead;
+        this.lead = null;
+        return lead ? seen.reduce((best, body) => (PhSpace.gap(body.solid.box, lead.x, lead.z) < PhSpace.gap(best.solid.box, lead.x, lead.z) ? body : best)) : this.random.pick(seen);
     }
     pick(id, time) { this.target = id; this.targetSince = time; }
     approach() {
@@ -145,17 +200,21 @@ class PhHunterBot extends PhBot {
         if (body.gone || PhSpace.gap(body.solid.box, this.pose.x, this.pose.z) > PhBalance.HAMMER_REACH - 0.3 || !this.match.sees(this.seat, body))
             return;
         this.swingAt = time + PhHunterBot.SWING_GAP;
-        this.cleared.add(this.target);
         this.target = -1;
         this.halt();
         this.press(this.seat.index, { k: "hit", b: body.id }, time);
+        if (!body.gone)
+            this.cleared.add(body.id);
     }
 }
 PhHunterBot.LOOK_SECONDS = 0.2;
-PhHunterBot.NOTICE = 0.16;
-PhHunterBot.GUESS_SECONDS = [5, 9];
+PhHunterBot.NOTICE = 0.03;
+PhHunterBot.GUESS_SECONDS = [9, 14];
 PhHunterBot.SWING_GAP = 1.1;
 PhHunterBot.GIVE_UP = 7;
+PhHunterBot.CURIOUS = 0.2;
+PhHunterBot.BOLT_NOTICE = 0.15;
+PhHunterBot.BOLT_RANGE = 17;
 class PhBotCrew {
     constructor(match, press, seed) {
         this.bots = new Map();
@@ -169,6 +228,8 @@ class PhBotCrew {
     pose(seat) { const bot = this.bots.get(seat); return bot ? bot.pose : null; }
     refit(seat) { const bot = this.bots.get(seat); if (bot)
         bot.refit(); }
+    warp(seat, pose, time) { const bot = this.bots.get(seat); if (bot)
+        bot.warp(pose, time); }
     tick(time, dt) { if (time >= 0)
         this.bots.forEach((bot) => bot.tick(time, dt)); }
 }

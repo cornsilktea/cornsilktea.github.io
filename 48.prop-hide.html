@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js"></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010202" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010203" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -28,32 +28,54 @@
   #touchZone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
   .icoHammer { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; background: #FFB33A; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3h15v3h3v5h-3v3H3zM9 15h4v8H9z'/%3E%3C/svg%3E"); }
   #hudTop { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; }
-  body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 50px !important; }
-  #hudTop .hud-box { display: flex; align-items: center; gap: 14px; padding: 7px 16px; font-weight: 800; white-space: nowrap; }
+  body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 74px !important; }
+  #hudTop .hud-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 468px; padding: 6px 16px 9px; font-weight: 800; white-space: nowrap; }
   #hudClock { font-size: 24px; font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; }
   #hudClock.late { color: #FF6B5A; animation: phBeat 1s infinite; }
   @keyframes phBeat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.16); } }
-  #hudLeftName { font-size: 15px; color: #CFC3EC; }
-  #hudPips { display: flex; gap: 5px; }
-  #hudPips i { width: 15px; height: 15px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
-  #hudPips i.on { background: #FFB45E; }
+  #starCells { flex: 1; display: flex; justify-content: space-between; }
+  #starCells i { width: 19px; height: 19px; background: rgba(255, 255, 255, .2); clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 96%, 50% 75%, 19% 96%, 29% 60%, 0 37%, 37% 34%); }
+  #starCells i.on { background: #FFD84A; }
+  #starCells.up { animation: phUp .35s ease-out; } #starCells.down { animation: phDown .4s ease-out; }
+  @keyframes phUp { 40% { transform: scale(1.06); } }
+  @keyframes phDown { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+  #starNumber { font-size: 18px; color: #FFD84A; min-width: 50px; text-align: right; font-variant-numeric: tabular-nums; }
+  #boltGauge { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1; color: #B9C8FF; }
+  .boltTrack { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .16); }
+  #boltFill { display: block; height: 100%; background: #8FA6FF; transform-origin: left; transform: scaleX(0); }
+  #boltSeconds { min-width: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+  #boltGauge.soon { color: #FFD84A; } #boltGauge.soon #boltFill { background: #FFD84A; } #boltGauge.strike .boltTrack { background: #FFF3B0; } #boltGauge.over { opacity: .4; }
+  #liveBoard { position: fixed; left: 8px; top: 8px; z-index: 5; padding: 6px 8px 7px; border-radius: 6px; border-left: 3px solid #D97B4F; background: rgba(26, 20, 48, .8); pointer-events: none; white-space: nowrap; }
+  #liveBoard table { border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.2; }
+  #liveBoard th { padding: 0 6px 3px; font-size: 12px; font-weight: 800; color: #B7AACF; } #liveBoard th:first-child, #liveBoard td:first-child { text-align: left; }
+  #liveBoard .head.hunter th:first-child { color: #FFB33A; } #liveBoard .head.hider th:first-child { color: #8FE3A8; } #liveBoard .head.hider th { padding-top: 8px; }
+  #liveBoard td { padding: 3px 6px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; } #liveBoard td:first-child { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+  #liveBoard .mine td { background: rgba(242, 208, 107, .22); } #liveBoard .mine td:first-child { border-radius: 4px 0 0 4px; } #liveBoard .mine td:last-child { border-radius: 0 4px 4px 0; }
+  #miniMap { position: fixed; right: 12px; top: 122px; z-index: 4; width: 200px; height: 150px; border-radius: 6px; overflow: hidden; border: 2px solid rgba(226, 199, 154, .7); pointer-events: none; }
+  #miniMap canvas { display: block; width: 100%; height: 100%; opacity: .88; }
+  #miniMap i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; }
+  #miniMap i::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; border: 2px solid #1D1233; background: #fff; }
+  #miniMap .me::after { inset: 0; background: #7CFFB2; } #miniMap .mate::after { background: #BFA8FF; } #miniMap .mate.hunter::after { background: #FFB33A; }
+  #miniMap .star::after { inset: -1px; border: 0; border-radius: 0; background: #FFE14A; clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 96%, 50% 75%, 19% 96%, 29% 60%, 0 37%, 37% 34%); }
+  #miniMap .spark::after { inset: -2px; border-color: #fff; background: #FF6BD0; animation: phSpark .5s infinite alternate; }
+  @keyframes phSpark { to { transform: scale(.55); } }
   #btnMute { position: fixed; right: 8px; top: 48px; z-index: 7; font: inherit; font-size: 18px; color: #fff; cursor: pointer; border-top: 0; border-right: 0; border-bottom: 0; padding: 5px 11px; }
   #btnGameLeave { position: fixed; right: 12px; top: 12px; z-index: 7; font: inherit; font-size: 15px; font-weight: 800; color: #fff; cursor: pointer; border-top: 0; border-right: 0; border-bottom: 0; padding: 7px 14px; }
   #btnGameLeave.confirm { background: #D97B4F; border-left-color: #fff; }
-  #feed { position: fixed; right: 12px; top: 96px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
-  .feedLine { display: flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 5px; background: rgba(26, 20, 48, .8); font-size: 15px; border-right: 3px solid #FFB33A; animation: phSlide .2s ease-out; }
+  #feed { position: fixed; right: 64px; top: 50px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
+  .feedLine { display: flex; align-items: center; gap: 8px; padding: 4px 11px; border-radius: 5px; background: rgba(26, 20, 48, .8); font-size: 15px; border-right: 3px solid #FFB33A; animation: phSlide .2s ease-out; }
   .feedLine .prey { color: #FF9C8C; }
   @keyframes phSlide { from { transform: translateX(30px); opacity: 0; } }
   .flashText { position: fixed; left: 50%; top: 30%; z-index: 9; transform: translate(-50%, -50%); font-size: clamp(38px, 6.4vw, 78px); font-weight: 800; pointer-events: none; white-space: nowrap; -webkit-text-stroke: 10px #1D1233; paint-order: stroke fill; }
   .flashText.pop { animation: phPop .22s cubic-bezier(.2, 1.7, .4, 1); }
-  .flashText.catch { color: #FFD84A; } .flashText.miss { color: #D6CDE8; font-size: clamp(28px, 4.4vw, 54px); }
+  .flashText.catch { color: #FFD84A; } .flashText.star { color: #FFE14A; font-size: clamp(28px, 4.4vw, 54px); } .flashText.miss { color: #D6CDE8; font-size: clamp(28px, 4.4vw, 54px); }
   @keyframes phPop { from { transform: translate(-50%, -50%) scale(1.7); opacity: 0; } }
   #roleCard { position: fixed; left: 50%; top: 32%; z-index: 9; transform: translate(-50%, -50%); padding: 18px 44px; text-align: center; border-radius: 10px; background: rgba(26, 20, 48, .92); border-bottom: 6px solid #8FE3A8; pointer-events: none; }
   #roleName { display: block; font-size: clamp(40px, 6vw, 72px); line-height: 1.15; color: #8FE3A8; white-space: nowrap; }
   #roleDuty { font-size: clamp(16px, 2vw, 24px); font-weight: 800; white-space: nowrap; }
   #roleCard[data-role=hunter] { border-color: #FFB33A; } #roleCard[data-role=hunter] #roleName { color: #FFB33A; }
-  #doorCount { position: fixed; left: 50%; top: 66px; z-index: 6; transform: translateX(-50%); padding: 5px 22px 7px; text-align: center; border-radius: 8px; background: rgba(26, 20, 48, .85); border-bottom: 4px solid #FFB33A; pointer-events: none; white-space: nowrap; }
-  #doorName { display: block; font-size: 15px; font-weight: 800; } #doorNumber { font-size: 38px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #countBox { position: fixed; left: 50%; top: 84px; z-index: 6; transform: translateX(-50%); padding: 5px 22px 7px; text-align: center; border-radius: 8px; background: rgba(26, 20, 48, .85); border-bottom: 4px solid #FFB33A; pointer-events: none; white-space: nowrap; }
+  #countName { display: block; font-size: 15px; font-weight: 800; } #countNumber { font-size: 38px; line-height: 1.05; font-variant-numeric: tabular-nums; }
   #exposed { position: fixed; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 11vh; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 40, 0) 45%, rgba(120, 20, 40, .55) 100%); font-size: clamp(36px, 6vw, 72px); font-weight: 800; color: #FF8C7A; -webkit-text-stroke: 10px #1D1233; paint-order: stroke fill; }
   #controls { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   #joyBase { position: absolute; left: 34px; bottom: 40px; width: 132px; height: 132px; border-radius: 50%; background: rgba(20, 14, 36, .35); border: 3px solid rgba(255, 255, 255, .5); display: none; }
@@ -73,13 +95,14 @@
   .padFill { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); transform-origin: top; transform: scaleY(0); }
   #resultBox { position: fixed; left: 50%; bottom: 7vh; z-index: 10; transform: translateX(-50%); width: min(520px, 94vw); padding: 18px 22px; text-align: center; border-radius: 10px; background: rgba(26, 20, 48, .95); border-top: 6px solid #D97B4F; }
   #resultTitle { display: block; font-size: 36px; color: #8FE3A8; } #resultTitle[data-role=hunter] { color: #FFB33A; }
-  #resultFound { display: block; margin-top: 4px; font-size: 22px; }
+  #resultStars { display: block; margin-top: 4px; font-size: 22px; }
   #resultBox .st-row { margin-top: 14px; }
   #resultBox button { flex: 1; min-height: 50px; font: inherit; font-size: 18px; font-weight: 800; color: #fff; border: 2px solid rgba(255, 255, 255, .35); border-radius: 8px; background: rgba(255, 255, 255, .08); cursor: pointer; }
   #resultBox #btnAgain { background: #D97B4F; border-color: #D97B4F; }
-  @media (max-height: 520px) { #doorCount { top: 48px; padding: 3px 14px 4px; display: flex; align-items: center; gap: 8px; } #doorNumber { font-size: 22px; } #resultBox { bottom: 4vh; padding: 10px 16px; } #resultTitle { font-size: 26px; } }
+  @media (max-height: 520px) { #miniMap { top: 104px; width: 124px; height: 93px; } #countBox { top: 66px; padding: 3px 14px 4px; display: flex; align-items: center; gap: 8px; } #countNumber { font-size: 22px; } #resultBox { bottom: 4vh; padding: 10px 16px; } #resultTitle { font-size: 26px; } }
   @media (max-width: 760px) {
-    #hudTop { left: calc(50% - 16px); } #hudTop .hud-box { gap: 8px; padding: 6px 10px; } #hudClock { font-size: 18px; min-width: 40px; } #hudLeftName { font-size: 12px; } #hudPips { gap: 3px; } #hudPips i { width: 11px; height: 11px; }
+    #hudTop { left: calc(50% - 6px); } #hudTop .hud-box { width: calc(100vw - 290px); min-width: 250px; gap: 5px 8px; padding: 5px 9px 7px; } #hudClock { font-size: 18px; min-width: 40px; } #starCells i { width: 11px; height: 11px; } #starNumber { font-size: 13px; min-width: 34px; } #boltGauge { font-size: 11px; gap: 6px; } .boltTrack { height: 6px; }
+    #liveBoard { left: 4px; padding: 4px 4px 5px; } #liveBoard table { font-size: 11px; } #liveBoard th { font-size: 10px; padding: 0 2px 2px; } #liveBoard td { padding: 1px 3px; } #liveBoard td:first-child { max-width: 44px; } #liveBoard .head.hider th { padding-top: 4px; }
     #btnAct { width: 100px; height: 100px; right: 16px; bottom: 26px; font-size: 18px; } #joyBase { left: 18px; bottom: 28px; width: 112px; height: 112px; } .feedLine { font-size: 13px; } #roleCard { padding: 14px 26px; }
   }
 </style>
@@ -91,8 +114,10 @@
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="btnAct" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">K</span></div>
 </div>
-<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><span id="hudLeftName"></span><div id="hudPips"></div></div></div>
-<div id="doorCount" hidden><span id="doorName"></span><b id="doorNumber"></b></div>
+<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="starCells"></div><div id="starNumber"></div><div id="boltGauge"><span id="boltName"></span><div class="boltTrack"><i id="boltFill"></i></div><span id="boltSeconds"></span></div></div></div>
+<div id="liveBoard" hidden><table><tbody id="liveBoardBody"></tbody></table></div>
+<div id="miniMap" hidden><canvas></canvas></div>
+<div id="countBox" hidden><span id="countName"></span><b id="countNumber"></b></div>
 <div id="feed" hidden></div>
 <div id="exposed" hidden></div>
 <div id="roleCard" hidden><b id="roleName"></b><span id="roleDuty"></span></div>
@@ -100,7 +125,7 @@
 <button type="button" id="btnMute" class="hud-box" hidden>🔊</button>
 <button type="button" id="btnGameLeave" class="hud-box" hidden>나가기</button>
 <div id="resultBox" hidden>
-  <b id="resultTitle"></b><b id="resultFound"></b>
+  <b id="resultTitle"></b><b id="resultStars"></b>
   <div class="st-row"><button type="button" id="btnAgain">다시 하기</button><button type="button" id="btnResultLeave">나가기</button></div>
 </div>
 <div id="startScreen" class="st-screen" hidden>
@@ -122,11 +147,13 @@
       <h2>규칙</h2>
       <ul class="st-rules">
         <li>술래 <b>2명</b>, 숨는 사람 <b>6명</b>. <b>10초</b> 숨고 <b>80초</b> 찾아요.</li>
-        <li>술래는 가운데 홀에서 시작해요. <b>10초</b> 동안 홀 문이 닫혀 있어요.</li>
+        <li>숨는 팀이 별 <b>15개</b>를 모으면 숨는 팀 승리, 끝까지 막으면 술래 승리예요.</li>
+        <li>별 옆에서 <b>3초</b> 멈추면 담겨요. 담은 자리는 <b>3초</b> 동안 모두에게 반짝여요.</li>
         <li>숨는 사람은 가까운 물건으로 몇 번이든 변신해요.</li>
-        <li>숨는 사람은 <b>15m</b>, 술래는 <b>12m</b>까지 보여요. 벽과 키 큰 물건 뒤는 보이지 않아요.</li>
+        <li>적발되면 별이 <b>1개</b> 줄고, <b>5초</b> 뒤 다른 방에서 돌아와요.</li>
+        <li><b>20초</b>마다 번개가 치면 술래에게 화면 안의 물건이 모두 보여요.</li>
         <li>뿅망치는 <b>2번</b> 모이고, <b>5초</b>마다 하나씩 차요. 진짜 물건을 치면 <b>2초</b> 멈춰요.</li>
-        <li><b>6명</b>을 다 찾으면 술래 승리, 한 명이라도 남으면 숨는 팀 승리예요.</li>
+        <li>숨는 사람은 <b>15m</b>, 술래는 <b>12m</b>까지 보여요. 벽과 키 큰 물건 뒤는 보이지 않아요.</li>
       </ul>
     </div>
   </div>
@@ -135,16 +162,17 @@
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/fold-card.js"></script>
 <script charset="utf-8" src="common/room-kit.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102b"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-stars.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102c"></script>
 <script type="module">
 new PhBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

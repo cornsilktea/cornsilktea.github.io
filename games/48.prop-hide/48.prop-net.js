@@ -27,6 +27,8 @@ class PhCourt {
         this.link = link;
         this.gliders = new Map();
         this.walkers = new Map();
+        this.gather = new PhGather();
+        this.hold = null;
         this.onEvent = () => undefined;
         this.match = new PhMatch(record, this, mansion);
         this.match.onEvent = (event) => this.happened(event);
@@ -52,7 +54,16 @@ class PhCourt {
             if (this.crew)
                 this.crew.refit(event.s);
         }
+        if (event.k === "back")
+            this.settleBack(event.s);
         this.onEvent(event);
+    }
+    settleBack(index) {
+        const pose = this.match.bodies[this.match.seats[index].body].pose, glider = this.gliders.get(index);
+        if (glider)
+            glider.warp(pose);
+        if (this.crew)
+            this.crew.warp(index, pose, this.link.time());
     }
     press(press) {
         if (this.referee)
@@ -71,10 +82,15 @@ class PhCourt {
             this.steer(at, part, dx, dz);
             if (this.crew)
                 this.crew.tick(at, part);
+            this.hold = this.holding(at);
             if (this.referee)
                 this.referee.tick(at);
         }
         match.refresh(time);
+    }
+    holding(time) {
+        const seat = this.link.mySeat < 0 ? null : this.match.seats[this.link.mySeat];
+        return seat && seat.role === "hider" ? this.gather.track(this.match, seat, time) : null;
     }
     steer(time, dt, dx, dz) {
         const seat = this.link.mySeat < 0 ? null : this.match.seats[this.link.mySeat];

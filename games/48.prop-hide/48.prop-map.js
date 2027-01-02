@@ -427,6 +427,7 @@ class PhNavigator {
     }
     static x(cell) { return (cell % PhNavigator.COLUMNS + 0.5) * PhNavigator.CELL - PhMansion.HALF_X; }
     static z(cell) { return (Math.floor(cell / PhNavigator.COLUMNS) + 0.5) * PhNavigator.CELL - PhMansion.HALF_Z; }
+    static cellAt(x, z) { return Math.floor((z + PhMansion.HALF_Z) / PhNavigator.CELL) * PhNavigator.COLUMNS + Math.floor((x + PhMansion.HALF_X) / PhNavigator.CELL); }
     survey(self) {
         const walls = this.ground.mansion.walls, solids = this.ground.solids(), columns = PhNavigator.COLUMNS, radius = PhNavigator.RADIUS, size = PhNavigator.CELL;
         this.open.fill(1);
@@ -436,7 +437,7 @@ class PhNavigator {
             for (let r = r0; r <= r1; r++)
                 for (let c = c0; c <= c1; c++) {
                     const cell = r * columns + c;
-                    if (PhSpace.gap(box, PhNavigator.x(cell), PhNavigator.z(cell)) < radius)
+                    if (this.open[cell] && PhSpace.gap(box, PhNavigator.x(cell), PhNavigator.z(cell)) < radius)
                         this.open[cell] = 0;
                 }
         };
