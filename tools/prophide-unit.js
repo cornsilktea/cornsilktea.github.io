@@ -8,9 +8,9 @@ class PropHideUnit {
   check(name, ok) { if (ok) this.passed++; else if (!this.failed.includes(name)) this.failed.push(name); }
 
   match(seed) {
-    const poses = new Map(), events = [], record = { id: 1, seed, startAt: 0, seats: K.PhRoster.build([], []) };
+    const poses = new Map(), events = [], all = [], record = { id: 1, seed, startAt: 0, seats: K.PhRoster.build([], []) };
     const match = new K.PhMatch(record, { seatPose: (seat) => poses.get(seat) || null }, new PhMansion());
-    return { match, poses, events, referee: new K.PhReferee(match, (event) => events.push(event)) };
+    return { match, poses, events, all, referee: new K.PhReferee(match, (event) => { all.push(event); if (["catch", "miss", "morph"].includes(event.k)) events.push(event); }) };
   }
 
   beside(table, hunter, body) {
@@ -143,10 +143,80 @@ class PropHideUnit {
     timeout.referee.tick(89.9);
     this.check("90초 전에는 안 끝남", timeout.match.winner === null);
     timeout.referee.tick(90);
-    this.check("90초면 숨는 팀 승리", timeout.match.winner === "hider");
-    const sweep = this.match(8);
-    sweep.match.seats.filter((seat) => seat.role === "hider").forEach((seat, k) => { const body = sweep.match.bodies[seat.body]; this.beside(sweep, k % 2, body); sweep.referee.press(k % 2, { k: "hit", b: body.id }, 20 + k * 3); });
-    this.check("6명 다 찾으면 술래 승리", sweep.match.winner === "hunter");
+    this.check("90초면 술래 승리", timeout.match.winner === "hunter");
+    this.stars();
+    this.returning();
+    this.storms();
+  }
+
+  parkBy(table, seat, star) {
+    const { match } = table, body = match.bodies[seat.body], fit = match.ground.settle(body.kind, star.x, star.z, 0, body.id);
+    table.poses.set(seat.index, { x: fit.x, z: fit.z, yaw: K.PhQuarter.yaw(fit.q), still: true });
+  }
+
+  stars() {
+    for (let seed = 1; seed <= 8; seed++) {
+      const table = this.match(seed * 88), { match, referee, all } = table, seat = match.seats[3], body = match.bodies[seat.body];
+      match.refresh(9.9);
+      referee.tick(9.9);
+      this.check("10초 전에는 별이 없음", match.stars.length === 0);
+      let time = 10;
+      const step = () => { time += 0.1; match.refresh(time); referee.tick(time); };
+      match.refresh(time);
+      referee.tick(time);
+      this.check("별 4개가 서로 다른 방에 뜸", match.stars.length === 4 && new Set(match.stars.map((star) => star.room)).size === 4);
+      this.check("별은 빈 바닥에 뜸", match.stars.every((star) => star.room >= 0 && match.ground.clearance(star.x, star.z, -1) >= 0.8));
+      for (let round = 0; round < 15 && !match.winner; round++) {
+        const star = match.stars[0], before = match.score;
+        this.parkBy(table, seat, star);
+        match.refresh(time);
+        if (PhSpace.gap(body.solid.box, star.x, star.z) > B.STAR_REACH) { this.check("별 옆에 멈출 수 있음", false); return; }
+        for (let k = 0; k < 20; k++) step();
+        this.check("3초 전에는 담기지 않음", match.score === before);
+        if (round === 0) {
+          const kept = table.poses.get(3);
+          table.poses.set(3, { ...kept, still: false });
+          step();
+          table.poses.set(3, kept);
+          for (let k = 0; k < 25; k++) step();
+          this.check("움직이면 처음부터 다시 셈", match.score === before);
+        }
+        for (let k = 0; k < 14 && match.score === before; k++) step();
+        this.check("3초 멈추면 담김", match.score === before + 1 && seat.stars === before + 1);
+        if (match.winner) break;
+        this.check("담으면 바로 다른 방에 새로 뜸", match.stars.length === 4 && new Set(match.stars.map((one) => one.room)).size === 4 && match.stars[3].room !== star.room);
+      }
+      this.check("별 15개면 바로 숨는 팀 승리", match.score === 15 && match.winner === "hider" && all[all.length - 1].k === "end");
+    }
+  }
+
+  returning() {
+    for (let seed = 1; seed <= 20; seed++) {
+      const table = this.match(seed * 61), { match, referee, all } = table, seat = match.seats[2], body = match.bodies[seat.body];
+      match.score = seed % 2;
+      match.refresh(20);
+      this.beside(table, 0, body);
+      referee.press(0, { k: "hit", b: body.id }, 20);
+      this.check("적발되면 별 -1, 0 아래로는 안 내려감", match.score === 0 && seat.caught === 1 && body.gone);
+      match.refresh(24.9);
+      referee.tick(24.9);
+      this.check("5초 전에는 안 돌아옴", !seat.alive);
+      match.refresh(25.1);
+      referee.tick(25.1);
+      const back = all.find((event) => event.k === "back"), room = match.mansion.roomAt(body.pose.x, body.pose.z), hunter = match.hunterPose(0);
+      this.check("5초 뒤 물건으로 돌아옴", !!back && seat.alive && !body.gone && !!room);
+      this.check("돌아온 자리는 술래에게 안 보임", !match.sees(match.seats[0], body) && !match.sees(match.seats[1], body));
+      this.check("술래에게서 먼 방", Math.hypot(hunter.x - body.pose.x, hunter.z - body.pose.z) > 12);
+      this.check("그 방에 있는 물건 모양", match.bodies.some((one) => one.owner < 0 && one.kind === body.kind && match.mansion.roomAt(one.pose.x, one.pose.z) === room));
+      this.check("돌아온 자리도 겹치지 않음", match.bodies.every((other) => other === body || !PhSpace.overlap(body.solid.box, other.solid.box)));
+    }
+  }
+
+  storms() {
+    const S = K.PhStorm;
+    this.check("번개는 30·50·70초에 1초", [30, 50.5, 70.9].every((t) => S.on(t)) && [29.9, 31, 49.9, 71, 80].every((t) => !S.on(t)));
+    this.check("번개는 부드럽게 밝아지고 어두워짐", S.glow(30) === 0 && S.glow(30.4) === 1 && S.glow(30.99) < 0.01 && S.glow(40) === 0);
+    this.check("게이지는 10초부터 차고 번개 뒤 비워짐", S.charge(10) === 0 && S.charge(20) === 0.5 && S.charge(29.99) > 0.99 && S.charge(30) === 0 && S.charge(75) === 0);
   }
 
   gliding() {

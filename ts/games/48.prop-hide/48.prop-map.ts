@@ -449,13 +449,15 @@ class PhNavigator {
   static x(cell: number): number { return (cell % PhNavigator.COLUMNS + 0.5) * PhNavigator.CELL - PhMansion.HALF_X; }
   static z(cell: number): number { return (Math.floor(cell / PhNavigator.COLUMNS) + 0.5) * PhNavigator.CELL - PhMansion.HALF_Z; }
 
+  static cellAt(x: number, z: number): number { return Math.floor((z + PhMansion.HALF_Z) / PhNavigator.CELL) * PhNavigator.COLUMNS + Math.floor((x + PhMansion.HALF_X) / PhNavigator.CELL); }
+
   private survey(self: number): void {
     const walls = this.ground.mansion.walls, solids = this.ground.solids(), columns = PhNavigator.COLUMNS, radius = PhNavigator.RADIUS, size = PhNavigator.CELL;
     this.open.fill(1);
     const block = (box: PhBox): void => {
       const c0 = Math.max(0, Math.floor((box.x0 - radius + PhMansion.HALF_X) / size)), c1 = Math.min(columns - 1, Math.floor((box.x1 + radius + PhMansion.HALF_X) / size));
       const r0 = Math.max(0, Math.floor((box.z0 - radius + PhMansion.HALF_Z) / size)), r1 = Math.min(PhNavigator.ROWS - 1, Math.floor((box.z1 + radius + PhMansion.HALF_Z) / size));
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const cell = r * columns + c; if (PhSpace.gap(box, PhNavigator.x(cell), PhNavigator.z(cell)) < radius) this.open[cell] = 0; }
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const cell = r * columns + c; if (this.open[cell] && PhSpace.gap(box, PhNavigator.x(cell), PhNavigator.z(cell)) < radius) this.open[cell] = 0; }
     };
     walls.forEach(block);
     solids.forEach((solid) => { if (solid.id !== self) block(solid.box); });

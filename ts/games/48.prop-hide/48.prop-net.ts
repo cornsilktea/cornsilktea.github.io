@@ -36,6 +36,8 @@ class PhCourt implements PhPoseSource {
   private readonly crew: PhBotCrew | null;
   private readonly gliders = new Map<number, PhGlider>();
   private readonly walkers = new Map<number, PhWalker>();
+  private readonly gather = new PhGather();
+  hold: PhHold | null = null;
   onEvent: (event: PhEvent) => void = () => undefined;
 
   constructor(readonly record: PhMatchRecord, private readonly link: PhLink, mansion: PhMansion) {
@@ -61,7 +63,14 @@ class PhCourt implements PhPoseSource {
       if (glider) glider.refit();
       if (this.crew) this.crew.refit(event.s);
     }
+    if (event.k === "back") this.settleBack(event.s);
     this.onEvent(event);
+  }
+
+  private settleBack(index: number): void {
+    const pose = this.match.bodies[this.match.seats[index].body].pose, glider = this.gliders.get(index);
+    if (glider) glider.warp(pose);
+    if (this.crew) this.crew.warp(index, pose, this.link.time());
   }
 
   press(press: PhPress): void {
@@ -78,9 +87,15 @@ class PhCourt implements PhPoseSource {
       match.refresh(at);
       this.steer(at, part, dx, dz);
       if (this.crew) this.crew.tick(at, part);
+      this.hold = this.holding(at);
       if (this.referee) this.referee.tick(at);
     }
     match.refresh(time);
+  }
+
+  private holding(time: number): PhHold | null {
+    const seat = this.link.mySeat < 0 ? null : this.match.seats[this.link.mySeat];
+    return seat && seat.role === "hider" ? this.gather.track(this.match, seat, time) : null;
   }
 
   private steer(time: number, dt: number, dx: number, dz: number): void {

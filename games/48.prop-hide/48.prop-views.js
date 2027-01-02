@@ -131,7 +131,7 @@ class PhSightMap {
         this.scene.add(mesh);
         this.uniforms = { uSight: { value: surface.texture }, uArea: { value: new THREE.Vector4(area.x, area.z, area.w, area.d) }, uLit: { value: 1 }, uNight: { value: new THREE.Color("#3D4B96") } };
     }
-    lit(on) { this.uniforms.uLit.value = on ? 1 : 0; }
+    lit(level) { this.uniforms.uLit.value = level; }
     trace(sight, eye) {
         const rim = sight.outline(eye, eye.self, eye.radius), data = this.points.array, count = Math.min(rim.length, PhSightMap.LIMIT - 1);
         data[0] = eye.x;
@@ -697,6 +697,91 @@ PhPopUp.SECONDS = 2.6;
 PhPopUp.SIZE = 1.35;
 PhPopUp.HEIGHT = 2;
 PhPopUp.DELAY = 0.16;
+class PhStarLights {
+    constructor(libs) {
+        this.libs = libs;
+        this.shown = false;
+        this.stars = [];
+        this.halos = [];
+        this.sparks = [];
+        const THREE = libs.THREE, gold = new THREE.MeshLambertMaterial({ color: "#FFD23A", emissive: "#C98A00" }), body = this.solid();
+        const halo = new THREE.MeshBasicMaterial({ map: this.burst(false), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: "#FFC84A" }), plate = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
+        const flare = new THREE.SpriteMaterial({ map: this.burst(true), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
+        this.group = new THREE.Group();
+        for (let k = 0; k < PhStarLights.POOL; k++) {
+            this.stars.push(new THREE.Mesh(body, gold));
+            this.halos.push(new THREE.Mesh(plate, halo));
+            this.halos[k].renderOrder = 2;
+        }
+        for (let k = 0; k < PhStarLights.SPARKS; k++) {
+            this.sparks.push(new THREE.Sprite(flare));
+            this.sparks[k].renderOrder = 7;
+        }
+        this.group.add(...this.stars, ...this.halos, ...this.sparks);
+        this.clear();
+    }
+    solid() {
+        const THREE = this.libs.THREE, shape = new THREE.Shape();
+        for (let k = 0; k < 10; k++) {
+            const r = k % 2 ? 0.25 : 0.55, a = k * Math.PI / 5;
+            if (k)
+                shape.lineTo(Math.sin(a) * r, Math.cos(a) * r);
+            else
+                shape.moveTo(Math.sin(a) * r, Math.cos(a) * r);
+        }
+        shape.closePath();
+        const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1, curveSegments: 1 });
+        geometry.translate(0, 0, -0.08);
+        return geometry;
+    }
+    burst(rays) {
+        const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+        canvas.width = canvas.height = 128;
+        const fade = c.createRadialGradient(64, 64, 2, 64, 64, rays ? 34 : 62);
+        fade.addColorStop(0, "rgba(255, 244, 196, " + (rays ? 1 : 0.7) + ")");
+        fade.addColorStop(0.4, "rgba(255, 214, 90, .36)");
+        fade.addColorStop(1, "rgba(255, 190, 40, 0)");
+        c.fillStyle = fade;
+        c.fillRect(0, 0, 128, 128);
+        if (rays) {
+            c.fillStyle = "#FFF6D0";
+            c.beginPath();
+            for (let k = 0; k < 8; k++) {
+                const r = k % 2 ? 7 : 62, a = k * Math.PI / 4;
+                c.lineTo(64 + Math.sin(a) * r, 64 + Math.cos(a) * r);
+            }
+            c.fill();
+        }
+        const texture = new this.libs.THREE.CanvasTexture(canvas);
+        texture.colorSpace = this.libs.THREE.SRGBColorSpace;
+        return texture;
+    }
+    clear() { [...this.stars, ...this.halos, ...this.sparks].forEach((one) => { one.visible = false; }); }
+    update(match, time, now) {
+        this.stars.forEach((mesh, k) => {
+            const star = this.shown ? match.stars[k] : undefined;
+            mesh.visible = this.halos[k].visible = !!star;
+            if (!star)
+                return;
+            mesh.position.set(star.x, PhStarLights.HEIGHT + Math.sin(now * 2.4 + star.n) * 0.12, star.z);
+            mesh.rotation.set(-0.35, Math.sin(now * 1.6 + star.n) * 0.7, 0);
+            this.halos[k].position.set(star.x, 0.07, star.z);
+        });
+        const fresh = match.sparks.slice(-PhStarLights.SPARKS);
+        this.sparks.forEach((sprite, k) => {
+            const spark = fresh[k], age = spark ? time - spark.t : -1;
+            sprite.visible = age >= 0 && age < PhBalance.SPARK_SECONDS;
+            if (!sprite.visible)
+                return;
+            const size = 3.2 * (0.72 + Math.sin(age * 7) * 0.28) * Math.min(1, age * 6 + 0.2, (PhBalance.SPARK_SECONDS - age) * 3);
+            sprite.position.set(spark.x, 1.1, spark.z);
+            sprite.scale.setScalar(Math.max(0.01, size));
+        });
+    }
+}
+PhStarLights.POOL = 5;
+PhStarLights.HEIGHT = 1.15;
+PhStarLights.SPARKS = 4;
 class PhMarkers {
     constructor(libs) {
         const THREE = libs.THREE;
@@ -705,7 +790,12 @@ class PhMarkers {
         this.ring.renderOrder = 3;
         this.self = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.44, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: "#7CFFB2", depthTest: false, transparent: true }));
         this.self.renderOrder = 9;
-        this.group.add(this.ring, this.self);
+        const circle = new THREE.RingGeometry(0.78, 1.02, PhMarkers.HOLD_PARTS, 1, Math.PI / 2, -Math.PI * 2).rotateX(-Math.PI / 2);
+        this.track = new THREE.Mesh(circle, new THREE.MeshBasicMaterial({ color: "#1D1233", transparent: true, opacity: 0.6, depthTest: false, side: THREE.DoubleSide }));
+        this.filled = new THREE.Mesh(circle.clone(), new THREE.MeshBasicMaterial({ color: "#FFE14A", transparent: true, depthTest: false, side: THREE.DoubleSide }));
+        this.track.renderOrder = 5;
+        this.filled.renderOrder = 6;
+        this.group.add(this.ring, this.self, this.track, this.filled);
         this.clear();
     }
     target(body, now) {
@@ -721,8 +811,17 @@ class PhMarkers {
         if (pose)
             this.self.position.set(pose.x, height + 0.45 + Math.sin(now * 4) * 0.06, pose.z);
     }
-    clear() { this.ring.visible = this.self.visible = false; }
+    hold(hold) {
+        this.track.visible = this.filled.visible = !!hold;
+        if (!hold)
+            return;
+        this.track.position.set(hold.star.x, 0.08, hold.star.z);
+        this.filled.position.copy(this.track.position);
+        this.filled.geometry.setDrawRange(0, Math.round(hold.progress * PhMarkers.HOLD_PARTS) * 6);
+    }
+    clear() { this.ring.visible = this.self.visible = this.track.visible = this.filled.visible = false; }
 }
+PhMarkers.HOLD_PARTS = 48;
 class PhCameraRig {
     constructor(libs) {
         this.x = 0;
@@ -790,8 +889,9 @@ class PhWorldView {
         this.fleet = new PhPropFleet(libs, assets.library, this.sightMap);
         this.particles = new PhParticles(libs);
         this.markers = new PhMarkers(libs);
+        this.stars = new PhStarLights(libs);
         this.actors = new THREE.Group();
-        this.scene.add(this.mansionView.group, this.fleet.group, this.particles.mesh, this.markers.group, this.actors);
+        this.scene.add(this.mansionView.group, this.fleet.group, this.particles.mesh, this.markers.group, this.stars.group, this.actors);
         const steps = [() => this.lowerPixelRatio(), () => this.lowerPixelRatio()];
         this.governor = window.QualityGovernor ? window.QualityGovernor({ steps, storageKey: "prophide_quality_v1", isPlaying: () => this.playing, slowSec: 0.022, slowLimit: 90 }) : null;
         window.addEventListener("resize", () => this.resize());
@@ -818,6 +918,7 @@ class PhWorldView {
         this.hunters = [];
         this.popUps.clear();
         this.markers.clear();
+        this.stars.clear();
         this.shown = new Float32Array(0);
     }
     cast(match, looks) {
@@ -870,17 +971,18 @@ class PhWorldView {
     clang(x, z) { this.particles.burst(x, 1, z, 14, PhWorldView.SPARK, 4, 0.13, 0.5, true); }
     puff(x, z) { this.particles.burst(x, 0.2, z, 16, PhWorldView.SMOKE, 2.2, 0.4, 0.45, false); }
     draw(match, eye, time, now, dt) {
-        this.sightMap.lit(!eye);
+        this.sightMap.lit(eye ? eye.glow : 1);
         if (eye)
             this.sightMap.trace(match.sight, eye);
         this.mansionView.update(time);
         this.props(match, eye, time, now, dt);
         this.hunters.forEach((figure, index) => {
             const pose = match.hunterPose(index);
-            figure.root.visible = !eye || (Math.abs(pose.x - eye.x) + Math.abs(pose.z - eye.z) < 0.01) || match.sight.seesPoint(eye, eye.self, eye.radius, pose.x, pose.z);
+            figure.root.visible = !eye || eye.glow > 0 || (Math.abs(pose.x - eye.x) + Math.abs(pose.z - eye.z) < 0.01) || match.sight.seesPoint(eye, eye.self, eye.radius, pose.x, pose.z);
             figure.update(pose, now, dt, time < match.seats[index].stunUntil);
         });
         this.popUps.forEach((pop) => pop.update(now, dt));
+        this.stars.update(match, time, now);
         this.particles.update(dt);
         this.renderer.info.reset();
         if (eye)
@@ -894,7 +996,7 @@ class PhWorldView {
             this.shown = new Float32Array(match.bodies.length);
         this.fleet.begin();
         for (const body of match.bodies) {
-            const seen = !body.gone && (!eye || body.id === eye.self || match.sight.sees(eye, eye.self, eye.radius, { id: body.id, box: body.solid.box })), step = dt / PhBalance.SIGHT_FADE;
+            const seen = !body.gone && (!eye || eye.glow > 0 || body.id === eye.self || match.sight.sees(eye, eye.self, eye.radius, { id: body.id, box: body.solid.box })), step = dt / PhBalance.SIGHT_FADE;
             const show = body.gone ? 0 : Math.max(0, Math.min(1, this.shown[body.id] + (seen ? step : -step)));
             this.shown[body.id] = show;
             if (show <= 0)
