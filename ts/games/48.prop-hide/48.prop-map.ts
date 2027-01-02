@@ -239,6 +239,11 @@ class PhLayout {
     greenhouse: [{ kind: "cactus", count: 5, at: "floor" }, { kind: "bonsai", count: 5, at: "floor" }, { kind: "pumpkin", count: 6, at: "floor" }],
   };
 
+  static belongs(room: PhRoomName, kind: number): boolean {
+    const name = PhKinds.LIST[kind].name;
+    return PhLayout.RECIPES[room].some((recipe) => recipe.kind === name || (recipe.with || []).some((one) => one.kind === name));
+  }
+
   static build(mansion: PhMansion, seed: number): PhSpot[] { return mansion.rooms.reduce<PhSpot[]>((all, room) => all.concat(PhLayout.furnish(mansion, room, seed)), []); }
 
   private static furnish(mansion: PhMansion, room: PhRoom, seed: number): PhSpot[] {
@@ -478,6 +483,8 @@ class PhNavigator {
       if (Math.sqrt(dx * dx + dz * dz) < radius) open[cell] = 0;
     }
   }
+
+  walkable(): Uint8Array { return this.reachable(this.ground.mansion.doorsOf(PhMansion.HALL)[0]); }
 
   reachable(from: PhPoint): Uint8Array {
     this.survey(-1);

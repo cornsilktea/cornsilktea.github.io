@@ -2,6 +2,9 @@ type PhPressHandler = (seat: number, press: PhPress, time: number) => void;
 
 abstract class PhBot {
   static readonly STUCK_SECONDS = 0.5;
+  static readonly WRIGGLE_WAYS = 16;
+  static readonly WRIGGLE_STEPS = 10;
+  static readonly WRIGGLE_STEP = 0.12;
   private readonly navigator: PhNavigator;
   private route: PhPoint[] = [];
   private stuckFor = 0;
@@ -30,7 +33,24 @@ abstract class PhBot {
   protected noteProgress(before: PhPose, speed: number, dt: number): void {
     const moved = Math.hypot(this.pose.x - before.x, this.pose.z - before.z);
     this.stuckFor = this.travelling && moved < speed * dt * 0.25 ? this.stuckFor + dt : 0;
-    if (this.stuckFor > PhBot.STUCK_SECONDS) this.halt();
+    if (this.stuckFor <= PhBot.STUCK_SECONDS) return;
+    this.stuckFor = 0;
+    this.squeeze();
+  }
+
+  protected squeeze(): void { this.route = [this.wayOut()]; }
+
+  private wayOut(): PhPoint {
+    const { ground } = this.match, hunter = this.seat.role === "hunter";
+    let best: PhPoint = this.pose, most = -Infinity;
+    for (let way = 0; way < PhBot.WRIGGLE_WAYS; way++) {
+      const angle = way / PhBot.WRIGGLE_WAYS * Math.PI * 2, dx = Math.sin(angle) * PhBot.WRIGGLE_STEP, dz = Math.cos(angle) * PhBot.WRIGGLE_STEP;
+      let at: PhPoint = this.pose;
+      for (let k = 0; k < PhBot.WRIGGLE_STEPS; k++) at = ground.slide(at, dx, dz, this.seat.body, hunter);
+      const merit = Math.hypot(at.x - this.pose.x, at.z - this.pose.z) + Math.min(1, ground.clearance(at.x, at.z, this.seat.body)) + this.random.between(0, 0.4);
+      if (merit > most) { best = at; most = merit; }
+    }
+    return best;
   }
 
   protected beside(body: PhBody): PhPoint {
@@ -40,25 +60,43 @@ abstract class PhBot {
 }
 
 class PhHiderBot extends PhBot {
-  static readonly WAIT: readonly [number, number] = [1, 4];
-  static readonly LOOK_SECONDS = 0.25;
-  static readonly ALARM = 13;
-  static readonly GREED = 1;
-  static readonly STAR_SPREAD = 0.8;
+  static readonly LOOK_SECONDS = 0.2;
+  static readonly STAR_SPREAD = 0.85;
   static readonly STORM_CARE = 1.2;
   static readonly FORGET_STORM = 0.3;
+  static readonly URGENT_SECONDS = 14;
+  static readonly RELAX: readonly [number, number] = [4, 12];
+  static readonly DOOR_STEP = 0.45;
+  static readonly PEEK: readonly [number, number] = [0.7, 2];
+  static readonly CALM_SECONDS = 0.8;
+  static readonly LANDING_SECONDS = 3;
+  static readonly SURVEY: readonly [number, number] = [3, 9];
+  static readonly RESTYLE = 0.92;
   private readonly glider: PhGlider;
+  private readonly nature: PhNature;
+  private readonly alarm: PhAlarm;
+  private readonly choice: PhStarChoice;
   private moveAt: number;
   private lookAt = 0;
-  private frozen = false;
-  private disguised = true;
+  private mood: PhMood = "free";
+  private arriving = false;
+  private stillUntil = -Infinity;
+  private restingSince = 0;
   private awaitedBolt = -1;
   private careless = false;
+  private room = -1;
+  private restAfterStar: number;
+  private peekAt = Infinity;
+  private peekUntil = -Infinity;
 
   constructor(match: PhMatch, seat: PhSeat, random: PhRandom, press: PhPressHandler) {
     super(match, seat, random, press);
     this.glider = new PhGlider(match, seat);
-    this.moveAt = random.between(0.4, 2.5);
+    this.nature = new PhNature(random);
+    this.alarm = new PhAlarm(match, seat, this.nature);
+    this.choice = new PhStarChoice(match, seat, this.alarm, this.nature);
+    this.moveAt = random.between(0.4, 3);
+    this.restAfterStar = this.pause();
   }
 
   get pose(): PhPose { return this.glider.pose; }
@@ -67,27 +105,53 @@ class PhHiderBot extends PhBot {
   override warp(pose: PhPose, time: number): void {
     this.glider.warp(pose);
     this.halt();
-    this.frozen = false;
-    this.disguised = true;
-    this.moveAt = time + this.random.between(1, 4);
+    this.alarm.reset();
+    this.mood = "free";
+    this.restingSince = time;
+    this.arriving = false;
+    this.moveAt = time + this.random.between(0.8, 3);
   }
 
   tick(time: number, dt: number): void {
     if (!this.seat.alive) return;
-    if (time >= this.lookAt) { this.lookAt = time + PhHiderBot.LOOK_SECONDS; this.frozen = this.threatened() || this.sheltering(time); }
-    if (!this.travelling && !this.frozen && time >= this.moveAt && !this.gathering()) this.leave(time);
-    const before = this.pose, way = this.frozen ? { x: 0, z: 0 } : this.heading();
+    if (time >= this.lookAt) { this.lookAt = time + PhHiderBot.LOOK_SECONDS; this.judge(time); }
+    if (this.pose.still && this.gathering()) this.moveAt = Math.max(this.moveAt, time + this.restAfterStar);
+    else if (!this.travelling && this.mood === "free" && time >= this.moveAt + (this.arriving ? PhHiderBot.LANDING_SECONDS : 0)) this.leave(time);
+    const before = this.pose, resting = this.mood === "still" || (this.mood === "free" && this.peeking(time)), way = resting ? { x: 0, z: 0 } : this.heading();
     this.glider.step(way.x, way.z, dt);
-    if (!this.frozen) this.noteProgress(before, PhBalance.HIDER_SPEED, dt);
-    if (!this.travelling && !this.disguised && this.pose.still) this.disguise(time);
+    if (!resting) this.noteProgress(before, PhBalance.HIDER_SPEED, dt);
+    if (!this.travelling && this.arriving && this.pose.still) this.arrive(time);
   }
 
-  private threatened(): boolean {
-    return this.match.seats.some((seat) => {
-      if (seat.role !== "hunter") return false;
-      const at = this.match.hunterPose(seat.index);
-      return this.match.sight.seesPoint(this.pose, this.seat.body, PhHiderBot.ALARM, at.x, at.z);
-    });
+  private pause(): number { return this.random.between(PhHiderBot.RELAX[0], PhHiderBot.RELAX[1]) * (1.4 - 0.8 * this.nature.bold); }
+
+  private urgent(time: number): boolean { return PhBalance.MATCH_SECONDS - time < PhHiderBot.URGENT_SECONDS && this.match.score < PhBalance.STAR_GOAL; }
+
+  private judge(time: number): void {
+    this.alarm.look(this.pose, time);
+    const mood = this.alarm.mood(time, this.urgent(time));
+    if (mood === "flee") { if (this.mood !== "flee" || !this.travelling) this.flee(time); return; }
+    if (this.mood === "flee" && this.travelling && this.alarm.nearest(time)) return;
+    if (this.sheltering(time) || mood === "still") { if (this.mood !== "still") this.stillUntil = time + PhHiderBot.CALM_SECONDS; this.mood = "still"; }
+    else if (time >= this.stillUntil) this.mood = mood;
+  }
+
+  private flee(time: number): void {
+    const hunter = this.alarm.nearest(time), door = hunter ? this.alarm.escape(hunter) : null, { mansion } = this.match, here = mansion.roomAt(this.pose.x, this.pose.z);
+    if (!door || !here) return;
+    const beyond = mansion.rooms[door.rooms[0] === here.index ? door.rooms[1] : door.rooms[0]], twins = this.twinsIn(beyond).sort((p, q) => Math.hypot(p.pose.x - door.x, p.pose.z - door.z) - Math.hypot(q.pose.x - door.x, q.pose.z - door.z)).slice(0, 5);
+    this.mood = twins.length && this.head(this.beside(this.random.pick(twins))) ? "flee" : "still";
+    this.arriving = true;
+  }
+
+  private peeking(time: number): boolean {
+    const room = this.match.mansion.roomAt(this.pose.x, this.pose.z);
+    if (room && room.index !== this.room) {
+      if (this.room >= 0 && !this.urgent(time) && this.random.chance(0.8 - 0.6 * this.nature.bold)) this.peekAt = time + PhHiderBot.DOOR_STEP;
+      this.room = room.index;
+    }
+    if (time >= this.peekAt) { this.peekAt = Infinity; this.peekUntil = time + this.random.between(PhHiderBot.PEEK[0], PhHiderBot.PEEK[1]); }
+    return time < this.peekUntil;
   }
 
   private sheltering(time: number): boolean {
@@ -103,109 +167,194 @@ class PhHiderBot extends PhBot {
     return this.match.stars.some((star) => !!room && star.room === room.index && PhSpace.gap(body.solid.box, star.x, star.z) <= PhBalance.STAR_REACH);
   }
 
-  private chase(): PhPoint | null {
-    const far = (star: PhStar): number => Math.hypot(star.x - this.pose.x, star.z - this.pose.z), near = this.match.stars.slice().sort((a, b) => far(a) - far(b)).slice(0, 2);
-    if (!near.length || !this.random.chance(PhHiderBot.GREED)) return null;
-    const star = this.random.pick(near), spread = PhHiderBot.STAR_SPREAD;
-    return { x: star.x + this.random.between(-spread, spread), z: star.z + this.random.between(-spread, spread) };
-  }
+  private blends(room: PhRoom | null): boolean { return !!room && PhLayout.belongs(room.name, this.match.bodies[this.seat.body].kind); }
+
+  private twinsIn(room: PhRoom): PhBody[] { return this.match.bodies.filter((body) => !body.gone && body.id !== this.seat.body && !PhKinds.LIST[body.kind].tall && PhLayout.belongs(room.name, body.kind) && PhSpace.holds(room.box, body.pose.x, body.pose.z)); }
 
   private leave(time: number): void {
-    const wanted = this.random.pick(this.match.bodies.filter((body) => !body.gone && body.id !== this.seat.body && !PhKinds.LIST[body.kind].tall));
-    this.moveAt = time + this.random.between(PhHiderBot.WAIT[0], PhHiderBot.WAIT[1]);
-    this.disguised = !this.head(this.chase() || this.beside(wanted));
+    const urgent = this.urgent(time), star = this.choice.pick(this.pose, this.random, time, urgent, time - this.restingSince), room = star ? this.match.mansion.rooms[star.room] : null;
+    this.restAfterStar = urgent ? 0.2 : this.pause();
+    this.moveAt = time + (urgent ? 0.3 : 1);
+    if (star) this.restingSince = time;
+    if (!star || !room) { if (time < PhBalance.HIDE_SECONDS) this.settleIn(time); return; }
+    const twins = urgent || this.blends(room) || !this.random.chance(PhHiderBot.RESTYLE) ? [] : this.twinsIn(room).sort((a, b) => Math.hypot(a.pose.x - star.x, a.pose.z - star.z) - Math.hypot(b.pose.x - star.x, b.pose.z - star.z)).slice(0, 3), spread = PhHiderBot.STAR_SPREAD;
+    this.arriving = this.head(twins.length ? this.beside(this.random.pick(twins)) : { x: star.x + this.random.between(-spread, spread), z: star.z + this.random.between(-spread, spread) });
+    if (!this.arriving) this.squeeze();
   }
 
-  private disguise(time: number): void {
-    this.disguised = true;
-    const target = PhAim.morph(this.match, this.seat);
-    if (target >= 0) this.press(this.seat.index, { k: "morph", b: target }, time);
+  private settleIn(time: number): void {
+    const near = this.match.mansion.rooms.filter((room) => room.index !== PhMansion.HALL && Math.hypot((room.box.x0 + room.box.x1) / 2 - this.pose.x, (room.box.z0 + room.box.z1) / 2 - this.pose.z) < 24), twins = this.twinsIn(this.random.pick(near));
+    this.moveAt = time + this.random.between(2, 6);
+    if (twins.length) this.arriving = this.head(this.beside(this.random.pick(twins)));
+  }
+
+  private arrive(time: number): void {
+    const own = this.match.bodies[this.seat.body], room = this.match.mansion.roomAt(own.pose.x, own.pose.z), chased = this.mood === "flee";
+    this.arriving = false;
+    this.moveAt = Math.max(this.moveAt, time + this.nature.react + (this.urgent(time) ? 0 : this.random.between(PhHiderBot.SURVEY[0], PhHiderBot.SURVEY[1]) * (1.4 - 0.8 * this.nature.bold)));
+    if (chased) { this.mood = "still"; this.moveAt = time + this.random.between(1.5, 3.5); }
+    if (!room || (this.blends(room) && !chased && !this.random.chance(0.15))) return;
+    const close = this.match.bodies.filter((body) => !body.gone && body !== own && body.kind !== own.kind && PhSpace.gap(body.solid.box, own.pose.x, own.pose.z) < PhBalance.MORPH_REACH && this.match.sees(this.seat, body));
+    const fitting = close.filter((body) => PhLayout.belongs(room.name, body.kind) && !PhKinds.LIST[body.kind].tall), target = fitting.length ? this.random.pick(fitting) : chased && close.length ? this.random.pick(close) : null;
+    if (target) this.press(this.seat.index, { k: "morph", b: target.id }, time);
   }
 }
 
 class PhHunterBot extends PhBot {
   static readonly LOOK_SECONDS = 0.2;
-  static readonly NOTICE = 0.03;
-  static readonly GUESS_SECONDS: readonly [number, number] = [9, 14];
+  static readonly SURE = 0.5;
+  static readonly CAREFUL = 0.8;
+  static readonly LAST_SURE = 0.35;
+  static readonly BORED_SECONDS: readonly [number, number] = [11, 17];
   static readonly SWING_GAP = 1.1;
-  static readonly GIVE_UP = 7;
-  static readonly CURIOUS = 0.2;
-  static readonly BOLT_NOTICE = 0.15;
+  static readonly AIM_SECONDS: readonly [number, number] = [0.15, 0.4];
+  static readonly GIVE_UP = 6;
+  static readonly REROUTE_SECONDS = 0.35;
+  static readonly LEAD_SECONDS = 7;
+  static readonly FOLLOW_LEAD = 0.6;
+  static readonly LEAD_FAR = 30;
+  static readonly PEEK: readonly [number, number] = [0.3, 0.9];
   static readonly BOLT_RANGE = 17;
+  static readonly BOXED_SECONDS = 0.8;
   private readonly walker: PhWalker;
+  private readonly nature: PhNature;
+  private readonly suspicion: PhSuspicion;
   private target = -1;
   private targetSince = 0;
+  private routedAt = -Infinity;
   private lookAt = 0;
-  private guessAt: number;
+  private aimedAt = Infinity;
   private swingAt = 0;
-  private readonly cleared = new Set<number>();
-  private heard: PhSpark | null = null;
-  private lead: PhSpark | null = null;
+  private boredAt: number;
+  private restUntil = -Infinity;
+  private wandering = false;
+  private usedLead: PhLead | null = null;
+  private boxedSince = Infinity;
 
   constructor(match: PhMatch, seat: PhSeat, random: PhRandom, press: PhPressHandler) {
     super(match, seat, random, press);
     this.walker = new PhWalker(match, seat);
-    this.guessAt = PhBalance.HIDE_SECONDS + random.between(4, 9);
+    this.nature = new PhNature(random);
+    this.suspicion = new PhSuspicion(match, random, this.nature);
+    this.boredAt = PhBalance.HIDE_SECONDS + this.patience();
   }
 
   get pose(): PhPose { return this.walker.pose; }
 
+  private patience(): number { return this.random.between(PhHunterBot.BORED_SECONDS[0], PhHunterBot.BORED_SECONDS[1]); }
+
   tick(time: number, dt: number): void {
     if (time < this.seat.stunUntil) { this.walker.stop(); return; }
     if (time >= PhBalance.HIDE_SECONDS && time >= this.lookAt) { this.lookAt = time + PhHunterBot.LOOK_SECONDS; this.look(time); }
-    if (!this.travelling && this.target < 0) this.wander(time);
-    const before = this.pose, way = this.heading();
+    if (!this.travelling && this.target < 0) this.patrol(time);
+    const before = this.pose, way = time < this.restUntil && this.target < 0 ? { x: 0, z: 0 } : this.heading();
     this.walker.step(way.x, way.z, dt);
-    this.noteProgress(before, PhBalance.HUNTER_SPEED, dt);
+    if (way.x || way.z) this.noteProgress(before, PhBalance.HUNTER_SPEED, dt);
     this.strike(time);
   }
 
+  private seen(bolt: boolean): PhBody[] {
+    return this.match.bodies.filter((body) => this.match.sees(this.seat, body) || (bolt && !body.gone && Math.hypot(body.pose.x - this.pose.x, body.pose.z - this.pose.z) < PhHunterBot.BOLT_RANGE));
+  }
+
   private look(time: number): void {
-    if (this.target >= 0 && (this.match.bodies[this.target].gone || time - this.targetSince > PhHunterBot.GIVE_UP)) this.target = -1;
-    this.listen(time);
-    const bolt = PhStorm.on(time), seen = this.match.bodies.filter((body) => !this.cleared.has(body.id) && (this.match.sees(this.seat, body) || (bolt && !body.gone && Math.hypot(body.pose.x - this.pose.x, body.pose.z - this.pose.z) < PhHunterBot.BOLT_RANGE))), moving = seen.filter((body) => !body.pose.still);
-    if (moving.length && this.target < 0 && this.random.chance(bolt ? PhHunterBot.BOLT_NOTICE : PhHunterBot.NOTICE)) this.pick(moving[0].id, time);
-    else if (this.target < 0 && time >= this.guessAt && seen.length) { this.guessAt = time + this.random.between(PhHunterBot.GUESS_SECONDS[0], PhHunterBot.GUESS_SECONDS[1]); this.pick(this.suspect(seen).id, time); }
-    if (this.target >= 0) this.approach();
+    const bolt = PhStorm.on(time), seen = this.seen(bolt);
+    this.suspicion.look(this.pose, seen, time, PhHunterBot.LOOK_SECONDS, bolt);
+    if (this.target >= 0) this.review(time);
+    if (this.target < 0) this.choose(seen, time);
+    if (this.target < 0) this.breakOut(seen, time);
+    if (this.target < 0) this.follow(time);
+    if (this.target >= 0) this.approach(time);
   }
 
-  private listen(time: number): void {
-    const spark = this.match.sparks[this.match.sparks.length - 1];
-    if (!spark || spark === this.heard) return;
-    this.heard = spark;
-    if (this.target >= 0 || !this.random.chance(PhHunterBot.CURIOUS) || !this.head(spark)) return;
-    this.lead = spark;
-    this.guessAt = time + Math.max(0, Math.hypot(spark.x - this.pose.x, spark.z - this.pose.z) - 4) / PhBalance.HUNTER_SPEED;
+  private review(time: number): void {
+    const body = this.match.bodies[this.target];
+    if (!body.gone && time - this.targetSince <= PhHunterBot.GIVE_UP && this.match.sees(this.seat, body)) return;
+    if (!body.gone && time - this.targetSince > PhHunterBot.GIVE_UP) this.suspicion.settle(body, 0);
+    this.drop();
   }
 
-  private suspect(seen: readonly PhBody[]): PhBody {
-    const lead = this.lead;
-    this.lead = null;
-    return lead ? seen.reduce((best, body) => (PhSpace.gap(body.solid.box, lead.x, lead.z) < PhSpace.gap(best.solid.box, lead.x, lead.z) ? body : best)) : this.random.pick(seen);
+  private drop(): void { this.target = -1; this.aimedAt = Infinity; this.halt(); }
+
+  private bar(time: number): number {
+    const charges = this.seat.charges.at(time);
+    if (charges < 1) return Infinity;
+    return charges < PhBalance.CHARGES ? PhHunterBot.CAREFUL : time > PhBalance.MATCH_SECONDS - PhBalance.LAST_SECONDS ? PhHunterBot.LAST_SURE : PhHunterBot.SURE;
   }
 
-  private pick(id: number, time: number): void { this.target = id; this.targetSince = time; }
+  private choose(seen: readonly PhBody[], time: number): void {
+    const bar = this.bar(time), bored = time >= this.boredAt && bar < Infinity;
+    let best: PhBody | null = null, most = -Infinity;
+    for (const body of seen) {
+      const score = this.suspicion.ofBody(body, time), merit = score - Math.hypot(body.pose.x - this.pose.x, body.pose.z - this.pose.z) * 0.03;
+      if (score < (bored ? 0.02 : bar) || merit <= most) continue;
+      best = body;
+      most = merit;
+    }
+    if (best) this.chase(best, time);
+  }
 
-  private approach(): void {
+  private chase(body: PhBody, time: number): void {
+    this.target = body.id;
+    this.targetSince = time;
+    this.aimedAt = Infinity;
+    this.routedAt = -Infinity;
+  }
+
+  private breakOut(seen: readonly PhBody[], time: number): void {
+    if (time - this.boxedSince < PhHunterBot.BOXED_SECONDS || this.seat.charges.at(time) < 1) return;
+    const near = seen.filter((body) => this.suspicion.ofBody(body, time) > 0).sort((a, b) => PhSpace.gap(a.solid.box, this.pose.x, this.pose.z) - PhSpace.gap(b.solid.box, this.pose.x, this.pose.z))[0];
+    if (near) this.chase(near, time);
+  }
+
+  private follow(time: number): void {
+    const lead = this.suspicion.lead;
+    if (!lead || lead === this.usedLead) return;
+    this.usedLead = lead;
+    if (time - lead.at > PhHunterBot.LEAD_SECONDS || Math.hypot(lead.x - this.pose.x, lead.z - this.pose.z) > PhHunterBot.LEAD_FAR || !this.random.chance(PhHunterBot.FOLLOW_LEAD) || this.mateCloser(lead)) return;
+    this.wandering = this.head(lead);
+  }
+
+  private mateCloser(at: PhPoint): boolean {
+    const far = Math.hypot(at.x - this.pose.x, at.z - this.pose.z);
+    return this.mates().some((mate) => Math.hypot(at.x - mate.x, at.z - mate.z) < far);
+  }
+
+  private mates(): PhPose[] { return this.match.seats.filter((seat) => seat.role === "hunter" && seat !== this.seat).map((seat) => this.match.hunterPose(seat.index)); }
+
+  private approach(time: number): void {
     const body = this.match.bodies[this.target];
     if (PhSpace.gap(body.solid.box, this.pose.x, this.pose.z) < 1.3) { this.halt(); return; }
-    this.head(body.pose);
+    if (this.travelling && time - this.routedAt < PhHunterBot.REROUTE_SECONDS) return;
+    if (this.travelling && body.pose.still) return;
+    this.routedAt = time;
+    if (!this.head(body.pose)) { this.suspicion.settle(body, 0); this.drop(); }
   }
 
-  private wander(time: number): void {
-    const { rooms } = this.match.mansion, room = (time < PhBalance.HIDE_SECONDS ? rooms[PhMansion.HALL] : this.random.pick(rooms)).box;
-    this.head({ x: this.random.between(room.x0 + 2, room.x1 - 2), z: this.random.between(room.z0 + 2, room.z1 - 2) });
+  private patrol(time: number): void {
+    const { rooms } = this.match.mansion;
+    if (this.wandering) { this.wandering = false; this.restUntil = time + this.random.between(PhHunterBot.PEEK[0], PhHunterBot.PEEK[1]); }
+    if (time < this.restUntil) return;
+    const mates = this.mates(), merit = (room: PhRoom): number => {
+      const x = (room.box.x0 + room.box.x1) / 2, z = (room.box.z0 + room.box.z1) / 2;
+      return Math.min(40, time - this.suspicion.lastVisit(room.index)) - Math.hypot(x - this.pose.x, z - this.pose.z) * 0.7 - (mates.some((mate) => Math.hypot(mate.x - x, mate.z - z) < 11) ? 16 : 0) + this.random.between(0, 9);
+    };
+    const goal = (time < PhBalance.HIDE_SECONDS ? rooms[PhMansion.HALL] : rooms.map((room) => ({ room, merit: merit(room) })).sort((a, b) => b.merit - a.merit)[0].room).box;
+    this.wandering = this.head({ x: this.random.between(goal.x0 + 4, goal.x1 - 4), z: this.random.between(goal.z0 + 3.5, goal.z1 - 3.5) });
+    this.boxedSince = this.wandering ? Infinity : Math.min(this.boxedSince, time);
   }
 
   private strike(time: number): void {
     if (this.target < 0 || time < this.swingAt || this.seat.charges.at(time) < 1) return;
     const body = this.match.bodies[this.target];
-    if (body.gone || PhSpace.gap(body.solid.box, this.pose.x, this.pose.z) > PhBalance.HAMMER_REACH - 0.3 || !this.match.sees(this.seat, body)) return;
+    if (body.gone || PhSpace.gap(body.solid.box, this.pose.x, this.pose.z) > PhBalance.HAMMER_REACH - 0.3 || !this.match.sees(this.seat, body)) { this.aimedAt = Infinity; return; }
+    if (this.aimedAt === Infinity) this.aimedAt = time + this.random.between(PhHunterBot.AIM_SECONDS[0], PhHunterBot.AIM_SECONDS[1]);
+    if (time < this.aimedAt) return;
     this.swingAt = time + PhHunterBot.SWING_GAP;
-    this.target = -1;
-    this.halt();
+    this.boredAt = time + this.patience();
+    this.drop();
     this.press(this.seat.index, { k: "hit", b: body.id }, time);
-    if (!body.gone) this.cleared.add(body.id);
+    if (!body.gone) this.suspicion.settle(body, -1);
   }
 }
 

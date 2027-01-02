@@ -176,6 +176,10 @@ PhMansion.HUNTER_SPAWNS = [{ x: -1.1, z: 0 }, { x: 1.1, z: 0 }];
 PhMansion.SPAWN_CLEAR = { x0: -2.6, x1: 2.6, z0: -1.5, z1: 1.5 };
 PhMansion.NAMES = ["study", "parlor", "bedroom", "dining", "hall", "treasure", "kitchen", "foyer", "greenhouse"];
 class PhLayout {
+    static belongs(room, kind) {
+        const name = PhKinds.LIST[kind].name;
+        return PhLayout.RECIPES[room].some((recipe) => recipe.kind === name || (recipe.with || []).some((one) => one.kind === name));
+    }
     static build(mansion, seed) { return mansion.rooms.reduce((all, room) => all.concat(PhLayout.furnish(mansion, room, seed)), []); }
     static furnish(mansion, room, seed) {
         for (let attempt = 0; attempt < PhLayout.ROOM_TRIES; attempt++) {
@@ -460,6 +464,7 @@ class PhNavigator {
                     open[cell] = 0;
             }
     }
+    walkable() { return this.reachable(this.ground.mansion.doorsOf(PhMansion.HALL)[0]); }
     reachable(from) {
         this.survey(-1);
         const { nearby } = this, seen = new Uint8Array(this.open.length), queue = new Int32Array(this.open.length);
