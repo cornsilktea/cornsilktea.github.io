@@ -257,7 +257,40 @@ class PhFlashText {
   hide(): void { window.clearTimeout(this.timer); this.el.hidden = true; }
 }
 
+class PhThunderClap {
+  static readonly SECONDS = 3.2;
+  static readonly PEAK = 0.95;
+  private static readonly CRACKS: ReadonlyArray<readonly [number, number, number]> = [[0, 1, 0.03], [0.045, 0.6, 0.02], [0.09, 0.85, 0.05], [0.17, 0.45, 0.04], [0.26, 0.3, 0.07]];
+  private static readonly ROLLS: ReadonlyArray<readonly [number, number, number]> = [[0.05, 1, 0.45], [0.55, 0.6, 0.4], [1.05, 0.45, 0.5], [1.7, 0.26, 0.6]];
+
+  static samples(rate: number): Float32Array<ArrayBuffer> {
+    const out = new Float32Array(Math.floor(rate * PhThunderClap.SECONDS)), dull = Math.exp(-2 * Math.PI * 110 / rate), soft = Math.exp(-2 * Math.PI * 900 / rate);
+    let deep = 0, deeper = 0, low = 0, peak = 0;
+    for (let k = 0; k < out.length; k++) {
+      const t = k / rate, white = Math.random() * 2 - 1;
+      deep = deep * dull + white * (1 - dull);
+      deeper = deeper * dull + deep * (1 - dull);
+      low = low * soft + white * (1 - soft);
+      out[k] = (white - low) * 0.75 * PhThunderClap.swell(PhThunderClap.CRACKS, t, 0.001) + (deep * 5 + deeper * 16) * PhThunderClap.swell(PhThunderClap.ROLLS, t, 0.07) * Math.min(1, (PhThunderClap.SECONDS - t) / 0.5);
+      peak = Math.max(peak, Math.abs(out[k]));
+    }
+    return out.map((value) => value / peak * PhThunderClap.PEAK);
+  }
+
+  private static swell(hits: ReadonlyArray<readonly [number, number, number]>, t: number, rise: number): number {
+    return hits.reduce((sum, [at, size, fall]) => (t < at ? sum : sum + size * Math.min(1, (t - at) / rise) * Math.exp(-(t - at) / fall)), 0);
+  }
+
+  static buffer(context: AudioContext): AudioBuffer {
+    const samples = PhThunderClap.samples(context.sampleRate), buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    return buffer;
+  }
+}
+
 class PhSound {
+  static readonly THUNDER_VOLUME = 0.55;
+  private clap: AudioBuffer | null = null;
   private context: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private muted = false;
@@ -273,6 +306,7 @@ class PhSound {
     if (this.context) { if (this.context.state === "suspended") void this.context.resume(); return; }
     if (!window.AudioContext) return;
     this.context = new AudioContext();
+    this.clap = PhThunderClap.buffer(this.context);
     this.noise = this.context.createBuffer(1, this.context.sampleRate * 0.5, this.context.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let k = 0; k < data.length; k++) data[k] = Math.random() * 2 - 1;
@@ -313,7 +347,15 @@ class PhSound {
   missed(): void { this.tone(260, 110, 0.22, "square", 0.1); this.hiss(0.12, 1600, 0.2); }
   morph(): void { this.tone(420, 900, 0.14, "sine", 0.14); this.hiss(0.12, 3600, 0.06); }
   star(): void { this.tone(880, 1320, 0.12, "triangle", 0.15); this.tone(1320, 1760, 0.2, "triangle", 0.13, 0.1); }
-  thunder(): void { this.tone(85, 34, 1, "sawtooth", 0.07); this.hiss(0.48, 420, 0.3); }
+  thunder(): void {
+    const c = this.ready();
+    if (!c || !this.clap) return;
+    const source = c.createBufferSource(), gain = c.createGain();
+    source.buffer = this.clap;
+    gain.gain.value = PhSound.THUNDER_VOLUME;
+    source.connect(gain).connect(c.destination);
+    source.start();
+  }
   back(): void { this.tone(330, 660, 0.25, "sine", 0.14); }
   door(): void { this.tone(120, 70, 0.5, "sawtooth", 0.1); this.hiss(0.5, 900, 0.14); }
   tick(): void { this.tone(900, 900, 0.05, "sine", 0.08); }
