@@ -181,7 +181,7 @@ class PhSightMap {
         return material;
     }
 }
-PhSightMap.AREA = { x: -25, z: -18, w: 50, d: 42 };
+PhSightMap.AREA = { x: -30, z: -23, w: 60, d: 46 };
 PhSightMap.SCALE = 16;
 PhSightMap.LIMIT = 1100;
 PhSightMap.SPILL = 0.35;
@@ -218,6 +218,7 @@ class PhFloorPainter {
         this.libs = libs;
         this.mansion = mansion;
         this.canvas = document.createElement("canvas");
+        this.random = new PhRandom(48);
         this.scale = PhFloorPainter.WIDTH / (PhMansion.HALF_X * 2);
         this.canvas.width = PhFloorPainter.WIDTH;
         this.canvas.height = Math.round(PhMansion.HALF_Z * 2 * this.scale);
@@ -228,50 +229,130 @@ class PhFloorPainter {
         this.context.fillStyle = "#4A3350";
         this.context.fillRect(-PhMansion.HALF_X, -PhMansion.HALF_Z, PhMansion.HALF_X * 2, PhMansion.HALF_Z * 2);
         this.mansion.rooms.forEach((room) => this.room(room));
-        this.mansion.doors.forEach((door) => this.sill(this.mansion.doorway(door, PhMansion.WALL / 2)));
+        this.mansion.doors.forEach((door) => this.fill(this.mansion.doorway(door, PhMansion.WALL / 2), "#A9744A"));
         const texture = new this.libs.THREE.CanvasTexture(this.canvas);
         texture.colorSpace = this.libs.THREE.SRGBColorSpace;
         texture.anisotropy = 4;
         return texture;
     }
-    sill(box) { this.context.fillStyle = "#A9744A"; this.context.fillRect(box.x0, box.z0, box.x1 - box.x0, box.z1 - box.z0); }
+    fill(box, paint) { this.context.fillStyle = paint; this.context.fillRect(box.x0, box.z0, box.x1 - box.x0, box.z1 - box.z0); }
+    shade(tone, spread) { return "hsl(" + tone.base[0] + ", " + tone.base[1] + "%, " + (tone.base[2] + this.random.between(-spread, spread)).toFixed(1) + "%)"; }
+    slab(x, z, w, d, paint) {
+        const seam = PhFloorPainter.SEAM;
+        this.fill({ x0: x + seam, x1: x + w - seam, z0: z + seam, z1: z + d - seam }, paint);
+    }
     room(room) {
         const c = this.context, tone = PhFloorPainter.TONES[room.name], box = room.box;
         c.save();
         c.beginPath();
         c.rect(box.x0, box.z0, box.x1 - box.x0, box.z1 - box.z0);
         c.clip();
-        c.fillStyle = tone.line;
-        c.fillRect(box.x0, box.z0, box.x1 - box.x0, box.z1 - box.z0);
-        const long = tone.style === "plank" ? 2.6 : tone.style === "stone" ? 1.6 : 1, deep = tone.style === "plank" ? 0.5 : tone.style === "stone" ? 1.1 : 1, gap = 0.035;
-        for (let row = 0; box.z0 + row * deep < box.z1; row++)
-            for (let column = -1; box.x0 + column * long < box.x1; column++) {
-                const shift = tone.style === "plank" ? (row * 0.97) % long : tone.style === "stone" ? (row % 2) * long / 2 : 0, second = tone.style === "plank" ? (row * 7 + column * 3) % 3 === 0 : (row + column) % 2 === 0;
-                c.fillStyle = second ? tone.b : tone.a;
-                c.fillRect(box.x0 + column * long + shift + gap, box.z0 + row * deep + gap, long - gap * 2, deep - gap * 2);
+        this.fill(box, tone.line);
+        switch (tone.style) {
+            case "plank":
+                this.planks(box, tone);
+                break;
+            case "parquet":
+                this.parquet(box, tone);
+                break;
+            case "check":
+                this.checks(box, tone);
+                break;
+            case "stone":
+                this.stones(box, tone);
+                break;
+            case "carpet":
+                this.carpet(box, tone);
+                break;
+        }
+        if (tone.style !== "check" && tone.style !== "stone")
+            this.trim(box, tone);
+        this.edges(box);
+        c.restore();
+    }
+    planks(box, tone) {
+        for (let z = box.z0; z < box.z1; z += 0.55)
+            for (let x = box.x0 - this.random.between(0, 3); x < box.x1;) {
+                const long = this.random.between(2.2, 4);
+                this.slab(x, z, long, 0.55, this.shade(tone, 3));
+                x += long;
             }
-        const shade = 0.5;
-        [[box.x0, box.z0, 0, shade, box.x1 - box.x0, shade], [box.x0, box.z0, shade, 0, shade, box.z1 - box.z0], [box.x1, box.z0, -shade, 0, -shade, box.z1 - box.z0]].forEach(([x, z, gx, gz, w, h]) => {
+    }
+    parquet(box, tone) {
+        const c = this.context, wide = 0.42, count = 4, long = wide * count, reach = Math.ceil((box.x1 - box.x0 + box.z1 - box.z0) / wide / 1.4);
+        c.save();
+        c.translate((box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2);
+        c.rotate(Math.PI / 4);
+        for (let row = -reach; row <= reach; row++)
+            for (let m = Math.floor((-reach - row) / (count * 2)) - 1; m * count * 2 + row <= reach; m++) {
+                const x = (row + m * count * 2) * wide, z = row * wide;
+                this.slab(x, z, long, wide, this.shade(tone, 2.5));
+                this.slab(x + long, z - long + wide, wide, long, this.shade({ ...tone, base: [tone.base[0], tone.base[1], tone.base[2] - 3] }, 2.5));
+            }
+        c.restore();
+    }
+    checks(box, tone) {
+        for (let row = 0; box.z0 + row < box.z1; row++)
+            for (let column = 0; box.x0 + column < box.x1; column++)
+                this.slab(box.x0 + column, box.z0 + row, 1, 1, this.shade({ ...tone, base: [tone.base[0], tone.base[1], tone.base[2] + ((row + column) % 2 ? 8 : -8)] }, 0.6));
+    }
+    stones(box, tone) {
+        for (let z = box.z0; z < box.z1;) {
+            const deep = this.random.between(0.9, 1.4);
+            for (let x = box.x0 - this.random.between(0, 1.4); x < box.x1;) {
+                const long = this.random.between(1.1, 2.3);
+                this.slab(x, z, long, deep, this.shade(tone, 3));
+                x += long;
+            }
+            z += deep;
+        }
+    }
+    carpet(box, tone) {
+        this.fill(box, this.shade(tone, 0));
+        const c = this.context;
+        c.fillStyle = "rgba(214, 198, 255, .14)";
+        for (let row = 0; box.z0 + row * 1.1 < box.z1 + 1; row++)
+            for (let column = 0; box.x0 + column * 1.5 < box.x1 + 1; column++) {
+                const x = box.x0 + column * 1.5 + (row % 2) * 0.75, z = box.z0 + row * 1.1;
+                c.beginPath();
+                c.moveTo(x, z - 0.24);
+                c.lineTo(x + 0.17, z);
+                c.lineTo(x, z + 0.24);
+                c.lineTo(x - 0.17, z);
+                c.fill();
+            }
+    }
+    trim(box, tone) {
+        const c = this.context, w = box.x1 - box.x0, d = box.z1 - box.z0;
+        c.strokeStyle = tone.trim;
+        c.lineWidth = 0.14;
+        c.strokeRect(box.x0 + 0.75, box.z0 + 0.75, w - 1.5, d - 1.5);
+        c.lineWidth = 0.05;
+        c.strokeRect(box.x0 + 1, box.z0 + 1, w - 2, d - 2);
+    }
+    edges(box) {
+        const c = this.context, deep = 0.5, w = box.x1 - box.x0, d = box.z1 - box.z0;
+        [[box.x0, box.z0, 0, deep, w, deep], [box.x0, box.z0, deep, 0, deep, d], [box.x1, box.z0, -deep, 0, -deep, d]].forEach(([x, z, gx, gz, wide, high]) => {
             const fade = c.createLinearGradient(x, z, x + gx, z + gz);
             fade.addColorStop(0, "rgba(20, 8, 40, .42)");
             fade.addColorStop(1, "rgba(20, 8, 40, 0)");
             c.fillStyle = fade;
-            c.fillRect(x, z, w, h);
+            c.fillRect(x, z, wide, high);
         });
-        c.restore();
     }
 }
 PhFloorPainter.WIDTH = 2048;
+PhFloorPainter.SEAM = 0.03;
 PhFloorPainter.TONES = {
-    study: { style: "plank", a: "#8A5A3C", b: "#7C4F35", line: "#5E3A28" },
-    parlor: { style: "plank", a: "#8C5068", b: "#7E465D", line: "#5E3246" },
-    bedroom: { style: "plank", a: "#6A62A4", b: "#5F5796", line: "#463F76" },
-    dining: { style: "plank", a: "#9A6A3E", b: "#8C5E37", line: "#694427" },
-    hall: { style: "check", a: "#8F86B8", b: "#5B5288", line: "#443C6C" },
-    treasure: { style: "stone", a: "#7C7896", b: "#6E6A89", line: "#504C69" },
-    kitchen: { style: "check", a: "#9FB3B8", b: "#6C8790", line: "#506A73" },
-    foyer: { style: "check", a: "#A5735F", b: "#744A55", line: "#553440" },
-    greenhouse: { style: "tile", a: "#5F8A6E", b: "#557D63", line: "#3E604A" },
+    study: { style: "parquet", base: [22, 42, 34], line: "#4A2C1E", trim: "#3E2418" },
+    parlor: { style: "plank", base: [12, 44, 36], line: "#4B281E", trim: "#5A2A2E" },
+    bedroom: { style: "carpet", base: [258, 26, 48], line: "#463F76", trim: "#C9A26B" },
+    dining: { style: "parquet", base: [28, 46, 42], line: "#5F3D22", trim: "#4F3019" },
+    hall: { style: "parquet", base: [20, 48, 38], line: "#4C2A1A", trim: "#C9A26B" },
+    treasure: { style: "stone", base: [248, 12, 48], line: "#46425C", trim: "#57526F" },
+    kitchen: { style: "check", base: [192, 16, 56], line: "#506A73", trim: "#506A73" },
+    foyer: { style: "plank", base: [24, 44, 39], line: "#543220", trim: "#C9A26B" },
+    greenhouse: { style: "stone", base: [140, 16, 42], line: "#35503F", trim: "#3E604A" },
 };
 class PhMansionView {
     constructor(libs, library, sight, mansion) {
@@ -295,7 +376,7 @@ class PhMansionView {
         this.decorate(library, materialOf);
     }
     ground(sight) {
-        const THREE = this.libs.THREE, yard = new THREE.Mesh(new THREE.PlaneGeometry(150, 130), sight.dress(new THREE.MeshLambertMaterial({ color: "#34486B" })));
+        const THREE = this.libs.THREE, yard = new THREE.Mesh(new THREE.PlaneGeometry(180, 150), sight.dress(new THREE.MeshLambertMaterial({ color: "#34486B" })));
         yard.rotation.x = -Math.PI / 2;
         yard.position.y = -0.06;
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(PhMansion.HALF_X * 2, PhMansion.HALF_Z * 2), sight.dress(new THREE.MeshLambertMaterial({ map: new PhFloorPainter(this.libs, this.mansion).texture() })));
@@ -314,10 +395,11 @@ class PhMansionView {
             boxes.add(wall.x0 - 0.06, wall.x1 + 0.06, height, height + cap, wall.z0 - 0.06, wall.z1 + 0.06, "#C9A26B");
         });
         this.mansion.doors.forEach((door) => this.posts(boxes, door));
-        [-1, 1].forEach((side) => boxes.add(side * (PhMansion.DOOR / 2 + 0.25) - 0.3, side * (PhMansion.DOOR / 2 + 0.25) + 0.3, 0, 1.7, PhMansion.HALF_Z - 0.1, PhMansion.HALF_Z + t + 0.1, "#C9A26B"));
-        const porch = PhMansion.PORCH;
-        boxes.add(porch.x0 - 0.3, porch.x1 + 0.3, -0.05, 0, PhMansion.HALF_Z, porch.z1 + 0.3, "#8B7FA6");
-        boxes.add(-1.6, 1.6, -0.05, -0.02, porch.z1, porch.z1 + 14, "#85799C");
+        const south = PhMansion.HALF_Z;
+        [-1, 1].forEach((side) => boxes.add(side * 2 - 0.3, side * 2 + 0.3, 0, 1.7, south - 0.1, south + t + 0.1, "#C9A26B"));
+        boxes.add(-1.7, 1.7, 0, 1.45, south - 0.08, south + t + 0.08, "#9C4F33");
+        boxes.add(-4.3, 4.3, -0.05, 0, south, south + 4.3, "#8B7FA6");
+        boxes.add(-1.6, 1.6, -0.05, -0.02, south + 4.3, south + 18, "#85799C");
         const mesh = boxes.mesh(paint);
         mesh.matrixAutoUpdate = false;
         return mesh;
@@ -333,42 +415,43 @@ class PhMansionView {
         });
     }
     hangDoors(paint) {
-        [-1, 1].forEach((side) => {
-            const boxes = new PhPaintBoxes(this.libs), wide = PhMansion.DOOR / 2 - 0.05, x0 = side < 0 ? 0 : -wide, x1 = side < 0 ? wide : 0;
-            boxes.add(x0, x1, 0, 1.45, -0.1, 0.1, "#9C4F33");
-            boxes.add(x0 + 0.2, x1 - 0.2, 0.25, 1.2, -0.14, 0.14, "#B9663F");
-            const knob = side < 0 ? x1 - 0.14 : x0 + 0.14;
-            boxes.add(knob - 0.06, knob + 0.06, 0.66, 0.8, -0.2, 0.2, "#FFD27A");
-            const leaf = boxes.mesh(paint);
-            leaf.position.set(side * PhMansion.DOOR / 2, 0, PhMansion.HALF_Z + PhMansion.WALL / 2);
-            this.leaves.push(leaf);
-            this.group.add(leaf);
-        });
+        this.mansion.doorsOf(PhMansion.HALL).forEach((door) => [-1, 1].forEach((side) => {
+            const boxes = new PhPaintBoxes(this.libs), half = PhMansion.DOOR / 4, high = PhMansionView.WALL_HEIGHT - 0.05;
+            boxes.add(-half, half, 0, high, -0.1, 0.1, "#9C4F33");
+            boxes.add(-half + 0.2, half - 0.2, 0.25, high - 0.2, -0.13, 0.13, "#B9663F");
+            boxes.add(-side * (half - 0.2) - 0.07, -side * (half - 0.2) + 0.07, 0.62, 0.78, -0.18, 0.18, "#FFD27A");
+            const mesh = boxes.mesh(paint), shift = side * half;
+            mesh.rotation.y = door.upright ? -Math.PI / 2 : 0;
+            this.leaves.push({ mesh, x: door.x + (door.upright ? 0 : shift), z: door.z + (door.upright ? shift : 0), slideX: door.upright ? 0 : side * half * 2, slideZ: door.upright ? side * half * 2 : 0 });
+            this.group.add(mesh);
+        }));
     }
     decorate(library, materialOf) {
         const joiner = new PhMeshJoiner(this.libs), random = new PhRandom(4848), north = -PhMansion.HALF_Z;
-        for (let k = 0; k < 11; k++)
-            joiner.place(library.decor(k % 2 ? "window" : "gate"), -20 + k * 4, 0, north - 0.5, 0, 1, 0.9, 1);
-        [[-18, "bannerRed"], [-10, "bannerBlue"], [-2, "bannerRed"], [6, "bannerBlue"], [14, "bannerRed"]].forEach(([x, name]) => joiner.place(library.decor(name), x, 0.75, north + 0.16, 0, 0.72));
-        [[-15, -10.6, "rugStripe", 0], [0, -10.6, "rugOval", 1.6], [15, -10.6, "rugStripe", 0], [0, -0.2, "rugOval", 1.9], [0, 12.4, "rugStripe", 1.1], [15, -0.2, "rugOval", 1.4]].forEach(([x, z, name, size]) => joiner.place(library.decor(name), x, 0.005, z, 0, size || 1.5, 0.12, size || 1.5));
+        for (let k = 0; k < 14; k++)
+            joiner.place(library.decor(k % 2 ? "window" : "gate"), -26 + k * 4, 0, north - 0.5, 0, 1, 0.9, 1);
+        [[-24, "bannerRed"], [-16, "bannerBlue"], [-8, "bannerRed"], [0, "bannerBlue"], [8, "bannerRed"], [16, "bannerBlue"], [24, "bannerRed"]].forEach(([x, name]) => joiner.place(library.decor(name), x, 0.75, north + 0.16, 0, 0.72));
+        [[-19.5, -14.5, "rugStripe", 1.8], [0, -14.5, "rugOval", 2], [19.5, -14.5, "rugStripe", 1.8], [0, 0, "rugOval", 2.6], [0, 15.5, "rugStripe", 1.6], [19.5, 0, "rugOval", 1.7]].forEach(([x, z, name, size]) => joiner.place(library.decor(name), x, 0.005, z, 0, size || 1.5, 0.12, size || 1.5));
         this.graveyard(library, joiner, random);
         joiner.build(this.group, materialOf);
     }
     graveyard(library, joiner, random) {
         for (let k = 0; k < 26; k++) {
-            const side = k % 2 ? 1 : -1, x = side * random.between(25, 37), z = random.between(-16, 26);
+            const side = k % 2 ? 1 : -1, x = side * random.between(31, 44), z = random.between(-21, 32);
             joiner.place(library.decor(random.chance(0.5) ? "gravestone" : "gravemarker"), x, -0.06, z, random.between(-0.25, 0.25), random.between(0.9, 1.2));
         }
         for (let k = 0; k < 12; k++)
-            joiner.place(library.decor(k % 2 ? "gravestone" : "gravemarker"), (k % 2 ? 1 : -1) * random.between(6, 22), -0.06, random.between(20, 26), random.between(-0.25, 0.25), 1);
-        [[-26, -12], [27, -6], [-27, 6], [28, 12], [-31, -2], [33, 3], [-25, 20], [25, 21], [-34, 14], [36, -14], [-12, 27], [13, 28]].forEach(([x, z], k) => joiner.place(library.decor(k % 3 ? "treeMedium" : "treeLarge"), x, -0.06, z, k * 1.7, 1));
-        for (let k = 0; k < 9; k++)
-            [-1, 1].forEach((side) => joiner.place(library.decor("fence"), side * (4.3 + k * 4), -0.06, 29, 0, 1, 0.7, 1));
+            joiner.place(library.decor(k % 2 ? "gravestone" : "gravemarker"), (k % 2 ? 1 : -1) * random.between(6, 27), -0.06, random.between(25, 32), random.between(-0.25, 0.25), 1);
+        [[-32, -16], [33, -8], [-33, 8], [34, 15], [-38, -3], [40, 4], [-31, 26], [31, 27], [-41, 18], [43, -18], [-14, 32], [15, 33]].forEach(([x, z], k) => joiner.place(library.decor(k % 3 ? "treeMedium" : "treeLarge"), x, -0.06, z, k * 1.7, 1));
+        for (let k = 0; k < 11; k++)
+            [-1, 1].forEach((side) => joiner.place(library.decor("fence"), side * (4.3 + k * 4), -0.06, 35, 0, 1, 0.7, 1));
     }
     update(time) {
-        const k = Math.max(0, Math.min(1, (time - PhBalance.HIDE_SECONDS) / PhMansionView.DOOR_OPEN_SECONDS)), turn = k * (2 - k) * 1.75;
-        this.leaves[0].rotation.y = -turn;
-        this.leaves[1].rotation.y = turn;
+        const k = Math.max(0, Math.min(1, (time - PhBalance.HIDE_SECONDS) / PhMansionView.DOOR_OPEN_SECONDS)), slide = k * (2 - k);
+        this.leaves.forEach((leaf) => {
+            leaf.mesh.visible = k < 1;
+            leaf.mesh.position.set(leaf.x + leaf.slideX * slide, 0, leaf.z + leaf.slideZ * slide);
+        });
     }
 }
 PhMansionView.WALL_HEIGHT = 1.35;
@@ -463,7 +546,7 @@ class PhPropFleet {
     }
 }
 PhPropFleet.CAPACITY = 30;
-PhPropFleet.PLATES = 140;
+PhPropFleet.PLATES = 190;
 class PhParticles {
     constructor(libs) {
         this.items = Array.from({ length: PhParticles.COUNT }, () => ({ x: 0, y: -5, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0, spin: 0, heavy: true }));
@@ -645,14 +728,17 @@ class PhCameraRig {
         this.x = 0;
         this.z = 0;
         this.shakeLeft = 0;
-        this.distance = PhCameraRig.DISTANCE;
+        this.role = "hunter";
+        this.stretch = 1;
         this.camera = new libs.THREE.PerspectiveCamera(PhCameraRig.FOV, 1, 1, 160);
     }
     resize(aspect) {
         this.camera.aspect = aspect;
-        this.distance = PhCameraRig.DISTANCE * Math.max(1, Math.min(1.5, 1.45 / aspect));
+        this.stretch = Math.max(1, Math.min(1.5, 1.45 / aspect));
         this.camera.updateProjectionMatrix();
     }
+    get distance() { return PhCameraRig.DISTANCE[this.role] * this.stretch; }
+    watch(role) { this.role = role; }
     shake(seconds) { this.shakeLeft = Math.max(this.shakeLeft, seconds); }
     snap(x, z) { this.x = x; this.z = z; }
     follow(x, z, dt) {
@@ -670,14 +756,14 @@ class PhCameraRig {
         this.camera.lookAt(at.x, 0, at.z - wide * 0.36);
     }
     orbit(seconds) {
-        const a = Math.sin(seconds * 0.06) * 0.9, r = 25;
-        this.camera.position.set(Math.sin(a) * r, 16, Math.cos(a) * r);
+        const a = Math.sin(seconds * 0.06) * 0.9, r = 30;
+        this.camera.position.set(Math.sin(a) * r, 20, Math.cos(a) * r);
         this.camera.lookAt(0, 0, -1);
     }
 }
 PhCameraRig.FOV = 40;
 PhCameraRig.PITCH = 1.05;
-PhCameraRig.DISTANCE = 26;
+PhCameraRig.DISTANCE = { hunter: 26, hider: 31 };
 class PhWorldView {
     constructor(libs, canvas, touch, assets, mansion) {
         this.libs = libs;

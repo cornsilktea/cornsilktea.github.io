@@ -10,7 +10,7 @@ class PhSight {
 
   private blockers(eye: PhPoint, self: number, target: number, radius: number): PhBox[] {
     const out: PhBox[] = this.ground.mansion.walls.filter((wall) => PhSpace.gap(wall, eye.x, eye.z) < radius);
-    if (!this.ground.entranceOpen) out.push(PhMansion.ENTRANCE);
+    if (!this.ground.gatesOpen) out.push(...this.ground.mansion.gates);
     this.screens().forEach((one) => { if (one.id !== self && one.id !== target && PhSpace.gap(one.box, eye.x, eye.z) < radius) out.push(one.box); });
     return out;
   }

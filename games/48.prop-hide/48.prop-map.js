@@ -128,9 +128,10 @@ class PhMansion {
         });
         this.doors = PhMansion.connect();
         this.walls = this.build();
+        this.gates = this.doorsOf(PhMansion.HALL).map((door) => this.doorway(door, PhMansion.WALL / 2));
     }
     static connect() {
-        const doors = [], across = [-16.5, 0, 16.5], along = [-10.5, 0, 10.5];
+        const doors = [], across = [-19.5, 0, 19.5], along = [-14.5, 0, 14.5];
         for (let row = 0; row < 3; row++)
             for (let line = 0; line < 2; line++)
                 doors.push({ x: PhMansion.LINES_X[line], z: along[row], upright: true, rooms: [row * 3 + line, row * 3 + line + 1] });
@@ -140,12 +141,11 @@ class PhMansion {
         return doors;
     }
     build() {
-        const t = PhMansion.WALL / 2, x = PhMansion.HALF_X, z = PhMansion.HALF_Z, d = PhMansion.DOOR / 2, out = [
+        const t = PhMansion.WALL / 2, x = PhMansion.HALF_X, z = PhMansion.HALF_Z, out = [
             { x0: -x - t * 2, x1: x + t * 2, z0: -z - t * 2, z1: -z },
             { x0: -x - t * 2, x1: -x, z0: -z, z1: z },
             { x0: x, x1: x + t * 2, z0: -z, z1: z },
-            { x0: -x - t * 2, x1: -d, z0: z, z1: z + t * 2 },
-            { x0: d, x1: x + t * 2, z0: z, z1: z + t * 2 },
+            { x0: -x - t * 2, x1: x + t * 2, z0: z, z1: z + t * 2 },
         ];
         PhMansion.LINES_X.forEach((line) => PhMansion.pieces(this.doors.filter((one) => one.upright && one.x === line).map((one) => one.z), -z, z).forEach(([a, b]) => out.push({ x0: line - t, x1: line + t, z0: a, z1: b })));
         PhMansion.LINES_Z.forEach((line) => PhMansion.pieces(this.doors.filter((one) => !one.upright && one.z === line).map((one) => one.x), -x, x).forEach(([a, b]) => out.push({ x0: a, x1: b, z0: line - t, z1: line + t })));
@@ -162,19 +162,18 @@ class PhMansion {
         const d = PhMansion.DOOR / 2;
         return door.upright ? { x0: door.x - depth, x1: door.x + depth, z0: door.z - d, z1: door.z + d } : { x0: door.x - d, x1: door.x + d, z0: door.z - depth, z1: door.z + depth };
     }
-    static threshold(depth) { return { x0: -PhMansion.DOOR / 2, x1: PhMansion.DOOR / 2, z0: PhMansion.HALF_Z - depth, z1: PhMansion.HALF_Z + 1 }; }
     roomAt(x, z) { return this.rooms.find((room) => PhSpace.holds(room.box, x, z)) || null; }
     doorsOf(room) { return this.doors.filter((door) => door.rooms.indexOf(room) >= 0); }
 }
-PhMansion.HALF_X = 22;
-PhMansion.HALF_Z = 16;
+PhMansion.HALF_X = 28;
+PhMansion.HALF_Z = 21;
 PhMansion.WALL = 0.4;
 PhMansion.DOOR = 3.5;
-PhMansion.LINES_X = [-8, 8];
-PhMansion.LINES_Z = [-5.5, 5];
-PhMansion.PORCH = { x0: -4, x1: 4, z0: 16.4, z1: 20.4 };
-PhMansion.ENTRANCE = { x0: -1.75, x1: 1.75, z0: 15.9, z1: 16.5 };
-PhMansion.HUNTER_SPAWNS = [{ x: -1.1, z: 18.6 }, { x: 1.1, z: 18.6 }];
+PhMansion.LINES_X = [-11, 11];
+PhMansion.LINES_Z = [-8, 8];
+PhMansion.HALL = 4;
+PhMansion.HUNTER_SPAWNS = [{ x: -1.1, z: 0 }, { x: 1.1, z: 0 }];
+PhMansion.SPAWN_CLEAR = { x0: -2.6, x1: 2.6, z0: -1.5, z1: 1.5 };
 PhMansion.NAMES = ["study", "parlor", "bedroom", "dining", "hall", "treasure", "kitchen", "foyer", "greenhouse"];
 class PhLayout {
     static build(mansion, seed) { return mansion.rooms.reduce((all, room) => all.concat(PhLayout.furnish(mansion, room, seed)), []); }
@@ -197,18 +196,21 @@ PhLayout.SEATS = [
     { kind: "chair", side: -0.6, front: -1.3, turn: 0, chance: 0.75 }, { kind: "chair", side: 0.6, front: -1.3, turn: 0, chance: 1 },
 ];
 PhLayout.RECIPES = {
-    study: [{ kind: "bookcase", count: 4, at: "wall" }, { kind: "desk", count: 2, at: "floor" }, { kind: "books", count: 2, at: "floor" }, { kind: "mimic", count: 3, at: "floor" }],
+    study: [{ kind: "bookcase", count: 5, at: "wall" }, { kind: "desk", count: 3, at: "floor" }, { kind: "books", count: 3, at: "floor" }, { kind: "mimic", count: 4, at: "floor" }],
     parlor: [
-        { kind: "couch", count: 3, at: "floor", with: [{ kind: "lowtable", side: 0, front: 2, turn: 0, chance: 1 }] },
-        { kind: "mirror", count: 2, at: "wall" }, { kind: "armchair", count: 3, at: "floor" },
+        { kind: "couch", count: 4, at: "floor", with: [{ kind: "lowtable", side: 0, front: 2, turn: 0, chance: 1 }] },
+        { kind: "mirror", count: 3, at: "wall" }, { kind: "armchair", count: 4, at: "floor" },
     ],
-    bedroom: [{ kind: "bed", count: 3, at: "wall" }, { kind: "dresser", count: 3, at: "wall" }, { kind: "mirror", count: 1, at: "wall" }, { kind: "lamp", count: 3, at: "floor" }, { kind: "desk", count: 1, at: "floor" }, { kind: "books", count: 1, at: "floor" }],
-    dining: [{ kind: "table", count: 2, at: "floor", with: PhLayout.SEATS }, { kind: "candle", count: 2, at: "floor" }, { kind: "jar", count: 1, at: "floor" }],
-    hall: [{ kind: "pillar", count: 4, at: "post", posts: [[-4.2, -2.6], [4.2, -2.6], [-4.2, 2.6], [4.2, 2.6]] }, { kind: "candle", count: 2, at: "floor" }, { kind: "lantern", count: 1, at: "floor" }, { kind: "jack", count: 2, at: "floor" }],
-    treasure: [{ kind: "throne", count: 3, at: "wall" }, { kind: "chest", count: 4, at: "floor" }, { kind: "trunk", count: 3, at: "floor" }, { kind: "barrel", count: 2, at: "floor" }],
-    kitchen: [{ kind: "fridge", count: 3, at: "wall" }, { kind: "oven", count: 3, at: "wall" }, { kind: "table", count: 1, at: "floor", with: PhLayout.SEATS }, { kind: "jar", count: 3, at: "floor" }, { kind: "barrel", count: 1, at: "floor" }],
-    foyer: [{ kind: "pillar", count: 2, at: "post", posts: [[-3.6, 10.5], [3.6, 10.5]] }, { kind: "lantern", count: 3, at: "floor" }, { kind: "jack", count: 2, at: "floor" }, { kind: "trunk", count: 1, at: "floor" }, { kind: "armchair", count: 1, at: "floor" }],
-    greenhouse: [{ kind: "cactus", count: 4, at: "floor" }, { kind: "bonsai", count: 3, at: "floor" }, { kind: "pumpkin", count: 4, at: "floor" }],
+    bedroom: [{ kind: "bed", count: 4, at: "wall" }, { kind: "dresser", count: 4, at: "wall" }, { kind: "mirror", count: 1, at: "wall" }, { kind: "lamp", count: 4, at: "floor" }, { kind: "desk", count: 2, at: "floor" }, { kind: "books", count: 2, at: "floor" }],
+    dining: [{ kind: "table", count: 3, at: "floor", with: PhLayout.SEATS }, { kind: "candle", count: 3, at: "floor" }, { kind: "jar", count: 2, at: "floor" }],
+    hall: [
+        { kind: "pillar", count: 4, at: "post", posts: [[-6.5, -4.4], [6.5, -4.4], [-6.5, 4.4], [6.5, 4.4]] }, { kind: "candle", count: 4, at: "floor" }, { kind: "lantern", count: 2, at: "floor" }, { kind: "jack", count: 3, at: "floor" },
+        { kind: "armchair", count: 2, at: "floor" }, { kind: "dresser", count: 2, at: "wall" },
+    ],
+    treasure: [{ kind: "throne", count: 4, at: "wall" }, { kind: "chest", count: 5, at: "floor" }, { kind: "trunk", count: 4, at: "floor" }, { kind: "barrel", count: 3, at: "floor" }],
+    kitchen: [{ kind: "fridge", count: 3, at: "wall" }, { kind: "oven", count: 4, at: "wall" }, { kind: "table", count: 1, at: "floor", with: PhLayout.SEATS }, { kind: "jar", count: 4, at: "floor" }, { kind: "barrel", count: 2, at: "floor" }],
+    foyer: [{ kind: "pillar", count: 2, at: "post", posts: [[-5.5, 14.5], [5.5, 14.5]] }, { kind: "lantern", count: 3, at: "floor" }, { kind: "jack", count: 3, at: "floor" }, { kind: "trunk", count: 2, at: "floor" }, { kind: "armchair", count: 2, at: "floor" }, { kind: "lamp", count: 1, at: "floor" }],
+    greenhouse: [{ kind: "cactus", count: 5, at: "floor" }, { kind: "bonsai", count: 5, at: "floor" }, { kind: "pumpkin", count: 6, at: "floor" }],
 };
 class PhRoomFiller {
     constructor(mansion, room, random) {
@@ -217,7 +219,7 @@ class PhRoomFiller {
         this.random = random;
         this.spots = [];
         this.boxes = [];
-        this.keepOut = mansion.doorsOf(room.index).map((door) => mansion.doorway(door, PhLayout.DOOR_CLEAR)).concat([PhMansion.threshold(PhLayout.DOOR_CLEAR)]);
+        this.keepOut = mansion.doorsOf(room.index).map((door) => mansion.doorway(door, PhLayout.DOOR_CLEAR)).concat(room.index === PhMansion.HALL ? [PhMansion.SPAWN_CLEAR] : []);
     }
     fill(recipes) {
         for (const recipe of recipes)
@@ -267,13 +269,13 @@ class PhRoomFiller {
     }
     walkable() {
         const box = this.room.box, cell = PhLayout.CELL, columns = Math.floor((box.x1 - box.x0) / cell), rows = Math.floor((box.z1 - box.z0) / cell), person = PhLayout.PERSON;
-        const open = new Uint8Array(columns * rows), seen = new Uint8Array(columns * rows), xOf = (k) => box.x0 + (k % columns + 0.5) * cell, zOf = (k) => box.z0 + (Math.floor(k / columns) + 0.5) * cell;
+        const open = new Uint8Array(columns * rows), seen = new Uint8Array(columns * rows), xs = Float64Array.from(open, (_, k) => box.x0 + (k % columns + 0.5) * cell), zs = Float64Array.from(open, (_, k) => box.z0 + (Math.floor(k / columns) + 0.5) * cell);
         for (let k = 0; k < open.length; k++)
-            open[k] = this.boxes.every((one) => PhSpace.gap(one, xOf(k), zOf(k)) >= person) ? 1 : 0;
+            open[k] = this.boxes.some((one) => PhSpace.near(one, xs[k], zs[k], person) && PhSpace.gap(one, xs[k], zs[k]) < person) ? 0 : 1;
         const gates = this.mansion.doorsOf(this.room.index).map((door) => {
             let best = 0, score = Infinity;
             for (let k = 0; k < open.length; k++) {
-                const d = Math.abs(xOf(k) - door.x) + Math.abs(zOf(k) - door.z);
+                const d = Math.abs(xs[k] - door.x) + Math.abs(zs[k] - door.z);
                 if (open[k] && d < score) {
                     score = d;
                     best = k;
@@ -293,7 +295,7 @@ class PhRoomFiller {
         if (!gates.every((gate) => seen[gate]))
             return false;
         return this.boxes.every((one) => { for (let k = 0; k < seen.length; k++)
-            if (seen[k] && PhSpace.gap(one, xOf(k), zOf(k)) <= PhLayout.TOUCH)
+            if (seen[k] && PhSpace.near(one, xs[k], zs[k], PhLayout.TOUCH) && PhSpace.gap(one, xs[k], zs[k]) < PhLayout.TOUCH)
                 return true; return false; });
     }
 }
@@ -303,9 +305,9 @@ PhRoomFiller.SPACING = 0.3;
 class PhGround {
     constructor(mansion) {
         this.mansion = mansion;
-        this.entranceOpen = false;
+        this.gatesOpen = false;
         this.solids = () => [];
-        this.doorways = mansion.doors.map((door) => mansion.doorway(door, PhGround.DOOR_KEEP)).concat([PhMansion.threshold(PhGround.DOOR_KEEP)]);
+        this.doorways = mansion.doors.map((door) => mansion.doorway(door, PhGround.DOOR_KEEP));
     }
     static offsets() {
         const step = PhGround.SETTLE_STEP, count = Math.round(PhGround.SETTLE_REACH / step), out = [];
@@ -314,24 +316,24 @@ class PhGround {
                 out.push({ x: a * step, z: b * step });
         return out.filter((p) => p.x * p.x + p.z * p.z <= PhGround.SETTLE_REACH * PhGround.SETTLE_REACH).sort((p, q) => (p.x * p.x + p.z * p.z) - (q.x * q.x + q.z * q.z) || p.x - q.x || p.z - q.z);
     }
-    clearance(x, z, self, hunter) {
-        const halfX = PhMansion.HALF_X, halfZ = PhMansion.HALF_Z, porch = PhMansion.PORCH;
-        if (!(Math.abs(x) <= halfX && Math.abs(z) <= halfZ) && !(hunter && (PhSpace.holds(porch, x, z) || PhSpace.holds(PhMansion.ENTRANCE, x, z))))
+    clearance(x, z, self) {
+        if (Math.abs(x) > PhMansion.HALF_X || Math.abs(z) > PhMansion.HALF_Z)
             return 0;
-        let best = z > porch.z0 ? Math.min(PhGround.NEAR, x - porch.x0, porch.x1 - x, porch.z1 - z) : PhGround.NEAR;
+        let best = PhGround.NEAR;
         for (const wall of this.mansion.walls)
             if (PhSpace.near(wall, x, z, best))
                 best = Math.min(best, PhSpace.gap(wall, x, z));
-        if (!hunter || !this.entranceOpen)
-            best = Math.min(best, PhSpace.gap(PhMansion.ENTRANCE, x, z));
+        if (!this.gatesOpen)
+            for (const gate of this.mansion.gates)
+                best = Math.min(best, PhSpace.gap(gate, x, z));
         for (const solid of this.solids())
             if (solid.id !== self && PhSpace.near(solid.box, x, z, best))
                 best = Math.min(best, PhSpace.gap(solid.box, x, z));
         return best;
     }
     slide(from, dx, dz, self, hunter) {
-        const radius = hunter ? PhGround.HUNTER_RADIUS : PhGround.PROP_RADIUS, now = this.clearance(from.x, from.z, self, hunter);
-        const may = (x, z) => { const gap = this.clearance(x, z, self, hunter); return gap >= radius || (now < radius && gap >= now - 1e-7); };
+        const radius = hunter ? PhGround.HUNTER_RADIUS : PhGround.PROP_RADIUS, now = this.clearance(from.x, from.z, self);
+        const may = (x, z) => { const gap = this.clearance(x, z, self); return gap >= radius || (now < radius && gap >= now - 1e-7); };
         if (may(from.x + dx, from.z + dz))
             return { x: from.x + dx, z: from.z + dz };
         const wide = Math.abs(dx) > 0.25 * Math.abs(dz), deep = Math.abs(dz) > 0.25 * Math.abs(dx);
@@ -425,7 +427,7 @@ class PhNavigator {
     }
     static x(cell) { return (cell % PhNavigator.COLUMNS + 0.5) * PhNavigator.CELL - PhMansion.HALF_X; }
     static z(cell) { return (Math.floor(cell / PhNavigator.COLUMNS) + 0.5) * PhNavigator.CELL - PhMansion.HALF_Z; }
-    survey(self, hunter) {
+    survey(self) {
         const walls = this.ground.mansion.walls, solids = this.ground.solids(), columns = PhNavigator.COLUMNS, radius = PhNavigator.RADIUS, size = PhNavigator.CELL;
         this.open.fill(1);
         const block = (box) => {
@@ -441,14 +443,11 @@ class PhNavigator {
         walls.forEach(block);
         solids.forEach((solid) => { if (solid.id !== self)
             block(solid.box); });
-        if (!hunter || !this.ground.entranceOpen)
-            block(PhMansion.ENTRANCE);
-        for (let cell = PhMansion.HALF_Z * 4 * columns; cell < this.open.length; cell++)
-            if (Math.abs(PhNavigator.x(cell)) > 3.4 || PhNavigator.z(cell) > 19.9 || !hunter)
-                this.open[cell] = 0;
+        if (!this.ground.gatesOpen)
+            this.ground.mansion.gates.forEach(block);
     }
-    reachable(from, hunter) {
-        this.survey(-1, hunter);
+    reachable(from) {
+        this.survey(-1);
         const seen = new Uint8Array(this.open.length), queue = [this.cellOf(from.x, from.z)];
         seen[queue[0]] = 1;
         while (queue.length)
@@ -485,8 +484,8 @@ class PhNavigator {
                 visit(near, dx && dz ? 1.4142135623730951 : 1);
             }
     }
-    route(from, to, self, hunter) {
-        this.survey(self, hunter);
+    route(from, to, self) {
+        this.survey(self);
         const start = this.cellOf(from.x, from.z), goal = this.cellOf(to.x, to.z), heap = new PhHeap(), gx = PhNavigator.x(goal), gz = PhNavigator.z(goal);
         this.cost.fill(Infinity);
         this.closed.fill(0);
@@ -546,7 +545,7 @@ class PhNavigator {
 PhNavigator.CELL = 0.5;
 PhNavigator.RADIUS = 0.5;
 PhNavigator.COLUMNS = PhMansion.HALF_X * 4;
-PhNavigator.ROWS = PhMansion.HALF_Z * 4 + 9;
+PhNavigator.ROWS = PhMansion.HALF_Z * 4;
 class PhHeap {
     constructor() {
         this.items = [];

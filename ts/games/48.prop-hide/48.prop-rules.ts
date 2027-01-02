@@ -23,7 +23,7 @@ class PhBalance {
   static readonly HUNTER_SPEED = 5.2;
   static readonly HIDER_SPEED = 3.8;
   static readonly HUNTER_SIGHT = 12;
-  static readonly HIDER_SIGHT = 12;
+  static readonly HIDER_SIGHT = 15;
   static readonly SIGHT_FADE = 0.2;
   static readonly MORPH_REACH = 2;
   static readonly MORPH_COOLDOWN = 1;
@@ -141,6 +141,7 @@ class PhMatch {
 
   private furnish(): PhBody[] {
     let spots: PhSpot[] = [];
+    this.ground.gatesOpen = true;
     for (let attempt = 0; attempt < PhMatch.FURNISH_TRIES; attempt++) {
       if (attempt % PhMatch.LAYOUT_TRIES === 0) spots = PhLayout.build(this.mansion, PhRandom.mix(this.record.seed, attempt));
       const bodies = this.people(spots, new PhRandom(PhRandom.mix(this.record.seed, 0xB0D1 + attempt)));
@@ -150,15 +151,15 @@ class PhMatch {
   }
 
   private touchable(bodies: readonly PhBody[]): boolean {
-    const seen = new PhNavigator(this.ground).reachable({ x: 0, z: PhMansion.HALF_Z - 1 }, false), spots: PhPoint[] = [];
+    const seen = new PhNavigator(this.ground).reachable(PhMansion.HUNTER_SPAWNS[0]), spots: PhPoint[] = [];
     seen.forEach((flag, cell) => { if (flag) spots.push({ x: PhNavigator.x(cell), z: PhNavigator.z(cell) }); });
-    return bodies.every((body) => spots.some((spot) => PhSpace.gap(body.solid.box, spot.x, spot.z) <= PhMatch.TOUCH));
+    return bodies.every((body) => spots.some((spot) => PhSpace.near(body.solid.box, spot.x, spot.z, PhMatch.TOUCH) && PhSpace.gap(body.solid.box, spot.x, spot.z) <= PhMatch.TOUCH));
   }
 
   private people(spots: readonly PhSpot[], random: PhRandom): PhBody[] | null {
     const total = spots.length + PhBalance.HIDERS;
     const ids = random.shuffle(Array.from({ length: total }, (_, k) => k)), bodies: PhBody[] = spots.map((spot, k) => new PhBody(ids[k], spot.kind, spot, -1));
-    const rooms = random.shuffle(this.mansion.rooms.map((room) => room.index));
+    const rooms = random.shuffle(this.mansion.rooms.map((room) => room.index).filter((index) => index !== PhMansion.HALL));
     this.ground.solids = () => bodies.map((body) => body.solid);
     const settled = this.seats.filter((seat) => seat.role === "hider").every((seat, k) => {
       const twin = random.pick(spots.filter((spot) => spot.room === rooms[k])), fit = this.ground.settle(twin.kind, twin.x, twin.z, PhQuarter.yaw(twin.q), -1);
@@ -171,7 +172,7 @@ class PhMatch {
   }
 
   refresh(time: number): void {
-    this.ground.entranceOpen = time >= PhBalance.HIDE_SECONDS;
+    this.ground.gatesOpen = time >= PhBalance.HIDE_SECONDS;
     this.solids = [];
     this.screens = [];
     for (const body of this.bodies) {

@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js"></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010201" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010202" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -122,8 +122,9 @@
       <h2>규칙</h2>
       <ul class="st-rules">
         <li>술래 <b>2명</b>, 숨는 사람 <b>6명</b>. <b>10초</b> 숨고 <b>80초</b> 찾아요.</li>
+        <li>술래는 가운데 홀에서 시작해요. <b>10초</b> 동안 홀 문이 닫혀 있어요.</li>
         <li>숨는 사람은 가까운 물건으로 몇 번이든 변신해요.</li>
-        <li>벽과 키 큰 물건 뒤는 보이지 않아요.</li>
+        <li>숨는 사람은 <b>15m</b>, 술래는 <b>12m</b>까지 보여요. 벽과 키 큰 물건 뒤는 보이지 않아요.</li>
         <li>뿅망치는 <b>2번</b> 모이고, <b>5초</b>마다 하나씩 차요. 진짜 물건을 치면 <b>2초</b> 멈춰요.</li>
         <li><b>6명</b>을 다 찾으면 술래 승리, 한 명이라도 남으면 숨는 팀 승리예요.</li>
       </ul>
@@ -134,16 +135,16 @@
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/fold-card.js"></script>
 <script charset="utf-8" src="common/room-kit.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102a"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102a"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102b"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102b"></script>
 <script type="module">
 new PhBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

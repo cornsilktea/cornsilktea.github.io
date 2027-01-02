@@ -17,6 +17,7 @@ class PhRunner {
         stage.hud.introduce(this.me.role);
         stage.world.cast(this.match, looks);
         const at = this.match.poseOf(this.me);
+        stage.world.rig.watch(this.me.role);
         stage.world.rig.snap(at.x, at.z);
         stage.world.rig.follow(at.x, at.z, 1);
         stage.world.warm();
