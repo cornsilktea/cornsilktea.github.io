@@ -5,7 +5,7 @@ class PropHideSim {
   constructor(seed) {
     this.time = -K.PhBalance.INTRO_SECONDS;
     const record = { id: seed, seed: seed * 7919 + 1, startAt: 0, seats: K.PhRoster.build([], []) };
-    this.court = new K.PhCourt(record, { mySeat: -1, host: true, time: () => this.time, sendEvent() {}, sendPress() {} }, new K.PhMansion());
+    this.court = new K.PhCourt(record, { mySeat: -1, host: true, time: () => this.time, sendEvent() {}, sendPress() {}, sendState() {}, sendDriven() {} }, new K.PhMansion());
     this.frozen = new Map(this.court.match.bodies.filter((body) => body.owner < 0).map((body) => [body.id, JSON.stringify(body.pose)]));
     this.faults = new Set();
     this.court.onEvent = (event) => this.hear(event);

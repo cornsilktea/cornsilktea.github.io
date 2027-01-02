@@ -217,12 +217,22 @@ PhHunterBot.BOLT_NOTICE = 0.15;
 PhHunterBot.BOLT_RANGE = 17;
 class PhBotCrew {
     constructor(match, press, seed) {
+        this.match = match;
+        this.press = press;
+        this.seed = seed;
         this.bots = new Map();
-        match.seats.forEach((seat) => {
-            if (!seat.record.bot)
+        this.enlist();
+    }
+    enlist() {
+        this.match.seats.forEach((seat) => {
+            if (!seat.driven) {
+                this.bots.delete(seat.index);
                 return;
-            const random = new PhRandom(PhRandom.mix(seed, 500 + seat.index));
-            this.bots.set(seat.index, seat.role === "hunter" ? new PhHunterBot(match, seat, random, press) : new PhHiderBot(match, seat, random, press));
+            }
+            if (this.bots.has(seat.index))
+                return;
+            const random = new PhRandom(PhRandom.mix(this.seed, 500 + seat.index + 16 * this.match.events.length));
+            this.bots.set(seat.index, seat.role === "hunter" ? new PhHunterBot(this.match, seat, random, this.press) : new PhHiderBot(this.match, seat, random, this.press));
         });
     }
     pose(seat) { const bot = this.bots.get(seat); return bot ? bot.pose : null; }

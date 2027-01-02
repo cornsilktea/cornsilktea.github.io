@@ -25,15 +25,42 @@ PhBalance.CHARGE_SECONDS = 5;
 PhBalance.STUN_SECONDS = 2;
 PhBalance.SHAKE_SECONDS = 0.6;
 PhBalance.SETTLE_SECONDS = 0.25;
-PhBalance.STAR_GOAL = 15;
+PhBalance.STAR_GOAL = 12;
 PhBalance.STARS_OUT = 4;
 PhBalance.STAR_REACH = 1.5;
 PhBalance.STAR_SECONDS = 3;
 PhBalance.SPARK_SECONDS = 3;
 PhBalance.RETURN_SECONDS = 5;
+PhBalance.AWAY_SECONDS = 1;
 PhBalance.BOLTS = [30, 50, 70];
 PhBalance.BOLT_SECONDS = 1;
 PhBalance.BOLT_WARNING = 3;
+class PhAwardJudge {
+    static of(match) {
+        const hidden = (seat) => seat.log.at(match.endedAt).longest;
+        return {
+            furniture: PhAwardJudge.best(match, "hider", (seat) => [hidden(seat), seat.stars]),
+            rich: PhAwardJudge.best(match, "hider", (seat) => [seat.stars, -seat.caught, hidden(seat)]),
+            sharp: PhAwardJudge.best(match, "hunter", (seat) => [seat.catches, -seat.misses]),
+        };
+    }
+    static best(match, role, marks) {
+        const order = match.seats.filter((seat) => seat.role === role).map((seat) => ({ seat, marks: marks(seat) })).sort((a, b) => a.marks.reduce((diff, mark, k) => diff || b.marks[k] - mark, 0) || a.seat.index - b.seat.index);
+        return order[0].marks[0] > 0 ? order[0].seat.index : -1;
+    }
+}
+class PhHunterTurn {
+    static pick(people, seed) {
+        const random = new PhRandom(PhRandom.mix(seed, 0x7A6));
+        const order = random.shuffle(people.slice().sort((a, b) => (a.id < b.id ? -1 : 1))).sort((a, b) => b.gap - a.gap);
+        if (order.length === 1)
+            return order[0].gap >= PhHunterTurn.LONELY_GAP ? [order[0].id] : [];
+        return order.slice(0, order.length < PhHunterTurn.PAIR_PEOPLE ? 1 : PhBalance.HUNTERS).map((one) => one.id);
+    }
+    static next(gap, role) { return role === "hunter" ? 0 : Math.max(0, Math.floor(gap)) + 1; }
+}
+PhHunterTurn.LONELY_GAP = 3;
+PhHunterTurn.PAIR_PEOPLE = 4;
 class PhRoster {
     static build(people, hunters) {
         const front = people.filter((one) => hunters.indexOf(one.id) >= 0).slice(0, PhBalance.HUNTERS), rest = people.filter((one) => front.indexOf(one) < 0).slice(0, PhBalance.HIDERS), seats = [];
@@ -70,11 +97,48 @@ class PhCharges {
         this.count = Math.max(0, this.count - 1);
     }
 }
+class PhHideLog {
+    constructor() {
+        this.longest = 0;
+        this.bestKind = -1;
+        this.bestSeconds = 0;
+        this.worn = -1;
+        this.wornFrom = 0;
+        this.hiddenFrom = 0;
+    }
+    static counted(time) { return Math.max(PhBalance.HIDE_SECONDS, time); }
+    start(kind, time) { this.worn = kind; this.wornFrom = this.hiddenFrom = PhHideLog.counted(time); }
+    change(kind, time) {
+        this.keep(this.at(time));
+        this.worn = kind;
+        this.wornFrom = PhHideLog.counted(time);
+    }
+    stop(time) {
+        this.keep(this.at(time));
+        this.worn = -1;
+    }
+    keep(record) {
+        this.longest = record.longest;
+        this.bestKind = record.kind;
+        this.bestSeconds = record.seconds;
+    }
+    at(time) {
+        if (this.worn < 0)
+            return { longest: this.longest, kind: this.bestKind, seconds: this.bestSeconds };
+        const until = PhHideLog.counted(time), held = until - this.wornFrom, better = held > this.bestSeconds;
+        return { longest: Math.max(this.longest, until - this.hiddenFrom), kind: better ? this.worn : this.bestKind, seconds: better ? held : this.bestSeconds };
+    }
+}
 class PhSeat {
     constructor(index, record) {
         this.index = index;
         this.record = record;
         this.charges = new PhCharges();
+        this.log = new PhHideLog();
+        this.away = false;
+        this.hereAt = -Infinity;
+        this.lives = 0;
+        this.captor = -1;
         this.body = -1;
         this.caughtAt = -1;
         this.catches = 0;
@@ -86,6 +150,7 @@ class PhSeat {
         this.role = PhBalance.roleOf(index);
     }
     get alive() { return this.caughtAt < 0; }
+    get driven() { return this.record.bot || this.away; }
     get sight() { return PhBalance.sightOf(this.role); }
 }
 class PhBody {
@@ -126,6 +191,8 @@ class PhMatch {
         this.bodies = this.furnish();
         this.ground.solids = () => this.solids;
         this.sight.screens = () => this.screens;
+        this.seats.forEach((seat) => { if (seat.role === "hider")
+            seat.log.start(this.bodies[seat.body].kind, 0); });
         this.refresh(0);
     }
     furnish() {
@@ -203,16 +270,29 @@ class PhMatch {
             case "back":
                 this.applyBack(event);
                 break;
+            case "away":
+                this.seats[event.s].away = true;
+                break;
+            case "here":
+                this.seats[event.s].away = false;
+                this.seats[event.s].hereAt = event.t;
+                break;
             case "end":
-                this.winner = event.w;
-                this.endedAt = event.t;
+                this.applyEnd(event);
                 break;
         }
         this.onEvent(event);
     }
+    applyEnd(event) {
+        this.winner = event.w;
+        this.endedAt = event.t;
+        this.seats.forEach((seat) => { if (seat.role === "hider" && seat.alive)
+            seat.log.stop(event.t); });
+    }
     applyMorph(event) {
         const seat = this.seats[event.s], body = this.bodies[seat.body];
         seat.morphedAt = event.t;
+        seat.log.change(event.to, event.t);
         body.kind = event.to;
         body.follow(body.pose);
     }
@@ -220,9 +300,11 @@ class PhMatch {
         const hunter = this.seats[event.h];
         hunter.charges.spend(event.t);
         hunter.catches++;
-        this.seats[event.s].caughtAt = event.t;
-        this.seats[event.s].caught++;
-        this.score = Math.max(0, this.score - 1);
+        const prey = this.seats[event.s];
+        prey.caughtAt = event.t;
+        prey.captor = event.h;
+        prey.caught++;
+        prey.log.stop(event.t);
         this.bodies[event.b].gone = true;
     }
     applyMiss(event) {
@@ -248,6 +330,8 @@ class PhMatch {
     applyBack(event) {
         const seat = this.seats[event.s], body = this.bodies[seat.body];
         seat.caughtAt = -1;
+        seat.lives++;
+        seat.log.start(event.to, event.t);
         body.gone = false;
         body.kind = event.to;
         body.follow({ x: event.x, z: event.z, yaw: PhQuarter.yaw(event.q), still: true });
@@ -312,6 +396,10 @@ class PhReferee {
         if (!this.match.winner)
             this.hang(time);
     }
+    markAway(index, time) { if (!this.match.winner && !this.match.seats[index].driven)
+        this.send({ k: "away", t: PhReferee.round(time), s: index }); }
+    markHere(index, time) { if (!this.match.winner && this.match.seats[index].away)
+        this.send({ k: "here", t: PhReferee.round(time), s: index }); }
     dice() { return new PhRandom(PhRandom.mix(this.match.record.seed, 7000 + this.match.events.length)); }
     welcomeBack(time) {
         for (const seat of this.match.seats) {
@@ -400,8 +488,14 @@ class PhGlider {
     get kind() { return this.match.bodies[this.seat.body].kind; }
     refit() { this.land(); }
     warp(pose) { this.pose = this.from = pose; this.goal = null; }
+    get crowded() {
+        const { bodies, seats } = this.match, box = bodies[this.seat.body].solid.box;
+        return seats.some((other) => other.role === "hider" && other.index < this.seat.index && !bodies[other.body].gone && bodies[other.body].pose.still && PhSpace.overlap(bodies[other.body].solid.box, box));
+    }
     step(dx, dz, dt) {
         const length = Math.hypot(dx, dz);
+        if (this.pose.still && length <= 0.001 && this.crowded)
+            this.land();
         if (length > 0.001)
             this.glide(dx / length, dz / length, dt);
         else if (!this.pose.still)
@@ -462,6 +556,7 @@ class PhWalker {
         const far = PhBalance.HUNTER_SPEED * dt, at = this.match.ground.slide(this.pose, dx / length * far, dz / length * far, -1, true);
         this.pose = { x: at.x, z: at.z, yaw: PhGlider.toward(this.pose.yaw, Math.atan2(dx, dz), PhWalker.TURN * dt), still: false };
     }
+    warp(pose) { this.pose = pose; }
     stop() { if (!this.pose.still)
         this.pose = { x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, still: true }; }
 }

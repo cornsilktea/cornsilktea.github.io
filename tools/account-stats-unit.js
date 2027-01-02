@@ -1,11 +1,11 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = path.join(__dirname, "..");
-const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/46.zombie-horde/46.horde-headcount.js", "games/46.zombie-horde/46.horde-stats.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/47.fake-ai/47.fake-map.js", "games/47.fake-ai/47.fake-crowd.js", "games/47.fake-ai/47.fake-rules.js", "games/47.fake-ai/47.fake-words.js", "games/47.fake-ai/47.fake-stats.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
+const files = ["common/match-kit.js", "common/account-match-kit.js", "common/account-stats.js", "games/24.turbo-lap/24.turbo-lap-stats.js", "games/25.fps-survival/25.fps-survival-stats.js", "games/31.zombie-outbreak/31.zombie-outbreak-stats.js", "games/31.zombie-outbreak/31.zombie-versus.js", "games/31.zombie-outbreak/31.zombie-missions.js", "games/46.zombie-horde/46.horde-headcount.js", "games/46.zombie-horde/46.horde-stats.js", "games/38.snow-royale/38.snow-account.js", "games/38.snow-royale/38.snow-versus.js", "games/39.water-balloon/39.balloon-account.js", "games/39.water-balloon/39.balloon-versus.js", "games/47.fake-ai/47.fake-map.js", "games/47.fake-ai/47.fake-crowd.js", "games/47.fake-ai/47.fake-rules.js", "games/47.fake-ai/47.fake-words.js", "games/47.fake-ai/47.fake-stats.js", "games/48.prop-hide/48.prop-map.js", "games/48.prop-hide/48.prop-sight.js", "games/48.prop-hide/48.prop-rules.js", "games/48.prop-hide/48.prop-words.js", "games/48.prop-hide/48.prop-stats.js", "games/41.baseball-duel/41.baseball-motion.js", "games/41.baseball-duel/41.baseball-field.js", "games/41.baseball-duel/41.baseball-pitch.js", "games/41.baseball-duel/41.baseball-batting.js", "games/41.baseball-duel/41.baseball-running.js", "games/41.baseball-duel/41.baseball-defense.js", "games/41.baseball-duel/41.baseball-play.js", "games/41.baseball-duel/41.baseball-game.js", "games/41.baseball-duel/41.baseball-stats.js", "games/43.arena-chess/43.chess-data.js", "games/43.arena-chess/43.chess-account.js", "games/44.typing/44.typing-territory-account.js", "games/30.team-battle/patch-notes.js", "games/30.team-battle/teambattle-stats-repair.js", "common/account-stats-repair.js"];
 const names = ["AccountNumbers", "AccountRates", "AccountMatchKey", "AccountKeyLedger", "AccountForfeit", "AccountShape", "AccountRecentHeadCodec", "RecentMatchRing", "AccountLoginNotice", "RecentBlockList", "AccountGameProfile", "AccountMatchStore",
   "TeamBattleRates", "TeamBattleSkillShare", "AccountMvpJudge", "TeamBattlePlan", "TeamBattleCodec", "TeamBattleRing", "AccountStatsMath", "AccountStatsTable", "ClassStatsSummary", "TeamBattleProfile", "AccountStatsStore",
   "TurboLapPlan", "TurboLapCodec", "TurboLapStatsMath", "TurboLapProfile", "TurboLapStatsView", "FpsPlan", "FpsCodec", "FpsStatsMath", "FpsProfile", "FpsStatsView",
   "ZombiePlan", "ZombieCodec", "ZombieStatsMath", "ZombieProfile", "ZombieStatsView", "ZombieRandomTallyMath", "ZombieRoleTallyMath", "ZombieOriginRotation", "ZombieVersusCards", "ZombieVersusLineup", "ZombieMissionSites", "ZombieMissionCatalog", "ZombieMissionProgress", "HordeHeadcount", "HordePlan", "HordeCodec", "HordeStatsMath", "HordeProfile", "HordeStatsView", "HordeOriginRotation", "SnAccountPlan", "SnAccountCodec", "SnAccountMath", "SnAccountProfile", "SnAccountView", "SnReportBuilder", "SnVersusCards",
-  "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "FaAccountPlan", "FaAccountCodec", "FaAccountMath", "FaAccountProfile", "FaAccountView", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
+  "WbAccountPlan", "WbAccountCodec", "WbAccountMath", "WbAccountProfile", "WbAccountView", "WbReportBuilder", "WbRandomTallyMath", "WbVersusCards", "WbVersusLineupBuilder", "FaAccountPlan", "FaAccountCodec", "FaAccountMath", "FaAccountProfile", "FaAccountView", "PhAccountPlan", "PhAccountCodec", "PhAccountMath", "PhAccountProfile", "PhAccountView", "BbStatsPlan", "BbStatsCodec", "BbStatsMath", "BbStatsProfile", "BbStatsView", "BbReportBuilder", "BbVersusCards", "BbBoxTable", "BbZoneMap", "BbZoneGrid", "BbMatchRules", "BbOneInningFormat", "BbStatsKeys", "BbScoutBuilder",
   "ChessAccountPlan", "ChessAccountCodec", "ChessAccountMath", "ChessAccountProfile", "ChessAccountView", "ChessGlobalBoard", "ChessReportBuilder", "TerritoryAccountPlan", "TerritoryAccountCodec", "TerritoryAccountMath", "TerritoryAccountProfile", "TerritoryAccountView", "TerritoryResultTable",
   "AccountClassRank", "RandomMatchPlan", "RandomMatchCodec", "RandomMatchMath", "RandomMatchProfile", "RandomMatchView",
   "AccountOutbox", "AccountRepairPlanner", "ZombieRepairGame", "TurboLapRepairGame", "FpsRepairGame", "SnowRepairGame", "BalloonRepairGame", "AccountStatsNormalizer", "TeamBattleArchive", "TeamBattleArchiveKeeper", "TeamBattleStatsReverter", "TeamBattleRepairPlanner", "AccountPendingCodec", "AccountMatchSender", "AccountPendingGuard", "MkStreakMath", "TurboLapClock", "TeamBattleScore", "PatchNoteCodec", "PatchNoteSeen", "TeamBattleRecentBackout"];
@@ -485,6 +485,26 @@ const fakeBot = (extra) => { const r = fakeReport(extra); r.lines[7].ai = true; 
   check("47번 통계 창: 승률·결과표", view.statsHtml(b.node).includes("요원 승률") && view.resultHtml(r.back).includes("(나)") && view.resultTitle(r.back) === "요원 승리");
 }
 
+const prop = new GameCase("48번", new K.PhAccountProfile(), K.PhAccountCodec, "prophide");
+const propLine = (name, role, extra) => Object.assign({ name, role, stars: 0, caught: 0, longest: 0, kind: -1, held: 0, catches: 0, misses: 0, left: false, ai: false }, extra || {});
+const propReport = (extra) => Object.assign({ matchId: "m48", myIndex: 2, winner: "hider", progress: 1, iLeft: false, random: false,
+  lines: [propLine("가", "hunter", { catches: 2, misses: 3 }), propLine("나", "hunter", { catches: 1 }), propLine("다", "hider", { stars: 5, caught: 1, longest: 61, kind: 12, held: 40 })].concat(["라", "마", "바", "사", "아"].map((n) => propLine(n, "hider", { stars: 1, longest: 80, kind: 0, held: 80 }))) }, extra || {});
+const propBot = (extra) => { const r = propReport(extra); r.lines[7].ai = true; return r; };
+{
+  const plan = new K.PhAccountPlan(propReport());
+  check("48번 판정: 도깨비 승리는 도깨비만 승", plan.win && plan.countsMain && !new K.PhAccountPlan(propReport({ myIndex: 0 })).win && new K.PhAccountPlan(propReport({ myIndex: 0, winner: "hunter" })).win);
+  check("48번 판정: 나가면 이긴 팀이어도 패, 절반 전이면 기록 없음", !new K.PhAccountPlan(propReport({ iLeft: true })).win && !new K.PhAccountPlan(propReport({ iLeft: true, progress: 0.2 })).recordsRecent);
+  check("48번 판정: 봇이 섞이면 누적은 빼고 랜덤 매칭 칸만", !new K.PhAccountPlan(propBot()).countsMain && new K.PhAccountPlan(propBot({ random: true })).countsRandom && new K.PhAccountPlan(propBot()).recordsRecent);
+  const r = prop.roundTrip(propReport(), true);
+  check("48번 값 배열: 왕복", r.back.lines.length === 8 && r.back.lines[2].stars === 5 && r.back.lines[2].kind === 12 && r.back.lines[2].held === 40 && r.back.lines[0].kind === -1 && r.back.lines[0].role === "hunter" && r.back.winner === "hider" && r.size < 600, r.size);
+  const step = (node, report, key) => K.PhAccountMath.apply(node && JSON.parse(JSON.stringify(node)), report, new K.PhAccountPlan(report), key, 1);
+  const a = step(null, propReport(), "k1"), b = step(a.node, propReport({ myIndex: 0 }), "k2"), c = step(b.node, propBot({ random: true }), "k3");
+  check("48번 누적: 역할별 판·승, 별·잡기·꽝·최장·물건", b.node.g === 2 && b.node.w === 1 && b.node.gh === 1 && b.node.wh === 1 && b.node.gs === 1 && b.node.ws === 0 && b.node.st === 5 && b.node.hc === 2 && b.node.hm === 3 && b.node.lg === 61 && b.node.bk === 13 && b.node.bs === 40, b.node);
+  check("48번 술래 차례: 도깨비면 +1, 술래면 0, 봇 섞인 판도 셈", a.node.tg === 1 && b.node.tg === 0 && c.node.tg === 1 && c.node.g === 2 && c.node.rm.g === 1 && c.node.rm.wh === 1, c.node);
+  const view = new K.PhAccountView();
+  check("48번 통계 창: 승률·물건·결과표", view.statsHtml(b.node).includes("의자 40초") && view.statsHtml(null).includes("도깨비 승률") && view.resultHtml(r.back).includes("(나)") && view.resultTitle(r.back) === "도깨비 승리");
+}
+
 const baseball = new GameCase("41번", new K.BbStatsProfile(), K.BbStatsCodec, "baseballduel");
 const bbSheet = (b, p) => ({ lineup: [{ abilities: b, hand: "R", position: "DH" }, { abilities: { contact: 2, power: 2, speed: 2, defense: 6 }, hand: "L", position: "C" }], pitchers: [{ abilities: p, hand: "R", pitches: ["ft"], role: "starter" }, { abilities: { control: 4, power: 4, breaking: 2, stamina: 2 }, hand: "R", pitches: ["ft"], role: "reliever" }] });
 const bbSlots = (state) => {
@@ -716,6 +736,24 @@ const gameChecks = (async () => {
   await zombie.verifyStore(zombieReport({ rows: zombieRows().slice(0, 3) }));
   const cleanSnow = K.SnReportBuilder.fromEnd("m38", snowMatch, snowEnd, "a"); cleanSnow.players[3].ai = false;
   await snow.verifyStore(cleanSnow);
+  await prop.verifyStore(propReport());
+  {
+    const first = prop.store({}); await first.store.record(propBot({ random: true }), null);
+    const w1 = first.writes[0], ruled1 = RuleChecker.check("prophide", w1, undefined, undefined);
+    check("48번 규칙: 첫 판이 봇 섞인 랜덤 매칭이어도 통과·순위 안 씀", ruled1.errors.length === 0 && !Object.keys(w1).some((x) => x.indexOf("gameRanks/") === 0) && ruled1.stats.tg === 1, ruled1.errors);
+    const second = prop.store({ "stats/prophide": ruled1.stats, "recent/prophide": ruled1.slots }); await second.store.record(propReport({ matchId: "n2", random: true }), null);
+    const ruled2 = RuleChecker.check("prophide", second.writes[0], ruled1.stats, ruled1.slots);
+    check("48번 규칙: 그 다음 사람끼리 판도 통과", ruled2.errors.length === 0 && ruled2.stats.g === 1 && ruled2.stats.rm.g === 2 && ruled2.stats.bs === 40, ruled2.errors);
+    const third = prop.store({ "stats/prophide": ruled2.stats, "recent/prophide": ruled2.slots }); await third.store.record(propBot({ matchId: "n3" }), null);
+    const ruled3 = RuleChecker.check("prophide", third.writes[0], ruled2.stats, ruled2.slots);
+    check("48번 규칙: 봇 섞인 일반 방 판은 차례만 바뀌고 통과", ruled3.errors.length === 0 && ruled3.stats.g === 1 && ruled3.stats.tg === 3, ruled3.errors);
+    const fourth = prop.store({ "stats/prophide": ruled3.stats, "recent/prophide": ruled3.slots }); await fourth.store.record(propReport({ matchId: "n4", myIndex: 0 }), null);
+    const ruled4 = RuleChecker.check("prophide", fourth.writes[0], ruled3.stats, ruled3.slots);
+    check("48번 규칙: 술래로 한 판도 통과", ruled4.errors.length === 0 && ruled4.stats.g === 2 && ruled4.stats.tg === 0, ruled4.errors);
+    const cheat = JSON.parse(JSON.stringify(third.writes[0])); cheat["users/u1/stats/prophide/st"] = ruled2.stats.st + 5;
+    const rich = JSON.parse(JSON.stringify(second.writes[0])); rich["users/u1/stats/prophide/st"] = 13;
+    check("48번 규칙: 별을 몰래 올리면 거부", RuleChecker.check("prophide", cheat, ruled2.stats, ruled2.slots).errors.length > 0 && RuleChecker.check("prophide", rich, ruled1.stats, ruled1.slots).errors.length > 0);
+  }
   await fake.verifyStore(fakeReport());
   {
     const first = fake.store({}); await first.store.record(fakeBot({ random: true }), null);

@@ -1,7 +1,7 @@
 "use strict";
 class PhAssets {
 }
-PhAssets.ROOT = "assets/kaykit/prophide/";
+PhAssets.PROPS = "assets/kaykit/prophide/props.glb";
 PhAssets.CLIPS = "assets/kaykit/animations/fakeai_anims.glb";
 PhAssets.HAMMER = "assets/kaykit/fakeai/clown/clown_hammer.gltf";
 PhAssets.KINDS = {
@@ -24,14 +24,16 @@ class PhModelLibrary {
         this.models = new Map();
     }
     async load(counter) {
-        const loader = new this.libs.GLTFLoader(), names = Object.values(PhAssets.KINDS).concat(Object.values(PhAssets.DECOR));
-        await Promise.all(names.map(async (name) => {
-            const gltf = await counter.track(loader.loadAsync(PhAssets.ROOT + name + ".gltf"), name);
-            this.models.set(name, this.flatten(name.split("/")[0], gltf.scene));
-        }).concat([
+        const loader = new this.libs.GLTFLoader();
+        await Promise.all([
+            counter.track(loader.loadAsync(PhAssets.PROPS), "props").then((gltf) => gltf.scene.children.slice().forEach((model) => {
+                const name = String(model.userData.model);
+                model.removeFromParent();
+                this.models.set(name, this.flatten(name.split("/")[0], model));
+            })),
             counter.track(loader.loadAsync(PhAssets.CLIPS), "clips").then((gltf) => { gltf.animations.forEach((clip) => this.clips.set(clip.name, clip)); }),
             counter.track(loader.loadAsync(PhAssets.HAMMER), "hammer").then((gltf) => { this.hammer = gltf.scene; }),
-        ]));
+        ]);
     }
     flatten(pack, scene) {
         const THREE = this.libs.THREE, groups = new Map();
@@ -678,9 +680,10 @@ class PhPopUp {
         this.at = -10;
         this.x = 0;
         this.z = 0;
+        this.size = PhPopUp.SIZE;
         figure.root.visible = false;
     }
-    start(x, z, now) { this.at = now; this.x = x; this.z = z; }
+    start(x, z, now, size = PhPopUp.SIZE) { this.size = size; this.at = now; this.x = x; this.z = z; }
     update(now, dt) {
         const age = now - this.at, shown = age >= PhPopUp.DELAY && age < PhPopUp.SECONDS;
         this.figure.root.visible = shown;
@@ -690,11 +693,12 @@ class PhPopUp {
         this.figure.ground(false);
         this.figure.update({ x: this.x, z: this.z, yaw: 0, still: true }, now, dt, false);
         this.figure.root.position.y = PhPopUp.HEIGHT * rise * (2 - rise) + Math.sin(k * 5) * 0.08;
-        this.figure.root.scale.setScalar(Math.max(0.01, fade * PhPopUp.SIZE));
+        this.figure.root.scale.setScalar(Math.max(0.01, fade * this.size));
     }
 }
 PhPopUp.SECONDS = 2.8;
 PhPopUp.SIZE = 1.5;
+PhPopUp.REVEAL_SIZE = 2.6;
 PhPopUp.HEIGHT = 2.2;
 PhPopUp.DELAY = 0.16;
 class PhStarLights {
@@ -948,16 +952,14 @@ class PhWorldView {
         hidden.forEach((node) => { node.visible = false; });
     }
     hunter(index) { return this.hunters[index] || null; }
-    reveal(match, mySeat) {
+    reveal(match, now) {
         match.seats.forEach((seat) => {
             if (seat.role !== "hider" || !seat.alive)
                 return;
-            const body = match.bodies[seat.body], label = this.labels.create(seat.record.nick, seat.index === mySeat ? "#7CFFB2" : "#FFD84A");
-            label.material.depthTest = false;
-            label.renderOrder = 8;
-            label.scale.multiplyScalar(2.3);
-            label.position.set(body.pose.x, PhKinds.LIST[body.kind].h + 1.2, body.pose.z);
-            this.actors.add(label);
+            const body = match.bodies[seat.body];
+            const pop = this.popUps.get(seat.index);
+            if (pop)
+                pop.start(body.pose.x, body.pose.z, now, PhPopUp.REVEAL_SIZE);
             this.particles.burst(body.pose.x, 1, body.pose.z, 10, PhWorldView.SPARK, 4, 0.18, 0.8, true);
         });
     }

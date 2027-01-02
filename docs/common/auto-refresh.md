@@ -1,7 +1,7 @@
 # 자동 새로고침 (모든 게임 공통)
 
 2026-12-23 선생님 요청. 새 버전을 올리면 학생이 직접 새로고침하지 않아도 저절로 바뀐다.
-24·25·31~44·46·47번은 공용 모듈 `ts/common/auto-refresh.ts` 를 쓴다. 30번(`ArenaBuild`·`RoomBuilds`)과 45번은 같은 `BuildGate` 를 쓰는 자체 기능이 있다.
+24·25·31~44·46·47·48번은 공용 모듈 `ts/common/auto-refresh.ts` 를 쓴다. 30번(`ArenaBuild`·`RoomBuilds`)과 45번은 같은 `BuildGate` 를 쓰는 자체 기능이 있다.
 
 ## 학생에게 보이는 모습
 

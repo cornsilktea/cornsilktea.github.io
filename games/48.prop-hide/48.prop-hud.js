@@ -6,6 +6,8 @@ class PhDom {
         el.hidden = !on; }
     static text(el, text) { if (el.textContent !== text)
         el.textContent = text; }
+    static html(el, html) { if (el.innerHTML !== html)
+        el.innerHTML = html; }
     static flag(el, name, on) { if (el.classList.contains(name) !== on)
         el.classList.toggle(name, on); }
 }
@@ -144,10 +146,10 @@ class PhStarGauge {
     }
     paint(score) {
         if (score !== this.shown) {
-            this.root.classList.remove("up", "down");
+            this.root.classList.remove("up");
             void this.root.offsetWidth;
-            if (score > 0 || this.shown > 1)
-                this.root.classList.add(score > this.shown ? "up" : "down");
+            if (score > this.shown)
+                this.root.classList.add("up");
             this.shown = score;
         }
         Array.from(this.root.children).forEach((cell, k) => PhDom.flag(cell, "on", k < score));
@@ -293,10 +295,10 @@ class PhThunderClap {
         return buffer;
     }
 }
-PhThunderClap.SECONDS = 3.2;
+PhThunderClap.SECONDS = 1.3;
 PhThunderClap.PEAK = 0.95;
-PhThunderClap.CRACKS = [[0, 1, 0.03], [0.045, 0.6, 0.02], [0.09, 0.85, 0.05], [0.17, 0.45, 0.04], [0.26, 0.3, 0.07]];
-PhThunderClap.ROLLS = [[0.05, 1, 0.45], [0.55, 0.6, 0.4], [1.05, 0.45, 0.5], [1.7, 0.26, 0.6]];
+PhThunderClap.CRACKS = [[0, 1, 0.03], [0.045, 0.6, 0.02], [0.09, 0.75, 0.05], [0.17, 0.35, 0.04]];
+PhThunderClap.ROLLS = [[0.05, 1, 0.28], [0.4, 0.45, 0.25]];
 class PhSound {
     constructor() {
         this.clap = null;
@@ -371,13 +373,65 @@ class PhSound {
     tick() { this.tone(900, 900, 0.05, "sine", 0.08); }
     end(won) { (won ? [523, 659, 784, 1047] : [440, 392, 330, 262]).forEach((f, k) => this.tone(f, f, 0.24, "triangle", 0.16, k * 0.15)); }
 }
-PhSound.THUNDER_VOLUME = 0.55;
+PhSound.THUNDER_VOLUME = 0.2;
+class PhWatchBar {
+    constructor() {
+        this.onPick = () => undefined;
+        this.root = PhDom.el("watchBar");
+        this.shown = "";
+        this.root.addEventListener("click", (e) => {
+            const button = e.target.closest("[data-seat]");
+            if (button)
+                this.onPick(Number(button.dataset.seat));
+        });
+    }
+    hide() { PhDom.show(this.root, false); }
+    show(match, watched) {
+        const html = match.seats.filter((seat) => seat.role === "hunter").map((seat) => "<button type=\"button\" data-seat=\"" + seat.index + "\" class=\"" + (seat.index === watched ? "on" : "") + "\">" + PhDom.esc(seat.record.nick) + "</button>").join("");
+        if (html !== this.shown) {
+            this.shown = html;
+            this.root.innerHTML = html;
+        }
+        PhDom.show(this.root, true);
+    }
+}
+class PhResultPanel {
+    constructor() {
+        this.root = PhDom.el("resultBox");
+    }
+    hide() { PhDom.show(this.root, false); }
+    show(view) {
+        const { match, mySeat } = view, winner = match.winner || "hunter", awards = PhAwardJudge.of(match), won = mySeat < 0 ? null : match.seats[mySeat].role === winner, title = PhDom.el("resultTitle"), mine = PhDom.el("resultMine");
+        PhDom.text(title, PhWords.WIN[winner]);
+        title.dataset.role = winner;
+        PhDom.text(mine, won === null ? "" : won ? PhWords.WON : PhWords.LOST);
+        PhDom.flag(mine, "won", !!won);
+        PhDom.html(PhDom.el("resultAwards"), this.award("furniture", awards.furniture, match) + this.award("rich", awards.rich, match) + this.award("sharp", awards.sharp, match));
+        PhDom.html(PhDom.el("resultHunters"), this.rows("hunter", match, mySeat, (seat) => [String(seat.catches), String(seat.misses)]));
+        PhDom.html(PhDom.el("resultHiders"), this.rows("hider", match, mySeat, (seat) => {
+            const log = seat.log.at(match.endedAt);
+            return [String(seat.stars), String(seat.caught), Math.round(log.longest) + "초", log.kind < 0 ? "—" : PhWords.kind(log.kind)];
+        }));
+        PhDom.show(this.root, true);
+    }
+    award(name, index, match) {
+        if (index < 0)
+            return "";
+        const seat = match.seats[index], value = name === "furniture" ? Math.round(seat.log.at(match.endedAt).longest) + "초" : name === "rich" ? seat.stars + "개" : seat.catches + "번";
+        return "<div class=\"award " + name + "\"><small>" + PhWords.AWARD[name] + "</small><b>" + PhDom.esc(seat.record.nick) + "</b><span>" + value + "</span></div>";
+    }
+    rows(role, match, mySeat, cells) {
+        return match.seats.filter((seat) => seat.role === role).map((seat) => "<tr class=\"" + (seat.index === mySeat ? "me" : "") + "\"><td>" + PhDom.esc(seat.record.nick) + (seat.record.bot ? " <small>" + PhWords.BOT + "</small>" : "") + "</td>" + cells(seat).map((cell) => "<td>" + cell + "</td>").join("") + "</tr>").join("");
+    }
+}
 class PhHud {
     constructor(mansion, onPress) {
         this.sound = new PhSound();
         this.feed = new PhCatchFeed();
         this.flash = new PhFlashText(PhDom.el("centerText"));
         this.board = new PhLiveBoard();
+        this.watch = new PhWatchBar();
+        this.result = new PhResultPanel();
         this.stars = new PhStarGauge();
         this.bolts = new PhBoltGauge();
         this.clock = PhDom.el("hudClock");
@@ -386,7 +440,7 @@ class PhHud {
         this.countNumber = PhDom.el("countNumber");
         this.card = PhDom.el("roleCard");
         this.exposed = PhDom.el("exposed");
-        this.result = PhDom.el("resultBox");
+        this.introduced = false;
         this.map = new PhMiniMap(mansion);
         this.button = new PhPadButton(PhDom.el("btnAct"), onPress);
     }
@@ -395,7 +449,11 @@ class PhHud {
         this.map.show(playing);
         if (!playing)
             this.board.hide();
-        [this.count, this.card, this.exposed, this.result].forEach((el) => PhDom.show(el, false));
+        this.watch.hide();
+        this.result.hide();
+        this.introduced = false;
+        PhDom.text(PhDom.el("resultStreak"), "");
+        [this.count, this.card, this.exposed].forEach((el) => PhDom.show(el, false));
         this.feed.clear();
         this.flash.hide();
     }
@@ -403,6 +461,7 @@ class PhHud {
         this.card.dataset.role = role;
         PhDom.text(PhDom.el("roleName"), PhWords.ROLE[role]);
         PhDom.text(PhDom.el("roleDuty"), PhWords.DUTY[role]);
+        this.introduced = true;
         PhDom.show(this.card, true);
         this.button.role(role);
     }
@@ -412,7 +471,7 @@ class PhHud {
         PhDom.flag(this.clock, "late", remain <= PhBalance.LAST_SECONDS);
         this.stars.paint(score);
         this.bolts.paint(time);
-        PhDom.show(this.card, time < 0);
+        PhDom.show(this.card, this.introduced && time < 0);
         PhDom.show(this.count, !!countdown);
         if (!countdown)
             return;
@@ -421,12 +480,8 @@ class PhHud {
     }
     expose(on) { PhDom.show(this.exposed, on); }
     showControls(on) { PhDom.show(PhDom.el("controls"), on); }
-    finish(winner, score) {
-        const title = PhDom.el("resultTitle");
-        PhDom.text(title, PhWords.WIN[winner]);
-        title.dataset.role = winner;
-        PhDom.text(PhDom.el("resultStars"), PhWords.STARS + " " + score + " / " + PhBalance.STAR_GOAL);
-        PhDom.show(this.result, true);
+    finish(view) {
+        this.result.show(view);
         PhDom.show(this.count, false);
         this.map.show(false);
     }

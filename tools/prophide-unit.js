@@ -1,6 +1,64 @@
-/* 48번 사물 숨바꼭질 단위 검사: 지도·시야·규칙·움직임. node tools/prophide-unit.js */
+/* 48번 사물 숨바꼭질 단위 검사: 지도·시야·규칙·움직임. node tools/prophide-unit.js [rules|rooms] — 둘로 나눠 동시에 돌릴 수 있다 */
 const fs = require("fs"), path = require("path");
 const K = require("./prophide-load.js")(), { PhBalance: B, PhKinds, PhMansion, PhSpace } = K;
+
+class PropHideRoom {
+  constructor(seed, people) {
+    this.now = -3;
+    this.queue = [];
+    this.log = [];
+    this.pressed = 0;
+    this.states = new Map();
+    const ids = [...Array(people).keys()].map((k) => ({ id: "p" + k, nick: "p" + k, bot: false, look: null }));
+    this.record = { id: 1, seed, startAt: 0, seats: K.PhRoster.build(ids, ["p2"]) };
+    this.leader = 0;
+    this.on = ids.map(() => true);
+    this.random = new K.PhRandom(seed);
+    this.ways = ids.map(() => ({ x: 0, z: 0 }));
+    this.courts = ids.map((_, k) => this.open(k));
+  }
+
+  seat(k) { return this.record.seats.findIndex((one) => one.id === "p" + k); }
+  host() { return this.leader; }
+  later(run) { this.queue.push({ at: this.now + 0.05 + this.random.next() * 0.06, run }); }
+  others(from, run) { this.courts.forEach((court, k) => { if (k !== from) this.later(() => { if (this.on[k]) run(this.courts[k]); }); }); }
+
+  open(k) {
+    const room = this;
+    return new K.PhCourt(this.record, {
+      mySeat: this.seat(k), get host() { return room.host() === k; }, time: () => room.now,
+      sendEvent(index, event) { room.log[index] = event; room.others(k, (court) => court.sync(room.log.slice())); },
+      sendPress(press) { room.pressed++; room.later(() => room.courts[room.host()].receivePress("p" + k, press)); },
+      sendState(raw) { room.states.set("p" + k, raw); room.others(k, (court) => court.receiveState("p" + k, raw)); },
+      sendDriven(seat, raw) { room.others(k, (court) => court.receiveState("d" + seat, raw)); },
+    }, new PhMansion());
+  }
+
+  leave(k) { this.on[k] = false; if (k === this.leader) this.leader = this.on.indexOf(true); }
+  come(k) { this.courts[k] = this.open(k); this.courts[k].sync(this.log.slice()); this.courts[k].recall(this.states.get("p" + k)); this.on[k] = true; }
+
+  run(until) {
+    const dt = 1 / 30;
+    while (this.now < until) {
+      this.now += dt;
+      const due = this.queue.filter((one) => one.at <= this.now);
+      this.queue = this.queue.filter((one) => one.at > this.now);
+      due.forEach((one) => one.run());
+      this.courts.forEach((court, k) => {
+        if (!this.on[k]) return;
+        if (this.random.chance(0.03)) { const turn = this.random.between(0, 6.28); this.ways[k] = this.random.chance(0.4) ? { x: 0, z: 0 } : { x: Math.sin(turn), z: Math.cos(turn) }; }
+        court.advance(this.now, dt, this.ways[k].x, this.ways[k].z);
+        const me = court.match.seats[this.seat(k)];
+        if (this.random.chance(0.03) && this.now > 1 && !court.match.winner) court.press({ k: me.role === "hunter" ? "hit" : "morph", b: me.role === "hunter" ? Math.max(0, K.PhAim.hammer(court.match, me)) : Math.max(0, K.PhAim.morph(court.match, me)) });
+      });
+    }
+    for (let k = 0; k < 6; k++) { this.now += dt; this.queue.splice(0).forEach((one) => one.run()); }
+  }
+
+  live() { return this.courts.filter((_, k) => this.on[k]); }
+  same() { const prints = this.live().map((court) => JSON.stringify(court.match.events.map((event) => [event.k, event.t]))); return prints.every((one) => one === prints[0]); }
+  spread() { const [first, ...rest] = this.live(); return Math.max(...rest.flatMap((court) => court.match.seats.filter((seat) => seat.alive).map((seat) => { const a = first.match.poseOf(first.match.seats[seat.index]), b = court.match.poseOf(seat); return Math.hypot(a.x - b.x, a.z - b.z); }))); }
+}
 
 class PropHideUnit {
   constructor() { this.passed = 0; this.failed = []; }
@@ -172,7 +230,7 @@ class PropHideUnit {
       referee.tick(time);
       this.check("별 4개가 서로 다른 방에 뜸", match.stars.length === 4 && new Set(match.stars.map((star) => star.room)).size === 4);
       this.check("별은 빈 바닥에 뜸", match.stars.every((star) => star.room >= 0 && match.ground.clearance(star.x, star.z, -1) >= 0.8));
-      for (let round = 0; round < 15 && !match.winner; round++) {
+      for (let round = 0; round < B.STAR_GOAL && !match.winner; round++) {
         const star = match.stars[0], before = match.score;
         this.parkBy(table, seat, star);
         match.refresh(time);
@@ -192,7 +250,7 @@ class PropHideUnit {
         if (match.winner) break;
         this.check("담으면 바로 다른 방에 새로 뜸", match.stars.length === 4 && new Set(match.stars.map((one) => one.room)).size === 4 && match.stars[3].room !== star.room);
       }
-      this.check("별 15개면 바로 숨는 팀 승리", match.score === 15 && match.winner === "hider" && all[all.length - 1].k === "end");
+      this.check("별 12개면 바로 숨는 팀 승리", B.STAR_GOAL === 12 && match.score === 12 && match.winner === "hider" && all[all.length - 1].k === "end");
     }
   }
 
@@ -203,7 +261,7 @@ class PropHideUnit {
       match.refresh(20);
       this.beside(table, 0, body);
       referee.press(0, { k: "hit", b: body.id }, 20);
-      this.check("적발되면 별 -1, 0 아래로는 안 내려감", match.score === 0 && seat.caught === 1 && body.gone);
+      this.check("적발되어도 모은 별은 그대로", match.score === seed % 2 && seat.caught === 1 && body.gone);
       match.refresh(24.9);
       referee.tick(24.9);
       this.check("5초 전에는 안 돌아옴", !seat.alive);
@@ -247,21 +305,63 @@ class PropHideUnit {
     }
   }
 
+  turns() {
+    const T = K.PhHunterTurn, people = (gaps) => gaps.map((gap, k) => ({ id: "p" + k, gap }));
+    this.check("술래는 오래 못 한 사람부터 2명", [1, 2, 3, 4, 5].every((seed) => { const got = T.pick(people([0, 5, 1, 4, 0, 2, 1, 3]), seed); return got.length === 2 && got[0] === "p1" && got[1] === "p3"; }));
+    this.check("같으면 판마다 무작위", new Set([...Array(30).keys()].map((seed) => T.pick(people([1, 1, 1, 1, 1, 1, 1, 1]), seed).join())).size > 5);
+    this.check("혼자면 세 판 쉰 뒤에, 세 명까지는 한 명만", !T.pick(people([2]), 1).length && T.pick(people([3]), 1).length === 1 && T.pick(people([0, 0, 1]), 1).join() === "p2");
+    this.check("술래를 하면 0, 아니면 +1", T.next(4, "hunter") === 0 && T.next(4, "hider") === 5);
+    const gaps = Array(8).fill(0), done = Array(8).fill(0);
+    for (let round = 0; round < 40; round++) { const got = T.pick(people(gaps), round); gaps.forEach((gap, k) => { const on = got.includes("p" + k); if (on) done[k]++; gaps[k] = T.next(gap, on ? "hunter" : "hider"); }); }
+    this.check("40판이면 모두 술래 10번씩", done.every((count) => count === 10));
+  }
+
+  logs() {
+    const { match } = this.match(5), seat = match.seats[2], body = match.bodies[seat.body], first = body.kind;
+    match.apply({ k: "morph", t: 30, s: 2, b: seat.body, to: 3 });
+    match.apply({ k: "catch", t: 70, h: 0, s: 2, b: seat.body, x: 0, z: 0 });
+    const caught = seat.log.at(90);
+    this.check("최장 생존은 10초부터 잡힐 때까지", caught.longest === 60 && seat.captor === 0);
+    this.check("가장 오래 버틴 물건", first === 3 ? caught.seconds === 60 : caught.kind === 3 && caught.seconds === 40);
+    match.seats[3].stars = 4; match.seats[0].catches = 1; match.seats[1].catches = 1; match.seats[0].misses = 3;
+    match.apply({ k: "end", t: 90, w: "hunter" });
+    const awards = K.PhAwardJudge.of(match);
+    this.check("상: 안 들킨 도깨비·별 최다·헛침 적은 술래", awards.furniture === 3 && awards.rich === 3 && awards.sharp === 1);
+  }
+
+  rooms() {
+    for (let seed = 1; seed <= 3; seed++) {
+      const room = new PropHideRoom(seed * 77, 4);
+      room.run(20);
+      this.check("여러 기기가 같은 기록", room.same());
+      this.check("내 누름이 심판에게 닿음", room.courts.every((court) => court.match.seats.length === 8) && room.pressed > 0);
+      this.check("다른 기기에서 본 자리 차이 2m 안", room.spread() < 2);
+      room.leave(3);
+      room.run(24);
+      this.check("나간 자리는 봇이 맡음", room.courts[0].match.seats[room.seat(3)].away && room.same());
+      room.leave(0);
+      room.run(34);
+      this.check("방장이 나가면 다음 사람이 심판", room.courts[1].judging && room.courts[1].match.seats[room.seat(0)].away && room.same());
+      room.come(0);
+      room.run(40);
+      this.check("돌아오면 자기 자리를 되찾음", !room.courts[1].match.seats[room.seat(0)].away && room.same() && room.spread() < 2);
+      room.run(95);
+      this.check("방장이 바뀌어도 끝까지 가고 결과가 같음", room.courts.filter((_, k) => room.on[k]).every((court) => !!court.match.winner) && room.same());
+    }
+  }
+
   routes() {
     const routes = JSON.parse(fs.readFileSync(path.join(__dirname, "..", K.PhRoomPaths.ROUTES), "utf8"));
     this.check("방 자료 경로와 교실 서버 표가 같음", [K.PhRoomPaths.ROOMS, K.PhRoomPaths.PARTIES, K.PhRoomPaths.QUEUE].every((root) => routes.localRoots.includes(root)));
   }
 
-  run() {
-    this.layouts();
-    this.sights();
-    this.rules();
-    this.gliding();
-    this.routes();
+  run(part) {
+    if (part !== "rooms") [this.layouts, this.sights, this.rules, this.gliding, this.turns, this.logs, this.routes].forEach((check) => check.call(this));
+    if (part !== "rules") this.rooms();
     this.failed.forEach((name) => console.log("실패: " + name));
     console.log("통과 " + this.passed + " · 실패 " + this.failed.length);
     process.exitCode = this.failed.length ? 1 : 0;
   }
 }
 
-new PropHideUnit().run();
+new PropHideUnit().run(process.argv[2]);
