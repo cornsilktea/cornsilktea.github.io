@@ -58,18 +58,18 @@ class PhRunner {
   private eye(): PhEye | null {
     if (this.match.winner) return null;
     const me = this.me, seat = me.alive ? me : this.match.seats[Math.max(0, this.captor)], at = this.match.poseOf(seat);
-    return { x: at.x, z: at.z, self: seat.body, radius: seat.sight, glow: me.role === "hunter" ? PhStorm.glow(this.link.time()) : 0 };
+    return { x: at.x, z: at.z, self: seat.body, radius: seat.sight, glow: PhStorm.glow(this.link.time()) };
   }
 
-  private sees(x: number, z: number): boolean { const eye = this.eye(); return !eye || this.match.sight.seesPoint(eye, eye.self, eye.radius, x, z); }
+  private sees(id: number): boolean { const eye = this.eye(); return !eye || eye.glow > 0 || this.match.sight.sees(eye, eye.self, eye.radius, { id, box: this.match.bodies[id].solid.box }); }
 
   private happened(event: PhEvent): void {
     const { world, hud } = this.stage, now = performance.now() / 1000, mine = this.link.mySeat;
     hud.board.show(this.match, mine);
     switch (event.k) {
       case "morph": {
-        const at = this.match.bodies[this.match.seats[event.s].body].pose;
-        if (!this.sees(at.x, at.z)) return;
+        const body = this.match.seats[event.s].body, at = this.match.bodies[body].pose;
+        if (!this.sees(body)) return;
         world.puff(at.x, at.z);
         hud.sound.morph();
         return;
@@ -77,9 +77,8 @@ class PhRunner {
       case "catch": {
         hud.feed.add(this.record.seats[event.h].nick, this.record.seats[event.s].nick);
         if (event.s === mine) { this.captor = event.h; hud.expose(true); hud.showControls(false); }
-        if (event.h === mine) hud.flash.show(PhWords.CAUGHT, "catch", 1);
         this.struck(event.h, event.h === mine);
-        if (!this.sees(event.x, event.z) && event.s !== mine) return;
+        if (event.h !== mine && event.s !== mine && !this.sees(event.b)) return;
         world.burst(event.s, event.x, event.z, now);
         world.rig.shake(0.22);
         hud.sound.caught();
@@ -88,7 +87,7 @@ class PhRunner {
       case "miss": {
         if (event.h === mine) hud.flash.show(PhWords.MISSED, "miss", 1.2);
         this.struck(event.h, event.h === mine);
-        if (!this.sees(event.x, event.z)) return;
+        if (event.h !== mine && !this.sees(event.b)) return;
         world.clang(event.x, event.z);
         hud.sound.missed();
         return;

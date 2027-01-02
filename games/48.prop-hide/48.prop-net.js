@@ -98,7 +98,7 @@ class PhCourt {
             return;
         const walker = this.walkers.get(seat.index), glider = this.gliders.get(seat.index);
         if (walker) {
-            if (time < PhBalance.HIDE_SECONDS || time < seat.stunUntil)
+            if (time < seat.stunUntil)
                 walker.stop();
             else
                 walker.step(dx, dz, dt);
