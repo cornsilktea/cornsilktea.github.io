@@ -342,7 +342,6 @@ class PhHud {
   constructor(mansion: PhMansion, onPress: () => void) {
     this.map = new PhMiniMap(mansion);
     this.button = new PhPadButton(PhDom.el("btnAct"), onPress);
-    PhDom.text(this.exposed, PhWords.EXPOSED);
   }
 
   reset(playing: boolean): void {
