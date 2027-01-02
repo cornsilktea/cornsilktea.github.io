@@ -1,0 +1,376 @@
+"use strict";
+class PhBalance {
+    static roleOf(seat) { return seat < PhBalance.HUNTERS ? "hunter" : "hider"; }
+    static sightOf(role) { return role === "hunter" ? PhBalance.HUNTER_SIGHT : PhBalance.HIDER_SIGHT; }
+}
+PhBalance.HUNTERS = 2;
+PhBalance.HIDERS = 6;
+PhBalance.SEATS = 8;
+PhBalance.INTRO_SECONDS = 4;
+PhBalance.HIDE_SECONDS = 10;
+PhBalance.MATCH_SECONDS = 90;
+PhBalance.LAST_SECONDS = 15;
+PhBalance.HUNTER_SPEED = 5.2;
+PhBalance.HIDER_SPEED = 3.8;
+PhBalance.HUNTER_SIGHT = 12;
+PhBalance.HIDER_SIGHT = 12;
+PhBalance.SIGHT_FADE = 0.2;
+PhBalance.MORPH_REACH = 2;
+PhBalance.MORPH_COOLDOWN = 1;
+PhBalance.HAMMER_REACH = 2;
+PhBalance.HAMMER_FRONT = 0.2;
+PhBalance.REACH_SLACK = 1.6;
+PhBalance.CHARGES = 2;
+PhBalance.CHARGE_SECONDS = 5;
+PhBalance.STUN_SECONDS = 2;
+PhBalance.SHAKE_SECONDS = 0.6;
+PhBalance.SETTLE_SECONDS = 0.25;
+class PhRoster {
+    static build(people, hunters) {
+        const front = people.filter((one) => hunters.indexOf(one.id) >= 0).slice(0, PhBalance.HUNTERS), rest = people.filter((one) => front.indexOf(one) < 0).slice(0, PhBalance.HIDERS), seats = [];
+        let bots = 0;
+        const bot = () => { const nick = PhRoster.BOT_NICKS[bots % PhRoster.BOT_NICKS.length]; bots++; return { id: "bot" + bots, nick, bot: true, look: null }; };
+        for (let k = 0; k < PhBalance.HUNTERS; k++)
+            seats.push(front[k] || bot());
+        for (let k = 0; k < PhBalance.HIDERS; k++)
+            seats.push(rest[k] || bot());
+        return seats;
+    }
+}
+PhRoster.BOT_NICKS = ["호박", "촛대", "방석", "찻잔", "빗자루", "양초", "단추", "솥뚜껑"];
+class PhCharges {
+    constructor() {
+        this.count = PhBalance.CHARGES;
+        this.since = 0;
+    }
+    settle(time) {
+        while (this.count < PhBalance.CHARGES && time - this.since >= PhBalance.CHARGE_SECONDS) {
+            this.count++;
+            this.since += PhBalance.CHARGE_SECONDS;
+        }
+    }
+    at(time) { this.settle(time); return this.count; }
+    progress(time) {
+        this.settle(time);
+        return this.count >= PhBalance.CHARGES ? 1 : Math.max(0, Math.min(1, (time - this.since) / PhBalance.CHARGE_SECONDS));
+    }
+    spend(time) {
+        this.settle(time);
+        if (this.count >= PhBalance.CHARGES)
+            this.since = time;
+        this.count = Math.max(0, this.count - 1);
+    }
+}
+class PhSeat {
+    constructor(index, record) {
+        this.index = index;
+        this.record = record;
+        this.charges = new PhCharges();
+        this.body = -1;
+        this.caughtAt = -1;
+        this.catches = 0;
+        this.misses = 0;
+        this.stunUntil = -Infinity;
+        this.morphedAt = -Infinity;
+        this.role = PhBalance.roleOf(index);
+    }
+    get alive() { return this.caughtAt < 0; }
+    get sight() { return PhBalance.sightOf(this.role); }
+}
+class PhBody {
+    constructor(id, kind, fit, owner) {
+        this.id = id;
+        this.kind = kind;
+        this.owner = owner;
+        this.gone = false;
+        this.shakenAt = -Infinity;
+        this.pose = { x: fit.x, z: fit.z, yaw: PhQuarter.yaw(fit.q), still: true };
+        this.solid = PhBody.solidOf(id, kind, this.pose);
+    }
+    static solidOf(id, kind, pose) {
+        const q = PhQuarter.nearest(pose.yaw);
+        return { id, kind, q, box: PhKinds.box(kind, pose.x, pose.z, q) };
+    }
+    follow(pose) { this.pose = pose; this.solid = PhBody.solidOf(this.id, this.kind, pose); }
+}
+class PhMatch {
+    constructor(record, source, mansion = new PhMansion()) {
+        this.record = record;
+        this.source = source;
+        this.events = [];
+        this.winner = null;
+        this.endedAt = -1;
+        this.onEvent = () => undefined;
+        this.solids = [];
+        this.screens = [];
+        this.mansion = mansion;
+        this.ground = new PhGround(mansion);
+        this.sight = new PhSight(this.ground);
+        this.seats = record.seats.map((seat, index) => new PhSeat(index, seat));
+        this.bodies = this.furnish();
+        this.ground.solids = () => this.solids;
+        this.sight.screens = () => this.screens;
+        this.refresh(0);
+    }
+    furnish() {
+        let spots = [];
+        for (let attempt = 0; attempt < PhMatch.FURNISH_TRIES; attempt++) {
+            if (attempt % PhMatch.LAYOUT_TRIES === 0)
+                spots = PhLayout.build(this.mansion, PhRandom.mix(this.record.seed, attempt));
+            const bodies = this.people(spots, new PhRandom(PhRandom.mix(this.record.seed, 0xB0D1 + attempt)));
+            if (bodies && this.touchable(bodies))
+                return bodies;
+        }
+        throw new Error("시작 자리를 찾지 못했습니다: " + this.record.seed);
+    }
+    touchable(bodies) {
+        const seen = new PhNavigator(this.ground).reachable({ x: 0, z: PhMansion.HALF_Z - 1 }, false), spots = [];
+        seen.forEach((flag, cell) => { if (flag)
+            spots.push({ x: PhNavigator.x(cell), z: PhNavigator.z(cell) }); });
+        return bodies.every((body) => spots.some((spot) => PhSpace.gap(body.solid.box, spot.x, spot.z) <= PhMatch.TOUCH));
+    }
+    people(spots, random) {
+        const total = spots.length + PhBalance.HIDERS;
+        const ids = random.shuffle(Array.from({ length: total }, (_, k) => k)), bodies = spots.map((spot, k) => new PhBody(ids[k], spot.kind, spot, -1));
+        const rooms = random.shuffle(this.mansion.rooms.map((room) => room.index));
+        this.ground.solids = () => bodies.map((body) => body.solid);
+        const settled = this.seats.filter((seat) => seat.role === "hider").every((seat, k) => {
+            const twin = random.pick(spots.filter((spot) => spot.room === rooms[k])), fit = this.ground.settle(twin.kind, twin.x, twin.z, PhQuarter.yaw(twin.q), -1);
+            if (!fit || this.mansion.roomAt(fit.x, fit.z) !== this.mansion.rooms[twin.room])
+                return false;
+            seat.body = ids[spots.length + k];
+            bodies.push(new PhBody(seat.body, twin.kind, fit, seat.index));
+            return true;
+        });
+        return settled ? bodies.sort((a, b) => a.id - b.id) : null;
+    }
+    refresh(time) {
+        this.ground.entranceOpen = time >= PhBalance.HIDE_SECONDS;
+        this.solids = [];
+        this.screens = [];
+        for (const body of this.bodies) {
+            if (body.gone)
+                continue;
+            if (body.owner >= 0) {
+                const pose = this.source.seatPose(body.owner);
+                if (pose)
+                    body.follow(pose);
+            }
+            if (body.pose.still)
+                this.solids.push(body.solid);
+            if (PhKinds.LIST[body.kind].tall)
+                this.screens.push(body.solid);
+        }
+    }
+    hunterPose(seat) { return this.source.seatPose(seat) || { x: PhMansion.HUNTER_SPAWNS[seat].x, z: PhMansion.HUNTER_SPAWNS[seat].z, yaw: Math.PI, still: true }; }
+    poseOf(seat) { return seat.role === "hunter" ? this.hunterPose(seat.index) : this.bodies[seat.body].pose; }
+    hidersLeft() { return this.seats.filter((seat) => seat.role === "hider" && seat.alive).length; }
+    sees(seat, body) { return !body.gone && this.sight.sees(this.poseOf(seat), seat.body, seat.sight, body.solid); }
+    apply(event) {
+        if (this.winner)
+            return;
+        this.events.push(event);
+        switch (event.k) {
+            case "morph":
+                this.applyMorph(event);
+                break;
+            case "catch":
+                this.applyCatch(event);
+                break;
+            case "miss":
+                this.applyMiss(event);
+                break;
+            case "end":
+                this.winner = event.w;
+                this.endedAt = event.t;
+                break;
+        }
+        this.onEvent(event);
+    }
+    applyMorph(event) {
+        const seat = this.seats[event.s], body = this.bodies[seat.body];
+        seat.morphedAt = event.t;
+        body.kind = event.to;
+        body.follow(body.pose);
+    }
+    applyCatch(event) {
+        const hunter = this.seats[event.h];
+        hunter.charges.spend(event.t);
+        hunter.catches++;
+        this.seats[event.s].caughtAt = event.t;
+        this.bodies[event.b].gone = true;
+    }
+    applyMiss(event) {
+        const hunter = this.seats[event.h];
+        hunter.charges.spend(event.t);
+        hunter.misses++;
+        hunter.stunUntil = event.t + PhBalance.STUN_SECONDS;
+        this.bodies[event.b].shakenAt = event.t;
+    }
+}
+PhMatch.FURNISH_TRIES = 60;
+PhMatch.LAYOUT_TRIES = 6;
+PhMatch.TOUCH = 1.9;
+class PhAim {
+    static hammer(match, seat) {
+        const from = match.hunterPose(seat.index), fx = Math.sin(from.yaw), fz = Math.cos(from.yaw);
+        let best = -1, score = Infinity;
+        for (const body of match.bodies) {
+            const box = body.solid.box, gap = PhSpace.gap(box, from.x, from.z);
+            if (body.gone || gap > PhBalance.HAMMER_REACH)
+                continue;
+            const dx = Math.max(box.x0, Math.min(box.x1, from.x)) - from.x, dz = Math.max(box.z0, Math.min(box.z1, from.z)) - from.z, far = Math.hypot(dx, dz), front = far < 0.05 ? 1 : (dx * fx + dz * fz) / far;
+            const mark = gap + (1 - front) * 1.6;
+            if (front < PhBalance.HAMMER_FRONT || mark >= score || !match.sees(seat, body))
+                continue;
+            best = body.id;
+            score = mark;
+        }
+        return best;
+    }
+    static morph(match, seat) {
+        const own = match.bodies[seat.body], from = own.pose;
+        let best = -1, score = PhBalance.MORPH_REACH;
+        for (const body of match.bodies) {
+            if (body.gone || body === own || body.kind === own.kind)
+                continue;
+            const gap = PhSpace.gap(body.solid.box, from.x, from.z);
+            if (gap >= score || !match.sees(seat, body))
+                continue;
+            best = body.id;
+            score = gap;
+        }
+        return best;
+    }
+}
+class PhReferee {
+    constructor(match, emit) {
+        this.match = match;
+        this.emit = emit;
+    }
+    static round(value) { return Math.round(value * 1000) / 1000; }
+    send(event) {
+        this.match.apply(event);
+        this.emit(event);
+    }
+    tick(time) {
+        if (this.match.winner)
+            return;
+        if (!this.match.hidersLeft())
+            this.send({ k: "end", t: PhReferee.round(time), w: "hunter" });
+        else if (time >= PhBalance.MATCH_SECONDS)
+            this.send({ k: "end", t: PhBalance.MATCH_SECONDS, w: "hider" });
+    }
+    press(seatIndex, press, time) {
+        const seat = this.match.seats[seatIndex], body = this.match.bodies[press.b];
+        if (!seat || !body || body.gone || this.match.winner || time < 0 || time >= PhBalance.MATCH_SECONDS)
+            return;
+        if (press.k === "hit")
+            this.hit(seat, body, time);
+        else
+            this.morph(seat, body, time);
+        this.tick(time);
+    }
+    hit(seat, body, time) {
+        if (seat.role !== "hunter")
+            return;
+        const from = this.match.hunterPose(seat.index);
+        if (time < PhBalance.HIDE_SECONDS || time < seat.stunUntil || seat.charges.at(time) < 1)
+            return;
+        if (PhSpace.gap(body.solid.box, from.x, from.z) > PhBalance.HAMMER_REACH + PhBalance.REACH_SLACK || this.walled(from, body))
+            return;
+        const x = PhReferee.round(body.pose.x), z = PhReferee.round(body.pose.z), t = PhReferee.round(time);
+        if (body.owner >= 0)
+            this.send({ k: "catch", t, h: seat.index, b: body.id, s: body.owner, x, z });
+        else
+            this.send({ k: "miss", t, h: seat.index, b: body.id, x, z });
+    }
+    morph(seat, body, time) {
+        if (seat.role !== "hider" || !seat.alive || time - seat.morphedAt < PhBalance.MORPH_COOLDOWN)
+            return;
+        const own = this.match.bodies[seat.body];
+        if (body === own || body.kind === own.kind || this.walled(own.pose, body))
+            return;
+        if (PhSpace.gap(body.solid.box, own.pose.x, own.pose.z) > PhBalance.MORPH_REACH + PhBalance.REACH_SLACK)
+            return;
+        this.send({ k: "morph", t: PhReferee.round(time), s: seat.index, to: body.kind });
+    }
+    walled(from, body) { return !this.match.sight.sees(from, -1, 50, { id: body.id, box: body.solid.box }) && !this.match.sight.seesPoint(from, body.id, 50, body.pose.x, body.pose.z); }
+}
+class PhGlider {
+    constructor(match, seat) {
+        this.match = match;
+        this.seat = seat;
+        this.goal = null;
+        this.age = 0;
+        this.pose = match.bodies[seat.body].pose;
+        this.from = this.pose;
+    }
+    get kind() { return this.match.bodies[this.seat.body].kind; }
+    refit() { this.land(); }
+    step(dx, dz, dt) {
+        const length = Math.hypot(dx, dz);
+        if (length > 0.001)
+            this.glide(dx / length, dz / length, dt);
+        else if (!this.pose.still)
+            this.rest(dt);
+    }
+    glide(dx, dz, dt) {
+        this.goal = null;
+        const far = PhBalance.HIDER_SPEED * dt, at = this.match.ground.slide(this.pose, dx * far, dz * far, this.seat.body, false);
+        this.pose = { x: at.x, z: at.z, yaw: PhGlider.toward(this.pose.yaw, Math.atan2(dx, dz), PhGlider.TURN * dt), still: false };
+    }
+    static toward(yaw, target, limit) {
+        let turn = (target - yaw) % (Math.PI * 2);
+        if (turn > Math.PI)
+            turn -= Math.PI * 2;
+        if (turn < -Math.PI)
+            turn += Math.PI * 2;
+        return yaw + Math.max(-limit, Math.min(limit, turn));
+    }
+    land() {
+        this.goal = this.match.ground.settle(this.kind, this.pose.x, this.pose.z, this.pose.yaw, this.seat.body);
+        this.from = this.pose;
+        this.age = 0;
+        this.pose = { x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, still: false };
+    }
+    rest(dt) {
+        if (!this.goal)
+            this.land();
+        const goal = this.goal;
+        if (!goal)
+            return;
+        this.age += dt;
+        const k = Math.min(1, this.age / PhBalance.SETTLE_SECONDS), ease = k * (2 - k);
+        if (k >= 1) {
+            if (!this.match.ground.fits(this.kind, goal.x, goal.z, goal.q, this.seat.body)) {
+                this.land();
+                return;
+            }
+            this.pose = { x: goal.x, z: goal.z, yaw: PhQuarter.yaw(goal.q), still: true };
+            this.goal = null;
+            return;
+        }
+        this.pose = { x: this.from.x + (goal.x - this.from.x) * ease, z: this.from.z + (goal.z - this.from.z) * ease, yaw: PhGlider.toward(this.from.yaw, PhQuarter.yaw(goal.q), Math.PI * ease), still: false };
+    }
+}
+PhGlider.TURN = 9;
+class PhWalker {
+    constructor(match, seat) {
+        this.match = match;
+        this.seat = seat;
+        this.pose = match.hunterPose(seat.index);
+    }
+    step(dx, dz, dt) {
+        const length = Math.hypot(dx, dz);
+        if (length < 0.001) {
+            this.stop();
+            return;
+        }
+        const far = PhBalance.HUNTER_SPEED * dt, at = this.match.ground.slide(this.pose, dx / length * far, dz / length * far, -1, true);
+        this.pose = { x: at.x, z: at.z, yaw: PhGlider.toward(this.pose.yaw, Math.atan2(dx, dz), PhWalker.TURN * dt), still: false };
+    }
+    stop() { if (!this.pose.still)
+        this.pose = { x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, still: true }; }
+}
+PhWalker.TURN = 14;
