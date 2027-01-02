@@ -7,7 +7,6 @@ PhWords.DUTY = { hunter: "변신한 사람을 찾아 별을 막아라", hider: "
 PhWords.BUTTON = { hunter: "뿅망치", hider: "변신" };
 PhWords.CAUGHT = "적발!";
 PhWords.MISSED = "헛침";
-PhWords.EXPOSED = "잡혔다";
 PhWords.DOOR = "술래 출발";
 PhWords.BOLT = "번개";
 PhWords.BACK = "복귀";

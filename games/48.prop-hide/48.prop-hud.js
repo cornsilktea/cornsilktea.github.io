@@ -350,7 +350,6 @@ class PhHud {
         this.result = PhDom.el("resultBox");
         this.map = new PhMiniMap(mansion);
         this.button = new PhPadButton(PhDom.el("btnAct"), onPress);
-        PhDom.text(this.exposed, PhWords.EXPOSED);
     }
     reset(playing) {
         ["hudTop", "controls", "feed"].forEach((id) => PhDom.show(PhDom.el(id), playing));

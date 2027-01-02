@@ -146,8 +146,6 @@ class PhRunner {
             world.rig.follow(eye.x, eye.z, smooth);
         }
         world.draw(this.match, this.eye(), time, now, smooth);
-        if (!this.me.alive && time - this.me.caughtAt > PhRunner.EXPOSED_SECONDS)
-            hud.expose(false);
         hud.update(Math.min(time, this.match.winner ? this.match.endedAt : Infinity), this.match.score, this.countdown(time));
         if (!this.match.winner)
             hud.map.paint(this.match, this.me, time);
@@ -202,7 +200,6 @@ class PhRunner {
     }
 }
 PhRunner.RESULT_SECONDS = 2.6;
-PhRunner.EXPOSED_SECONDS = 3;
 PhRunner.MAX_STEP = 0.1;
 class PhMenuBackdrop {
     constructor(stage) {

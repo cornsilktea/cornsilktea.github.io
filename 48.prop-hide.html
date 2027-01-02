@@ -4,7 +4,7 @@
 <script charset="utf-8" src="common/firebase-config.js"></script>
 <script charset="utf-8" src="common/access-guard.js"></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010203" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010204" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
@@ -76,7 +76,7 @@
   #roleCard[data-role=hunter] { border-color: #FFB33A; } #roleCard[data-role=hunter] #roleName { color: #FFB33A; }
   #countBox { position: fixed; left: 50%; top: 84px; z-index: 6; transform: translateX(-50%); padding: 5px 22px 7px; text-align: center; border-radius: 8px; background: rgba(26, 20, 48, .85); border-bottom: 4px solid #FFB33A; pointer-events: none; white-space: nowrap; }
   #countName { display: block; font-size: 15px; font-weight: 800; } #countNumber { font-size: 38px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  #exposed { position: fixed; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 11vh; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 40, 0) 45%, rgba(120, 20, 40, .55) 100%); font-size: clamp(36px, 6vw, 72px); font-weight: 800; color: #FF8C7A; -webkit-text-stroke: 10px #1D1233; paint-order: stroke fill; }
+  #exposed { position: fixed; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 20, 40, 0) 45%, rgba(120, 20, 40, .55) 100%); }
   #controls { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   #joyBase { position: absolute; left: 34px; bottom: 40px; width: 132px; height: 132px; border-radius: 50%; background: rgba(20, 14, 36, .35); border: 3px solid rgba(255, 255, 255, .5); display: none; }
   #joyBase.on { border-color: rgba(255, 255, 255, .9); }
@@ -162,17 +162,17 @@
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/fold-card.js"></script>
 <script charset="utf-8" src="common/room-kit.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-stars.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102c"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102c"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-stars.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102d"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102d"></script>
 <script type="module">
 new PhBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

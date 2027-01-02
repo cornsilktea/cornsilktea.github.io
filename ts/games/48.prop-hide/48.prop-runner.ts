@@ -2,7 +2,6 @@ interface PhStage { world: PhWorldView; hud: PhHud; input: PhInput; mansion: PhM
 
 class PhRunner {
   static readonly RESULT_SECONDS = 2.6;
-  static readonly EXPOSED_SECONDS = 3;
   static readonly MAX_STEP = 0.1;
   readonly court: PhCourt;
   private target = -1;
@@ -135,7 +134,6 @@ class PhRunner {
     if (this.match.winner) world.rig.overview(smooth);
     else { const eye = this.eye() as PhEye; world.rig.follow(eye.x, eye.z, smooth); }
     world.draw(this.match, this.eye(), time, now, smooth);
-    if (!this.me.alive && time - this.me.caughtAt > PhRunner.EXPOSED_SECONDS) hud.expose(false);
     hud.update(Math.min(time, this.match.winner ? this.match.endedAt : Infinity), this.match.score, this.countdown(time));
     if (!this.match.winner) hud.map.paint(this.match, this.me, time);
     this.paintButton(time);
