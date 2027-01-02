@@ -66,7 +66,7 @@ class PhStarPlacer {
 
   private readonly seen: Uint8Array;
 
-  constructor(private readonly match: PhMatch) { this.seen = new PhNavigator(match.ground).reachable(PhMansion.HUNTER_SPAWNS[0]); }
+  constructor(private readonly match: PhMatch) { this.seen = new PhNavigator(match.ground).walkable(); }
 
   pick(random: PhRandom): PhPoint | null {
     const { mansion, stars, lastStarRoom } = this.match, rooms = random.shuffle(mansion.rooms.filter((room) => room.index !== lastStarRoom && !stars.some((star) => star.room === room.index)));
@@ -127,7 +127,7 @@ class PhTouch {
   static readonly REACH = 1.9;
   private readonly seen: Uint8Array;
 
-  constructor(ground: PhGround) { this.seen = new PhNavigator(ground).reachable(PhMansion.HUNTER_SPAWNS[0]); }
+  constructor(ground: PhGround) { this.seen = new PhNavigator(ground).walkable(); }
 
   reaches(box: PhBox): boolean {
     const size = PhNavigator.CELL, reach = PhTouch.REACH, halfX = PhMansion.HALF_X, halfZ = PhMansion.HALF_Z;

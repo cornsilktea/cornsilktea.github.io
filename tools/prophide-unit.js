@@ -116,6 +116,23 @@ class PropHideUnit {
     this.check("여섯 명이 문에 몰려도 길이 막히지 않음", this.roomsFrom(match, PhMansion.HUNTER_SPAWNS[0]).size === 9);
   }
 
+  trapped() {
+    const { match } = this.match(1061), people = match.bodies.filter((body) => body.owner >= 0);
+    [["jar", -1.88, 0.76], ["jack", 0.26, 0.99], ["jar", -1.09, -0.62]].forEach(([name, x, z], k) => { people[k].kind = PhKinds.indexOf(name); people[k].follow({ x, z, yaw: 0, still: true }); });
+    match.ground.gatesOpen = true;
+    match.solids = match.bodies.map((body) => body.solid);
+    this.check("시작점이 갇힌 상황을 만듦", this.roomsFrom(match, PhMansion.HUNTER_SPAWNS[0]).size < 9);
+    const placer = new K.PhStarPlacer(match), returner = new K.PhReturner(match);
+    this.check("술래 시작점이 물건에 갇혀도 별이 뜨고 돌아올 자리가 있음", !!placer.pick(new K.PhRandom(3)) && !!returner.pick(match.seats[2], new K.PhRandom(3)));
+  }
+
+  fairBots() {
+    const code = ["48.prop-minds.ts", "48.prop-bots.ts"].map((file) => fs.readFileSync(path.join(__dirname, "../ts/games/48.prop-hide", file), "utf8")).join("\n");
+    const part = (name) => code.slice(code.indexOf("class " + name + " "), code.indexOf("\n}", code.indexOf("class " + name + " ")));
+    this.check("AI 는 물건 주인을 들여다보지 않음", !/\.owner\b/.test(code));
+    this.check("술래 AI 는 별 자리를 모름", ["PhHunterBot", "PhSuspicion"].every((name) => part(name).length > 500 && !/\.stars\b/.test(part(name))));
+  }
+
   roomsFrom(match, from) {
     const rooms = new Set();
     new K.PhNavigator(match.ground).reachable(from).forEach((flag, cell) => { const room = flag && match.mansion.roomAt(K.PhNavigator.x(cell), K.PhNavigator.z(cell)); if (room) rooms.add(room.index); });
@@ -356,7 +373,7 @@ class PropHideUnit {
   }
 
   run(part) {
-    if (part !== "rooms") [this.layouts, this.sights, this.rules, this.gliding, this.turns, this.logs, this.routes].forEach((check) => check.call(this));
+    if (part !== "rooms") [this.layouts, this.trapped, this.fairBots, this.sights, this.rules, this.gliding, this.turns, this.logs, this.routes].forEach((check) => check.call(this));
     if (part !== "rules") this.rooms();
     this.failed.forEach((name) => console.log("실패: " + name));
     console.log("통과 " + this.passed + " · 실패 " + this.failed.length);

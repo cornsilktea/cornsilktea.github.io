@@ -1,5 +1,6 @@
-/* 48번 사물 숨바꼭질: 봇 8명이 한 판을 끝까지 하는 시뮬레이션. node tools/prophide-sim.js [판수=40] [시작시드=1] */
+/* 48번 사물 숨바꼭질: 봇 8명이 한 판을 끝까지 하는 시뮬레이션. node tools/prophide-sim.js [판수=40] [시작시드=1] [클래스.이름=값 …] — 뒤에 적은 값으로 바꿔 돌려 비교한다 */
 const K = require("./prophide-load.js")();
+process.argv.slice(4).forEach((change) => { const [, type, name, value] = /^(\w+)\.(\w+)=(.+)$/.exec(change); if (K[type][name] === undefined) throw new Error("없는 값: " + change); K[type][name] = JSON.parse(value); });
 
 class PropHideSim {
   constructor(seed) {
