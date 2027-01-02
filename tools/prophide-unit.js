@@ -13,10 +13,10 @@ class PropHideUnit {
     return { match, poses, events, referee: new K.PhReferee(match, (event) => events.push(event)) };
   }
 
-  beside(table, hunter, body, far = 0.6) {
+  beside(table, hunter, body) {
     const box = body.solid.box;
-    for (const [x, z] of [[body.pose.x, box.z1 + far], [body.pose.x, box.z0 - far], [box.x1 + far, body.pose.z], [box.x0 - far, body.pose.z]]) {
-      if (table.match.mansion.roomAt(x, z) !== table.match.mansion.roomAt(body.pose.x, body.pose.z) || table.match.ground.clearance(x, z, body.id, true) < 0.3) continue;
+    for (const far of [0.6, 0.9, 1.2, 1.6]) for (const [x, z] of [[body.pose.x, box.z1 + far], [body.pose.x, box.z0 - far], [box.x1 + far, body.pose.z], [box.x0 - far, body.pose.z]]) {
+      if (table.match.mansion.roomAt(x, z) !== table.match.mansion.roomAt(body.pose.x, body.pose.z) || table.match.ground.clearance(x, z, body.id) < 0.2) continue;
       table.poses.set(hunter, { x, z, yaw: Math.atan2(body.pose.x - x, body.pose.z - z), still: true });
       return;
     }
@@ -29,16 +29,16 @@ class PropHideUnit {
       this.check("같은 시드는 같은 배치", print(match) === print(again));
       this.check("판마다 배치가 바뀜", print(match) !== print(other));
       const real = match.bodies.filter((body) => body.owner < 0);
-      this.check("물건 80~115개", real.length >= 80 && real.length <= 115);
+      this.check("물건 115~165개", real.length >= 115 && real.length <= 165);
       this.check("종류마다 3개 이상", PhKinds.LIST.every((_, kind) => real.filter((body) => body.kind === kind).length >= 3));
       this.check("물건끼리 겹치지 않음", match.bodies.every((a, k) => match.bodies.slice(k + 1).every((b) => !PhSpace.overlap(a.solid.box, b.solid.box))));
       match.refresh(20);
-      const navigator = new K.PhNavigator(match.ground), seen = navigator.reachable(PhMansion.HUNTER_SPAWNS[0], true), open = [];
+      const navigator = new K.PhNavigator(match.ground), seen = navigator.reachable(PhMansion.HUNTER_SPAWNS[0]), open = [];
       seen.forEach((flag, cell) => { if (flag) open.push([K.PhNavigator.x(cell), K.PhNavigator.z(cell)]); });
-      this.check("현관에서 모든 방에 갈 수 있음", match.mansion.rooms.every((room) => open.some(([x, z]) => PhSpace.holds(room.box, x, z))));
+      this.check("가운데 홀에서 모든 방에 갈 수 있음", match.mansion.rooms.every((room) => open.some(([x, z]) => PhSpace.holds(room.box, x, z))));
       this.check("모든 물건을 칠 수 있는 자리가 있음", match.bodies.every((body) => open.some(([x, z]) => PhSpace.gap(body.solid.box, x, z) <= B.HAMMER_REACH)));
       const starts = match.bodies.filter((body) => body.owner >= 0).map((body) => match.mansion.roomAt(body.pose.x, body.pose.z).index);
-      this.check("숨는 사람은 서로 다른 방에서 시작", new Set(starts).size === B.HIDERS);
+      this.check("숨는 사람은 서로 다른 방에서 시작", new Set(starts).size === B.HIDERS && !starts.includes(PhMansion.HALL));
       this.jam(match);
     }
     const mansion = new PhMansion();
@@ -55,7 +55,7 @@ class PropHideUnit {
       match.solids = match.bodies.map((one) => one.solid);
       this.check("문간에 멈추지 않음", !PhSpace.overlap(body.solid.box, match.mansion.doorway(door, 0.9)));
     });
-    const seen = new K.PhNavigator(match.ground).reachable(PhMansion.HUNTER_SPAWNS[0], true), rooms = new Set();
+    const seen = new K.PhNavigator(match.ground).reachable(PhMansion.HUNTER_SPAWNS[0]), rooms = new Set();
     seen.forEach((flag, cell) => { const room = flag && match.mansion.roomAt(K.PhNavigator.x(cell), K.PhNavigator.z(cell)); if (room) rooms.add(room.index); });
     this.check("여섯 명이 문에 몰려도 길이 막히지 않음", rooms.size === 9);
   }
@@ -66,7 +66,7 @@ class PropHideUnit {
     let agree = 0, total = 0;
     for (let k = 0; k < 40; k++) {
       const eye = { x: random.between(-21, 21), z: random.between(-15, 15) };
-      if (match.ground.clearance(eye.x, eye.z, -1, true) < 0.4) continue;
+      if (match.ground.clearance(eye.x, eye.z, -1) < 0.4) continue;
       const rim = sight.outline(eye, -1, 12);
       for (let j = 0; j < 60; j++) {
         const angle = random.between(-3.1, 3.1), far = random.between(0.5, 11.9), at = rim.findIndex((one) => one.angle >= angle);
@@ -81,8 +81,13 @@ class PropHideUnit {
     const thing = (x, z) => ({ id: 9999, box: { x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 } });
     match.solids = [];
     match.screens = [];
-    this.check("벽 너머는 안 보임", !sight.sees({ x: -10, z: -13 }, -1, 12, thing(-5, -13)));
-    this.check("문을 통해서는 보임", sight.sees({ x: -10, z: -10.5 }, -1, 12, thing(-5, -10.5)));
+    this.check("벽 너머는 안 보임", !sight.sees({ x: -14, z: -18 }, -1, 12, thing(-8, -18)));
+    this.check("문을 통해서는 보임", sight.sees({ x: -14, z: -14.5 }, -1, 12, thing(-8, -14.5)));
+    match.refresh(5);
+    match.screens = [];
+    this.check("숨는 시간에는 홀 문이 시야를 막음", !sight.sees({ x: 9, z: 0 }, -1, 12, thing(14, 0)));
+    match.ground.gatesOpen = true;
+    this.check("숨는 사람이 술래보다 멀리 봄", B.HIDER_SIGHT === 15 && B.HUNTER_SIGHT === 12);
     this.check("12m 밖은 안 보임", !sight.sees({ x: -7, z: 0 }, -1, 12, thing(5.5, 0)));
     match.screens = [{ id: 5, kind: 0, q: 0, box: { x0: -1, x1: 1, z0: -0.4, z1: 0.4 } }];
     this.check("키 큰 물건 뒤는 안 보임", !sight.sees({ x: 0, z: 3 }, -1, 12, thing(0, -2)));
@@ -107,7 +112,7 @@ class PropHideUnit {
     this.check("충전이 없으면 못 침", events.length === 2);
     referee.press(0, { k: "hit", b: second.id }, 17.1);
     this.check("5초 뒤 한 번 충전", events.length === 3);
-    table.poses.set(1, { x: 0, z: 18.6, yaw: 0, still: true });
+    table.poses.set(1, { x: 0, z: 0, yaw: 0, still: true });
     referee.press(1, { k: "hit", b: match.bodies[match.seats[4].body].id }, 20);
     this.check("멀리서는 못 침", events.length === 3);
     referee.press(4, { k: "hit", b: real.id }, 20);

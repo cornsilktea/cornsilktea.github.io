@@ -13,7 +13,7 @@ class PhBot {
     get travelling() { return this.route.length > 0; }
     halt() { this.route = []; }
     head(to) {
-        this.route = this.navigator.route(this.pose, to, this.seat.body, this.seat.role === "hunter") || [];
+        this.route = this.navigator.route(this.pose, to, this.seat.body) || [];
         this.stuckFor = 0;
         return this.route.length > 0;
     }
@@ -83,7 +83,7 @@ class PhHiderBot extends PhBot {
 }
 PhHiderBot.WAIT = [5, 14];
 PhHiderBot.LOOK_SECONDS = 0.25;
-PhHiderBot.ALARM = 9;
+PhHiderBot.ALARM = 13;
 class PhHunterBot extends PhBot {
     constructor(match, seat, random, press) {
         super(match, seat, random, press);
@@ -152,8 +152,8 @@ class PhHunterBot extends PhBot {
     }
 }
 PhHunterBot.LOOK_SECONDS = 0.2;
-PhHunterBot.NOTICE = 0.08;
-PhHunterBot.GUESS_SECONDS = [7, 13];
+PhHunterBot.NOTICE = 0.16;
+PhHunterBot.GUESS_SECONDS = [5, 9];
 PhHunterBot.SWING_GAP = 1.1;
 PhHunterBot.GIVE_UP = 7;
 class PhBotCrew {

@@ -17,7 +17,7 @@ class PropHideSim {
       if (body.owner < 0 && JSON.stringify(body.pose) !== this.frozen.get(body.id)) this.faults.add("진짜 물건이 움직임");
       if (body.owner >= 0 && !body.gone && body.pose.still && !mansion.roomAt(body.pose.x, body.pose.z)) this.faults.add("사람 물건이 방 밖에 멈춤");
     }
-    if (!ground.entranceOpen) match.seats.forEach((seat) => { if (seat.role === "hunter" && match.hunterPose(seat.index).z < K.PhMansion.ENTRANCE.z1) this.faults.add("문 열리기 전에 술래가 들어옴"); });
+    if (!ground.gatesOpen) match.seats.forEach((seat) => { const at = match.poseOf(seat), room = mansion.roomAt(at.x, at.z), inHall = !!room && room.index === K.PhMansion.HALL; if (inHall !== (seat.role === "hunter")) this.faults.add("문 열리기 전에 홀을 드나듦"); });
   }
 
   run() {

@@ -16,7 +16,7 @@ abstract class PhBot {
   protected halt(): void { this.route = []; }
 
   protected head(to: PhPoint): boolean {
-    this.route = this.navigator.route(this.pose, to, this.seat.body, this.seat.role === "hunter") || [];
+    this.route = this.navigator.route(this.pose, to, this.seat.body) || [];
     this.stuckFor = 0;
     return this.route.length > 0;
   }
@@ -41,7 +41,7 @@ abstract class PhBot {
 class PhHiderBot extends PhBot {
   static readonly WAIT: readonly [number, number] = [5, 14];
   static readonly LOOK_SECONDS = 0.25;
-  static readonly ALARM = 9;
+  static readonly ALARM = 13;
   private readonly glider: PhGlider;
   private moveAt: number;
   private lookAt = 0;
@@ -90,8 +90,8 @@ class PhHiderBot extends PhBot {
 
 class PhHunterBot extends PhBot {
   static readonly LOOK_SECONDS = 0.2;
-  static readonly NOTICE = 0.08;
-  static readonly GUESS_SECONDS: readonly [number, number] = [7, 13];
+  static readonly NOTICE = 0.16;
+  static readonly GUESS_SECONDS: readonly [number, number] = [5, 9];
   static readonly SWING_GAP = 1.1;
   static readonly GIVE_UP = 7;
   private readonly walker: PhWalker;
