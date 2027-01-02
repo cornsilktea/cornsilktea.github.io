@@ -1,0 +1,5 @@
+{
+  "title": "사물 숨바꼭질",
+  "localRoots": ["prophide/rooms", "prophide/parties", "matchQueue/prophide"],
+  "teacherOnly": []
+}

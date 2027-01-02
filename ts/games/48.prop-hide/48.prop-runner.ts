@@ -1,0 +1,181 @@
+interface PhStage { world: PhWorldView; hud: PhHud; input: PhInput; mansion: PhMansion }
+
+class PhRunner {
+  static readonly RESULT_SECONDS = 2.6;
+  static readonly EXPOSED_SECONDS = 3;
+  static readonly MAX_STEP = 0.1;
+  readonly court: PhCourt;
+  private target = -1;
+  private captor = -1;
+  private endClock = -1;
+  private finished = false;
+  private lastTick = -1;
+  private doorOpened = false;
+  private lastTime: number;
+
+  constructor(private readonly stage: PhStage, readonly record: PhMatchRecord, private readonly link: PhLink, looks: readonly CharacterLook[]) {
+    this.court = new PhCourt(record, link, stage.mansion);
+    this.court.onEvent = (event) => this.happened(event);
+    this.lastTime = link.time();
+    stage.hud.reset(true);
+    stage.hud.introduce(this.me.role);
+    stage.world.cast(this.match, looks);
+    const at = this.match.poseOf(this.me);
+    stage.world.rig.snap(at.x, at.z);
+    stage.world.rig.follow(at.x, at.z, 1);
+    stage.world.warm();
+    stage.world.playing = true;
+  }
+
+  get match(): PhMatch { return this.court.match; }
+  private get me(): PhSeat { return this.match.seats[this.link.mySeat]; }
+
+  dispose(): void {
+    this.stage.world.playing = false;
+    this.stage.world.clear();
+    this.stage.hud.reset(false);
+    this.stage.input.joystick.reset();
+  }
+
+  act(): void {
+    const time = this.link.time(), me = this.me;
+    if (this.match.winner || time < 0 || !me.alive) return;
+    if (me.role === "hunter") this.hammer(time, me);
+    else if (this.target >= 0 && time - me.morphedAt >= PhBalance.MORPH_COOLDOWN) this.court.press({ k: "morph", b: this.target });
+  }
+
+  private hammer(time: number, me: PhSeat): void {
+    if (time < PhBalance.HIDE_SECONDS || time < me.stunUntil || me.charges.at(time) < 1) return;
+    const figure = this.stage.world.hunter(me.index);
+    if (figure) figure.swing(performance.now() / 1000);
+    this.stage.hud.sound.swing();
+    if (this.target >= 0) this.court.press({ k: "hit", b: this.target });
+  }
+
+  private eye(): PhEye | null {
+    if (this.match.winner) return null;
+    const me = this.me, seat = me.alive ? me : this.match.seats[Math.max(0, this.captor)], at = this.match.poseOf(seat);
+    return { x: at.x, z: at.z, self: seat.body, radius: seat.sight };
+  }
+
+  private sees(x: number, z: number): boolean { const eye = this.eye(); return !eye || this.match.sight.seesPoint(eye, eye.self, eye.radius, x, z); }
+
+  private happened(event: PhEvent): void {
+    const { world, hud } = this.stage, now = performance.now() / 1000, mine = this.link.mySeat;
+    switch (event.k) {
+      case "morph": {
+        const at = this.match.bodies[this.match.seats[event.s].body].pose;
+        if (!this.sees(at.x, at.z)) return;
+        world.puff(at.x, at.z);
+        hud.sound.morph();
+        return;
+      }
+      case "catch": {
+        hud.feed.add(this.record.seats[event.h].nick, this.record.seats[event.s].nick);
+        if (event.s === mine) { this.captor = event.h; hud.expose(true); hud.showControls(false); }
+        if (event.h === mine) hud.flash.show(PhWords.CAUGHT, "catch", 1);
+        this.struck(event.h, event.h === mine);
+        if (!this.sees(event.x, event.z) && event.s !== mine) return;
+        world.burst(event.s, event.x, event.z, now);
+        world.rig.shake(0.22);
+        hud.sound.caught();
+        return;
+      }
+      case "miss": {
+        if (event.h === mine) hud.flash.show(PhWords.MISSED, "miss", 1.2);
+        this.struck(event.h, event.h === mine);
+        if (!this.sees(event.x, event.z)) return;
+        world.clang(event.x, event.z);
+        hud.sound.missed();
+        return;
+      }
+      case "end": {
+        this.endClock = now;
+        hud.expose(false);
+        hud.showControls(false);
+        hud.sound.end(this.me.role === event.w);
+        world.markers.clear();
+        world.reveal(this.match, mine);
+      }
+    }
+  }
+
+  private struck(hunter: number, mine: boolean): void {
+    const figure = this.stage.world.hunter(hunter);
+    if (figure && !mine) figure.swing(performance.now() / 1000);
+  }
+
+  frame(): void {
+    const { world, hud, input } = this.stage, time = this.link.time(), dt = Math.max(0, time - this.lastTime), now = performance.now() / 1000, way = input.direction(), smooth = Math.min(PhRunner.MAX_STEP, dt);
+    this.lastTime = time;
+    this.court.advance(time, dt, way.x, way.z);
+    this.announce(time);
+    this.aim(now);
+    if (this.match.winner) world.rig.overview(smooth);
+    else { const eye = this.eye() as PhEye; world.rig.follow(eye.x, eye.z, smooth); }
+    world.draw(this.match, this.eye(), time, now, smooth);
+    if (!this.me.alive && time - this.me.caughtAt > PhRunner.EXPOSED_SECONDS) hud.expose(false);
+    hud.update(Math.min(time, this.match.winner ? this.match.endedAt : Infinity), this.match.hidersLeft());
+    this.paintButton(time);
+    if (this.match.winner && !this.finished && now - this.endClock > PhRunner.RESULT_SECONDS) { this.finished = true; hud.finish(this.match.winner, PhBalance.HIDERS - this.match.hidersLeft()); }
+  }
+
+  private announce(time: number): void {
+    const second = Math.ceil(PhBalance.HIDE_SECONDS - time), last = Math.ceil(PhBalance.MATCH_SECONDS - time), mark = second > 0 && second <= 3 ? second : last > 0 && last <= 5 ? 100 + last : -1;
+    if (mark >= 0 && mark !== this.lastTick && !this.match.winner) this.stage.hud.sound.tick();
+    this.lastTick = mark;
+    if (time >= PhBalance.HIDE_SECONDS && !this.doorOpened) { this.doorOpened = true; this.stage.hud.sound.door(); }
+  }
+
+  private aim(now: number): void {
+    const { markers } = this.stage.world, me = this.me, live = !this.match.winner && me.alive;
+    this.target = !live ? -1 : me.role === "hunter" ? PhAim.hammer(this.match, me) : PhAim.morph(this.match, me);
+    markers.target(this.target < 0 ? null : this.match.bodies[this.target], now);
+    markers.mine(live ? this.match.poseOf(me) : null, me.role === "hunter" ? 2.75 : PhKinds.LIST[this.match.bodies[me.body].kind].h, now);
+  }
+
+  private paintButton(time: number): void {
+    const me = this.me, hasTarget = this.target >= 0;
+    if (me.role === "hunter") {
+      const charges = me.charges.at(Math.max(0, time)), ready = time >= PhBalance.HIDE_SECONDS && time >= me.stunUntil && charges > 0;
+      this.stage.hud.button.show({ badge: String(charges), ready, fill: charges > 0 ? 1 : me.charges.progress(time), hot: ready && hasTarget });
+      return;
+    }
+    const cool = (time - me.morphedAt) / PhBalance.MORPH_COOLDOWN, ready = time >= 0 && cool >= 1 && hasTarget;
+    this.stage.hud.button.show({ badge: "", ready, fill: Math.min(1, cool), hot: ready });
+  }
+}
+
+class PhMenuBackdrop {
+  static readonly START = 8;
+  private court: PhCourt | null = null;
+  private time = 0;
+
+  constructor(private readonly stage: PhStage) {}
+
+  stop(): void { this.court = null; }
+
+  private begin(): PhCourt {
+    const seed = Math.floor(Math.random() * 4294967295), record: PhMatchRecord = { id: 0, seed, startAt: 0, seats: PhRoster.build([], []) };
+    const court = new PhCourt(record, { mySeat: -1, host: true, time: () => this.time, sendEvent: () => undefined, sendPress: () => undefined }, this.stage.mansion);
+    this.time = PhMenuBackdrop.START;
+    this.stage.world.cast(court.match, record.seats.map(() => CharacterLooks.random()));
+    court.onEvent = (event) => {
+      const world = this.stage.world, now = performance.now() / 1000;
+      if (event.k === "catch" || event.k === "miss") { const figure = world.hunter(event.h); if (figure) figure.swing(now); }
+      if (event.k === "catch") world.burst(event.s, event.x, event.z, now);
+      if (event.k === "miss") world.clang(event.x, event.z);
+      if (event.k === "morph") { const at = court.match.bodies[court.match.seats[event.s].body].pose; world.puff(at.x, at.z); }
+    };
+    return court;
+  }
+
+  frame(dt: number): void {
+    const now = performance.now() / 1000, step = Math.min(PhRunner.MAX_STEP, dt);
+    if (!this.court || this.court.match.winner) this.court = this.begin();
+    this.time += step;
+    this.court.advance(this.time, step, 0, 0);
+    this.stage.world.rig.orbit(now);
+    this.stage.world.draw(this.court.match, null, this.time, now, step);
+  }
+}
