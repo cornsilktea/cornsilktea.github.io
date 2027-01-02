@@ -1,6 +1,6 @@
 # 전체화면 (공용 `common/fullscreen-keeper.js`)
 
-소스는 `ts/common/fullscreen-keeper.ts`. 24·25·30~43·45~47번과 대회 관리(`contest-board.html`)가 쓴다.
+소스는 `ts/common/fullscreen-keeper.ts`. 24·25·30~43·45~48번과 대회 관리(`contest-board.html`)가 쓴다.
 
 ```html
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave, #hudRight"></script>

@@ -2,15 +2,24 @@
 <html lang="ko">
 <head>
 <script charset="utf-8" src="common/firebase-config.js"></script>
-<script charset="utf-8" src="common/access-guard.js"></script>
+<script charset="utf-8" src="common/access-guard.js" data-game="prophide" data-lan></script>
 <script charset="utf-8" src="common/build-gate.js?v=20261130a"></script>
-<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010206" data-file="games/48.prop-hide/build.json" data-buttons="#btnPlayHider, #btnPlayHunter"></script>
+<script charset="utf-8" src="common/auto-refresh.js?v=20261223a" data-build="2027010207" data-file="games/48.prop-hide/build.json" data-buttons="#btnCreate, #btnRandom, #btnJoin, #btnStart, #btnPlayHider, #btnPlayHunter" data-code="#joinCode"></script>
 <script charset="utf-8" src="common/fullscreen-keeper.js?v=20261226a" data-watch data-make-room="#btnGameLeave"></script>
 <script charset="utf-8" src="common/quality-governor.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>사물 숨바꼭질</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="정보 수업용 링크 모음">
+<meta property="og:title" content="사물 숨바꼭질">
+<meta property="og:description" content="불 꺼진 저택에서 도깨비 6명이 의자·호박·책장으로 변신해 숨고 술래 2명이 뿅망치로 찾는 90초 3D 숨바꼭질 / 도깨비가 별 12개를 모으면 도깨비 승리, 90초를 버티면 술래 승리 / 벽과 키 큰 물건 뒤는 안 보이고 20초마다 번개가 침 / 랜덤 매칭·방 코드, 모자라면 AI가 채우고 관전도 가능, 연습 모드 (WASD 이동·K 변신/뿅망치)">
+<meta property="og:url" content="https://cornsilktea.github.io/48.prop-hide.html">
+<meta property="og:image" content="https://cornsilktea.github.io/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="common/theme.css">
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.1/dist/es-module-shims.js"></script>
 <script type="importmap">
 { "imports": {
@@ -23,12 +32,22 @@
   [hidden] { display: none !important; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #17153A; font-family: var(--sg-font); color: #fff; -webkit-user-select: none; user-select: none; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  .st-screen { --st-bg: rgba(24, 16, 48, .62); --st-accent: #F08A3C; --st-title2: #FFB45E; --st-glow: rgba(240, 138, 60, .35); }
+  .st-screen { --st-bg: rgba(24, 16, 48, .62); --st-accent: #F08A3C; --st-title2: #FFB45E; --st-glow: rgba(240, 138, 60, .35); overflow-y: auto; z-index: 20; }
+  .st-screen input[type=text] { width: 100%; min-height: 56px; margin-top: 10px; padding: 6px 14px; font: inherit; font-size: 19px; font-weight: 800; border-radius: 6px; border: 2px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); color: #fff; outline: 0; -webkit-user-select: text; user-select: text; }
+  .st-screen input[type=text]:focus { border-color: #D97B4F; }
+  .joinRow { display: flex; gap: 10px; margin-top: 10px; } .joinRow input[type=text] { flex: 1; min-width: 0; margin: 0; } .joinRow .st-btn { flex: 0 0 110px; margin: 0; }
+  #startMsg:empty { display: none; }
+  .codeBig { margin-left: 8px; font-size: 30px; letter-spacing: 4px; color: #FFB45E; font-variant-numeric: tabular-nums; }
+  #lobbySeats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .seat { min-width: 0; min-height: 48px; padding: 10px; border: 2px dashed rgba(255, 255, 255, .22); border-radius: 8px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat.taken { border: 2px solid rgba(240, 138, 60, .8); background: rgba(240, 138, 60, .16); } .seat.mine { box-shadow: 0 0 0 3px rgba(255, 255, 255, .85); } .seat .empty { opacity: .5; }
+  #lobbySpectators:not(:empty), #lobbyNotice:not(:empty) { margin: 10px 0; font-weight: 800; } #lobbyNotice { color: #FFB27A; }
+  #lobbyScreen.matched #btnStart, #lobbyScreen.matched #btnSeatMode { display: none; }
   .hud-box { background: rgba(22, 17, 40, .82); border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; padding: 8px 12px; }
   #touchZone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
   .icoHammer { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; background: #FFB33A; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3h15v3h3v5h-3v3H3zM9 15h4v8H9z'/%3E%3C/svg%3E"); }
   #hudTop { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; }
-  body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 74px !important; }
+  body:has(#hudTop:not([hidden])) [data-fps-meter] { top: 64px !important; right: auto !important; left: calc(50% + 62px) !important; border-radius: 4px !important; }
   #hudTop .hud-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 468px; padding: 6px 16px 10px; font-weight: 800; white-space: nowrap; border-top: 0; border-radius: 0 0 12px 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
   #hudClock { font-size: 24px; font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; }
   #hudClock.late { color: #FF6B5A; animation: phBeat 1s infinite; }
@@ -36,9 +55,8 @@
   #starCells { flex: 1; display: flex; justify-content: space-between; }
   #starCells i { width: 19px; height: 19px; background: rgba(255, 255, 255, .2); clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 96%, 50% 75%, 19% 96%, 29% 60%, 0 37%, 37% 34%); }
   #starCells i.on { background: #FFD84A; }
-  #starCells.up { animation: phUp .35s ease-out; } #starCells.down { animation: phDown .4s ease-out; }
+  #starCells.up { animation: phUp .35s ease-out; }
   @keyframes phUp { 40% { transform: scale(1.06); } }
-  @keyframes phDown { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
   #starNumber { font-size: 18px; color: #FFD84A; min-width: 50px; text-align: right; font-variant-numeric: tabular-nums; }
   #boltGauge { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1; color: #B9C8FF; }
   .boltTrack { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .16); }
@@ -93,16 +111,42 @@
   .padBadge { font-size: 1.25em; line-height: 1.1; font-variant-numeric: tabular-nums; } .padBadge:empty { display: none; }
   .padKey { font-size: 12px; opacity: .8; } body.touch .padKey { display: none; }
   .padFill { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); transform-origin: top; transform: scaleY(0); }
-  #resultBox { position: fixed; left: 50%; bottom: 7vh; z-index: 10; transform: translateX(-50%); width: min(520px, 94vw); padding: 18px 22px; text-align: center; border-radius: 14px; background: rgba(22, 17, 40, .94); border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-  #resultTitle { display: block; font-size: 36px; color: #8FE3A8; } #resultTitle[data-role=hunter] { color: #FFB33A; }
-  #resultStars { display: block; margin-top: 4px; font-size: 22px; }
-  #resultBox .st-row { margin-top: 14px; }
+  #watchBar { position: fixed; left: 50%; bottom: 20px; z-index: 6; transform: translateX(-50%); display: flex; gap: 8px; }
+  #watchBar button { min-width: 130px; max-width: 42vw; min-height: 48px; padding: 6px 16px; font: inherit; font-size: 17px; font-weight: 800; color: #E8E0F6; border: 1px solid rgba(255, 255, 255, .3); border-radius: 8px; background: rgba(22, 17, 40, .82); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  #watchBar button.on { color: #1D1233; background: #FFB33A; border-color: #FFB33A; }
+  #resultBox { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(13, 9, 28, .45); }
+  #resultBox .card { width: min(760px, 95vw); max-height: 94vh; overflow: auto; padding: 16px 20px; border-radius: 14px; background: rgba(22, 17, 40, .95); border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: phRise .28s ease-out; }
+  @keyframes phRise { from { transform: translateY(24px); opacity: 0; } }
+  .resultHead { display: flex; align-items: baseline; justify-content: center; gap: 16px; margin-bottom: 10px; }
+  #resultTitle { font-size: 34px; color: #8FE3A8; } #resultTitle[data-role=hunter] { color: #FFB33A; }
+  #resultMine { font-size: 20px; color: #B7AACF; } #resultMine.won { color: #fff; }
+  #resultAwards { display: flex; gap: 10px; margin-bottom: 6px; }
+  .award { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); animation: phPrize .3s both ease-out; } .award:nth-child(2) { animation-delay: .12s; } .award:nth-child(3) { animation-delay: .24s; }
+  @keyframes phPrize { from { transform: scale(.7); opacity: 0; } }
+  .award small { display: block; font-size: 13px; color: #CFC4E6; } .award b { display: inline-block; max-width: 100%; font-size: 20px; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } .award span { font-weight: 800; color: #FFD84A; }
+  #resultBox table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+  #resultBox th { padding: 4px 6px; font-size: 12px; color: #B7AACF; text-align: center; } #resultBox th:first-child, #resultBox td:first-child { text-align: left; }
+  #resultBox td { padding: 5px 6px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #resultBox tbody tr:nth-child(odd) td { background: rgba(255, 255, 255, .04); } #resultBox tbody tr.me td { background: rgba(242, 208, 107, .22); } #resultBox td small { color: #B7AACF; }
+  .resultButtons { display: flex; gap: 10px; margin-top: 14px; }
   #resultBox button { flex: 1; min-height: 50px; font: inherit; font-size: 18px; font-weight: 800; color: #fff; border: 2px solid rgba(255, 255, 255, .35); border-radius: 8px; background: rgba(255, 255, 255, .08); cursor: pointer; }
   #resultBox #btnAgain { background: #D97B4F; border-color: #D97B4F; }
-  @media (max-height: 520px) { #miniMap { top: 104px; width: 124px; height: 93px; } #countBox { top: 60px; padding: 3px 14px 4px; display: flex; align-items: center; gap: 8px; } #countNumber { font-size: 22px; } #resultBox { bottom: 4vh; padding: 10px 16px; } #resultTitle { font-size: 26px; } }
+  #versusCurtain { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vh 4vw; background: rgba(15, 10, 34, .93); animation: phvShow .3s ease-out; } #versusCurtain.out { opacity: 0; transition: opacity .35s; }
+  @keyframes phvShow { from { opacity: 0; } } @keyframes phvIn { from { transform: translateY(18px); opacity: 0; } }
+  .phv-sides { display: flex; align-items: stretch; gap: 2vw; width: 100%; } .phv-side { flex: 3; min-width: 0; } .phv-side.hunter { flex: 2; }
+  .phv-side h2 { font-size: clamp(26px, 4vw, 58px); font-weight: 800; margin-bottom: 2vh; } .phv-side.hunter h2 { color: #FFB33A; } .phv-side.hider h2 { color: #8FE3A8; text-align: right; }
+  .phv-list { display: grid; gap: 1.6vh 1vw; } .phv-side.hider .phv-list { grid-template-columns: 1fr 1fr; }
+  .phv-vs { align-self: center; font-size: clamp(34px, 6vw, 92px); font-weight: 800; font-style: italic; }
+  .phv-card { min-width: 0; padding: 1.8vh 1.2vw; border-radius: 10px; background: rgba(38, 29, 68, .85); border: 1px solid rgba(143, 227, 168, .5); animation: phvIn .4s calc(var(--i) * 60ms) both ease-out; }
+  .hunter .phv-card { border-color: rgba(255, 179, 58, .6); padding: 4.4vh 1.4vw; } .phv-card.me { box-shadow: 0 0 0 3px #fff; } .phv-card.waiting { opacity: .55; }
+  .phv-card b { display: block; font-size: clamp(17px, 2.1vw, 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .phv-card span { display: block; font-size: clamp(13px, 1.35vw, 20px); font-weight: 800; color: #D6CDE8; white-space: nowrap; } .phv-card em { font-style: normal; color: #FFD84A; } .phv-card small { color: #A79BC4; }
+  .phv-wait { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vh 1.2vw; width: min(1300px, 100%); }
+  @media (max-width: 620px) { #lobbySeats { grid-template-columns: 1fr 1fr; } }
+  @media (max-height: 520px) { #miniMap { top: 104px; width: 124px; height: 93px; } #countBox { top: 60px; padding: 3px 14px 4px; display: flex; align-items: center; gap: 8px; } #countNumber { font-size: 22px; } #resultBox .card { padding: 8px 14px; } #resultTitle { font-size: 24px; } .resultHead { margin-bottom: 4px; } .award { padding: 4px 10px; } .award b { font-size: 16px; } #resultBox table { font-size: 12px; margin-top: 4px; } #resultBox td { padding: 2px 6px; } .resultButtons { margin-top: 8px; } #resultBox button { min-height: 40px; } .phv-card { padding: 5px 10px; } .hunter .phv-card { padding: 14px 10px; } }
   @media (max-width: 760px) {
     #hudTop { left: calc(50% - 6px); } #hudTop .hud-box { width: calc(100vw - 290px); min-width: 250px; gap: 5px 8px; padding: 5px 9px 7px; } #hudClock { font-size: 18px; min-width: 40px; } #starCells i { width: 11px; height: 11px; } #starNumber { font-size: 13px; min-width: 34px; } #boltGauge { font-size: 11px; gap: 6px; } .boltTrack { height: 6px; }
     #liveBoard { left: 4px; padding: 4px 4px 5px; } #liveBoard table { font-size: 11px; } #liveBoard th { font-size: 10px; padding: 0 2px 2px; } #liveBoard td { padding: 1px 3px; } #liveBoard td:first-child { max-width: 44px; } #liveBoard .head.hider th { padding-top: 4px; }
+    .award { padding: 4px 8px; } .award b { font-size: 15px; margin-right: 5px; } #resultAwards { gap: 6px; } #resultBox .card { padding: 10px; } #resultBox td, #resultBox th { padding: 3px 3px; }
     #btnAct { width: 100px; height: 100px; right: 16px; bottom: 26px; font-size: 18px; } #joyBase { left: 18px; bottom: 28px; width: 112px; height: 112px; } .feedLine { font-size: 13px; } #roleCard { padding: 14px 26px; }
   }
 </style>
@@ -114,7 +158,7 @@
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="btnAct" class="pad"><i class="padFill"></i><span class="padName"></span><span class="padBadge"></span><span class="padKey">K</span></div>
 </div>
-<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="starCells"></div><div id="starNumber"></div><div id="boltGauge"><span id="boltName"></span><div class="boltTrack"><i id="boltFill"></i></div><span id="boltSeconds"></span></div></div></div>
+<div id="hudTop" hidden><div class="hud-box"><div id="hudClock"></div><div id="starCells"></div><div id="starNumber"></div><div id="boltGauge"><span id="boltName"></span><div class="boltTrack"><i id="boltFill"></i></div><span id="boltSeconds"></span></div></div><div class="room-code-tag" id="hudRoomCode"></div></div>
 <div id="liveBoard" hidden><table><tbody id="liveBoardBody"></tbody></table></div>
 <div id="miniMap" hidden><canvas></canvas></div>
 <div id="countBox" hidden><span id="countName"></span><b id="countNumber"></b></div>
@@ -124,16 +168,28 @@
 <div id="centerText" hidden></div>
 <button type="button" id="btnMute" class="hud-box" hidden>🔊</button>
 <button type="button" id="btnGameLeave" class="hud-box" hidden>나가기</button>
-<div id="resultBox" hidden>
-  <b id="resultTitle"></b><b id="resultStars"></b>
-  <div class="st-row"><button type="button" id="btnAgain">다시 하기</button><button type="button" id="btnResultLeave">나가기</button></div>
-</div>
+<div id="watchBar" hidden></div>
+<div id="resultBox" hidden><div class="card">
+  <div class="resultHead"><b id="resultTitle"></b><b id="resultMine"></b></div>
+  <div id="resultAwards"></div>
+  <table><thead><tr><th>술래</th><th>잡기</th><th>꽝</th></tr></thead><tbody id="resultHunters"></tbody></table>
+  <table><thead><tr><th>도깨비</th><th>별</th><th>잡힘</th><th>최장 생존</th><th>오래 버틴 물건</th></tr></thead><tbody id="resultHiders"></tbody></table>
+  <div id="resultStreak" class="mk-notice"></div>
+  <div class="resultButtons"><button type="button" id="btnAgain">다시 하기</button><button type="button" id="btnResultLeave">나가기</button></div>
+</div></div>
 <div id="startScreen" class="st-screen" hidden>
   <div class="st-wrap">
     <div class="st-hero"><h1 class="st-title">사물<span>숨바꼭질</span></h1></div>
     <div class="st-card">
-      <h2>혼자 해 보기</h2>
-      <div class="st-row"><button type="button" class="st-btn primary" id="btnPlayHider">도깨비</button><button type="button" class="st-btn primary" id="btnPlayHunter">술래</button></div>
+      <button type="button" class="st-btn primary" id="btnCreate">방 만들기</button>
+      <button type="button" class="st-btn primary" id="btnRandom">랜덤 매칭</button>
+      <div class="joinRow"><input type="text" id="joinCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="방 코드 5자리"><button type="button" class="st-btn" id="btnJoin">입장</button></div>
+      <button type="button" class="st-btn" data-account-open="stats">📊 내 통계 · 최근 20매치</button>
+      <div class="st-msg" id="startMsg"></div>
+    </div>
+    <div class="st-card">
+      <h2>연습하기</h2>
+      <div class="st-row"><button type="button" class="st-btn" id="btnPlayHider">도깨비</button><button type="button" class="st-btn" id="btnPlayHunter">술래</button></div>
     </div>
     <div class="st-card st-fold"><h2>캐릭터 만들기</h2><div id="profileHost"></div></div>
     <div class="st-card">
@@ -147,32 +203,68 @@
       <h2>규칙</h2>
       <ul class="st-rules">
         <li>술래 <b>2명</b>, 도깨비 <b>6명</b>. 처음 <b>10초</b> 동안 가운데 방 문이 닫혀 있어요. 도깨비는 그 사이에 숨어요.</li>
-        <li><b>90초</b> 안에 도깨비가 별 <b>15개</b>를 모으면 도깨비 승리, 못 모으면 술래 승리예요.</li>
+        <li><b>90초</b> 안에 도깨비가 별 <b>12개</b>를 모으면 도깨비 승리, 못 모으면 술래 승리예요.</li>
         <li>별 옆에서 <b>3초</b> 멈추면 담겨요. 담은 자리는 <b>3초</b> 동안 모두에게 반짝여요.</li>
         <li>도깨비는 가까운 물건으로 몇 번이든 변신해요.</li>
-        <li>도깨비가 잡히면 별이 <b>1개</b> 줄고, <b>5초</b> 뒤 다른 방에서 돌아와요.</li>
+        <li>잡힌 도깨비는 <b>5초</b> 뒤 다른 방에서 돌아와요. 모은 별은 줄지 않아요.</li>
         <li><b>20초</b>마다 번개가 치면 <b>1초</b> 동안 모두의 화면이 밝아져요.</li>
         <li>뿅망치는 <b>2번</b> 모이고, <b>5초</b>마다 하나씩 차요. 진짜 물건을 치면 <b>2초</b> 멈춰요.</li>
         <li>도깨비는 <b>15m</b>, 술래는 <b>12m</b>까지 보여요. 벽과 키 큰 물건 뒤는 보이지 않아요.</li>
+        <li>술래는 오래 못 해 본 사람부터 맡아요.</li>
       </ul>
     </div>
   </div>
 </div>
+<div id="partyScreen" class="st-screen" hidden>
+  <div class="st-wrap">
+    <div class="st-hero"><h1 class="st-title">사물<span>숨바꼭질</span></h1></div>
+    <div class="st-card" id="partyMount"></div>
+    <div class="st-card st-fold"><h2>캐릭터 만들기</h2><div id="partyProfileHost"></div></div>
+  </div>
+</div>
+<div id="lobbyScreen" class="st-screen" hidden>
+  <div class="st-wrap">
+    <div class="st-hero"><h1 class="st-title">사물<span>숨바꼭질</span></h1></div>
+    <div class="st-card">
+      <h2>대기실 <span class="codeBig" id="lobbyCode">00000</span></h2>
+      <div id="lobbySeats"></div>
+      <div id="lobbySpectators"></div>
+      <div id="lobbyNotice"></div>
+      <button type="button" class="st-btn primary" id="btnStart">게임 시작</button>
+      <div class="st-hint" id="lobbyHint"></div>
+      <div class="st-row"><button type="button" class="st-btn" id="btnSeatMode">관전하기</button><button type="button" class="st-btn" id="btnLeave">방 나가기</button></div>
+    </div>
+    <div class="st-card st-fold"><h2>캐릭터 만들기</h2><div id="lobbyProfileHost"></div></div>
+  </div>
+</div>
+<div id="versusCurtain" hidden></div>
 <script charset="utf-8" src="common/load-gauge.js?v=20261118c"></script>
 <script charset="utf-8" src="common/character-kit.js?v=20261116b"></script>
 <script charset="utf-8" src="common/fold-card.js"></script>
+<script charset="utf-8" src="common/match-kit.js?v=20261226back"></script>
+<script charset="utf-8" src="common/room-drop-recovery.js?v=20261106c"></script>
 <script charset="utf-8" src="common/room-kit.js?v=20261208rank"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-stars.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102f"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102e"></script>
-<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102e"></script>
+<script charset="utf-8" src="common/account-match-kit.js?v=20261226back"></script>
+<script charset="utf-8" src="common/lan-tree.js?v=6"></script>
+<script charset="utf-8" src="common/lan-database.js?v=6"></script>
+<script charset="utf-8" src="common/lan-link.js?v=6"></script>
+<script charset="utf-8" src="common/lan-session.js?v=7"></script>
+<script charset="utf-8" src="common/lan-classroom.js?v=6"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-words.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-map.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-sight.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-rules.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-stars.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-bots.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-track.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-net.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-room.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-stats.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-versus.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-views.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hud.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-runner.js?v=20270102h"></script>
+<script charset="utf-8" src="games/48.prop-hide/48.prop-hide.js?v=20270102h"></script>
 <script type="module">
 new PhBoot(async () => {
   const [THREE, loaders, SkeletonUtils] = await Promise.all([import("three"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/utils/SkeletonUtils.js")]);

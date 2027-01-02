@@ -3,6 +3,7 @@ class PhDom {
   static esc(text: string): string { return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]); }
   static show(el: HTMLElement, on: boolean): void { if (el.hidden === on) el.hidden = !on; }
   static text(el: HTMLElement, text: string): void { if (el.textContent !== text) el.textContent = text; }
+  static html(el: HTMLElement, html: string): void { if (el.innerHTML !== html) el.innerHTML = html; }
   static flag(el: HTMLElement, name: string, on: boolean): void { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); }
 }
 
@@ -136,9 +137,9 @@ class PhStarGauge {
 
   paint(score: number): void {
     if (score !== this.shown) {
-      this.root.classList.remove("up", "down");
+      this.root.classList.remove("up");
       void this.root.offsetWidth;
-      if (score > 0 || this.shown > 1) this.root.classList.add(score > this.shown ? "up" : "down");
+      if (score > this.shown) this.root.classList.add("up");
       this.shown = score;
     }
     Array.from(this.root.children).forEach((cell, k) => PhDom.flag(cell as HTMLElement, "on", k < score));
@@ -258,10 +259,10 @@ class PhFlashText {
 }
 
 class PhThunderClap {
-  static readonly SECONDS = 3.2;
+  static readonly SECONDS = 1.3;
   static readonly PEAK = 0.95;
-  private static readonly CRACKS: ReadonlyArray<readonly [number, number, number]> = [[0, 1, 0.03], [0.045, 0.6, 0.02], [0.09, 0.85, 0.05], [0.17, 0.45, 0.04], [0.26, 0.3, 0.07]];
-  private static readonly ROLLS: ReadonlyArray<readonly [number, number, number]> = [[0.05, 1, 0.45], [0.55, 0.6, 0.4], [1.05, 0.45, 0.5], [1.7, 0.26, 0.6]];
+  private static readonly CRACKS: ReadonlyArray<readonly [number, number, number]> = [[0, 1, 0.03], [0.045, 0.6, 0.02], [0.09, 0.75, 0.05], [0.17, 0.35, 0.04]];
+  private static readonly ROLLS: ReadonlyArray<readonly [number, number, number]> = [[0.05, 1, 0.28], [0.4, 0.45, 0.25]];
 
   static samples(rate: number): Float32Array<ArrayBuffer> {
     const out = new Float32Array(Math.floor(rate * PhThunderClap.SECONDS)), dull = Math.exp(-2 * Math.PI * 110 / rate), soft = Math.exp(-2 * Math.PI * 900 / rate);
@@ -289,7 +290,7 @@ class PhThunderClap {
 }
 
 class PhSound {
-  static readonly THUNDER_VOLUME = 0.55;
+  static readonly THUNDER_VOLUME = 0.2;
   private clap: AudioBuffer | null = null;
   private context: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
@@ -363,6 +364,59 @@ class PhSound {
 }
 
 interface PhCountdown { name: string; seconds: number }
+interface PhResultView { match: PhMatch; mySeat: number }
+
+class PhWatchBar {
+  onPick: (seat: number) => void = () => undefined;
+  private readonly root = PhDom.el("watchBar");
+  private shown = "";
+
+  constructor() {
+    this.root.addEventListener("click", (e) => {
+      const button = (e.target as HTMLElement).closest("[data-seat]") as HTMLElement | null;
+      if (button) this.onPick(Number(button.dataset.seat));
+    });
+  }
+
+  hide(): void { PhDom.show(this.root, false); }
+
+  show(match: PhMatch, watched: number): void {
+    const html = match.seats.filter((seat) => seat.role === "hunter").map((seat) => "<button type=\"button\" data-seat=\"" + seat.index + "\" class=\"" + (seat.index === watched ? "on" : "") + "\">" + PhDom.esc(seat.record.nick) + "</button>").join("");
+    if (html !== this.shown) { this.shown = html; this.root.innerHTML = html; }
+    PhDom.show(this.root, true);
+  }
+}
+
+class PhResultPanel {
+  private readonly root = PhDom.el("resultBox");
+
+  hide(): void { PhDom.show(this.root, false); }
+
+  show(view: PhResultView): void {
+    const { match, mySeat } = view, winner = match.winner || "hunter", awards = PhAwardJudge.of(match), won = mySeat < 0 ? null : match.seats[mySeat].role === winner, title = PhDom.el("resultTitle"), mine = PhDom.el("resultMine");
+    PhDom.text(title, PhWords.WIN[winner]);
+    title.dataset.role = winner;
+    PhDom.text(mine, won === null ? "" : won ? PhWords.WON : PhWords.LOST);
+    PhDom.flag(mine, "won", !!won);
+    PhDom.html(PhDom.el("resultAwards"), this.award("furniture", awards.furniture, match) + this.award("rich", awards.rich, match) + this.award("sharp", awards.sharp, match));
+    PhDom.html(PhDom.el("resultHunters"), this.rows("hunter", match, mySeat, (seat) => [String(seat.catches), String(seat.misses)]));
+    PhDom.html(PhDom.el("resultHiders"), this.rows("hider", match, mySeat, (seat) => {
+      const log = seat.log.at(match.endedAt);
+      return [String(seat.stars), String(seat.caught), Math.round(log.longest) + "초", log.kind < 0 ? "—" : PhWords.kind(log.kind)];
+    }));
+    PhDom.show(this.root, true);
+  }
+
+  private award(name: PhAwardName, index: number, match: PhMatch): string {
+    if (index < 0) return "";
+    const seat = match.seats[index], value = name === "furniture" ? Math.round(seat.log.at(match.endedAt).longest) + "초" : name === "rich" ? seat.stars + "개" : seat.catches + "번";
+    return "<div class=\"award " + name + "\"><small>" + PhWords.AWARD[name] + "</small><b>" + PhDom.esc(seat.record.nick) + "</b><span>" + value + "</span></div>";
+  }
+
+  private rows(role: PhRole, match: PhMatch, mySeat: number, cells: (seat: PhSeat) => string[]): string {
+    return match.seats.filter((seat) => seat.role === role).map((seat) => "<tr class=\"" + (seat.index === mySeat ? "me" : "") + "\"><td>" + PhDom.esc(seat.record.nick) + (seat.record.bot ? " <small>" + PhWords.BOT + "</small>" : "") + "</td>" + cells(seat).map((cell) => "<td>" + cell + "</td>").join("") + "</tr>").join("");
+  }
+}
 
 class PhHud {
   readonly sound = new PhSound();
@@ -370,6 +424,8 @@ class PhHud {
   readonly flash = new PhFlashText(PhDom.el("centerText"));
   readonly button: PhPadButton;
   readonly board = new PhLiveBoard();
+  readonly watch = new PhWatchBar();
+  readonly result = new PhResultPanel();
   readonly map: PhMiniMap;
   private readonly stars = new PhStarGauge();
   private readonly bolts = new PhBoltGauge();
@@ -379,7 +435,7 @@ class PhHud {
   private readonly countNumber = PhDom.el("countNumber");
   private readonly card = PhDom.el("roleCard");
   private readonly exposed = PhDom.el("exposed");
-  private readonly result = PhDom.el("resultBox");
+  private introduced = false;
 
   constructor(mansion: PhMansion, onPress: () => void) {
     this.map = new PhMiniMap(mansion);
@@ -390,7 +446,11 @@ class PhHud {
     ["hudTop", "controls", "feed"].forEach((id) => PhDom.show(PhDom.el(id), playing));
     this.map.show(playing);
     if (!playing) this.board.hide();
-    [this.count, this.card, this.exposed, this.result].forEach((el) => PhDom.show(el, false));
+    this.watch.hide();
+    this.result.hide();
+    this.introduced = false;
+    PhDom.text(PhDom.el("resultStreak"), "");
+    [this.count, this.card, this.exposed].forEach((el) => PhDom.show(el, false));
     this.feed.clear();
     this.flash.hide();
   }
@@ -399,6 +459,7 @@ class PhHud {
     this.card.dataset.role = role;
     PhDom.text(PhDom.el("roleName"), PhWords.ROLE[role]);
     PhDom.text(PhDom.el("roleDuty"), PhWords.DUTY[role]);
+    this.introduced = true;
     PhDom.show(this.card, true);
     this.button.role(role);
   }
@@ -409,7 +470,7 @@ class PhHud {
     PhDom.flag(this.clock, "late", remain <= PhBalance.LAST_SECONDS);
     this.stars.paint(score);
     this.bolts.paint(time);
-    PhDom.show(this.card, time < 0);
+    PhDom.show(this.card, this.introduced && time < 0);
     PhDom.show(this.count, !!countdown);
     if (!countdown) return;
     PhDom.text(this.countName, countdown.name);
@@ -419,12 +480,8 @@ class PhHud {
   expose(on: boolean): void { PhDom.show(this.exposed, on); }
   showControls(on: boolean): void { PhDom.show(PhDom.el("controls"), on); }
 
-  finish(winner: PhRole, score: number): void {
-    const title = PhDom.el("resultTitle");
-    PhDom.text(title, PhWords.WIN[winner]);
-    title.dataset.role = winner;
-    PhDom.text(PhDom.el("resultStars"), PhWords.STARS + " " + score + " / " + PhBalance.STAR_GOAL);
-    PhDom.show(this.result, true);
+  finish(view: PhResultView): void {
+    this.result.show(view);
     PhDom.show(this.count, false);
     this.map.show(false);
   }

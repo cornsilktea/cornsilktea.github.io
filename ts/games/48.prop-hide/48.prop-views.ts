@@ -2,7 +2,7 @@ type PhDecorName = "window" | "gate" | "bannerRed" | "bannerBlue" | "rugOval" | 
 type PhGeometry = TileGeometry;
 
 class PhAssets {
-  static readonly ROOT = "assets/kaykit/prophide/";
+  static readonly PROPS = "assets/kaykit/prophide/props.glb";
   static readonly CLIPS = "assets/kaykit/animations/fakeai_anims.glb";
   static readonly HAMMER = "assets/kaykit/fakeai/clown/clown_hammer.gltf";
   static readonly KINDS: Readonly<Record<PhKindName, string>> = {
@@ -29,14 +29,16 @@ class PhModelLibrary {
   constructor(private readonly libs: ThreeLibs) {}
 
   async load(counter: LoadCounter): Promise<void> {
-    const loader = new this.libs.GLTFLoader(), names = Object.values(PhAssets.KINDS).concat(Object.values(PhAssets.DECOR));
-    await Promise.all(names.map(async (name) => {
-      const gltf = await counter.track(loader.loadAsync(PhAssets.ROOT + name + ".gltf"), name);
-      this.models.set(name, this.flatten(name.split("/")[0], gltf.scene));
-    }).concat([
+    const loader = new this.libs.GLTFLoader();
+    await Promise.all([
+      counter.track(loader.loadAsync(PhAssets.PROPS), "props").then((gltf) => gltf.scene.children.slice().forEach((model) => {
+        const name = String(model.userData.model);
+        model.removeFromParent();
+        this.models.set(name, this.flatten(name.split("/")[0], model));
+      })),
       counter.track(loader.loadAsync(PhAssets.CLIPS), "clips").then((gltf) => { gltf.animations.forEach((clip) => this.clips.set(clip.name, clip)); }),
       counter.track(loader.loadAsync(PhAssets.HAMMER), "hammer").then((gltf) => { this.hammer = gltf.scene; }),
-    ]));
+    ]);
   }
 
   private flatten(pack: string, scene: Three<"Object3D">): PhPart[] {
@@ -702,15 +704,17 @@ class PhFigure {
 class PhPopUp {
   static readonly SECONDS = 2.8;
   static readonly SIZE = 1.5;
+  static readonly REVEAL_SIZE = 2.6;
   static readonly HEIGHT = 2.2;
   static readonly DELAY = 0.16;
   private at = -10;
   private x = 0;
   private z = 0;
+  private size = PhPopUp.SIZE;
 
   constructor(private readonly figure: PhFigure) { figure.root.visible = false; }
 
-  start(x: number, z: number, now: number): void { this.at = now; this.x = x; this.z = z; }
+  start(x: number, z: number, now: number, size: number = PhPopUp.SIZE): void { this.size = size; this.at = now; this.x = x; this.z = z; }
 
   update(now: number, dt: number): void {
     const age = now - this.at, shown = age >= PhPopUp.DELAY && age < PhPopUp.SECONDS;
@@ -720,7 +724,7 @@ class PhPopUp {
     this.figure.ground(false);
     this.figure.update({ x: this.x, z: this.z, yaw: 0, still: true }, now, dt, false);
     this.figure.root.position.y = PhPopUp.HEIGHT * rise * (2 - rise) + Math.sin(k * 5) * 0.08;
-    this.figure.root.scale.setScalar(Math.max(0.01, fade * PhPopUp.SIZE));
+    this.figure.root.scale.setScalar(Math.max(0.01, fade * this.size));
   }
 }
 
@@ -1005,15 +1009,12 @@ class PhWorldView {
 
   hunter(index: number): PhFigure | null { return this.hunters[index] || null; }
 
-  reveal(match: PhMatch, mySeat: number): void {
+  reveal(match: PhMatch, now: number): void {
     match.seats.forEach((seat) => {
       if (seat.role !== "hider" || !seat.alive) return;
-      const body = match.bodies[seat.body], label = this.labels.create(seat.record.nick, seat.index === mySeat ? "#7CFFB2" : "#FFD84A");
-      label.material.depthTest = false;
-      label.renderOrder = 8;
-      label.scale.multiplyScalar(2.3);
-      label.position.set(body.pose.x, PhKinds.LIST[body.kind].h + 1.2, body.pose.z);
-      this.actors.add(label);
+      const body = match.bodies[seat.body];
+      const pop = this.popUps.get(seat.index);
+      if (pop) pop.start(body.pose.x, body.pose.z, now, PhPopUp.REVEAL_SIZE);
       this.particles.burst(body.pose.x, 1, body.pose.z, 10, PhWorldView.SPARK, 4, 0.18, 0.8, true);
     });
   }

@@ -212,11 +212,14 @@ class PhHunterBot extends PhBot {
 class PhBotCrew {
   private readonly bots = new Map<number, PhBot>();
 
-  constructor(match: PhMatch, press: PhPressHandler, seed: number) {
-    match.seats.forEach((seat) => {
-      if (!seat.record.bot) return;
-      const random = new PhRandom(PhRandom.mix(seed, 500 + seat.index));
-      this.bots.set(seat.index, seat.role === "hunter" ? new PhHunterBot(match, seat, random, press) : new PhHiderBot(match, seat, random, press));
+  constructor(private readonly match: PhMatch, private readonly press: PhPressHandler, private readonly seed: number) { this.enlist(); }
+
+  enlist(): void {
+    this.match.seats.forEach((seat) => {
+      if (!seat.driven) { this.bots.delete(seat.index); return; }
+      if (this.bots.has(seat.index)) return;
+      const random = new PhRandom(PhRandom.mix(this.seed, 500 + seat.index + 16 * this.match.events.length));
+      this.bots.set(seat.index, seat.role === "hunter" ? new PhHunterBot(this.match, seat, random, this.press) : new PhHiderBot(this.match, seat, random, this.press));
     });
   }
 

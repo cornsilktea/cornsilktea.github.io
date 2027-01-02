@@ -1,21 +1,65 @@
 "use strict";
+class PhLobbyView {
+    static humans(session, plan) {
+        return plan.humanSeats(session.players).filter((id) => !!id);
+    }
+    render(session, plan) {
+        const host = session.isHost(), seats = plan.humanSeats(session.players), count = PhLobbyView.humans(session, plan).length;
+        PhDom.text(PhDom.el("lobbyCode"), session.code);
+        PhDom.html(PhDom.el("lobbySeats"), seats.map((id) => {
+            const record = id ? session.players.get(id) : null;
+            return "<div class=\"seat" + (record ? " taken" : "") + (id === session.myId ? " mine" : "") + "\">" + (record ? PhDom.esc(record.nick) + (id === session.hostId ? " 👑" : "") : "<span class=\"empty\">AI</span>") + "</div>";
+        }).join(""));
+        const watchers = plan.spectators(session.players).map((id) => PhDom.esc(session.players.get(id).nick));
+        PhDom.html(PhDom.el("lobbySpectators"), watchers.length ? "관전: " + watchers.join(", ") : "");
+        PhDom.show(PhDom.el("btnStart"), host);
+        PhDom.el("btnStart").disabled = count < 1;
+        PhDom.text(PhDom.el("btnSeatMode"), session.isSpectator() ? "선수로 참가" : "관전하기");
+        PhDom.text(PhDom.el("lobbyHint"), "학생 " + count + "명" + (host ? "" : " · 방장이 시작하면 시작해요."));
+    }
+}
 class PhGame {
     constructor(libs, gauge) {
         this.libs = libs;
         this.gauge = gauge;
         this.touch = matchMedia("(pointer: coarse)").matches;
+        this.backend = new RkBackend();
+        this.directory = new RkDirectory(this.backend, PhRoomRules.RULES);
+        this.seatPlan = new RkSeatPlan(PhRoomRules.RULES);
+        this.myId = RkReloadResume.identity(PhRoomRules.RULES);
+        this.account = new PhAccount();
+        this.turns = new PhTurnMemory(this.account);
+        this.lobby = new PhLobbyView();
+        this.curtain = new PhVersusCurtain(PhDom.el("versusCurtain"), {
+            phase: () => (!this.session ? "none" : this.session.status === "lobby" ? "lobby" : "playing"),
+            ticket: () => this.inRandomMatch(),
+            castAt: () => { const cast = this.session ? this.session.value("cast") : null; return cast ? cast.at : 0; },
+            lineup: () => this.lineup(),
+            now: () => this.backend.now()
+        });
+        this.classroom = new PhClassroomRoute({
+            inRoom: () => !!this.session,
+            playing: () => !!this.session && this.session.status === "playing",
+            code: () => (this.session ? this.session.code : ""),
+            connectionLost: () => { if (this.session)
+                this.exitToStart("연결이 끊겼어요."); }
+        });
         this.stage = null;
         this.profile = null;
         this.editor = null;
         this.backdrop = null;
-        this.role = "hider";
-        this.matchId = 0;
-        this.lastMs = 0;
-        this.leaveTimer = 0;
+        this.session = null;
         this.runner = null;
+        this.practice = null;
+        this.flow = null;
+        this.holding = false;
+        this.matchId = 0;
+        this.reported = 0;
+        this.startTimer = 0;
+        this.lastMs = 0;
+        this.leaveAskedAt = -1;
         this.start().catch((error) => this.gauge.fail("불러오지 못했어요: " + LoadGauge.describe(error)));
     }
-    get world() { return this.stage ? this.stage.world : null; }
     async start() {
         const assets = new CharacterAssets(this.libs), library = new PhModelLibrary(this.libs), mansion = new PhMansion();
         assets.onProgress = (progress) => this.gauge.count("characters", progress);
@@ -24,77 +68,464 @@ class PhGame {
         await this.gauge.phase("mansion");
         const factory = new CharacterModelFactory(this.libs, assets), clips = new Map(assets.clips);
         library.clips.forEach((clip, name) => clips.set(name, clip));
-        this.stage = { world: new PhWorldView(this.libs, PhDom.el("view"), this.touch, { library, factory, clips }, mansion), hud: new PhHud(mansion, () => this.act()), input: new PhInput(), mansion };
-        this.stage.input.keyboard.onAct = () => this.act();
+        const world = new PhWorldView(this.libs, PhDom.el("view"), this.touch, { library, factory, clips }, mansion);
+        const input = new PhInput(), hud = new PhHud(mansion, () => this.act());
+        this.stage = { world, hud, input, mansion };
         this.backdrop = new PhMenuBackdrop(this.stage);
+        input.keyboard.onAct = () => this.act();
         this.profile = new PlayerProfile();
         this.editor = new ProfileEditor(this.libs, factory, assets, this.profile);
+        this.editor.onChange(() => this.pushProfile());
         FoldCard.bindAll(document);
-        this.bind();
+        this.bindMenus();
         document.body.classList.toggle("touch", this.touch);
+        await this.classroom.open(this.backend);
         this.gauge.finish();
-        this.toMenu();
+        window.addEventListener("pagehide", () => { if (this.session)
+            this.session.removeMineOnUnload(); });
+        this.showScreen("start");
+        this.updateStartButtons();
+        RkReloadResume.resumeInto(this.backend, PhRoomRules.RULES, (code) => this.enterRoom(code, false));
         this.lastMs = performance.now();
         requestAnimationFrame((ms) => this.frame(ms));
+        window.setInterval(() => { const now = performance.now(); if (now - this.lastMs > PhGame.STALL_MS)
+            this.step(now); }, PhGame.WATCHDOG_MS);
     }
-    bind() {
-        const on = (id, run) => PhDom.el(id).addEventListener("click", run);
-        on("btnPlayHider", () => this.play("hider"));
-        on("btnPlayHunter", () => this.play("hunter"));
-        on("btnAgain", () => this.play(this.role));
-        on("btnResultLeave", () => this.toMenu());
+    bindMenus() {
+        const on = (id, fn) => PhDom.el(id).addEventListener("click", fn);
+        this.account.bind();
+        on("btnCreate", () => this.createRoom());
+        on("btnRandom", () => this.createParty());
+        on("btnJoin", () => this.joinRoom());
+        PhDom.el("joinCode").addEventListener("keydown", (e) => { if (e.key === "Enter")
+            this.joinRoom(); });
+        on("btnPlayHider", () => this.startPractice("hider"));
+        on("btnPlayHunter", () => this.startPractice("hunter"));
+        on("btnStart", () => this.startMatch());
+        on("btnSeatMode", () => this.toggleSeatMode());
+        on("btnLeave", () => this.leaveRoom(""));
+        on("btnAgain", () => this.afterResult());
+        on("btnResultLeave", () => this.leaveRoom(""));
         on("btnGameLeave", () => this.askLeave());
         on("btnMute", () => { if (this.stage)
             PhDom.text(PhDom.el("btnMute"), this.stage.hud.sound.toggle() ? "🔇" : "🔊"); });
     }
     act() { if (this.runner)
         this.runner.act(); }
-    askLeave() {
-        const button = PhDom.el("btnGameLeave");
-        if (button.classList.contains("confirm")) {
-            this.toMenu();
+    showScreen(name) {
+        this.resetLeave();
+        PhDom.show(PhDom.el("startScreen"), name === "start");
+        PhDom.show(PhDom.el("lobbyScreen"), name === "lobby");
+        PhDom.show(PhDom.el("partyScreen"), name === "party");
+        ["touchZone", "btnGameLeave", "btnMute"].forEach((id) => PhDom.show(PhDom.el(id), name === "game"));
+        const editor = this.editor;
+        if (!editor)
+            return;
+        if (name === "game") {
+            editor.setActive(false);
             return;
         }
-        button.classList.add("confirm");
-        PhDom.text(button, "한 번 더");
-        this.leaveTimer = window.setTimeout(() => this.calmLeave(), PhGame.LEAVE_CONFIRM_MS);
+        editor.mount(PhDom.el(name === "start" ? "profileHost" : name === "party" ? "partyProfileHost" : "lobbyProfileHost"));
+        editor.setActive(true);
     }
-    calmLeave() {
-        window.clearTimeout(this.leaveTimer);
+    startMessage(text) { PhDom.text(PhDom.el("startMsg"), text); }
+    updateStartButtons() {
+        const ok = !!this.backend.database;
+        ["btnCreate", "btnRandom", "btnJoin"].forEach((id) => { PhDom.el(id).disabled = !ok; });
+        if (!ok)
+            this.startMessage("온라인 연결을 할 수 없어요. 연습은 할 수 있어요.");
+    }
+    pushProfile() {
+        const profile = this.profile;
+        if (this.session && profile)
+            this.session.pushProfile({ nick: profile.nickOrDefault(), look: profile.look });
+        if (this.flow)
+            this.flow.updateMe();
+    }
+    myRecord() {
+        const profile = this.profile, card = this.turns.card();
+        const record = { nick: profile.nickOrDefault(), isBot: false, joinedAt: this.backend.now(), slot: 0, look: profile.look, spectator: false, gap: this.turns.gap() };
+        if (card)
+            record.vs = card;
+        return record;
+    }
+    randomFlow() {
+        if (!this.flow) {
+            this.flow = PhRandomSetup.create(this.backend, this.directory, this.myId, new AccountStatsOpener(() => this.account.openStats(), this.account.pendingGuard(() => (this.inRandomMatch() ? this.leaveReport() : null))), {
+                myRecord: () => this.myRecord(),
+                enterTicketRoom: (code, hosting) => this.enterTicketRoom(code, hosting),
+                leaveRoomQuietly: () => this.closeRoom(true),
+                startMatch: () => this.startMatch(),
+                showParty: () => { this.showScreen("party"); if (this.flow)
+                    this.flow.render(); },
+                showStart: (message) => { this.showScreen("start"); this.updateStartButtons(); this.startMessage(message); },
+                presentIds: () => (this.session ? RkMatchHooks.humanIds(this.session.players) : [])
+            });
+        }
+        return this.flow;
+    }
+    inRandomMatch() { return !!this.flow && !!this.flow.ticket(); }
+    inParty() { return !!this.flow && this.flow.inParty(); }
+    async createParty() {
+        if (!this.backend.database)
+            return;
+        this.startMessage("");
+        try {
+            await this.turns.load();
+            this.startMessage(await this.randomFlow().create());
+        }
+        catch (error) {
+            this.startMessage("랜덤 매칭 방을 만들지 못했어요. (데이터베이스 규칙을 확인해 주세요)");
+        }
+    }
+    async enterTicketRoom(code, hosting) {
+        if (!hosting) {
+            const outcome = await this.directory.join(code, this.myId, this.myRecord(), false, true).catch(() => null);
+            if (!outcome || !outcome.ok)
+                return false;
+        }
+        this.enterRoom(code, hosting);
+        PhDom.el("lobbyScreen").classList.add("matched");
+        return true;
+    }
+    async createRoom() {
+        if (!this.backend.database)
+            return;
+        this.startMessage("");
+        try {
+            await this.turns.load();
+            const code = await this.directory.create(this.myId, this.myRecord(), {}, (taken) => this.randomFlow().codeTaken(taken));
+            if (code)
+                this.enterRoom(code, true);
+            else
+                this.startMessage("방을 만들지 못했어요. 다시 눌러 주세요.");
+        }
+        catch (error) {
+            this.startMessage("방을 만들지 못했어요. (데이터베이스 규칙을 확인해 주세요)");
+        }
+    }
+    async joinRoom() {
+        if (!this.backend.database)
+            return;
+        const code = PhDom.el("joinCode").value.replace(/\D/g, "");
+        if (code.length !== 5) {
+            this.startMessage("방 코드 5자리를 입력해 주세요.");
+            return;
+        }
+        this.startMessage("");
+        try {
+            await this.turns.load();
+            const party = await this.randomFlow().tryJoin(code);
+            if (party.handled) {
+                this.startMessage(party.message);
+                return;
+            }
+            const outcome = await this.directory.join(code, this.myId, this.myRecord(), false);
+            if (outcome.ok) {
+                this.enterRoom(code, false);
+                PhDom.text(PhDom.el("lobbyNotice"), outcome.message);
+            }
+            else
+                this.startMessage(outcome.message);
+        }
+        catch (error) {
+            this.startMessage("방을 불러오지 못했어요.");
+        }
+    }
+    enterRoom(code, hosting) {
+        this.stopRunner();
+        this.practice = null;
+        this.matchId = 0;
+        PhDom.text(PhDom.el("hudRoomCode"), "방 코드 " + code);
+        PhDom.el("joinCode").value = code;
+        PhDom.text(PhDom.el("lobbyNotice"), "");
+        const session = new RkSession(this.backend, PhRoomRules.RULES, code, this.myId, hosting, PhRoomRules.VALUES);
+        this.session = session;
+        session.onChange = (kind) => this.onSessionChange(kind);
+        session.onRemoteState = (id, raw) => { if (this.runner)
+            this.runner.receiveState(id, raw); };
+        session.onPress = (id, record) => { if (this.runner)
+            this.runner.receivePress(id, record); };
+        session.onClosed = (message) => this.exitToStart(message);
+        session.connect();
+        this.showScreen("lobby");
+        this.lobby.render(session, this.seatPlan);
+        this.curtain.sync();
+    }
+    onSessionChange(kind) {
+        const session = this.session;
+        if (!session)
+            return;
+        if (!this.runner && kind !== "log")
+            this.lobby.render(session, this.seatPlan);
+        if (kind === "log" && this.runner)
+            this.runner.sync(PhRoomRules.events(session.value("log"), this.runner.record.id));
+        if (kind !== "log")
+            this.syncPhase();
+        if (kind === "host")
+            this.refreshAgain();
+        const flow = this.flow;
+        if (flow && (kind === "players" || kind === "host" || kind === "status"))
+            flow.roomChanged(PhLobbyView.humans(session, this.seatPlan).length, session.isHost(), session.status === "lobby");
+        if (flow && kind === "match")
+            flow.armMatch();
+        if (kind !== "log")
+            this.curtain.sync();
+    }
+    syncPhase() {
+        const session = this.session, stage = this.stage;
+        if (!session || !stage)
+            return;
+        if (session.status === "lobby") {
+            if (this.runner && this.runner.ended) {
+                this.holding = true;
+                PhDom.show(PhDom.el("btnAgain"), true);
+                return;
+            }
+            if (!this.runner)
+                return;
+            this.stopRunner();
+            this.matchId = 0;
+            this.showScreen("lobby");
+            this.lobby.render(session, this.seatPlan);
+            return;
+        }
+        const raw = session.value("match"), me = session.me();
+        if (!raw || !me || raw.id === this.matchId)
+            return;
+        const record = { id: raw.id, seed: raw.seed, startAt: raw.startAt, seats: PhRoomRules.seats(raw.seats) };
+        if (record.seats.length < PhBalance.SEATS)
+            return;
+        this.stopRunner();
+        if (this.backdrop)
+            this.backdrop.stop();
+        this.matchId = record.id;
+        this.holding = false;
+        const mySeat = record.seats.findIndex((seat) => seat.id === this.myId);
+        this.launch(record, new PhRoomLink(session, this.backend, record, mySeat));
+        const runner = this.runner;
+        runner.sync(PhRoomRules.events(session.value("log"), record.id));
+        runner.court.recall(session.savedOwnState());
+        session.replayStates();
+        if (mySeat >= 0 && !runner.ended)
+            this.countTurn(session, record.id, PhBalance.roleOf(mySeat));
+        this.refreshAgain();
+        const matched = this.inRandomMatch();
+        PhDom.text(PhDom.el("btnAgain"), "대기실로");
+        PhDom.text(PhDom.el("btnResultLeave"), matched ? "랜덤 매칭 대기실로" : "방 나가기");
+    }
+    refreshAgain() {
+        if (this.session && this.runner && !this.holding)
+            PhDom.show(PhDom.el("btnAgain"), this.session.isHost() && !this.inRandomMatch());
+    }
+    countTurn(session, matchId, role) {
+        this.turns.alreadyCounted(matchId);
+        if (this.turns.played(matchId, role))
+            session.ref.child("players/" + this.myId).update({ gap: this.turns.gap() });
+    }
+    launch(record, link) {
+        const stage = this.stage;
+        this.showScreen("game");
+        this.runner = new PhRunner(stage, record, link, record.seats.map((seat) => CharacterLooks.clean(seat.look)), PhClassroomRoute.pace());
+        this.runner.onEnd = () => this.matchEnded();
+    }
+    stopRunner() { if (this.runner) {
+        this.runner.dispose();
+        this.runner = null;
+    } this.holding = false; }
+    matchKey(session, record) {
+        const ticket = this.flow ? this.flow.ticket() : null;
+        return ticket ? ticket.matchId : session.code + "_" + record.id + "_" + record.seed;
+    }
+    matchEnded() {
+        const session = this.session, runner = this.runner;
+        if (!session || !runner || this.reported === runner.record.id)
+            return;
+        if (session.isHost())
+            session.ref.update({ status: "ended" });
+        if (runner.mySeat < 0)
+            return;
+        this.reported = runner.record.id;
+        const report = PhReportBuilder.of(this.matchKey(session, runner.record), runner.match, runner.mySeat, 1, false, this.inRandomMatch(), runner.match.endedAt);
+        this.account.record(report);
+        this.turns.note(report);
+        const flow = this.flow;
+        if (!flow || !flow.ticket())
+            return;
+        const show = () => PhDom.text(PhDom.el("resultStreak"), flow.endHint());
+        show();
+        flow.matchEnded({ result: new PhAccountPlan(report).win ? "win" : "lose" }, show);
+    }
+    lineup() {
+        const session = this.session;
+        if (!session)
+            return null;
+        const cast = session.value("cast"), seats = cast ? PhRoomRules.seats(cast.seats) : [], ticket = this.flow ? this.flow.ticket() : null;
+        if (seats.length === PhBalance.SEATS)
+            return PhVersusBuilder.fromCast(seats, session.players, this.myId);
+        return PhVersusBuilder.waiting((ticket && ticket.rivalIds) || {}, session.players, this.myId);
+    }
+    startMatch() {
+        const session = this.session;
+        if (!session || !session.isHost() || session.status !== "lobby" || this.startTimer)
+            return;
+        const ids = PhLobbyView.humans(session, this.seatPlan);
+        if (!ids.length)
+            return;
+        const seed = Math.floor(Math.random() * 4294967295);
+        const people = ids.map((id) => { const record = session.players.get(id); return { id, nick: record.nick, bot: false, look: record.look, gap: Number(record.gap) || 0 }; });
+        const hunters = PhHunterTurn.pick(people.map((one) => ({ id: one.id, gap: one.gap })), seed);
+        const seats = PhRoster.build(people.map((one) => ({ id: one.id, nick: one.nick, bot: false, look: one.look })), hunters);
+        seats.forEach((seat) => { if (seat.bot)
+            seat.look = CharacterLooks.random(); });
+        const cast = { at: this.backend.now(), seed, seats };
+        session.ref.update(Object.assign({}, PhRoomRules.CLEAN, { cast }));
+        this.startTimer = window.setTimeout(() => {
+            this.startTimer = 0;
+            if (this.session !== session || !session.isHost() || session.status !== "lobby")
+                return;
+            const match = { id: 1 + Math.floor(Math.random() * 1e9), seed, startAt: this.backend.now() + PhBalance.INTRO_SECONDS * 1000, seats };
+            session.ref.update(Object.assign({}, PhRoomRules.CLEAN, { match, status: "playing" }));
+        }, PhVersusCurtain.SHOW_MS);
+    }
+    startPractice(role, seed = Math.floor(Math.random() * 4294967295)) {
+        const profile = this.profile, me = { id: this.myId, nick: profile.nick || PhWords.ME, bot: false, look: profile.look };
+        if (!this.stage)
+            return;
+        this.stopRunner();
+        if (this.backdrop)
+            this.backdrop.stop();
+        this.practice = role;
+        const seats = PhRoster.build([me], role === "hunter" ? [me.id] : []);
+        seats.forEach((seat) => { if (seat.bot)
+            seat.look = CharacterLooks.random(); });
+        PhDom.text(PhDom.el("hudRoomCode"), "");
+        this.launch({ id: 1 + Math.floor(Math.random() * 1e9), seed, startAt: 0, seats }, new PhPracticeLink(seats.indexOf(me), () => performance.now() / 1000));
+        PhDom.show(PhDom.el("btnAgain"), true);
+        PhDom.text(PhDom.el("btnAgain"), "다시 하기");
+        PhDom.text(PhDom.el("btnResultLeave"), "나가기");
+    }
+    afterResult() {
+        if (this.practice) {
+            this.startPractice(this.practice);
+            return;
+        }
+        const session = this.session;
+        if (!session)
+            return;
+        if (this.holding) {
+            this.stopRunner();
+            this.matchId = 0;
+            this.showScreen("lobby");
+            this.lobby.render(session, this.seatPlan);
+            return;
+        }
+        if (!session.isHost())
+            return;
+        this.stopRunner();
+        this.matchId = 0;
+        this.showScreen("lobby");
+        session.ref.update(Object.assign({}, PhRoomRules.CLEAN, { status: "lobby" }));
+    }
+    toggleSeatMode() {
+        const session = this.session;
+        if (!session || session.status !== "lobby")
+            return;
+        const mine = session.ref.child("players/" + session.myId);
+        if (!session.isSpectator()) {
+            if (this.seatPlan.spectators(session.players).length < PhRoomRules.SPECTATORS)
+                mine.update({ slot: PhRoomRules.SPECTATOR_SLOT, spectator: true });
+            return;
+        }
+        const seat = this.seatPlan.freeSeat(session.players);
+        if (seat >= 0)
+            mine.update({ slot: seat, spectator: false });
+    }
+    progress() {
+        const runner = this.runner;
+        return runner && this.session && !runner.ended ? MkForfeit.clamp(runner.link.time() / PhBalance.MATCH_SECONDS) : 0;
+    }
+    forfeits() {
+        const runner = this.runner;
+        return !!this.session && !!runner && !runner.ended && runner.mySeat >= 0 && (this.inRandomMatch() || this.progress() >= AccountForfeit.AT);
+    }
+    leaveReport() {
+        const session = this.session, runner = this.runner;
+        if (!session || !runner || !this.forfeits())
+            return null;
+        return PhReportBuilder.of(this.matchKey(session, runner.record), runner.match, runner.mySeat, AccountForfeit.progressOnLeave(this.inRandomMatch(), this.progress()), true, this.inRandomMatch(), Math.max(0, runner.link.time()));
+    }
+    askLeave() {
+        const button = PhDom.el("btnGameLeave"), now = performance.now();
+        if (this.leaveAskedAt >= 0 && now - this.leaveAskedAt < PhGame.LEAVE_CONFIRM_MS) {
+            const report = this.leaveReport();
+            this.resetLeave();
+            if (report) {
+                this.account.record(report);
+                this.turns.note(report);
+            }
+            if (this.flow)
+                this.flow.forfeitIfLate(this.progress());
+            this.leaveRoom("");
+            return;
+        }
+        this.leaveAskedAt = now;
+        button.classList.add("confirm");
+        PhDom.text(button, this.forfeits() ? MkForfeit.TAP_AGAIN : "한 번 더 누르면 나가요");
+        window.setTimeout(() => { if (performance.now() - this.leaveAskedAt >= PhGame.LEAVE_CONFIRM_MS - 50)
+            this.resetLeave(); }, PhGame.LEAVE_CONFIRM_MS);
+    }
+    resetLeave() {
+        this.leaveAskedAt = -1;
         PhDom.el("btnGameLeave").classList.remove("confirm");
         PhDom.text(PhDom.el("btnGameLeave"), "나가기");
     }
-    showGame(on) {
-        this.calmLeave();
-        PhDom.show(PhDom.el("startScreen"), !on);
-        ["touchZone", "btnGameLeave", "btnMute"].forEach((id) => PhDom.show(PhDom.el(id), on));
-        if (!this.editor)
+    leaveRoom(message) {
+        if (this.practice) {
+            this.practice = null;
+            this.stopRunner();
+            this.showScreen("start");
+            this.updateStartButtons();
             return;
-        if (!on)
-            this.editor.mount(PhDom.el("profileHost"));
-        this.editor.setActive(!on);
-    }
-    toMenu() {
-        if (this.runner)
-            this.runner.dispose();
-        this.runner = null;
-        this.showGame(false);
-    }
-    play(role, seed = Math.floor(Math.random() * 4294967295)) {
-        if (!this.stage || !this.profile || !this.backdrop)
+        }
+        if (this.inParty()) {
+            this.flow.backToParty(message);
             return;
-        if (this.runner)
-            this.runner.dispose();
-        this.backdrop.stop();
-        this.role = role;
-        this.showGame(true);
-        const me = { id: "me", nick: this.profile.nick || PhWords.ME, bot: false, look: this.profile.look }, seats = PhRoster.build([me], role === "hunter" ? ["me"] : []);
-        const record = { id: ++this.matchId, seed, startAt: 0, seats }, looks = seats.map((seat) => seat.look || CharacterLooks.random());
-        this.runner = new PhRunner(this.stage, record, new PhPracticeLink(seats.findIndex((seat) => seat.id === "me"), () => performance.now() / 1000), looks);
+        }
+        this.closeRoom(true);
+        this.exitToStart(message);
+    }
+    closeRoom(leave) {
+        window.clearTimeout(this.startTimer);
+        this.startTimer = 0;
+        if (this.session) {
+            if (leave)
+                this.session.leave();
+            else
+                this.session.silentClose();
+        }
+        this.session = null;
+        this.stopRunner();
+        this.matchId = 0;
+        PhDom.el("lobbyScreen").classList.remove("matched");
+        this.curtain.sync();
+    }
+    exitToStart(message) {
+        this.closeRoom(false);
+        if (this.inParty()) {
+            this.flow.backToParty(message);
+            return;
+        }
+        this.showScreen("start");
+        this.updateStartButtons();
+        this.startMessage(message);
     }
     frame(ms) {
         requestAnimationFrame((next) => this.frame(next));
-        const dt = Math.max(0, (ms - this.lastMs) / 1000);
+        this.step(ms);
+    }
+    step(ms) {
+        const dt = Math.min(0.1, Math.max(0, (ms - this.lastMs) / 1000));
         this.lastMs = ms;
         if (this.runner)
             this.runner.frame();
@@ -102,14 +533,42 @@ class PhGame {
             this.backdrop.frame(dt);
     }
 }
+PhGame.STALL_MS = 250;
+PhGame.WATCHDOG_MS = 100;
 PhGame.LEAVE_CONFIRM_MS = 3000;
+class PhRandomSetup {
+    static create(backend, directory, myId, stats, port) {
+        return RkRandomSetup.create({
+            backend, directory, myId, port,
+            rules: PhRoomRules.RULES,
+            options: {
+                gameRoot: "prophide",
+                queue: "prophide",
+                clientVersion: AutoRefresh.buildNumber(),
+                partyLimit: 1,
+                matcher: new MkBalancedRoomMatcher(1, PhBalance.SEATS, PhRandomSetup.MIN_PEOPLE, PhRandomSetup.WAIT_MS),
+                intro: "매칭 시작을 누르면 다른 학생들과 만나요. 모자란 자리는 AI가 채워요.",
+                allowBots: false,
+                aiFallbackMs: PhRandomSetup.AI_MS,
+                stats,
+                solo: true
+            },
+            assign: (plan) => MkSeatAssign.bySide(plan, 1),
+            screen: PhDom.el("partyScreen"),
+            mount: PhDom.el("partyMount")
+        });
+    }
+}
+PhRandomSetup.MIN_PEOPLE = 4;
+PhRandomSetup.AI_MS = 75000;
+PhRandomSetup.WAIT_MS = { 4: 30000, 5: 25000, 6: 20000, 7: 12000, 8: 4000, 9: 12000, 10: 8000 };
 class PhLoading {
     static gauge() { return new LoadGauge({ title: "유령의 집 준비 중", phases: PhLoading.PHASES }); }
 }
 PhLoading.PHASES = {
     library: { at: 0.06, text: "그래픽 라이브러리 받는 중…" },
-    characters: { at: 0.1, span: 0.4, text: "술래 부르는 중…" },
-    models: { at: 0.5, span: 0.38, text: "가구 들여놓는 중…" },
+    characters: { at: 0.1, span: 0.5, text: "술래 부르는 중…" },
+    models: { at: 0.6, span: 0.3, text: "가구 들여놓는 중…" },
     mansion: { at: 0.92, text: "촛불 켜는 중…" },
 };
 class PhBoot {
