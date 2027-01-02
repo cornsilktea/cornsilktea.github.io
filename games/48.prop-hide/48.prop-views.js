@@ -12,7 +12,7 @@ PhAssets.KINDS = {
     lantern: "halloween/lantern_standing", pillar: "dungeon/pillar",
 };
 PhAssets.DECOR = {
-    window: "dungeon/wall_archedwindow_gated", gate: "dungeon/wall_window_closed", bannerRed: "dungeon/banner_patternA_red", bannerBlue: "dungeon/banner_patternB_blue", rugOval: "furniture/rug_oval_A", rugStripe: "furniture/rug_rectangle_stripes_A",
+    window: "dungeon/wall_archedwindow_gated", gate: "dungeon/wall_window_closed", bannerRed: "dungeon/banner_patternA_red", bannerBlue: "dungeon/banner_patternB_blue", rugOval: "furniture/rug_oval_A",
     gravestone: "halloween/gravestone", gravemarker: "halloween/gravemarker_B", treeLarge: "halloween/tree_dead_large", treeMedium: "halloween/tree_dead_medium", fence: "halloween/fence_seperate",
 };
 class PhModelLibrary {
@@ -431,7 +431,7 @@ class PhMansionView {
         for (let k = 0; k < 14; k++)
             joiner.place(library.decor(k % 2 ? "window" : "gate"), -26 + k * 4, 0, north - 0.5, 0, 1, 0.9, 1);
         [[-24, "bannerRed"], [-16, "bannerBlue"], [-8, "bannerRed"], [0, "bannerBlue"], [8, "bannerRed"], [16, "bannerBlue"], [24, "bannerRed"]].forEach(([x, name]) => joiner.place(library.decor(name), x, 0.75, north + 0.16, 0, 0.72));
-        [[-19.5, -14.5, "rugStripe", 1.8], [0, -14.5, "rugOval", 2], [19.5, -14.5, "rugStripe", 1.8], [0, 0, "rugOval", 2.6], [0, 15.5, "rugStripe", 1.6], [19.5, 0, "rugOval", 1.7]].forEach(([x, z, name, size]) => joiner.place(library.decor(name), x, 0.005, z, 0, size || 1.5, 0.12, size || 1.5));
+        joiner.place(library.decor("rugOval"), 0, 0.005, 0, 0, 2.6, 0.12, 2.6);
         this.graveyard(library, joiner, random);
         joiner.build(this.group, materialOf);
     }
@@ -693,9 +693,9 @@ class PhPopUp {
         this.figure.root.scale.setScalar(Math.max(0.01, fade * PhPopUp.SIZE));
     }
 }
-PhPopUp.SECONDS = 2.6;
-PhPopUp.SIZE = 1.35;
-PhPopUp.HEIGHT = 2;
+PhPopUp.SECONDS = 2.8;
+PhPopUp.SIZE = 1.5;
+PhPopUp.HEIGHT = 2.2;
 PhPopUp.DELAY = 0.16;
 class PhStarLights {
     constructor(libs) {

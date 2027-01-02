@@ -55,9 +55,13 @@ class PropHideUnit {
       match.solids = match.bodies.map((one) => one.solid);
       this.check("문간에 멈추지 않음", !PhSpace.overlap(body.solid.box, match.mansion.doorway(door, 0.9)));
     });
-    const seen = new K.PhNavigator(match.ground).reachable(PhMansion.HUNTER_SPAWNS[0]), rooms = new Set();
-    seen.forEach((flag, cell) => { const room = flag && match.mansion.roomAt(K.PhNavigator.x(cell), K.PhNavigator.z(cell)); if (room) rooms.add(room.index); });
-    this.check("여섯 명이 문에 몰려도 길이 막히지 않음", rooms.size === 9);
+    this.check("여섯 명이 문에 몰려도 길이 막히지 않음", this.roomsFrom(match, PhMansion.HUNTER_SPAWNS[0]).size === 9);
+  }
+
+  roomsFrom(match, from) {
+    const rooms = new Set();
+    new K.PhNavigator(match.ground).reachable(from).forEach((flag, cell) => { const room = flag && match.mansion.roomAt(K.PhNavigator.x(cell), K.PhNavigator.z(cell)); if (room) rooms.add(room.index); });
+    return rooms;
   }
 
   sights() {
@@ -86,6 +90,8 @@ class PropHideUnit {
     match.refresh(5);
     match.screens = [];
     this.check("숨는 시간에는 홀 문이 시야를 막음", !sight.sees({ x: 9, z: 0 }, -1, 12, thing(14, 0)));
+    this.check("숨는 시간에도 홀을 뺀 방 8개는 서로 이어짐", this.roomsFrom(match, { x: -19.5, z: -14.5 }).size === 8);
+    this.check("숨는 시간에 술래는 홀 안에서만 움직임", this.roomsFrom(match, PhMansion.HUNTER_SPAWNS[0]).size === 1);
     match.ground.gatesOpen = true;
     this.check("숨는 사람이 술래보다 멀리 봄", B.HIDER_SIGHT === 15 && B.HUNTER_SIGHT === 12);
     this.check("12m 밖은 안 보임", !sight.sees({ x: -7, z: 0 }, -1, 12, thing(5.5, 0)));

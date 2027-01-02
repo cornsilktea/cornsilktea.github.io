@@ -136,16 +136,16 @@ class PhHunterBot extends PhBot {
     }
     get pose() { return this.walker.pose; }
     tick(time, dt) {
-        if (time < PhBalance.HIDE_SECONDS || time < this.seat.stunUntil) {
+        if (time < this.seat.stunUntil) {
             this.walker.stop();
             return;
         }
-        if (time >= this.lookAt) {
+        if (time >= PhBalance.HIDE_SECONDS && time >= this.lookAt) {
             this.lookAt = time + PhHunterBot.LOOK_SECONDS;
             this.look(time);
         }
         if (!this.travelling && this.target < 0)
-            this.wander();
+            this.wander(time);
         const before = this.pose, way = this.heading();
         this.walker.step(way.x, way.z, dt);
         this.noteProgress(before, PhBalance.HUNTER_SPEED, dt);
@@ -189,8 +189,8 @@ class PhHunterBot extends PhBot {
         }
         this.head(body.pose);
     }
-    wander() {
-        const room = this.random.pick(this.match.mansion.rooms).box;
+    wander(time) {
+        const { rooms } = this.match.mansion, room = (time < PhBalance.HIDE_SECONDS ? rooms[PhMansion.HALL] : this.random.pick(rooms)).box;
         this.head({ x: this.random.between(room.x0 + 2, room.x1 - 2), z: this.random.between(room.z0 + 2, room.z1 - 2) });
     }
     strike(time) {

@@ -1,4 +1,4 @@
-type PhDecorName = "window" | "gate" | "bannerRed" | "bannerBlue" | "rugOval" | "rugStripe" | "gravestone" | "gravemarker" | "treeLarge" | "treeMedium" | "fence";
+type PhDecorName = "window" | "gate" | "bannerRed" | "bannerBlue" | "rugOval" | "gravestone" | "gravemarker" | "treeLarge" | "treeMedium" | "fence";
 type PhGeometry = TileGeometry;
 
 class PhAssets {
@@ -13,7 +13,7 @@ class PhAssets {
     lantern: "halloween/lantern_standing", pillar: "dungeon/pillar",
   };
   static readonly DECOR: Readonly<Record<PhDecorName, string>> = {
-    window: "dungeon/wall_archedwindow_gated", gate: "dungeon/wall_window_closed", bannerRed: "dungeon/banner_patternA_red", bannerBlue: "dungeon/banner_patternB_blue", rugOval: "furniture/rug_oval_A", rugStripe: "furniture/rug_rectangle_stripes_A",
+    window: "dungeon/wall_archedwindow_gated", gate: "dungeon/wall_window_closed", bannerRed: "dungeon/banner_patternA_red", bannerBlue: "dungeon/banner_patternB_blue", rugOval: "furniture/rug_oval_A",
     gravestone: "halloween/gravestone", gravemarker: "halloween/gravemarker_B", treeLarge: "halloween/tree_dead_large", treeMedium: "halloween/tree_dead_medium", fence: "halloween/fence_seperate",
   };
 }
@@ -442,7 +442,7 @@ class PhMansionView {
     const joiner = new PhMeshJoiner(this.libs), random = new PhRandom(4848), north = -PhMansion.HALF_Z;
     for (let k = 0; k < 14; k++) joiner.place(library.decor(k % 2 ? "window" : "gate"), -26 + k * 4, 0, north - 0.5, 0, 1, 0.9, 1);
     [[-24, "bannerRed"], [-16, "bannerBlue"], [-8, "bannerRed"], [0, "bannerBlue"], [8, "bannerRed"], [16, "bannerBlue"], [24, "bannerRed"]].forEach(([x, name]) => joiner.place(library.decor(name as PhDecorName), x as number, 0.75, north + 0.16, 0, 0.72));
-    [[-19.5, -14.5, "rugStripe", 1.8], [0, -14.5, "rugOval", 2], [19.5, -14.5, "rugStripe", 1.8], [0, 0, "rugOval", 2.6], [0, 15.5, "rugStripe", 1.6], [19.5, 0, "rugOval", 1.7]].forEach(([x, z, name, size]) => joiner.place(library.decor(name as PhDecorName), x as number, 0.005, z as number, 0, (size as number) || 1.5, 0.12, (size as number) || 1.5));
+    joiner.place(library.decor("rugOval"), 0, 0.005, 0, 0, 2.6, 0.12, 2.6);
     this.graveyard(library, joiner, random);
     joiner.build(this.group, materialOf);
   }
@@ -700,9 +700,9 @@ class PhFigure {
 }
 
 class PhPopUp {
-  static readonly SECONDS = 2.6;
-  static readonly SIZE = 1.35;
-  static readonly HEIGHT = 2;
+  static readonly SECONDS = 2.8;
+  static readonly SIZE = 1.5;
+  static readonly HEIGHT = 2.2;
   static readonly DELAY = 0.16;
   private at = -10;
   private x = 0;

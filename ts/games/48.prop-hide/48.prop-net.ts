@@ -102,7 +102,7 @@ class PhCourt implements PhPoseSource {
     const seat = this.link.mySeat < 0 ? null : this.match.seats[this.link.mySeat];
     if (!seat || time < 0) return;
     const walker = this.walkers.get(seat.index), glider = this.gliders.get(seat.index);
-    if (walker) { if (time < PhBalance.HIDE_SECONDS || time < seat.stunUntil) walker.stop(); else walker.step(dx, dz, dt); }
+    if (walker) { if (time < seat.stunUntil) walker.stop(); else walker.step(dx, dz, dt); }
     if (glider && seat.alive) glider.step(dx, dz, dt);
   }
 }
