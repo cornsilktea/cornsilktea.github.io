@@ -439,12 +439,22 @@ class PhNavigator {
   static readonly RADIUS = 0.5;
   static readonly COLUMNS = PhMansion.HALF_X * 4;
   static readonly ROWS = PhMansion.HALF_Z * 4;
+  private static readonly CENTER_X: Readonly<Float64Array> = PhNavigator.centers((cell) => PhNavigator.x(cell));
+  private static readonly CENTER_Z: Readonly<Float64Array> = PhNavigator.centers((cell) => PhNavigator.z(cell));
   private readonly open = new Uint8Array(PhNavigator.COLUMNS * PhNavigator.ROWS);
   private readonly cost = new Float64Array(this.open.length);
   private readonly parent = new Int32Array(this.open.length);
   private readonly closed = new Uint8Array(this.open.length);
+  private readonly nearby = new Int32Array(8);
+  private readonly slanted = new Uint8Array(8);
 
   constructor(private readonly ground: PhGround) {}
+
+  private static centers(at: (cell: number) => number): Float64Array {
+    const out = new Float64Array(PhNavigator.COLUMNS * PhNavigator.ROWS);
+    for (let cell = 0; cell < out.length; cell++) out[cell] = at(cell);
+    return out;
+  }
 
   static x(cell: number): number { return (cell % PhNavigator.COLUMNS + 0.5) * PhNavigator.CELL - PhMansion.HALF_X; }
   static z(cell: number): number { return (Math.floor(cell / PhNavigator.COLUMNS) + 0.5) * PhNavigator.CELL - PhMansion.HALF_Z; }
@@ -452,23 +462,30 @@ class PhNavigator {
   static cellAt(x: number, z: number): number { return Math.floor((z + PhMansion.HALF_Z) / PhNavigator.CELL) * PhNavigator.COLUMNS + Math.floor((x + PhMansion.HALF_X) / PhNavigator.CELL); }
 
   private survey(self: number): void {
-    const walls = this.ground.mansion.walls, solids = this.ground.solids(), columns = PhNavigator.COLUMNS, radius = PhNavigator.RADIUS, size = PhNavigator.CELL;
     this.open.fill(1);
-    const block = (box: PhBox): void => {
-      const c0 = Math.max(0, Math.floor((box.x0 - radius + PhMansion.HALF_X) / size)), c1 = Math.min(columns - 1, Math.floor((box.x1 + radius + PhMansion.HALF_X) / size));
-      const r0 = Math.max(0, Math.floor((box.z0 - radius + PhMansion.HALF_Z) / size)), r1 = Math.min(PhNavigator.ROWS - 1, Math.floor((box.z1 + radius + PhMansion.HALF_Z) / size));
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const cell = r * columns + c; if (this.open[cell] && PhSpace.gap(box, PhNavigator.x(cell), PhNavigator.z(cell)) < radius) this.open[cell] = 0; }
-    };
-    walls.forEach(block);
-    solids.forEach((solid) => { if (solid.id !== self) block(solid.box); });
-    if (!this.ground.gatesOpen) this.ground.mansion.gates.forEach(block);
+    for (const wall of this.ground.mansion.walls) this.block(wall);
+    for (const solid of this.ground.solids()) if (solid.id !== self) this.block(solid.box);
+    if (!this.ground.gatesOpen) for (const gate of this.ground.mansion.gates) this.block(gate);
+  }
+
+  private block(box: PhBox): void {
+    const { open } = this, { x0, x1, z0, z1 } = box, centerX = PhNavigator.CENTER_X, centerZ = PhNavigator.CENTER_Z, columns = PhNavigator.COLUMNS, radius = PhNavigator.RADIUS, size = PhNavigator.CELL, halfX = PhMansion.HALF_X, halfZ = PhMansion.HALF_Z;
+    const c0 = Math.max(0, Math.floor((x0 - radius + halfX) / size)), c1 = Math.min(columns - 1, Math.floor((x1 + radius + halfX) / size));
+    const r0 = Math.max(0, Math.floor((z0 - radius + halfZ) / size)), r1 = Math.min(PhNavigator.ROWS - 1, Math.floor((z1 + radius + halfZ) / size));
+    for (let r = r0; r <= r1; r++) for (let cell = r * columns + c0, last = r * columns + c1; cell <= last; cell++) {
+      if (!open[cell]) continue;
+      const x = centerX[cell], z = centerZ[cell], dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
+      if (Math.sqrt(dx * dx + dz * dz) < radius) open[cell] = 0;
+    }
   }
 
   reachable(from: PhPoint): Uint8Array {
     this.survey(-1);
-    const seen = new Uint8Array(this.open.length), queue = [this.cellOf(from.x, from.z)];
+    const { nearby } = this, seen = new Uint8Array(this.open.length), queue = new Int32Array(this.open.length);
+    let waiting = 1;
+    queue[0] = this.cellOf(from.x, from.z);
     seen[queue[0]] = 1;
-    while (queue.length) this.around(queue.pop() as number, (near) => { if (!seen[near]) { seen[near] = 1; queue.push(near); } });
+    while (waiting) for (let k = 0, count = this.around(queue[--waiting]); k < count; k++) if (!seen[nearby[k]]) { seen[nearby[k]] = 1; queue[waiting++] = nearby[k]; }
     return seen;
   }
 
@@ -485,36 +502,39 @@ class PhNavigator {
     return best;
   }
 
-  private around(cell: number, visit: (near: number, far: number) => void): void {
-    const columns = PhNavigator.COLUMNS, cx = cell % columns, cz = Math.floor(cell / columns);
+  private around(cell: number): number {
+    const { open, nearby, slanted } = this, columns = PhNavigator.COLUMNS, rows = PhNavigator.ROWS, cx = cell % columns, cz = (cell - cx) / columns;
+    let count = 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const nx = cx + dx, nz = cz + dz, near = nz * columns + nx;
-      if ((!dx && !dz) || nx < 0 || nz < 0 || nx >= columns || nz >= PhNavigator.ROWS || !this.open[near]) continue;
-      if (dx && dz && (!this.open[cz * columns + nx] || !this.open[nz * columns + cx])) continue;
-      visit(near, dx && dz ? 1.4142135623730951 : 1);
+      if ((!dx && !dz) || nx < 0 || nz < 0 || nx >= columns || nz >= rows || !open[near]) continue;
+      if (dx && dz && (!open[cz * columns + nx] || !open[nz * columns + cx])) continue;
+      nearby[count] = near;
+      slanted[count++] = dx && dz ? 1 : 0;
     }
+    return count;
   }
 
   route(from: PhPoint, to: PhPoint, self: number): PhPoint[] | null {
     this.survey(self);
-    const start = this.cellOf(from.x, from.z), goal = this.cellOf(to.x, to.z), heap = new PhHeap(), gx = PhNavigator.x(goal), gz = PhNavigator.z(goal);
-    this.cost.fill(Infinity);
-    this.closed.fill(0);
-    this.cost[start] = 0;
-    this.parent[start] = -1;
+    const { cost, parent, closed, nearby, slanted } = this, centerX = PhNavigator.CENTER_X, centerZ = PhNavigator.CENTER_Z, size = PhNavigator.CELL, start = this.cellOf(from.x, from.z), goal = this.cellOf(to.x, to.z), heap = new PhHeap(), gx = centerX[goal], gz = centerZ[goal];
+    cost.fill(Infinity);
+    closed.fill(0);
+    cost[start] = 0;
+    parent[start] = -1;
     heap.push(start, 0);
     while (heap.size) {
       const cell = heap.pop();
-      if (this.closed[cell]) continue;
-      this.closed[cell] = 1;
+      if (closed[cell]) continue;
+      closed[cell] = 1;
       if (cell === goal) break;
-      this.around(cell, (near, far) => {
-        const next = this.cost[cell] + far;
-        if (this.closed[near] || next >= this.cost[near]) return;
-        this.cost[near] = next;
-        this.parent[near] = cell;
-        heap.push(near, next + Math.hypot(gx - PhNavigator.x(near), gz - PhNavigator.z(near)) / PhNavigator.CELL);
-      });
+      for (let k = 0, count = this.around(cell); k < count; k++) {
+        const near = nearby[k], next = cost[cell] + (slanted[k] ? Math.SQRT2 : 1);
+        if (closed[near] || next >= cost[near]) continue;
+        cost[near] = next;
+        parent[near] = cell;
+        heap.push(near, next + Math.hypot(gx - centerX[near], gz - centerZ[near]) / size);
+      }
     }
     if (!this.closed[goal]) return null;
     const path: PhPoint[] = [];

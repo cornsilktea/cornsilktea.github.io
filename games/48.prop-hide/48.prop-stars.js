@@ -119,11 +119,16 @@ class PhReturner {
 }
 PhReturner.FAR_ROOMS = 3;
 class PhTouch {
-    constructor(ground) {
-        this.spots = [];
-        new PhNavigator(ground).reachable(PhMansion.HUNTER_SPAWNS[0]).forEach((flag, cell) => { if (flag)
-            this.spots.push({ x: PhNavigator.x(cell), z: PhNavigator.z(cell) }); });
+    constructor(ground) { this.seen = new PhNavigator(ground).reachable(PhMansion.HUNTER_SPAWNS[0]); }
+    reaches(box) {
+        const size = PhNavigator.CELL, reach = PhTouch.REACH, halfX = PhMansion.HALF_X, halfZ = PhMansion.HALF_Z;
+        for (let z = Math.max(size / 2 - halfZ, (Math.floor((box.z0 - reach) / size) + 0.5) * size); z < Math.min(halfZ, box.z1 + reach); z += size) {
+            for (let x = Math.max(size / 2 - halfX, (Math.floor((box.x0 - reach) / size) + 0.5) * size); x < Math.min(halfX, box.x1 + reach); x += size) {
+                if (this.seen[PhNavigator.cellAt(x, z)] && PhSpace.near(box, x, z, reach) && PhSpace.gap(box, x, z) <= reach)
+                    return true;
+            }
+        }
+        return false;
     }
-    reaches(box) { return this.spots.some((spot) => PhSpace.near(box, spot.x, spot.z, PhTouch.REACH) && PhSpace.gap(box, spot.x, spot.z) <= PhTouch.REACH); }
 }
 PhTouch.REACH = 1.9;
